@@ -5,12 +5,24 @@
   const SV = CT.save, G = CT.game, W = CT.world, M = CT.map, UI = CT.ui, A = CT.audio, D = CT.DATA;
   const $ = id => document.getElementById(id);
 
+  // سقف الجرافيك: الموبايل MEDIUM وبس، ومفيش أي حاجة ترفعه فوق كده
+  CT.maxQ = function () {
+    const mob = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || Math.min(innerWidth, innerHeight) < 560;
+    return mob ? 1 : (CT.CFG.quality.length - 1);
+  };
+  CT.getAutoQ = function () { return autoQ; };
+  CT.emitQuality = function () {
+    try { document.dispatchEvent(new CustomEvent('ct-quality', { detail: { level: autoQ, max: CT.maxQ() } })); } catch (e) {}
+  };
   CT.applyQuality = function () {
     // الموبايل يبدأ MEDIUM مش HIGH
     const mob = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || Math.min(innerWidth, innerHeight) < 560;
-    autoQ = mob ? Math.min(SV.settings.quality, 1) : SV.settings.quality;
+    const max = CT.maxQ();
+    if (Number(SV.settings.quality) > max) SV.settings.quality = max;   // الإعداد المحفوظ نفسه ميتعداش السقف
+    autoQ = Math.max(0, Math.min(max, Number(SV.settings.quality) || 0));
     W.setQuality(autoQ); CT.traffic.count = Math.min(W.q[5], CT.traffic.list.length); CT.peds.count = Math.min(W.q[4], CT.peds.list.length); CT.ctMob = mob;
     UI.orient();
+    CT.emitQuality();
   };
   CT.fatal = function (t) {
     document.body.insertAdjacentHTML('beforeend', '<div class="fatal"><h2>' + t + '</h2><p>جرّب تحدّث الصفحة أو تفتحها في متصفح حديث (Chrome أو Safari أو Edge) وتتأكد إن WebGL شغّال.</p><button class="btn primary" onclick="location.reload()">إعادة المحاولة</button></div>');
@@ -110,7 +122,7 @@
       boot5.t += dt; boot5.n++; boot5.sum += 1 / Math.max(dt, .001);
       if (boot5.t >= 5) {
         const avg5 = boot5.sum / Math.max(1, boot5.n);
-        if (avg5 < 24 && autoQ > 0) { autoQ = 0; W.setQuality(0); CT.traffic.count = Math.min(W.q[5], CT.traffic.list.length); CT.peds.count = Math.min(W.q[4], CT.peds.list.length); UI.msg('جهازك بطيء، نزّلنا الجرافيك لأقل مستوى', 3200); }
+        if (avg5 < 24 && autoQ > 0) { autoQ = 0; W.setQuality(0); CT.traffic.count = Math.min(W.q[5], CT.traffic.list.length); CT.peds.count = Math.min(W.q[4], CT.peds.list.length); CT.emitQuality(); UI.msg('جهازك بطيء، نزّلنا الجرافيك لأقل مستوى', 3200); }
       }
     }
     if (fpsCnt >= 90) {
@@ -118,10 +130,12 @@
       if (G.running && !G.paused) {
         if (avg < 26) {
           fastT = 0; slowT += win;
-          if (slowT >= 4 && autoQ > 0) { autoQ--; SV.settings.quality = autoQ; W.setQuality(autoQ); slowT = 0; lastDown = gameT; UI.msg('قلّلنا الجرافيك عشان السرعة · غيّره من الإعدادات', 3000); }
+          if (slowT >= 4 && autoQ > 0) { autoQ--; SV.settings.quality = autoQ; W.setQuality(autoQ); slowT = 0; lastDown = gameT; CT.emitQuality(); UI.msg('قلّلنا الجرافيك عشان السرعة · غيّره من الإعدادات', 3000); }
         } else if (avg > 55) {
           slowT = 0; fastT += win;
-          if (fastT >= 10 && gameT - lastDown > 60 && autoQ < SV.settings.quality) { autoQ++; W.setQuality(autoQ); fastT = 0; UI.msg('زوّدنا الجرافيك · غيّره من الإعدادات', 3000); }
+          // الطلوع بيقف عند اختيار اللاعب وعند سقف الجهاز، أيهما أقل
+          const ceiling = Math.min(Math.max(0, Number(SV.settings.quality) || 0), CT.maxQ());
+          if (fastT >= 10 && gameT - lastDown > 60 && autoQ < ceiling) { autoQ = Math.min(ceiling, autoQ + 1); W.setQuality(autoQ); fastT = 0; CT.emitQuality(); UI.msg('زوّدنا الجرافيك · غيّره من الإعدادات', 3000); }
         } else { slowT = 0; fastT = 0; }
       }
     }
