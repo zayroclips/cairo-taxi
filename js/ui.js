@@ -511,7 +511,7 @@
       info = '';
       const nb = G.nearPax; if (nb) tg = { x: nb.o.g.position.x, z: nb.o.g.position.z };
     } else if (G.jobState === 'idle' && G.spot) { tg = G.spot; info = (innerWidth < 480 ? 'زبون ' : 'زبون مستنيك · ') + Math.round(Math.hypot(tg.x - c.x, tg.z - c.z)) + 'م ' + arrow(tg); }
-    else if (G.mode === 'missions' && CT.SYS && CT.SYS.objective && CT.SYS.objective()) { const o = CT.SYS.objective(); tg = o; info = ((CT.SYS.hud && CT.SYS.hud.objective) || 'المهمة') + ' · ' + Math.round(Math.hypot(o.x - c.x, o.z - c.z)) + 'م ' + arrow(o); }
+    else if (G.mode === 'missions' && CT.SYS && CT.SYS.objective && CT.SYS.objective()) { tg = CT.SYS.objective(); info = ''; }   // سطر المهمة في hTask بس، مش مرتين
     else if (G.jobState === 'idle') { info = ''; }
     else if (G.dest) { tg = G.dest; info = G.dest.n + ' · العداد ' + G.meter() + ' ج.م · ' + Math.max(0, Math.ceil(G.tLeft)) + 'ث · ' + Math.round(Math.hypot(tg.x - c.x, tg.z - c.z)) + 'م ' + arrow(tg); }
     setH('vInfo', info);
