@@ -142,7 +142,22 @@
     },
     about() {
       return panel('عن اللعبة', '<p>تاكسي القاهرة: لعبة سواقة ثلاثية الأبعاد في المتصفح بتشتغل على الكمبيوتر والموبايل. القاهرة على ضفتي النيل بشوارع وإشارات ومشاة.</p>' +
-        '<p class="hint">مبنية بـ Three.js. الأصوات مولَّدة بالكود. النسخة ' + CT.CFG.version + '</p>');
+        '<p class="hint">مبنية بـ Three.js. الأصوات مولَّدة بالكود. النسخة ' + CT.CFG.version + '</p>' +
+        '<div class="stack">' + btn('credits', I('info') + ' الحقوق والتراخيص') + '</div>');
+    },
+    credits() {
+      return panel('الحقوق والتراخيص',
+        '<section><h3>بيانات الخريطة</h3>' +
+        '<p>بيانات الخريطة © مساهمو OpenStreetMap، متاحة تحت رخصة Open Database License (ODbL).</p>' +
+        '<p class="hint"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">openstreetmap.org/copyright</a> · ' +
+        '<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">نص الرخصة ODbL-1.0</a></p>' +
+        '<p class="hint">مفيش أي دعم أو تأييد من OpenStreetMap أو مساهميها للعبة دي.</p></section>' +
+        '<section><h3>مكتبات</h3>' +
+        '<div class="krow"><span>Three.js</span><b>MIT</b></div>' +
+        '<div class="krow"><span>خطوط النظام (system-ui)</span><b>خطوط الجهاز</b></div></section>' +
+        '<section><h3>الصوت والصور</h3>' +
+        '<p class="hint">كل الأصوات مولَّدة بالكود (Web Audio)، وكل التكسشرات مرسومة بالكود على Canvas. مفيش ملفات صوت أو صور من طرف تالت.</p></section>' +
+        '<p class="hint">النسخة ' + CT.CFG.version + '</p>', { back: 'about' });
     },
     pause() {
       return panel('إيقاف مؤقت', '<div class="stack">' + btn('resume', I('play') + ' كمّل اللعب', 'primary big') + btn('settings', I('gear') + ' الإعدادات') + btn('controls', I('pad') + ' التحكم') + btn('tasks', I('list') + ' المهام') +
@@ -218,7 +233,7 @@
   // ---------- أوامر الأزرار ----------
   const ACT = {
     back: UI.back, modes: () => UI.show('modes'), garage: () => UI.show('garage'), settings: () => UI.show('settings'), controls: () => UI.show('controls'),
-    about: () => UI.show('about'), tasks: () => UI.show('tasks'), summary: () => UI.show('summary'),
+    about: () => UI.show('about'), credits: () => UI.show('credits'), tasks: () => UI.show('tasks'), summary: () => UI.show('summary'),
     cont: () => UI.show('modes'),
     play: a => { if (a === 'race') UI.show('raceLobby'); else if (a === 'missions') UI.show('missionPrep'); else UI.startGame(a); },
     shift: () => UI.startGame('shift'),
