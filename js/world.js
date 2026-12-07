@@ -172,7 +172,7 @@
     const ed = elev * 180 / Math.PI;                                   // ارتفاع الشمس بالدرجات
     const lowSun = Math.max(0, Math.min(1, (26 - Math.abs(ed)) / 26)); // شمس واطية → أرضية إضاءة
     W.hemi.intensity = (a.amb + (b.amb - a.amb) * k) * 1.2 + .16 + .18 * lowSun;
-    if (W.fill) { W.fill.position.set(-W.SO[0], 90, -W.SO[2]); W.fill.intensity = .55 * lowSun; }
+    if (W.fill) { W.fill.position.set(-W.SO[0], 90, -W.SO[2]); W.fill.intensity = 1.15 * lowSun; }
     W.renderer.toneMappingExposure = a.exp + (b.exp - a.exp) * k;
     W.FOGD = a.fogD + (b.fogD - a.fogD) * k;
     applyFog();
