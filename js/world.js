@@ -1014,6 +1014,27 @@
       });
       lab('القلعة', x, 132, z, .7);
     });
+    // خان الخليلي: بوابة حجرية بقوس بين دعامتين + مئذنة
+    (() => {
+      const x = 1150, z = 2820;
+      mk(new T.BoxGeometry(28, 4, 22), '#c9b48e', x, 2, z);                       // المصطبة
+      [-8, 8].forEach(o => mk(new T.BoxGeometry(7, 22, 12), '#d8c9a8', x + o, 15, z));
+      mk(new T.BoxGeometry(24, 6, 12), '#d8c9a8', x, 29, z);                      // العتب
+      const arch = new T.Mesh(new T.TorusGeometry(6.5, 1.4, 8, 18, Math.PI), new T.MeshLambertMaterial({ color: '#c2b190' }));
+      arch.position.set(x, 20, z); arch.castShadow = arch.receiveShadow = true; sc.add(arch);
+      mk(new T.CylinderGeometry(2.4, 3.2, 34, 12), '#d8c9a8', x + 22, 17, z);     // المئذنة
+      mk(new T.CylinderGeometry(4.4, 4.4, 2, 12), '#c2b190', x + 22, 35, z);      // الشرفة
+      mk(new T.ConeGeometry(3, 10, 12), '#9aa39a', x + 22, 41, z);
+      lab('خان الخليلي', x, 56, z, .8);
+    })();
+    // حديقة الأزهر: تل أخضر بسور ومئذنة
+    at('حديقة الأزهر', (x, z) => {
+      const ridge = mk(new T.SphereGeometry(1, 16, 10), '#4e7a45', x, -6, z);
+      ridge.scale.set(120, 18, 90);
+      mk(new T.BoxGeometry(150, 6, 6), '#cbbfa4', x, 3, z - 60);
+      mk(new T.CylinderGeometry(3, 3, 26, 8), '#d8c9a8', x + 40, 13, z + 40);
+      lab('حديقة الأزهر', x, 34, z, .7);
+    });
     at('المتحف المصري', (x, z) => { mk(new T.BoxGeometry(50, 14, 32), '#e8a490', x, 7, z); lab('المتحف المصري', x, 26, z, .5); });
     at('استاد القاهرة', (x, z) => { const b = mk(new T.CylinderGeometry(60, 48, 22, 32, 1, true), '#cfc7b5', x, 11, z); b.material.side = T.DoubleSide; mk(new T.CylinderGeometry(46, 46, .5, 24), '#3f8f3a', x, .3, z); lab('استاد القاهرة', x, 38, z, .5); });
     at('قصر البارون', (x, z) => { mk(new T.BoxGeometry(16, 24, 16), '#d9c9a0', x, 12, z); mk(new T.ConeGeometry(12, 16, 4), '#b89b6a', x, 32, z); lab('قصر البارون', x, 46, z, .5); });
