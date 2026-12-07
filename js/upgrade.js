@@ -45,7 +45,7 @@
     const style = document.createElement('style');
     style.id = 'ct3-style';
     style.textContent = `
-      #ct3-tools{position:fixed;z-index:55;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
+      #ct3-tools{position:fixed;z-index:55;left:50%;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));
         border:1px solid rgba(255,200,0,.45);border-radius:14px;background:rgba(5,18,24,.92);color:#ffd43b;
         padding:10px 14px;font:700 13px/1.2 system-ui,sans-serif;box-shadow:0 8px 26px #0008;cursor:pointer}
       #ct3-tools:focus-visible,#ct3-panel button:focus-visible,#ct3-panel select:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -58,6 +58,8 @@
       #ct3-panel .ct3-sub{color:#9db2ba;font-size:12px;margin-bottom:16px}
       #ct3-panel .ct3-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff18}
       #ct3-panel .ct3-row:last-child{border:0}
+      #ct3-panel .ct3-row>label{white-space:nowrap;flex:0 0 auto}
+      #ct3-panel .ct3-metric{text-align:left;direction:ltr}
       #ct3-panel label{font-size:14px;font-weight:650}
       #ct3-panel select,#ct3-panel button{font:inherit;border-radius:10px;padding:9px 12px;border:1px solid #ffffff30;background:#17323c;color:#fff}
       #ct3-panel button{cursor:pointer;font-weight:700}
