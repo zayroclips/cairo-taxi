@@ -51,7 +51,7 @@
       prog(.15, 'رسم خريطة القاهرة…'); await tick(); M.build();
       prog(.3, 'بناء الشوارع والمباني…'); await tick(); await W.build((p, t) => prog(.3 + p * .6, t));
       prog(.92, 'تجهيز المرور والمشاة…'); await tick();
-      CT.traffic.init(); CT.traffic.initParked(); CT.peds.init(); CT.fx.init(); G.init(); UI.init(); UI.applyA11y(); setTimeout(sndHint, 900);
+      CT.traffic.init(); CT.traffic.initParked(); CT.peds.init(); CT.fx.init(); G.init(); UI.init(); try { CT.SYS.build(); } catch (e) { console.error('[systems] build failed', e); } UI.applyA11y(); setTimeout(sndHint, 900);
       A.setStation(SV.settings.station || 0); CT.applyQuality(); W.setTod(SV.settings.tod, true);
       G.applyCarLook(); prog(1, 'جاهز'); await tick();
       $('boot').classList.add('hidden'); UI.show(SV.settings.seen ? 'main' : 'welcome'); requestAnimationFrame(frame);
@@ -103,7 +103,7 @@
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (G.running) {
       if (G.intro > 0) { G.intro -= dt; if (G.intro <= 0) { G.intro = 0; } }
-      else if (!G.paused) G.step(dt);
+      else if (!G.paused) { G.step(dt); if (CT.SYS && CT.SYS.update) CT.SYS.update(dt); }
       // زرار التخطي بيظهر بس وقت اللقطة السينمائية
       const sk = $('skip'); if (sk) sk.classList.toggle('hidden', !CT.cam.busy() || G.paused);
       G.render(dt); UI.hud(dt);
