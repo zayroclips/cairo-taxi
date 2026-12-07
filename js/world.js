@@ -1061,9 +1061,12 @@
     W.updateSignals(t);
     if (W.carShadow) {
       const gy = .07 + (W.rampH ? W.rampH(car.x, car.z) : 0);
-      W.carShadow.position.set(car.x, gy, car.z);
+      W.carShadow.position.set(car.x, gy + .02, car.z);
       W.carShadow.scale.set(1.5, 2.6, 1); W.carShadow.rotation.z = -car.h;
-      W.carShadow.visible = !W.renderer.shadowMap.enabled;
+      // بيفضل ظاهر دايمًا: مع خرائط الظل بيعمل تظليل تلامس خفيف تحت العربية،
+      // من غيره العربية بتبان طايرة لأن ظل الشمس الواطية بيكون بعيد على الجنب
+      W.carShadow.visible = true;
+      W.carShadow.material.opacity = W.renderer.shadowMap.enabled ? .22 : .38;
     }
     if ((W.visT -= dt) <= 0) {
       W.visT = CFG.perf.cullEvery; const R = W.FF;
