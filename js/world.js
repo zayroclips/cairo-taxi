@@ -106,7 +106,15 @@
     W.sun = new T.Mesh(new T.SphereGeometry(1, 4, 3), new T.MeshBasicMaterial({ color: '#ffe2a8', fog: false }));
     W.sun.visible = false; sc.add(W.sun);
     // ظل بسيط تحت العربية لما الظلال الحقيقية تكون مقفولة (LOW)
-    W.carShadow = new T.Mesh(new T.CircleGeometry(1, 22), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .38, depthWrite: false }));
+    // ظل تلامس ناعم (DataTexture — مش canvas، لأن canvas بيطلع فاضي أحيانًا)
+    const csD = new Uint8Array(64 * 64 * 4);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+      const dx = (x + .5) / 64 - .5, dy = (y + .5) / 64 - .5;
+      const r = Math.min(1, Math.hypot(dx, dy) * 2), a = Math.pow(1 - r, 1.7), i = (y * 64 + x) * 4;
+      csD[i] = 0; csD[i + 1] = 0; csD[i + 2] = 0; csD[i + 3] = Math.round(a * 255);
+    }
+    const csT = new T.DataTexture(csD, 64, 64, T.RGBAFormat); csT.needsUpdate = true;
+    W.carShadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: csT, color: 0x000000, transparent: true, opacity: .5, depthWrite: false }));
     W.carShadow.rotation.x = -Math.PI / 2; W.carShadow.visible = false; W.carShadow.renderOrder = 2; sc.add(W.carShadow);
     // ظل تلامس ناعم تحت أي حاجة متحركة (شغال في كل مستويات الجودة)
     const blobT = tex((g, w, h) => {
@@ -1062,11 +1070,11 @@
     if (W.carShadow) {
       const gy = .07 + (W.rampH ? W.rampH(car.x, car.z) : 0);
       W.carShadow.position.set(car.x, gy + .02, car.z);
-      W.carShadow.scale.set(1.5, 2.6, 1); W.carShadow.rotation.z = -car.h;
+      W.carShadow.scale.set(2.5, 5.4, 1); W.carShadow.rotation.z = -car.h;
       // بيفضل ظاهر دايمًا: مع خرائط الظل بيعمل تظليل تلامس خفيف تحت العربية،
       // من غيره العربية بتبان طايرة لأن ظل الشمس الواطية بيكون بعيد على الجنب
       W.carShadow.visible = true;
-      W.carShadow.material.opacity = W.renderer.shadowMap.enabled ? .22 : .38;
+      W.carShadow.material.opacity = W.renderer.shadowMap.enabled ? .5 : .58;
     }
     if ((W.visT -= dt) <= 0) {
       W.visT = CFG.perf.cullEvery; const R = W.FF;
