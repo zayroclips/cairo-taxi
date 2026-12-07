@@ -64,6 +64,9 @@
     W.hemi = new T.HemisphereLight('#cfe2ff', '#8f8270', .42); sc.add(W.hemi);
     W.amb = new T.AmbientLight('#ffe9cf', .34); sc.add(W.amb);
     const dl = W.dl = new T.DirectionalLight('#ffe6bd', 2.4); dl.castShadow = true;
+    // ضوء تعبئة عكسي بشدة قليلة: بيشتغل بس وقت الشمس الواطية عشان الأسفلت يتقري
+    // من غير ما نرفع الإضاءة المحيطة لحد ما المشهد كله يبقى باهت. من غير ظل.
+    const fl = W.fill = new T.DirectionalLight('#ffd9b0', 0); fl.castShadow = false; sc.add(fl);
     dl.shadow.bias = -.0004; dl.shadow.normalBias = .03; dl.shadow.mapSize.set(2048, 2048);
     W.setShadowBox = function (d) {
       const h = Math.max(30, (d || 90) / 2);
@@ -169,6 +172,7 @@
     const ed = elev * 180 / Math.PI;                                   // ارتفاع الشمس بالدرجات
     const lowSun = Math.max(0, Math.min(1, (26 - Math.abs(ed)) / 26)); // شمس واطية → أرضية إضاءة
     W.hemi.intensity = (a.amb + (b.amb - a.amb) * k) * 1.2 + .16 + .18 * lowSun;
+    if (W.fill) { W.fill.position.set(-W.SO[0], 90, -W.SO[2]); W.fill.intensity = .55 * lowSun; }
     W.renderer.toneMappingExposure = a.exp + (b.exp - a.exp) * k;
     W.FOGD = a.fogD + (b.fogD - a.fogD) * k;
     applyFog();
