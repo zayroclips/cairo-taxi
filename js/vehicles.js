@@ -176,14 +176,22 @@
     const kit = kgeo(key), bb = kit.bb;
     const kitL = bb[5] - bb[2], kitW = bb[3] - bb[0], kitH = bb[4] - bb[1];
     const g = new T.Group();
-    const bm = new T.MeshLambertMaterial({ color: col }); bm.name = 'paint';
-    const rm = new T.MeshLambertMaterial({ color: '#ffffff', vertexColors: true }); rm.name = 'rest';
+    const bm = new T.MeshPhongMaterial({ color: col, shininess: 46, specular: '#f2ead2' }); bm.name = 'paint';
+    const rm = new T.MeshPhongMaterial({ color: '#ffffff', vertexColors: true, shininess: 55, specular: '#6f747a' }); rm.name = 'rest';
     const inner = new T.Group();
     inner.rotation.y = Math.PI;                          // مقدمة الكِت (+Z) تبقى -Z = اتجاه السواقة
     inner.scale.set(K.W / kitW, K.H / kitH, K.L / kitL);  // مطّ الجسم لمقاسات النوع
     const body = new T.Mesh(kit.paint, bm); body.castShadow = true; inner.add(body);
     const rest = new T.Mesh(kit.rest, rm); rest.castShadow = true; inner.add(rest);
     g.add(inner);
+    // العربيات الڤان في الكِت مفتوحة من الضهر: نقفلها بلوح بلون الجسم
+    if (key === 'van') {
+      const rp = new T.Mesh(new T.BoxGeometry(K.W * .88, K.H * .40, .05), bm);
+      rp.position.set(0, K.H * .30, K.L * .5 - .02); rp.castShadow = true; g.add(rp);
+      const rg2 = new T.Mesh(new T.BoxGeometry(K.W * .70, K.H * .20, .04),
+        new T.MeshPhongMaterial({ color: '#1d2b36', shininess: 300, specular: '#ffffff', emissive: '#4e7a99', emissiveIntensity: .18 }));
+      rg2.position.set(0, K.H * .58, K.L * .5 - .015); g.add(rg2);
+    }
     const roofY = K.H * .93;
     const hood = new T.Mesh(new T.BoxGeometry(.01, .01, .01), bm); hood.visible = false; g.add(hood);
     const c = new T.Mesh(new T.BoxGeometry(.01, .01, .01), bm.clone()); c.visible = false; g.add(c);
