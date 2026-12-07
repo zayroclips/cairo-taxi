@@ -6,6 +6,9 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-/downloads/ct/file-proj}
 
+# بصمة البناء من git نفسها — مستحيل تتنسى أو تتداس بإيد
+sh "$ROOT/packaging/tag.sh"
+
 rm -rf "$OUT"
 mkdir -p "$OUT/src/game" "$OUT/shots"
 
