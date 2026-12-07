@@ -558,9 +558,9 @@
           if (ok && M.clear(p.x, p.z, e) >= rad + 1 && !occHit(p.x, p.z, rad)) {
             occAdd(p.x, p.z, rad);
             const di = M.districtAt(p.x, p.z), pl = D.pal[di % D.pal.length];
-            const h = (12 + R() * R() * 62) * HF(di);
-            const hue = ((Math.round(pl[0] + R() * 14 - 7) % 360) + 360) % 360;
-            const lig = Math.max(46, Math.min(92, Math.round(pl[2] + R() * 16 - 6)));
+            const h = (9 + Math.pow(R(), 1.8) * 84) * HF(di);
+            const hue = ((Math.round(pl[0] + R() * 26 - 13) % 360) + 360) % 360;
+            const lig = Math.max(42, Math.min(94, Math.round(pl[2] + R() * 26 - 11)));
             const c = 'hsl(' + hue + ',' + Math.max(0, Math.min(100, Math.round(pl[1]))) + '%,' + lig + '%)';
             list.push({ x: p.x, z: p.z, rot, w, d, h, c, y0: 0 });
             if (h > 38 && R() < .5) list.push({ x: p.x, z: p.z, rot, w: w * .65, d: d * .7, h: 8 + R() * 10, c, y0: h });

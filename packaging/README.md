@@ -59,3 +59,8 @@ Never judge a change from `drawImage` of the WebGL canvas: that returns a stale 
 Two surfaces built from procedural textures have silently rendered nothing: the asphalt road noise and
 the car contact-shadow blob (both built with the canvas `tex()` helper, both came out empty). Prefer
 DataTexture or vertex colours, and verify the surface actually draws before trusting it.
+
+### The page caches js for about ten minutes
+A query string on the page URL does not bust it. Only a fresh cloud browser lease reliably shows a new
+build. Before judging a change, confirm the new code is actually live (for example, count the meshes
+you just added). Two false readings in one day came from judging a stale build.
