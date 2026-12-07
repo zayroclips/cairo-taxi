@@ -204,8 +204,8 @@
       const trigger = document.createElement('button');
       trigger.id = 'ct3-tools';
       trigger.type = 'button';
-      trigger.textContent = '⚙ أدوات 3.0';
-      trigger.setAttribute('aria-label', 'فتح أدوات Cairo Taxi 3.0');
+      trigger.textContent = '⚙ أدوات ' + CT.CFG.version;
+      trigger.setAttribute('aria-label', 'فتح أدوات Cairo Taxi ' + CT.CFG.version);
       trigger.addEventListener('click', openPanel);
       document.body.appendChild(trigger);
     }
@@ -218,8 +218,8 @@
       panel.setAttribute('aria-labelledby', 'ct3-title');
       panel.innerHTML = `
         <div class="ct3-card">
-          <h2 id="ct3-title">Cairo Taxi 3.0</h2>
-          <div class="ct3-sub">مركز الأدوات والأداء والنسخ الاحتياطي</div>
+          <h2 id="ct3-title">Cairo Taxi ${CT.CFG.version}</h2>
+          <div class="ct3-sub">مركز الأدوات والأداء والنسخ الاحتياطي · بناء ${CT.CFG.build}</div>
           <div class="ct3-row"><label for="ct3-quality">جودة الرسومات</label>
             <select id="ct3-quality">
               <option value="0">منخفضة / LOW</option>
@@ -321,13 +321,25 @@
     });
   }
 
+  // رقم البناء ظاهر في الركن عشان أي صورة من اللعبة توري أي نسخة شغالة
+  function mountBuildTag() {
+    if (document.getElementById('ct3-build')) return;
+    const d = document.createElement('div');
+    d.id = 'ct3-build';
+    d.textContent = 'v' + CT.CFG.version + ' · ' + CT.CFG.build;
+    d.style.cssText = 'position:fixed;left:8px;bottom:6px;z-index:60;font:600 11px/1.4 system-ui,sans-serif;' +
+      'color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.65);pointer-events:none;user-select:none;letter-spacing:.02em';
+    document.body.appendChild(d);
+  }
+
   function init() {
     if (CT.__cairoTaxi3Ready) return;
     CT.__cairoTaxi3Ready = true;
     mountTools();
     document.addEventListener('ct-quality', () => syncQualityUI());
     setupPWA();
-    document.documentElement.dataset.cairoTaxiVersion = '3.0-premium';
+    document.documentElement.dataset.cairoTaxiVersion = CT.CFG.version + '-' + CT.CFG.build;
+    mountBuildTag();
     console.info('[Cairo Taxi 3.0] Premium upgrade layer initialized.');
   }
 
