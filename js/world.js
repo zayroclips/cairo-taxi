@@ -4,6 +4,8 @@
   'use strict';
   const T = THREE, M = CT.map, U = CT.U, D = CT.DATA, CFG = CT.CFG;
   const W = CT.world = { cellMeshes: [], bCells: [], stations: [], cps: [], ramps: [], q: CFG.quality[2], visT: 0 };
+  // بنسلّم الشاشة للمتصفح بين المراحل عشان شريط التحميل يترسم فعلاً مش يتجمّد
+  const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
   const du = new T.Object3D(); du.rotation.order = 'YXZ';
   const _dir = new T.Vector3();
   const UP = [0, 1, 0];
@@ -174,7 +176,7 @@
   };
 
   // ---------- بناء كل شيء ----------
-  W.build = function (progress) {
+  W.build = async function (progress) {
     progress = progress || (() => {});
     const sc = W.scene;
     const asphaltT = tex((g, w, h) => {
@@ -234,13 +236,14 @@
     W.water.rotation.x = -Math.PI / 2; W.water.position.set(0, -.9, 2400); sc.add(W.water);
     const I = M.island, isl = new T.Mesh(new T.CylinderGeometry(1, 1, 1.2, 48), new T.MeshLambertMaterial({ color: '#6e9060' }));
     isl.scale.set(I.rx, 1, I.rz); isl.position.set(I.x, -.55, I.z); isl.receiveShadow = true; sc.add(isl);
-    progress(.1, 'الأرض والنيل');
+    progress(.1, 'الأرض والنيل'); await paint();
 
-    buildRoads(mats); progress(.3, 'الشوارع والأرصفة');
-    buildWalls(mats); progress(.4, 'سور النيل');
-    reserveSpots(); buildBuildings(); progress(.75, 'المباني والمحلات');
-    buildProps(); progress(.85, 'الإشارات والأعمدة');
-    buildSigns(); buildNeon(); buildRailing(); buildShore(); buildDecor(); progress(.97, 'اليفط والمعالم');
+    buildRoads(mats); progress(.3, 'الشوارع والأرصفة'); await paint();
+    buildWalls(mats); progress(.4, 'سور النيل'); await paint();
+    reserveSpots(); await buildBuildings(); progress(.75, 'المباني والمحلات'); await paint();
+    buildProps(); progress(.85, 'الإشارات والأعمدة'); await paint();
+    buildSigns(); buildNeon(); progress(.9, 'اليفط'); await paint();
+    buildRailing(); buildShore(); buildDecor(); progress(.97, 'اليفط والمعالم'); await paint();
   };
 
   // ---------- الشوارع: أسفلت + رصيف + بردورة + علامات ----------
@@ -497,7 +500,7 @@
   }
 
   // ---------- المباني: ألوان وارتفاعات حسب المنطقة + محلات بيافطات عربي ----------
-  function buildBuildings() {
+  async function buildBuildings() {
     const R = U.rng(555), list = [], shops = [];
     const HF = di => [.9, .8, .6, .8, 1.25, .95, .8, .7, .5, .6, .7, .45, .55, .8, 1.1, 1.1, .8, .6, .8][di] || .8;
     for (const e of M.edges) {
@@ -575,6 +578,8 @@
       });
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; W.scene.add(m);
     });
+
+    await paint();
 
     // ---------- واجهات: شبابيك على كل وش بمقاس حقيقي (٣.٤م باية × ٣.٣م دور) ----------
     const FG = GB();
