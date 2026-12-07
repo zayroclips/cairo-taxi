@@ -56,8 +56,20 @@
     try { W.setQuality(0); } catch (e) {}
     try { CT.traffic.count = Math.min(W.q[5], CT.traffic.list.length); } catch (e) {}
     try { CT.peds.count = Math.min(W.q[4], CT.peds.list.length); } catch (e) {}
+    qa.noRender(true);   // المحاكاة بتتقدم من غير رسم، والرسم بيتفتح وقت القياس بس
     capped = true;
     return true;
+  };
+
+  // فصل الرسم عن المحاكاة: الرسم هو اللي بيقفل الـmain thread، والمحاكاة لوحدها رخيصة
+  var realRender = null, renderOff = false;
+  qa.noRender = function (on) {
+    var r = CT.world && CT.world.renderer;
+    if (!r) return false;
+    if (!realRender) realRender = r.render.bind(r);
+    renderOff = on !== false;
+    r.render = renderOff ? function () {} : realRender;
+    return renderOff;
   };
 
   // تقديم المحاكاة: بنشغّل نفس كولباك الحلقة، بس بإحنا اللي بنحدد الوقت
@@ -138,6 +150,8 @@
   // قياس الصورة: لازم render صريح قبل readPixels، البافر مش محفوظ
   qa.lum = function () {
     var W = CT.world, r = W.renderer, gl = r.getContext();
+    var was = renderOff;
+    if (was) qa.noRender(false);
     r.render(W.scene, W.camera);
     var w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     var px = new Uint8Array(w * h * 4);
@@ -148,6 +162,7 @@
       sum += l; if (l < 6) black++;
     }
     var cnt = Math.floor(px.length / 16);
+    if (was) qa.noRender(true);
     return { lum: Math.round(sum / cnt), black: Math.round((black / cnt) * 100) / 100, w: w, h: h };
   };
 
