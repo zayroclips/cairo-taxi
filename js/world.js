@@ -971,7 +971,18 @@
     const LM = {};
     M.landmarks.forEach(l => LM[l.n] = l.model);
     const at = (n, f) => { if (LM[n]) f(LM[n].x, LM[n].z); };
-    at('برج القاهرة', (x, z) => { mk(new T.CylinderGeometry(3, 7, 80, 12), '#c9b79c', x, 40, z); mk(new T.SphereGeometry(9, 12, 8), '#c9b79c', x, 86, z); lab('برج القاهرة', x, 100, z, .5); });
+    // برج القاهرة: ١٨٧م — قاعدة، ساقين، تاج متفتح (لوتس)، دكة مشاهدة، هوائي
+    at('برج القاهرة', (x, z) => {
+      const tw = (r1, r2, h, y, c, seg) => mk(new T.CylinderGeometry(r1, r2, h, seg || 16), c, x, y, z);
+      tw(16, 18, 8, 4, '#b9ad97');            // قاعدة
+      tw(9, 12, 90, 53, '#cdc3b0');           // الساق السفلى
+      tw(7, 9, 40, 118, '#d3cab8');           // الساق العليا
+      tw(15, 7, 26, 151, '#e0d7c4', 20);      // تاج اللوتس المتفتح
+      tw(15.4, 15.4, 4, 166, '#9aa0a6', 24);  // دكة المشاهدة
+      tw(1.2, 2.2, 16, 176, '#b7b2a8', 8);    // الهوائي
+      mk(new T.ConeGeometry(1.2, 6, 8), '#8f8b84', x, 187, z);
+      lab('برج القاهرة', x, 199, z, .5);
+    });
     at('القلعة', (x, z) => { mk(new T.CylinderGeometry(70, 110, 28, 10), '#b5a98a', x, 14, z); mk(new T.BoxGeometry(70, 30, 60), '#e3d9bf', x, 43, z); [-18, 18].forEach(o => mk(new T.CylinderGeometry(1.4, 1.8, 45, 8), '#e3d9bf', x + o, 80, z)); lab('القلعة', x, 120, z, .6); });
     at('المتحف المصري', (x, z) => { mk(new T.BoxGeometry(50, 14, 32), '#e8a490', x, 7, z); lab('المتحف المصري', x, 26, z, .5); });
     at('استاد القاهرة', (x, z) => { const b = mk(new T.CylinderGeometry(60, 48, 22, 32, 1, true), '#cfc7b5', x, 11, z); b.material.side = T.DoubleSide; mk(new T.CylinderGeometry(46, 46, .5, 24), '#3f8f3a', x, .3, z); lab('استاد القاهرة', x, 38, z, .5); });
@@ -979,7 +990,17 @@
     at('الكنيسة المعلقة', (x, z) => { mk(new T.CylinderGeometry(12, 12, 14, 14), '#e8dcc0', x, 7, z); mk(new T.SphereGeometry(12, 14, 8, 0, CT.TAU, 0, Math.PI / 2), '#e8dcc0', x, 14, z); });
     at('جامع عمرو بن العاص', (x, z) => { [-25, 25].forEach(o => mk(new T.CylinderGeometry(1.5, 2, 50, 8), '#e6dccb', x + o, 25, z)); mk(new T.BoxGeometry(40, 10, 30), '#e6dccb', x, 5, z); });
     at('مصانع الأسمنت', (x, z) => [-30, 0, 30].forEach(o => mk(new T.CylinderGeometry(3, 4, 70, 10), '#9a9a9a', x + o, 35, z)));
-    [[-3300, 2700, 220, 150], [-3100, 2950, 160, 110], [-3500, 2980, 130, 90]].forEach(p => mk(new T.ConeGeometry(p[2], p[3], 4), '#d8b878', p[0], p[3] / 2, p[1]).rotation.y = Math.PI / 4);
+    // هضبة الجيزة: هرم خوفو وخفرع ومنقرع بمقاساتهم الحقيقية + أبو الهول
+    mk(new T.BoxGeometry(760, 3, 620), '#cbb391', -3320, 1.2, 2760);       // الهضبة
+    [[-3300, 2700, 163, 146], [-3100, 2950, 152, 136], [-3500, 2980, 74, 65]].forEach(p => {
+      const h = mk(new T.ConeGeometry(p[2], p[3], 4), '#d8b878', p[0], 1.8 + p[3] / 2, p[1]);
+      h.rotation.y = Math.PI / 4;
+    });
+    // أبو الهول: جسم + رأس بغطاء الرأس
+    const sx = -2960, sz = 2620;
+    mk(new T.BoxGeometry(52, 12, 16), '#c2a878', sx, 7, sz);
+    mk(new T.BoxGeometry(14, 13, 14), '#c2a878', sx + 22, 17, sz);
+    mk(new T.BoxGeometry(17, 3, 17), '#b39a6d', sx + 22, 24, sz);
     lab('الأهرامات', -3300, 190, 2700, 1.2);
     // لجان البوليس (قليلة)
     [28, 72, 110].slice(0, CFG.checkpoints).forEach(k => {
