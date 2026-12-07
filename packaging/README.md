@@ -33,3 +33,29 @@ always run the same code. Never edit files inside the assembled folder; edit the
 - `data-instinct-full-screen` in `src/main.tsx`.
 - The `window.__CT3_ALLOW_SW === true` guard before service-worker registration used to be one of
   these. It now lives in `js/upgrade.js` in the repo, so both builds share it.
+
+## Notes for whoever works on this next
+
+### Pushing a change
+The GitHub token is only reachable from the workspace box: `tools vault write-file --name 'GitHub token - zayroclips' --key password --return-channel imessage`
+returns a path under /home/sandbox/.vault/... that exists in the workspace box, not in the tools box.
+Push from the workspace box with a GIT_ASKPASS script that cats that path for the password and echoes
+`x-access-token` for the username, then delete the script and the .vault directory.
+
+### Taking a still of the running game
+`tools cloud_browser screenshot` times out (30 s deadline) while the game's render loop is running, and
+freezing the loop makes it return a stale frame. What works is reading pixels inside the page:
+
+    const gl = W.renderer.getContext();
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    // draw into a 2D canvas flipped vertically (readPixels is bottom-up), scale down,
+    // return canvas.toDataURL('image/jpeg', .9)
+
+then base64-decode the returned string to a .jpg. `renderer.setSize(960, 540)` first keeps it fast.
+Never judge a change from `drawImage` of the WebGL canvas: that returns a stale frame.
+
+### Procedural textures
+Two surfaces built from procedural textures have silently rendered nothing: the asphalt road noise and
+the car contact-shadow blob (both built with the canvas `tex()` helper, both came out empty). Prefer
+DataTexture or vertex colours, and verify the surface actually draws before trusting it.
