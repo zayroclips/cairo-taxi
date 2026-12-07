@@ -56,85 +56,108 @@
 
   /** تاكسي القاهرة: موديل مخصوص بالكود — كابينة بزجاج، كبوت وصندوق بدرجة،
       أربع عجلات في حوارات، إشارة سقف، شريط شطرنج، فوانيس ولوحة. نفس مقاسات الفيزيك. */
+
+  /** جسم عربية حقيقي: سيلويت مقصوص على شكل العربية ومتسحب بالعرض بحواف مدوّرة
+      (بدل علب مصفّحة) — نفس الفكرة اللي بتخلي العربية تبان عربية مش صندوق. */
+  function profileGeo(pts, width, bevel) {
+    const sh = new T.Shape();
+    pts.forEach((p, i) => {
+      if (i === 0) sh.moveTo(p[0], p[1]);
+      else if (p.length > 2) sh.quadraticCurveTo(p[0], p[1], p[2], p[3]);
+      else sh.lineTo(p[0], p[1]);
+    });
+    const geo = new T.ExtrudeGeometry(sh, {
+      depth: Math.max(.05, width - bevel * 2), bevelEnabled: true, bevelSize: bevel,
+      bevelThickness: bevel, bevelSegments: 2, curveSegments: 5
+    });
+    geo.rotateY(Math.PI / 2);
+    geo.translate(-width / 2 + bevel, 0, 0);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
   function mkTaxi(col, roofCol) {
     const K = TYPES.sedan, g = new T.Group();
-    // دهان لامع: Phong عشان الشمس تسيب لمعة على السقف والكبوت، مش لون مسطح
-    const bm = new T.MeshPhongMaterial({ color: col, shininess: 26, specular: '#ffe6a0' }); bm.name = 'paint';
-    const bmL = new T.MeshPhongMaterial({ color: new T.Color(col).lerp(new T.Color('#ffffff'), .16), shininess: 48, specular: '#fff6d8' });
-    const glass = new T.MeshPhongMaterial({ color: '#22323f', shininess: 320, specular: '#ffffff', reflectivity: 1, emissive: '#5b86a6', emissiveIntensity: .30 });
+    const bm = new T.MeshPhongMaterial({ color: col, shininess: 34, specular: '#ffe6a0' }); bm.name = 'paint';
+    const bmL = new T.MeshPhongMaterial({ color: new T.Color(col).lerp(new T.Color('#ffffff'), .16), shininess: 52, specular: '#fff6d8' });
+    const glass = new T.MeshPhongMaterial({ color: '#1d2b36', shininess: 340, specular: '#ffffff', reflectivity: 1, emissive: '#4e7a99', emissiveIntensity: .26 });
     const tyre = new T.MeshLambertMaterial({ color: '#141519' });
-    const rim = new T.MeshLambertMaterial({ color: '#b9bcc2' });
-    const dark = new T.MeshLambertMaterial({ color: '#25272b' });
-    const chrome = new T.MeshLambertMaterial({ color: '#c9ccd2' });
+    const rim = new T.MeshPhongMaterial({ color: '#c3c7cd', shininess: 90, specular: '#ffffff' });
+    const dark = new T.MeshLambertMaterial({ color: '#232529' });
+    const chrome = new T.MeshPhongMaterial({ color: '#cfd3d9', shininess: 120, specular: '#ffffff' });
     const add = (geo, mat, x, y, z, rx, ry, rz) => {
       const m = new T.Mesh(geo, mat); m.position.set(x, y, z);
       if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
       m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
     };
     const W = K.W, L = K.L;
-    // جسم: سيل + كتف + كبوت + صندوق (سيلويت بدرجات مش طوبة)
-    add(new T.BoxGeometry(W, .40, L * .96), bm, 0, .54, 0);
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.04, .17, L * .90), dark, sx * (W / 2 + .002), .40, 0));
-    add(new T.BoxGeometry(W * 1.002, .16, L * .99), dark, 0, .33, 0);
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.03, .05, L * .94), bmL, sx * (W / 2 - .012), .745, 0));
-    add(new T.BoxGeometry(W * .93, .035, .06), bmL, 0, 1.10, -L * .36);
-    add(new T.BoxGeometry(W * .99, .28, L * .97), bm, 0, .86, 0);
-    add(new T.BoxGeometry(W * .95, .14, 1.22), bm, 0, 1.03, -L * .29);
-    add(new T.BoxGeometry(W * .95, .14, 1.10), bm, 0, .99, L * .30);
-    // كابينة زجاج + سقف + قوايم
-    add(new T.BoxGeometry(W * .82, .50, 1.90), glass, 0, 1.32, .02);
-    // إزاز أمامي وخلفي مايل (مش زجاج مسطح)
-    add(new T.BoxGeometry(W * .86, .46, .05), glass, 0, 1.32, -1.00, -.34, 0, 0);
-    add(new T.BoxGeometry(W * .86, .46, .05), glass, 0, 1.32, 1.04, .34, 0, 0);
-    const roofM = add(new T.BoxGeometry(W * .80, .07, 1.98), bm, 0, 1.60, .02);
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.03, .04, 1.96), bmL, sx * (W * .40 - .012), 1.635, .02));
-    [-.99, .02, 1.01].forEach(z => { add(new T.BoxGeometry(W * .92, .46, .10), bm, 0, 1.30, z); });
-    // حوّارات العجل (صندوق غامق = عمق الحوار)
-    [-1.42, 1.38].forEach(z => add(new T.BoxGeometry(W * 1.005, .34, .86), dark, 0, .40, z));
-    // عجل + جنوط
-    [-1, 1].forEach(sx => [-1.42, 1.38].forEach(z => {
-      add(new T.CylinderGeometry(K.wr, K.wr, .22, 12), tyre, sx * (W / 2 - .06), K.wr, z, 0, 0, Math.PI / 2);
-      add(new T.CylinderGeometry(K.wr * .58, K.wr * .58, .24, 10), rim, sx * (W / 2 - .06), K.wr, z, 0, 0, Math.PI / 2);
-    }));
-    // دعامات ولوحة وفوانيس
-    add(new T.BoxGeometry(W * 1.0, .17, .16), dark, 0, .52, -L * .49);
-    // ---------- الضهر: إطار زجاج خلفي، قوايم C، شنطة بخط قفل، دعامة منفصلة ولوحة في تجويف ----------
-    add(new T.BoxGeometry(W * .84, .46, .06), dark, 0, 1.31, L * .40);
-    add(new T.BoxGeometry(W * .72, .34, .04), glass, 0, 1.31, L * .415);
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.10, .50, .10), bm, sx * (W * .40), 1.30, L * .40));
-    add(new T.BoxGeometry(W * .90, .03, .02), dark, 0, 1.005, L * .395);
-    add(new T.BoxGeometry(W * .90, .05, .04), bmL, 0, .985, L * .40);
-    add(new T.BoxGeometry(W * .86, .10, .03), dark, 0, .90, L * .404);
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.16, .04, .02), chrome, sx * (W * .22), .90, L * .418));
-    add(new T.BoxGeometry(W * 1.0, .20, .14), dark, 0, .50, L * .49);
-    add(new T.BoxGeometry(.50, .15, .05), dark, 0, .58, L * .495);
-    add(new T.BoxGeometry(.44, .11, .03), chrome, 0, .58, L * .502);
-    const tlR = new T.MeshPhongMaterial({ color: '#c8241c', emissive: '#ff3b2e', emissiveIntensity: .45, shininess: 70, specular: '#ffb3a8' });
-    [-.55, .55].forEach(x => {
-      add(new T.BoxGeometry(.44, .20, .06), dark, x, .96, L * .488);
-      add(new T.BoxGeometry(.38, .13, .04), tlR, x, .96, L * .497);
-      add(new T.BoxGeometry(.30, .04, .02), new T.MeshBasicMaterial({ color: '#ffd9d2' }), x, 1.01, L * .505);
+    // ================= الجسم: سيلويت عربية حقيقي (وش مايل، كبوت، شنطة، مؤخرة مدوّرة) =================
+    // المحور +x في الشكل بيطلع في اللعبة ناحية -z = قدام العربية
+    const body = [
+      [2.20, .30], [2.24, .56], [2.19, .72, 2.10, .79],       // دعامة قدام + وش الكبوت
+      [1.05, .88, .70, .92],                                   // كبوت مايل
+      [.30, .945], [-1.30, .96],                               // حزام الأبواب
+      [-1.92, .94], [-2.16, .86],                              // الشنطة
+      [-2.23, .70, -2.23, .50], [-2.20, .30]                   // مؤخرة
+    ];
+    add(profileGeo(body, W, .075), bm, 0, 0, 0);
+    // تنور غامق تحت الأبواب + خط كروم عند الحزام
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.045, .12, L * .80), dark, sx * (W / 2 - .035), .35, .05));
+    add(new T.BoxGeometry(W * .985, .09, L * .93), dark, 0, .285, 0);
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.018, .028, L * .78), bmL, sx * (W / 2 - .002), .80, .05));
+    // ================= الكابينة: إزاز مايل قدام ورا + سقف =================
+    const cab = [[.56, .93], [-.06, 1.44], [-.96, 1.44], [-1.40, .94]];
+    add(profileGeo(cab, W * .845, .045), glass, 0, 0, 0);
+    const roofM = add(profileGeo([[-.97, 1.43], [-.05, 1.43], [-.04, 1.485], [-.98, 1.485]], W * .83, .04), bm, 0, 0, 0);
+    // قوايم A و C بلون الجسم + قايم B في النص
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.04, .46, .06), bm, sx * (W * .405), 1.18, -.45));
+    // مرايا جانبية
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.075, .055, .12), bm, sx * (W * .53), .97, .50));
+    // ================= العجل: حوار غامق جوّا الجسم + كاوتش وجنوط =================
+    [-1.42, 1.36].forEach(z => {
+      add(new T.BoxGeometry(W * .94, .30, .92), dark, 0, .40, z);
+      [-1, 1].forEach(sx => {
+        add(new T.CylinderGeometry(K.wr, K.wr, .235, 14), tyre, sx * (W / 2 - .085), K.wr, z, 0, 0, Math.PI / 2);
+        add(new T.CylinderGeometry(K.wr * .60, K.wr * .60, .245, 12), rim, sx * (W / 2 - .085), K.wr, z, 0, 0, Math.PI / 2);
+        add(new T.CylinderGeometry(K.wr * .26, K.wr * .26, .255, 8), chrome, sx * (W / 2 - .085), K.wr, z, 0, 0, Math.PI / 2);
+      });
     });
-    const hl = new T.MeshLambertMaterial({ color: '#fffbe8', emissive: '#fff2c0', emissiveIntensity: .5 });
-    const tl = new T.MeshLambertMaterial({ color: '#c8241c', emissive: '#ff3b2e', emissiveIntensity: .45 });
-    [-.55, .55].forEach(x => { add(new T.BoxGeometry(.38, .16, .05), hl, x, .96, -L * .495); add(new T.BoxGeometry(.40, .16, .05), tl, x, .96, L * .495); });
-    // شريط شطرنج على الجناب (أسود/أبيض)
+    // ================= الوش: دعامة، شبكة، فوانيس، إشارات، لوحة =================
+    add(new T.BoxGeometry(W * .96, .17, .14), dark, 0, .48, -L * .482);
+    add(new T.BoxGeometry(W * .34, .10, .05), dark, 0, .66, -L * .499);
+    add(new T.BoxGeometry(W * .36, .025, .045), chrome, 0, .72, -L * .499);
+    const hl = new T.MeshPhongMaterial({ color: '#fffbe8', emissive: '#fff2c0', emissiveIntensity: .55, shininess: 200, specular: '#ffffff' });
+    [-1, 1].forEach(sx => {
+      add(new T.BoxGeometry(.34, .17, .05), dark, sx * (W * .325), .67, -L * .496);
+      add(new T.BoxGeometry(.30, .14, .045), hl, sx * (W * .325), .67, -L * .503);
+      add(new T.BoxGeometry(.09, .07, .04), new T.MeshPhongMaterial({ color: '#ffb347', emissive: '#ff9c1a', emissiveIntensity: .5 }), sx * (W * .462), .63, -L * .494);
+    });
+    // ================= الضهر: فوانيس، دعامة، لوحة، شنطة =================
+    add(new T.BoxGeometry(W * .96, .18, .15), dark, 0, .50, L * .485);
+    const tlR = new T.MeshPhongMaterial({ color: '#c8241c', emissive: '#ff3b2e', emissiveIntensity: .5, shininess: 80, specular: '#ffb3a8' });
+    [-1, 1].forEach(sx => {
+      add(new T.BoxGeometry(.34, .16, .05), dark, sx * (W * .30), .84, L * .487);
+      add(new T.BoxGeometry(.30, .12, .04), tlR, sx * (W * .30), .84, L * .496);
+    });
+    add(new T.BoxGeometry(.46, .13, .04), dark, 0, .58, L * .49);
+    add(new T.BoxGeometry(.40, .09, .03), chrome, 0, .58, L * .499);
+    add(new T.BoxGeometry(W * .70, .03, .02), dark, 0, .955, L * .30);
+    // ================= شريط الشطرنج + إشارة السقف =================
     const ck = document.createElement('canvas'); ck.width = 64; ck.height = 8;
     const cg = ck.getContext('2d');
     for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { cg.fillStyle = (i + j) % 2 ? '#111' : '#f6f2e6'; cg.fillRect(i * 4, j * 4, 4, 4); }
     const ckT = new T.CanvasTexture(ck); ckT.wrapS = ckT.wrapT = T.RepeatWrapping; ckT.repeat.set(4, 1);
     const ckM = new T.MeshLambertMaterial({ map: ckT });
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.02, .15, 2.6), ckM, sx * (W / 2 + .005), .80, .05));
-    [-1, 1].forEach(sx => add(new T.BoxGeometry(.06, .15, .26), ckM, sx * (W * .40), .80, L * .43));
-    // إشارة التاكسي على السقف
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.015, .13, 2.35), ckM, sx * (W / 2 + .006), .69, .10));
+    [-1, 1].forEach(sx => add(new T.BoxGeometry(.05, .13, .22), ckM, sx * (W * .43), .69, -L * .40));
     const sc2 = document.createElement('canvas'); sc2.width = 128; sc2.height = 32;
     const sx2 = sc2.getContext('2d');
     sx2.fillStyle = '#fffdf0'; sx2.fillRect(0, 0, 128, 32);
     sx2.fillStyle = '#1a1a1a'; sx2.font = 'bold 22px sans-serif'; sx2.textAlign = 'center'; sx2.textBaseline = 'middle';
     sx2.fillText('تاكسي', 64, 17);
     const sm = new T.MeshLambertMaterial({ color: '#ffffff', map: new T.CanvasTexture(sc2), emissive: '#fff6cc', emissiveIntensity: .55 });
-    const sg = add(new T.BoxGeometry(.56, .16, .24), sm, 0, 1.68, -.02);
-    // ظل ناعم تحت العربية = بتقعد على الأسفلت مش طايرة
+    const sg = add(new T.BoxGeometry(.54, .15, .23), sm, 0, 1.55, -.02);
+    // ظل ناعم تحت العربية
     const aoC = document.createElement('canvas'); aoC.width = aoC.height = 64;
     const aoG = aoC.getContext('2d'); const rg = aoG.createRadialGradient(32, 32, 4, 32, 32, 31);
     rg.addColorStop(0, 'rgba(0,0,0,.55)'); rg.addColorStop(.62, 'rgba(0,0,0,.28)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
