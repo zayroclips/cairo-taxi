@@ -6,8 +6,16 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-/downloads/ct/file-proj}
 
-# بصمة البناء من git نفسها — مستحيل تتنسى أو تتداس بإيد
-sh "$ROOT/packaging/tag.sh"
+# بصمة البناء: لازم تكون sha موجودة وكل ملفات الكود مطابقة لها.
+# يعني اللي مكتوب في الركن بيوصف الكود اللي شغال فعلاً، ومستحيل يتداس بإيد.
+cd "$ROOT"
+BUILD=$(sed -n "s/.*build: '\([^']*\)'.*/\1/p" js/config.js | head -1)
+case "$BUILD" in
+  ""|dev) echo "assemble: js/config.js has no build id - run sh packaging/tag.sh and commit it"; exit 1;;
+esac
+git cat-file -e "$BUILD^{commit}" 2>/dev/null || { echo "assemble: build id $BUILD is not a commit in this repo"; exit 1; }
+git diff --quiet "$BUILD" -- js css index.html libs ':!js/config.js' || {
+  echo "assemble: code differs from build id $BUILD - re-stamp with sh packaging/tag.sh and commit"; exit 1; }
 
 rm -rf "$OUT"
 mkdir -p "$OUT/src/game" "$OUT/shots"
