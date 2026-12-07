@@ -36,6 +36,12 @@ always run the same code. Never edit files inside the assembled folder; edit the
 
 ## Notes for whoever works on this next
 
+### Bumping the visible build tag
+`js/config.js` holds `version` and `build` (for example `build: 'g41'`). The version and the build tag are
+shown in the tools panel and in a small label in the bottom-left corner of the game, so any screenshot
+proves which build is running. Bump `build` on every publish, in the same commit as the change.
+
+
 ### Pushing a change
 The GitHub token is only reachable from the workspace box: `tools vault write-file --name 'GitHub token - zayroclips' --key password --return-channel imessage`
 returns a path under /home/sandbox/.vault/... that exists in the workspace box, not in the tools box.
