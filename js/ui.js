@@ -126,8 +126,12 @@
         '<div class="row"><span>' + I('gear') + ' تقليل الحركة</span>' + seg('reduceMotion', ['مقفول', 'شغال'], s.reduceMotion ? 1 : 0) + '</div>' +
         '<div class="row"><span>' + I('warn') + ' تقليل الوميض</span>' + seg('reduceFlash', ['مقفول', 'شغال'], s.reduceFlash ? 1 : 0) + '</div>' +
         '<p class="hint">الإعدادين دول شغالين جوه اللعبة حتى لو الجهاز مش مفعّل فيهم نفس الحاجة.</p></section>' +
-        '<section><h3>' + I('db') + ' البيانات</h3><div class="row"><span>مسح التقدم</span>' + btn('reset', UI.armReset ? 'اضغط تاني للتأكيد' : 'مسح', 'danger') + '</div>' +
-        '<div class="row"><span>استعادة الإعدادات الافتراضية</span>' + btn('restore', 'استعادة') + '</div></section>');
+        '<section><h3>' + I('db') + ' البيانات</h3>' +
+        '<div class="row"><span>ملف الحفظ</span>' + btn('saveExport', 'تنزيل ملف الحفظ') + btn('saveImport', UI.armImport ? 'تأكيد الاستبدال؟' : 'تحميل ملف حفظ') + '</div>' +
+        '<p class="hint">ملف JSON فيه تقدمك كله. التحميل بيستبدل الحفظ الحالي بعد تأكيد، ومحتاج موافقتك قبل ما يكتب.</p>' +
+        '<div class="row"><span>مسح التقدم</span>' + btn('reset', UI.armReset ? 'اضغط تاني للتأكيد' : 'مسح', 'danger') + '</div>' +
+        '<div class="row"><span>استعادة الإعدادات الافتراضية</span>' + btn('restore', 'استعادة') + '</div>' +
+        '<div class="row"><span>الحقوق والتراخيص</span>' + btn('credits', 'اعرض') + '</div></section>');
     },
     controls() {
       const r = (k, t) => '<div class="krow"><span>' + k + '</span><b>' + t + '</b></div>';
@@ -231,10 +235,58 @@
     $('skip').classList.toggle('hidden', !(G.intro > 0)); UI.resetHud(); CT.save.commit();
   };
 
+  // ---------- ملف الحفظ: تنزيل وتحميل ----------
+  UI.saveFile = function () {
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('cairo-taxi') === 0) keys.push(k); }
+      const payload = { app: 'Cairo Taxi', format: 1, createdAt: new Date().toISOString(), entries: keys.map(k => [k, localStorage.getItem(k)]) };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'cairo-taxi-save.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      UI.msg('اتنزّل ملف الحفظ', 2200);
+    } catch (e) { UI.msg('تعذّر تنزيل الملف · التخزين مقفول في المتصفح', 3200); }
+  };
+  UI.loadSaveFile = function () {
+    // تأكيد قبل الاستبدال: أول ضغطة بتسلّح، تاني ضغطة بتفتح اختيار الملف
+    if (!UI.armImport) {
+      UI.armImport = true; UI.show('settings', undefined, true);
+      setTimeout(() => { if (UI.armImport) { UI.armImport = false; if (UI.cur === 'settings') UI.show('settings', undefined, true); } }, 6000);
+      return;
+    }
+    UI.armImport = false;
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'application/json,.json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const p = JSON.parse(String(rd.result || '{}'));
+          if (p.app !== 'Cairo Taxi' || !Array.isArray(p.entries)) throw new Error('bad');
+          let n = 0;
+          p.entries.forEach(([k, v]) => {
+            if (typeof k === 'string' && k.indexOf('cairo-taxi') === 0 && (typeof v === 'string' || v === null)) {
+              if (v === null) localStorage.removeItem(k); else { localStorage.setItem(k, v); n++; }
+            }
+          });
+          UI.msg('اتحمّل الحفظ (' + n + ') · جاري إعادة التحميل', 2400);
+          setTimeout(() => location.reload(), 900);
+        } catch (e) { UI.msg('الملف مش ملف حفظ صالح', 3000); }
+      };
+      rd.readAsText(f);
+    };
+    inp.click();
+  };
+
   // ---------- أوامر الأزرار ----------
   const ACT = {
     back: UI.back, modes: () => UI.show('modes'), garage: () => UI.show('garage'), settings: () => UI.show('settings'), controls: () => UI.show('controls'),
     about: () => UI.show('about'), credits: () => UI.show('credits'), tasks: () => UI.show('tasks'), summary: () => UI.show('summary'),
+    saveExport: () => UI.saveFile(),
+    saveImport: () => UI.loadSaveFile(),
     cont: () => UI.show('modes'),
     play: a => { if (a === 'race') UI.show('raceLobby'); else if (a === 'missions') UI.show('missionPrep'); else UI.startGame(a); },
     shift: () => UI.startGame('shift'),
