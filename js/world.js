@@ -90,6 +90,16 @@
       ].join('\n')
     }));
     sc.add(W.sky);
+    // خريطة بيئة من السما: الانعكاس على الدهان والزجاج والأسفلت هو اللي بيدي إحساس الخامة
+    W.envRT = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    W.envCam = new T.CubeCamera(1, 6000, W.envRT);
+    W.buildEnv = function () {
+      if (!W.envCam || !W.envRT) return;
+      W.envCam.position.set(0, 40, 0);
+      W.envCam.update(W.renderer, W.scene);
+      W.scene.environment = W.envRT.texture;
+    };
+    W.buildEnv();
     W.sun = new T.Mesh(new T.SphereGeometry(1, 4, 3), new T.MeshBasicMaterial({ color: '#ffe2a8', fog: false }));
     W.sun.visible = false; sc.add(W.sun);
     // ظل بسيط تحت العربية لما الظلال الحقيقية تكون مقفولة (LOW)
@@ -171,7 +181,7 @@
   W.setTod = function (i, instant) {
     const t = W.TOD[i] || W.TOD[1], target = todState(t.p || t);
     W.todI = i;
-    if (instant || !W.todCur) { W.todCur = target; W.todTo = null; W.todT = 1; todApply(target, target, 1); return; }
+    if (instant || !W.todCur) { W.todCur = target; W.todTo = null; W.todT = 1; todApply(target, target, 1); if (W.buildEnv) W.buildEnv(); return; }
     W.todFrom = W.todCur; W.todTo = target; W.todT = 0;
   };
 
@@ -216,7 +226,7 @@
     W.waterT = tex((g, w, h) => { g.fillStyle = '#2a7fa0'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; for (let i = 0; i < 26; i++) { g.beginPath(); const y = Math.random() * h, x = Math.random() * w; g.moveTo(x, y); g.quadraticCurveTo(x + 20, y - 4, x + 44, y); g.stroke(); } }, 256, 256, 1);
     W.waterT.repeat.set(120, 120);
     const mats = {
-      asph: new T.MeshLambertMaterial({ map: asphaltT, side: T.DoubleSide }),
+      asph: new T.MeshStandardMaterial({ map: asphaltT, side: T.DoubleSide, roughness: .82, metalness: .04, envMapIntensity: .55 }),
       side: new T.MeshLambertMaterial({ map: paveT, color: '#b3aa98', side: T.DoubleSide }),
       curb: new T.MeshLambertMaterial({ map: tex((g, w, h) => { g.fillStyle = '#9a9c9f'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(60,62,66,.55)'; for (let i = 0; i < w; i += 32) g.fillRect(i, 0, 3, h); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, 0, w, 5); g.fillStyle = 'rgba(40,42,46,.35)'; g.fillRect(0, h - 6, w, 6); }, 128, 32, 1), side: T.DoubleSide }),
       mark: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
@@ -881,43 +891,51 @@
         [-3.6, 3.6].forEach(o => posts.push({ x: p.x + e.dx * o, z: p.z + e.dz * o }));
       });
     }
-    const COLS = 4, ROWS = 8, CW = 128, CH = 64, CELLS = COLS * ROWS;
-    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const COLS = 4, ROWS = 8, CW = 256, CH = 96, CELLS = COLS * ROWS;
+    const c = document.createElement('canvas'); c.width = COLS * CW; c.height = ROWS * CH;
     const g = c.getContext('2d');
+    g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = 0; i < CELLS; i++) {
       const nm = names[i % Math.max(1, names.length)] || '';
       const cx = (i % COLS) * CW, cy = Math.floor(i / COLS) * CH;
       g.fillStyle = '#17653f'; g.fillRect(cx, cy, CW, CH);
-      g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(cx + 3, cy + 3, CW - 6, CH - 6);
-      g.fillStyle = '#fff'; g.font = 'bold 15px sans-serif'; g.textBaseline = 'middle';
-      g.direction = 'rtl'; g.textAlign = 'right';
-      g.fillText(nm.length > 16 ? nm.slice(0, 16) : nm, cx + CW - 8, cy + CH / 2);
+      g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(cx + 5, cy + 5, CW - 10, CH - 10);
+      g.fillStyle = '#fff';
+      // خط عربي حقيقي + تشكيل الحروف من المتصفح (rtl)، والقص لو الاسم طويل
+      let fs = 34, txt = nm;
+      g.font = 'bold ' + fs + 'px "Noto Naskh Arabic","Segoe UI","Tahoma",system-ui,sans-serif';
+      while (fs > 16 && g.measureText(txt).width > CW - 24) { fs -= 2; g.font = 'bold ' + fs + 'px "Noto Naskh Arabic","Segoe UI","Tahoma",system-ui,sans-serif'; }
+      g.fillText(txt, cx + CW / 2, cy + CH / 2 + 2);
     }
     const at = new T.CanvasTexture(c);
     if (W.renderer) at.anisotropy = Math.min(CFG.perf.anisoMax, W.renderer.capabilities.getMaxAnisotropy());
-    const P = [], N = [], U = [], I = []; let o = 0;
-    // لوحة مزدوجة الوش: كل ناحية ليها UV مظبوط، فالخط مقروء من الاتجاهين
-    signs.forEach(sg => {
-      const hw = 4.5, hh = 1.15, cy2 = Math.cos(sg.yaw), sy2 = Math.sin(sg.yaw), sy = 6.4;
-      const cell = sg.i % CELLS, u0 = (cell % COLS) / COLS, v0 = 1 - (Math.floor(cell / COLS) + 1) / ROWS;
-      const u1 = u0 + 1 / COLS, v1 = v0 + 1 / ROWS;
-      const pt = (x, y, u, v, side) => {
-        P.push(sg.x + cy2 * x + sy2 * (side * .03), sy + y, sg.z - sy2 * x + cy2 * (side * .03));
-        N.push(sy2 * side, 0, cy2 * side); U.push(u, v);
-      };
-      pt(-hw, -hh, u0, v1, 1); pt(hw, -hh, u1, v1, 1); pt(hw, hh, u1, v0, 1); pt(-hw, hh, u0, v0, 1);
-      I.push(o, o + 1, o + 2, o, o + 2, o + 3);
-      pt(-hw, -hh, u1, v1, -1); pt(hw, -hh, u0, v1, -1); pt(hw, hh, u0, v0, -1); pt(-hw, hh, u1, v0, -1);
-      I.push(o + 4, o + 6, o + 5, o + 4, o + 7, o + 6); o += 8;
-    });
-    if (o) {
+    // وشّين منفصلين: كل لوحة ليها هندستها و UV بتاعها، مفيش عكس على أي ناحية
+    const mkFace = (sign) => {
+      const P = [], N = [], U = [], I = []; let o = 0;
+      signs.forEach(sg => {
+        const hw = 4.5, hh = 1.15, cy2 = Math.cos(sg.yaw), sy2 = Math.sin(sg.yaw), sy = 6.4;
+        const cell = sg.i % CELLS, u0 = (cell % COLS) / COLS, v0 = 1 - (Math.floor(cell / COLS) + 1) / ROWS;
+        const u1 = u0 + 1 / COLS, v1 = v0 + 1 / ROWS;
+        // اتجاه عرض اللوحة في العالم؛ sign = +1 للوش الأمامي، -1 للخلفي (بيقلب اتجاه U معاه)
+        const ax = cy2 * sign, az = -sy2 * sign;
+        const nx = sy2 * sign, nz = cy2 * sign;
+        const pt = (x, y, u, v) => {
+          P.push(sg.x + ax * x + nx * .03, sy + y, sg.z + az * x + nz * .03);
+          N.push(nx, 0, nz); U.push(u, v);
+        };
+        pt(-hw, -hh, u0, v0); pt(hw, -hh, u1, v0); pt(hw, hh, u1, v1); pt(-hw, hh, u0, v1);
+        I.push(o, o + 1, o + 2, o, o + 2, o + 3); o += 4;
+      });
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
       geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute(U, 2));
       geo.setIndex(I); geo.computeBoundingSphere();
-      W.scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ map: at, side: T.FrontSide })));
-    }
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: at, side: T.FrontSide }));
+      W.scene.add(m); return m;
+    };
+    if (signs.length) { W.signFront = mkFace(1); W.signBack = mkFace(-1); }
+    W.signList = signs;
     if (posts.length) instMesh(new T.CylinderGeometry(.11, .11, 6.4, 4), new T.MeshLambertMaterial({ color: '#555' }), posts.length, i => du.position.set(posts[i].x, 3.2, posts[i].z));
     W.signCount = posts.length / 2;
     W.districtNames = names.length;
@@ -993,7 +1011,7 @@
       W.todT = Math.min(1, W.todT + dt / 2.5);
       const k = W.todT * W.todT * (3 - 2 * W.todT);
       todApply(W.todFrom, W.todTo, k);
-      if (W.todT >= 1) { W.todCur = W.todTo; W.todTo = null; }
+      if (W.todT >= 1) { W.todCur = W.todTo; W.todTo = null; if (W.buildEnv) W.buildEnv(); }
     }
     W.dk += (((W.dust > 0) ? 1 : 0) - W.dk) * Math.min(1, dt * .6);
     W.scene.fog.color.copy(W.FC).lerp(W.FD, W.dk); W.scene.background.copy(W.scene.fog.color);
