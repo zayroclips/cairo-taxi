@@ -35,7 +35,7 @@
   if (world && typeof world.setQuality === 'function') {
     const originalSetQuality = world.setQuality.bind(world);
     world.setQuality = function (level) {
-      const cap = CT.ctMob || mobileDevice() ? 1 : 3;
+      const cap = (typeof CT.maxQ === 'function') ? CT.maxQ() : (mobileDevice() ? 1 : 3);
       return originalSetQuality(Math.max(0, Math.min(cap, Number(level) || 0)));
     };
   }
@@ -58,6 +58,8 @@
       #ct3-panel .ct3-sub{color:#9db2ba;font-size:12px;margin-bottom:16px}
       #ct3-panel .ct3-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #ffffff18}
       #ct3-panel .ct3-row:last-child{border:0}
+      #ct3-panel .ct3-note{color:#9fb3bd;font-size:12px;margin:-4px 0 6px;min-height:0}
+      #ct3-panel .ct3-note:empty{display:none}
       #ct3-panel .ct3-row>label{white-space:nowrap;flex:0 0 auto}
       #ct3-panel .ct3-metric{text-align:left;direction:ltr}
       #ct3-panel label{font-size:14px;font-weight:650}
@@ -136,6 +138,20 @@
     reader.readAsText(file);
   }
 
+  // الإعدادات بتعرض الجودة الفعلية اللي اللعبة شغالة بيها، والسقف بيتطبق على الاختيارات
+  function syncQualityUI() {
+    const sel = $('#ct3-quality');
+    if (!sel) return;
+    const max = (typeof CT.maxQ === 'function') ? CT.maxQ() : (mobileDevice() ? 1 : 3);
+    for (const opt of sel.options) opt.disabled = Number(opt.value) > max;
+    const level = (typeof CT.getAutoQ === 'function') ? CT.getAutoQ()
+      : (CT.save && CT.save.settings ? CT.save.settings.quality : 0);
+    const safe = Math.max(0, Math.min(max, Number(level) || 0));
+    sel.value = String(safe);
+    const note = $('#ct3-quality-note');
+    if (note) note.textContent = max < 3 ? 'الموبايل مسموح له لحد ' + sel.options[safe].textContent + ' كحد أقصى' : '';
+  }
+
   function setQuality(value) {
     const sv = CT.save;
     const cap = mobileDevice() ? 1 : 3;
@@ -163,6 +179,7 @@
     panel.classList.add('open');
     panel.setAttribute('aria-hidden', 'false');
     panelOpen = true;
+    syncQualityUI();
     updateMetrics();
     clearInterval(statsTimer);
     statsTimer = setInterval(updateMetrics, 1000);
@@ -211,6 +228,7 @@
               <option value="3">خرافية / ULTRA</option>
             </select>
           </div>
+          <div class="ct3-note" id="ct3-quality-note"></div>
           <div class="ct3-row"><label for="ct3-time">وقت اليوم</label>
             <select id="ct3-time"></select>
           </div>
@@ -232,11 +250,8 @@
       const quality = $('#ct3-quality');
       if (quality) {
         const current = CT.save && CT.save.settings ? Number(CT.save.settings.quality) || 0 : 1;
-        quality.value = String(Math.min(mobileDevice() ? 1 : 3, current));
-        if (mobileDevice()) {
-          [...quality.options].forEach(o => { if (Number(o.value) > 1) o.disabled = true; });
-        }
         quality.addEventListener('change', () => setQuality(quality.value));
+        syncQualityUI();
       }
 
       const time = $('#ct3-time');
@@ -310,6 +325,7 @@
     if (CT.__cairoTaxi3Ready) return;
     CT.__cairoTaxi3Ready = true;
     mountTools();
+    document.addEventListener('ct-quality', () => syncQualityUI());
     setupPWA();
     document.documentElement.dataset.cairoTaxiVersion = '3.0-premium';
     console.info('[Cairo Taxi 3.0] Premium upgrade layer initialized.');
