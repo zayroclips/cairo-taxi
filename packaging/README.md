@@ -39,7 +39,9 @@ always run the same code. Never edit files inside the assembled folder; edit the
 ### Bumping the visible build tag
 `js/config.js` holds `version` and `build` (for example `build: 'g41'`). The version and the build tag are
 shown in the tools panel and in a small label in the bottom-left corner of the game, so any screenshot
-proves which build is running. Bump `build` on every publish, in the same commit as the change.
+proves which build is running. Bump `build` on every publish, in the same commit as the change, and set it to the generation the
+publish will create (`build: 'g44'` publishes as generation 44), so the corner label always names the live
+generation.
 
 
 ### Pushing a change
