@@ -5,24 +5,32 @@
   const T = THREE, M = CT.map, U = CT.U, W = CT.world, Tr = CT.traffic;
   const Pd = CT.peds = { list: [], count: 70 };
   const du = new T.Object3D(); du.rotation.order = 'YXZ';
-  const SKIN = ['#e0b890', '#c9a27e', '#a67c5b', '#8d5a3b', '#f0cfae'], HAIR = ['#1b1512', '#2b1d12', '#4a3320', '#111', '#7a5a3a'];
-  const SHIRT = ['#2e5d9f', '#b33a3a', '#e8e0c8', '#3a7d4a', '#d6a63a', '#555', '#8a5ab0', '#2a2a2a', '#c96a2b'], PANTS = ['#2b2f38', '#3a3328', '#1f3a5a', '#555', '#6b5a44'];
+  const SKIN = ['#d9b491', '#c49a76', '#a87b58', '#8a5a3c', '#e3c4a4', '#6f452c'], HAIR = ['#1a1512', '#2a1d14', '#463322', '#0f0f10', '#6d5340', '#3a3a3c'];
+  // ألوان هدوم مطفية زي اللي في الشارع، مش ألوان أساسية فاقعة
+  const SHIRT = ['#5c6b7a', '#7d6a55', '#8a8578', '#4a5a52', '#6b5560', '#3f4650', '#94856f', '#5f5f63', '#7a4f42', '#4d5f6b', '#6f6a5a'],
+    PANTS = ['#31353c', '#3c382f', '#26313d', '#4a453c', '#2b2b2e', '#54514a', '#3a3f45'];
   let parts = null;
   // مقاسات جسم واقعية (متر): طول ~١.٧٨، رأس ١/٧.٥ من الطول، كتف أوسع من الوسط
   const PED = { hip: .92, thigh: .44, shin: .42, torso: .56, shoulder: .20, head: .115 };
 
   Pd.init = function () {
-    const mk = g => { const m = new T.InstancedMesh(g, new T.MeshLambertMaterial(), 170); m.frustumCulled = false; m.castShadow = true; W.scene.add(m); return m; };
+    const mat = new T.MeshStandardMaterial({ roughness: .84, metalness: .02, envMapIntensity: .5 });
+    const mk = g => { const m = new T.InstancedMesh(g, mat, 170); m.frustumCulled = false; m.castShadow = true; W.scene.add(m); return m; };
+    // جسم آدمي: أطراف مخروطية مدوّرة (مش علب) + كتفين + رقبة + كفوف + جزمة بنعل
+    const limb = (r0, r1, h, seg) => new T.CylinderGeometry(r0, r1, h, seg || 8);
     parts = {
-      head: mk(new T.SphereGeometry(PED.head, 10, 8)),
-      hair: mk(new T.SphereGeometry(PED.head * 1.06, 10, 6, 0, CT.TAU, 0, Math.PI * .58)),
-      torso: mk(new T.CylinderGeometry(.175, .145, PED.torso, 8)),
-      hips: mk(new T.BoxGeometry(.30, .17, .22)),
-      thighL: mk(new T.BoxGeometry(.145, PED.thigh, .17)), thighR: mk(new T.BoxGeometry(.145, PED.thigh, .17)),
-      shinL: mk(new T.BoxGeometry(.12, PED.shin, .14)), shinR: mk(new T.BoxGeometry(.12, PED.shin, .14)),
-      armUL: mk(new T.BoxGeometry(.095, .30, .11)), armUR: mk(new T.BoxGeometry(.095, .30, .11)),
-      armFL: mk(new T.BoxGeometry(.085, .29, .10)), armFR: mk(new T.BoxGeometry(.085, .29, .10)),
-      shoeL: mk(new T.BoxGeometry(.13, .09, .27)), shoeR: mk(new T.BoxGeometry(.13, .09, .27))
+      head: mk(new T.SphereGeometry(PED.head, 12, 10)),
+      hair: mk(new T.SphereGeometry(PED.head * 1.055, 12, 8, 0, CT.TAU, 0, Math.PI * .56)),
+      neck: mk(limb(.055, .062, .09, 8)),
+      torso: mk(new T.CylinderGeometry(.175, .135, PED.torso, 12)),
+      shoulder: mk(new T.SphereGeometry(.072, 8, 6)),
+      hips: mk(new T.CylinderGeometry(.145, .125, .19, 10)),
+      thighL: mk(limb(.082, .062, PED.thigh, 8)), thighR: mk(limb(.082, .062, PED.thigh, 8)),
+      shinL: mk(limb(.058, .042, PED.shin, 8)), shinR: mk(limb(.058, .042, PED.shin, 8)),
+      armUL: mk(limb(.052, .043, .30, 8)), armUR: mk(limb(.052, .043, .30, 8)),
+      armFL: mk(limb(.042, .034, .29, 8)), armFR: mk(limb(.042, .034, .29, 8)),
+      handL: mk(new T.SphereGeometry(.042, 7, 5)), handR: mk(new T.SphereGeometry(.042, 7, 5)),
+      shoeL: mk(new T.BoxGeometry(.10, .085, .225)), shoeR: mk(new T.BoxGeometry(.10, .085, .225))
     };
     for (let i = 0; i < 170; i++) {
       Pd.list.push({ on: false, e: null, s: 0, dir: 1, side: 1, lat: 0, v: 1.3, ph: Math.random() * 6, mode: 'walk', n: null, x: 0, z: 0, h: 0, sc: 1.0 + Math.random() * .10, wait: 0 });
@@ -32,9 +40,11 @@
   function setCols(i) {
     const c = a => new T.Color(U.pick(a)), p = parts, sk = c(SKIN), sh = c(SHIRT), pa = c(PANTS), dk = new T.Color('#16181c');
     p.head.setColorAt(i, sk); p.hair.setColorAt(i, c(HAIR)); p.torso.setColorAt(i, sh); p.hips.setColorAt(i, pa);
+    p.neck.setColorAt(i, sk); p.shoulder.setColorAt(i, sh);
     p.thighL.setColorAt(i, pa); p.thighR.setColorAt(i, pa); p.shinL.setColorAt(i, pa); p.shinR.setColorAt(i, pa);
-    const arm = Math.random() < .5 ? sk : sh;
+    const arm = Math.random() < .35 ? sk : sh;      // نص الكمين: بعض الناس بكم قصير
     p.armUL.setColorAt(i, arm); p.armUR.setColorAt(i, arm); p.armFL.setColorAt(i, sk); p.armFR.setColorAt(i, sk);
+    p.handL.setColorAt(i, sk); p.handR.setColorAt(i, sk);
     p.shoeL.setColorAt(i, dk); p.shoeR.setColorAt(i, dk);
     Object.values(p).forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   }
@@ -114,8 +124,11 @@
       put(P.hips, hipY + .02, 0, 0, 0);
       put(P.torso, hipY + .17 + PED.torso * .5, 0, 0, -step * amp * .06);
       const shY = hipY + .17 + PED.torso - .04;
+      put(P.neck, shY + .075, 0, 0, 0);
       put(P.head, shY + .20, 0, 0, 0);
       put(P.hair, shY + .215, -.005, 0, 0);
+      put(P.shoulder, shY - .035, 0, .138, 0);
+      put(P.shoulder, shY - .035, 0, -.138, 0);
       // دراعين: كتف بزاوية عكس الرجل
       const arm = (up, fore, sgn, lat) => {
         const a1 = -step * amp * sgn * .8, a2 = Math.max(0, step * sgn) * amp * .9;
@@ -124,6 +137,8 @@
         const ey = shY - .30 * Math.cos(a1), ez = .30 * Math.sin(a1);
         const y2 = ey - .145 * Math.cos(a1 + a2), z2 = ez + .145 * Math.sin(a1 + a2);
         put(fore, y2, z2, lat, a1 + a2);
+        const hy = ey - .29 * Math.cos(a1 + a2), hz = ez + .29 * Math.sin(a1 + a2);
+        put(sgn > 0 ? P.handL : P.handR, hy, hz, lat, a1 + a2);
       };
       arm(P.armUL, P.armFL, 1, .215); arm(P.armUR, P.armFR, -1, -.215);
     }
