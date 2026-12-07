@@ -346,14 +346,19 @@
     if (G.dmg >= 1 && !G.deadT) { G.deadT = 3; note('danger', 'العربية باظت! استنى 3 ثواني', 3200); }
     if (G.deadT > 0) { G.deadT -= dt; c.v = 0; if (G.deadT <= 0) { G.deadT = 0; G.dmg = .5; } }
     if (ev.air) { CT.cam.shake(.10, .25); G.stats.airMax = Math.max(G.stats.airMax, ev.air); if (ev.air >= .5) { G.dc.air++; G.trick(ev.air, 12, 10, ev.air >= 1.4 ? 'طيران عالي!' : 'طيران!'); } G.checkMissions(); }
+    // خبطة الحيطة: حساب واحد للضرر، متدرّج بالسرعة، والسباق أخف شوية من الشارع
     if (ev.wall > 0 && G.bump <= 0) {
       const wkmh = ev.wall * 3.6;
-      if (G.mode === 'race') { G.dmg = Math.min(1, G.dmg + .01); CT.cam.shake(.06, .18); A.sfx('bump'); vib(); }
-      else if (wkmh < 15) { G.dmg = Math.min(1, G.dmg + .01); CT.cam.shake(.06, .18); A.sfx('bump'); vib(); }
-      else if (G.mode === 'race') { G.dmg = Math.min(1, G.dmg + .04); G.bump = .5; CT.cam.shake(.12, .26); A.sfx('stamp'); vib(); CT.fx.sparks(c, .7); }
-      else if (wkmh < 50) { G.dmg = Math.min(1, G.dmg + .04 + Math.random() * .04); G.bump = .5; CT.cam.shake(.12, .26); A.sfx('stamp'); vib(); CT.fx.sparks(c, .7); }
-      else if (G.mode === 'race') { G.dmg = Math.min(1, G.dmg + .1); G.bump = .8; CT.cam.shake(.18, .35); A.sfx('stamp'); vib(); CT.fx.sparks(c, 1.4); }
-      else { G.dmg = Math.min(1, G.dmg + .12); G.bump = .8; CT.cam.shake(.18, .35); A.sfx('stamp'); vib(); CT.fx.sparks(c, 1.4); }
+      const race = G.mode === 'race';
+      const scale = race ? .7 : 1;
+      const hit = Math.min(.18, (.004 + wkmh * .0022) * scale);   // ٢٠ كم/س ≈ ٥٪ · ٦٠ ≈ ١٣٪ · ١٠٠ ≈ ١٨٪
+      G.dmg = Math.min(1, G.dmg + hit);
+      if (wkmh < 15) { CT.cam.shake(.06, .18); A.sfx('bump'); vib(); }
+      else {
+        const hard = wkmh >= 50;
+        G.bump = hard ? .8 : .5;
+        CT.cam.shake(hard ? .18 : .12, hard ? .35 : .26); A.sfx('stamp'); vib(); CT.fx.sparks(c, hard ? 1.4 : .7);
+      }
       G.comboT = G.combo = 0;
     }
     if (ev.boost) { G.turbo = Math.max(0, G.turbo - 40 * dt); G.tbT = (G.tbT || 0) + dt; if (G.tbT >= 2 && c.v > 25 && !G.tbHeld) { G.tbHeld = 1; G.trick(2, 8, 0, 'توربو!'); } }
