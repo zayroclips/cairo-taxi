@@ -1,0 +1,13 @@
+{
+  "name": "تاكسي القاهرة",
+  "short_name": "Cairo Taxi",
+  "description": "لعبة سواقة ثلاثية الأبعاد على كورنيش النيل",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#06141a",
+  "theme_color": "#06141a",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
