@@ -293,7 +293,7 @@
   }
 
   function setupPWA() {
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    if (window.__CT3_ALLOW_SW === true && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('./sw.js').then(reg => {
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing;

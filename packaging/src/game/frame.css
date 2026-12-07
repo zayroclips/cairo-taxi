@@ -1,0 +1,8 @@
+/* إطار اللعبة جوه صفحة الملف */
+.ct-wrap { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden;
+  border-radius: 0; border: 0; background: #06141a; }
+.ct-wrap #c { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; }
+.ct-wrap #boot, .ct-wrap #hud, .ct-wrap #screens, .ct-wrap #rotate, .ct-wrap #snd { position: absolute !important; }
+.ct-wrap #hud, .ct-wrap #screens, .ct-wrap #rotate { inset: 0; }
+.ct-wrap #screens { overflow: auto; }
+.ct-wrap .panel { max-height: 100%; }
