@@ -357,7 +357,7 @@
         W.dl.intensity = useMoon ? .85 * night * (1 - .6 * WE.f.cloud) : Math.max(0, sunI);
       }
       if (W.hemi) { W.hemi.color.copy(cur.ambSky).lerp(hor, .35 * haze); W.hemi.groundColor.copy(cur.ambGnd).lerp(GROUND_LIFT, .45 * lowSun); W.hemi.intensity = ambI * 1.2 + .16; }
-      if (W.fill) { W.fill.position.set(-sd.x * 200, 90, -sd.z * 200); W.fill.intensity = 1.15 * lowSun * (1 - .5 * WE.f.storm); }
+      if (W.fill) { W.fill.position.set(-sd.x * 200, 90, -sd.z * 200); W.fill.intensity = .45 * lowSun * (1 - .5 * WE.f.storm); }
       if (W.amb) { W.amb.color.copy(cur.ambSky).lerp(cur.sun, .35); W.amb.intensity = ambI * .9; }
       if (W.renderer) W.renderer.toneMappingExposure = cur.exp * (1 + .10 * WE.f.cloud - .05 * WE.f.storm);
       // ضباب: الرؤية بتقل في الغبار والعاصفة والمطر
