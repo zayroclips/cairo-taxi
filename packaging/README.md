@@ -36,12 +36,14 @@ always run the same code. Never edit files inside the assembled folder; edit the
 
 ## Notes for whoever works on this next
 
-### Bumping the visible build tag
-`js/config.js` holds `version` and `build` (for example `build: 'g41'`). The version and the build tag are
-shown in the tools panel and in a small label in the bottom-left corner of the game, so any screenshot
-proves which build is running. Bump `build` on every publish, in the same commit as the change, and set it to the generation the
-publish will create (`build: 'g44'` publishes as generation 44), so the corner label always names the live
-generation.
+### The visible build tag
+`js/config.js` holds `version` and `build`. Both are shown in the tools panel and in a small label in the
+bottom-left corner of the game, so a screenshot names the code it runs. `build` is never typed by hand:
+`packaging/tag.sh` stamps it with the short git sha of the commit whose code this is (plus `-dirty` when the
+tree has uncommitted changes), and `assemble.sh` runs it automatically. The flow is: change code, commit,
+run `sh packaging/tag.sh`, commit the stamped `config.js`, push. The label then names the code commit, which
+is the same tree the publish snapshots. A generation number cannot be baked in before the build, because
+the generation only exists once `file publish` returns; the sha is the same identity, one step earlier.
 
 
 ### Pushing a change
