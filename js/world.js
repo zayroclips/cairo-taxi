@@ -652,7 +652,7 @@
       const sm = new T.Mesh(sg, new T.MeshBasicMaterial({ map: atlas, side: T.DoubleSide }));
       sm.frustumCulled = false; W.scene.add(sm);
     }
-    W.shopSignCount = units.length;
+    W.shopSignCount = units.length; W.shopUnits = units;
     // زجاج المحل: إطار غامق + زجاج دافي + رفوف جوه
     const shopT = tex((g, w, h) => {
       g.fillStyle = '#20222a'; g.fillRect(0, 0, w, h);
@@ -1007,10 +1007,18 @@
       const fx = cam.position.x, fz = cam.position.z;
       cam.getWorldDirection(_dir); _dir.y = 0;
       const dl = Math.hypot(_dir.x, _dir.z) || 1; const dx0 = _dir.x / dl, dz0 = _dir.z / dl;
+      const HS = 150;   // نصف حجم خلية الأرض (CS = 300) — نقيس من حواف الخلية مش من نصها
       const seen = (cx, cz) => {
-        const dx = cx - fx, dz = cz - fz, d = Math.hypot(dx, dz);
+        const ax = Math.abs(cx - fx), az = Math.abs(cz - fz);
+        const bx = Math.max(0, ax - HS), bz = Math.max(0, az - HS);
+        const d = Math.hypot(bx, bz);                 // صفر لو الكاميرا جوه الخلية
         if (d > R + 20) return false;
-        if (d > 120 && (dx * dx0 + dz * dz0) < -Math.max(120, d * .35)) return false;
+        if (d > 200) {                                // بعيدة: نقص بس لو كلها ورا الكاميرا
+          const nx = cx - Math.sign(cx - fx) * Math.min(HS, ax);
+          const nz = cz - Math.sign(cz - fz) * Math.min(HS, az);
+          const vx = nx - fx, vz = nz - fz, vl = Math.hypot(vx, vz) || 1;
+          if ((vx / vl) * dx0 + (vz / vl) * dz0 < -0.5) return false;
+        }
         return true;
       };
       W.cellMeshes.forEach(c => { const v = seen(c.cx, c.cz); for (let i = 0; i < c.ms.length; i++) c.ms[i].visible = v; });
