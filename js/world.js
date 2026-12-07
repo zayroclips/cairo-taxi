@@ -106,15 +106,16 @@
     W.sun = new T.Mesh(new T.SphereGeometry(1, 4, 3), new T.MeshBasicMaterial({ color: '#ffe2a8', fog: false }));
     W.sun.visible = false; sc.add(W.sun);
     // ظل بسيط تحت العربية لما الظلال الحقيقية تكون مقفولة (LOW)
-    // ظل تلامس ناعم (DataTexture — مش canvas، لأن canvas بيطلع فاضي أحيانًا)
-    const csD = new Uint8Array(64 * 64 * 4);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-      const dx = (x + .5) / 64 - .5, dy = (y + .5) / 64 - .5;
-      const r = Math.min(1, Math.hypot(dx, dy) * 2), a = Math.pow(1 - r, 1.7), i = (y * 64 + x) * 4;
-      csD[i] = 0; csD[i + 1] = 0; csD[i + 2] = 0; csD[i + 3] = Math.round(a * 255);
+    // ظل تلامس ناعم: قرص بألوان رؤوس + MultiplyBlending (من غير أي texture)
+    const csGeo = new T.CircleGeometry(1, 28);
+    const csPos = csGeo.attributes.position, csCol = [];
+    for (let i = 0; i < csPos.count; i++) {
+      const r = Math.min(1, Math.hypot(csPos.getX(i), csPos.getY(i)));
+      const k = .34 + .66 * Math.pow(r, 1.6);
+      csCol.push(k, k, k);
     }
-    const csT = new T.DataTexture(csD, 64, 64, T.RGBAFormat); csT.needsUpdate = true;
-    W.carShadow = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: csT, color: 0x000000, transparent: true, opacity: .5, depthWrite: false }));
+    csGeo.setAttribute('color', new T.Float32BufferAttribute(csCol, 3));
+    W.carShadow = new T.Mesh(csGeo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.MultiplyBlending }));
     W.carShadow.rotation.x = -Math.PI / 2; W.carShadow.visible = false; W.carShadow.renderOrder = 2; sc.add(W.carShadow);
     // ظل تلامس ناعم تحت أي حاجة متحركة (شغال في كل مستويات الجودة)
     const blobT = tex((g, w, h) => {
@@ -1074,7 +1075,7 @@
       // بيفضل ظاهر دايمًا: مع خرائط الظل بيعمل تظليل تلامس خفيف تحت العربية،
       // من غيره العربية بتبان طايرة لأن ظل الشمس الواطية بيكون بعيد على الجنب
       W.carShadow.visible = true;
-      W.carShadow.material.opacity = W.renderer.shadowMap.enabled ? .5 : .58;
+      W.carShadow.material.opacity = 1;   // التغميق من ألوان الرؤوس (MultiplyBlending)
     }
     if ((W.visT -= dt) <= 0) {
       W.visT = CFG.perf.cullEvery; const R = W.FF;
