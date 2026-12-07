@@ -11,7 +11,6 @@ const CORE_ASSETS = [
   './icon.svg',
   './css/style.css',
   './js/loader.js',
-  './js/carkit.js',
   './js/utils.js',
   './js/config.js',
   './js/save.js',
