@@ -1,6 +1,6 @@
 /* محمّل الملفات: بيجرّب three.js محلي، بعدين CDN، وبعدين يحمّل ملفات اللعبة بالترتيب */
 (function () {
-  var MODS = ['utils', 'config', 'save', 'data', 'audio', 'weather', 'map', 'vehicles', 'camera', 'world', 'traffic', 'peds', 'fx', 'modules/rewards', 'modules/challenges', 'modules/missions', 'modules/story', 'game', 'ui', 'systems', 'main', 'upgrade'];
+  var MODS = ['utils', 'config', 'save', 'data', 'audio', 'weather', 'map', 'vehicles', 'camera', 'world', 'traffic', 'peds', 'fx', 'modules/rewards', 'modules/challenges', 'modules/missions', 'modules/story', 'game', 'ui', 'systems', 'main', 'upgrade', 'qa'];
   var LIBS = ['libs/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'];
   function fail(t) {
     var d = document.createElement('div'); d.className = 'fatal';
