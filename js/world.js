@@ -1032,6 +1032,45 @@
     mk(new T.BoxGeometry(14, 13, 14), '#c2a878', sx + 22, 17, sz);
     mk(new T.BoxGeometry(17, 3, 17), '#b39a6d', sx + 22, 24, sz);
     lab('الأهرامات', -3300, 190, 2700, 1.2);
+    // فلوكات بشراعها على النيل
+    const sailGeo = new T.BufferGeometry();
+    sailGeo.setAttribute('position', new T.Float32BufferAttribute([0, 10.4, 2.8, 0, 2.0, -5.6, 0, 2.0, 3.6], 3));
+    sailGeo.computeVertexNormals();
+    const sailMat = new T.MeshLambertMaterial({ color: '#f2ece0', side: T.DoubleSide });
+    const boat = (x, z, s, yaw) => {
+      const g = new T.Group();
+      const put = (geo, col, py, pz, mat) => { const m = new T.Mesh(geo, mat || new T.MeshLambertMaterial({ color: col })); m.position.set(0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+      put(new T.BoxGeometry(3.4, 1.5, 11), '#e6dcc4', .55);            // الهيكل
+      put(new T.BoxGeometry(2.7, .25, 8), '#cdbf9f', 1.4);             // الدكة
+      put(new T.CylinderGeometry(.14, .22, 10, 6), '#c2ab7f', 6.2);    // الصاري
+      put(sailGeo, null, 0, 0, sailMat);                               // الشراع
+      g.position.set(x, -1.25, z); g.rotation.y = yaw; g.scale.setScalar(s); sc.add(g); return g;
+    };
+    // ضفتين: القناة الشرقية حوالين الجزيرة، والنهر كله شمال وجنوب
+    const midRiver = z => { const e = M.xc(z) - 42, w = M.xw(z) + 42; return (z > 1010 && z < 2280) ? [-28, e] : [w, e]; };
+    [[300, .35, 1.15, .5], [560, .6, .9, 2.1], [900, .4, 1.05, 4.0], [1160, .5, .85, 1.2],
+      [1700, .32, 1.2, 3.3], [2160, .6, .95, .7], [2560, .45, 1.1, 2.6], [3150, .55, .9, 5.1],
+      [3720, .4, 1.0, 1.7], [4300, .5, 1.15, 3.9]].forEach(b => {
+      const ch = midRiver(b[0]); boat(ch[0] + (ch[1] - ch[0]) * b[1], b[0], b[2], b[3]);
+    });
+    // أسود كوبري قصر النيل على مدخلي الكوبري
+    const br = M.edges.filter(e => e.kind === 'bridge' && e.len > 150)
+      .sort((p, q) => Math.abs((p.z1 + p.z2) / 2 - 1400) - Math.abs((q.z1 + q.z2) / 2 - 1400))[0];
+    if (br) {
+      [10, br.len - 10].forEach(sd => [-1, 1].forEach(sg => {
+        const p = M.edgePos(br, sd, sg * (br.hw + br.sw - 1.6));
+        const g = new T.Group(), st = (geo, col, py, pz, px) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col })); m.position.set(px || 0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+        st(new T.BoxGeometry(2.4, 1.5, 4.4), '#c9c1ae', .75);                    // القاعدة
+        st(new T.BoxGeometry(1.5, 1.3, 2.9), '#d9d2c0', 2.2, -.2);               // الجسم
+        st(new T.BoxGeometry(1.7, 1.6, 1.2), '#d9d2c0', 2.25, .9);               // الصدر
+        st(new T.BoxGeometry(1.6, 1.6, 1.1), '#cdc5b1', 3.0, 1.15);              // العرف
+        st(new T.BoxGeometry(1.0, 1.05, 1.1), '#e2dbc9', 3.25, 1.6);             // الرأس
+        [-.55, .55].forEach(px => st(new T.BoxGeometry(.45, 1.5, .6), '#d9d2c0', 1.9, 1.45, px));
+        g.position.set(p.x, 0, p.z); g.rotation.y = Math.atan2(br.dx, br.dz); sc.add(g);
+      }));
+      const mid = M.edgePos(br, br.len / 2, 0);
+      lab('كوبري قصر النيل', mid.x, 16, mid.z, .55);
+    }
     // لجان البوليس (قليلة)
     [28, 72, 110].slice(0, CFG.checkpoints).forEach(k => {
       const n = M.eC[k], e = n.edges.find(q => q.kind === 'corniche' && q.a === n) || n.edges[0];
