@@ -413,9 +413,9 @@
     // تقاطعات: قرص أسفلت + عبّارات المشاة + خط الوقوف عند الإشارات
     for (const n of M.nodes) {
       const c = cellOf(n.x, n.z), r = n.maxhw, seg = 14, o = c.a.p.length / 3;
-      c.a.p.push(n.x, .068, n.z); c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push(n.x / 9, n.z / 9);
+      c.a.p.push(n.x, .052, n.z); c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push(n.x / 9, n.z / 9);
       for (let k = 0; k < seg; k++) {
-        const a = k / seg * CT.TAU; c.a.p.push(n.x + Math.cos(a) * r, .068, n.z + Math.sin(a) * r);
+        const a = k / seg * CT.TAU; c.a.p.push(n.x + Math.cos(a) * r, .052, n.z + Math.sin(a) * r);
         c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push((n.x + Math.cos(a) * r) / 9, (n.z + Math.sin(a) * r) / 9);
         c.a.i.push(o, o + 1 + k, o + 1 + (k + 1) % seg);
       }
