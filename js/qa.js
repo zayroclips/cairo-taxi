@@ -75,6 +75,8 @@
   // تقديم المحاكاة: بنشغّل نفس كولباك الحلقة، بس بإحنا اللي بنحدد الوقت
   qa.step = function (n, dtms) {
     n = Math.max(1, n | 0); dtms = dtms || 16.7;
+    // الساعة لازم تبدأ من وقت حقيقي، وإلا أول إطار يطلع dt سالب كبير ويقلب العدّادات
+    if (!clock) clock = performance.now() - dtms;
     var ran = 0, t0 = performance.now();
     for (var i = 0; i < n; i++) {
       var batch = queue; queue = [];
@@ -87,6 +89,9 @@
     }
     return { frames: ran, ms: Math.round(performance.now() - t0) };
   };
+
+  // تخطي اللقطة السينمائية في الفحص بس: ٥ ثواني مش محتاجينها
+  qa.skipIntro = function () { if (CT.game) CT.game.intro = 0; return true; };
 
   qa.resume = function () {
     if (resumed || !realRaf) return false;
@@ -107,7 +112,7 @@
     var G = CT.game, SYS = CT.SYS, SV = CT.save;
     var s = {
       mode: G.mode, running: !!G.running, paused: !!G.paused,
-      t: Math.round((G.t || 0) * 100) / 100, job: G.jobState,
+      t: Math.round((G.t || 0) * 100) / 100, intro: Math.round((G.intro || 0) * 100) / 100, job: G.jobState,
       pax: (G.pax || []).length, ride: !!G.paxRide, km: Math.round((G.km || 0) * 100) / 100,
       money: (SV.profile && SV.profile.money) || 0,
       fuel: Math.round((G.fuel || 0) * 10) / 10, dmg: Math.round((G.dmg || 0) * 100) / 100,
