@@ -172,7 +172,7 @@
     const ed = elev * 180 / Math.PI;                                   // ارتفاع الشمس بالدرجات
     const lowSun = Math.max(0, Math.min(1, (26 - Math.abs(ed)) / 26)); // شمس واطية → أرضية إضاءة
     W.hemi.intensity = (a.amb + (b.amb - a.amb) * k) * 1.2 + .16 + .18 * lowSun;
-    if (W.fill) { W.fill.position.set(-W.SO[0], 90, -W.SO[2]); W.fill.intensity = 1.15 * lowSun; }
+    if (W.fill) { W.fill.position.set(-W.SO[0], 90, -W.SO[2]); W.fill.intensity = .45 * lowSun; }
     W.renderer.toneMappingExposure = a.exp + (b.exp - a.exp) * k;
     W.FOGD = a.fogD + (b.fogD - a.fogD) * k;
     applyFog();
@@ -438,7 +438,15 @@
         quad(mk, [at(n.zebD + 3.2, -hw + .3), at(n.zebD + 3.7, -hw + .3), at(n.zebD + 3.7, -.2), at(n.zebD + 3.2, -.2)], WHITE, UP, 0);
       });
     }
-    if (!W.roadNoiseT) W.roadNoiseT = tex((g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 205 + Math.random() * 50; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',.55)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 128, 128, 1);
+    // نسيج الأسفلت: DataTexture مش canvas — النسخة اللي كانت بالكانفس كانت بتوصل فاضية
+    // (بكسل أسود وألفا صفر) فالخريطة كانت بتضرب الأسفلت للأسود مهما كانت الإضاءة.
+    if (!W.roadNoiseT) {
+      const N = 128, px = new Uint8Array(N * N * 4);
+      for (let i = 0; i < N * N; i++) { const v = 205 + ((Math.random() * 50) | 0); px[i * 4] = v; px[i * 4 + 1] = v; px[i * 4 + 2] = v; px[i * 4 + 3] = 255; }
+      const rt = new T.DataTexture(px, N, N, T.RGBAFormat);
+      rt.wrapS = rt.wrapT = T.RepeatWrapping; rt.colorSpace = T.SRGBColorSpace; rt.needsUpdate = true;
+      W.roadNoiseT = rt;
+    }
     const roadMat = mats.road || (mats.road = new T.MeshStandardMaterial({ vertexColors: true, map: W.roadNoiseT, side: T.DoubleSide, roughness: .88, metalness: .06, envMapIntensity: .45 }));
     const C_ASPH = [.17, .18, .20], C_PAVE = [.74, .71, .65], C_CURB = [.60, .60, .62], C_MARK = [1, 1, 1];
     const mergeCell = (parts) => {
