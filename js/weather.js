@@ -78,6 +78,7 @@
   ];
   const C = h => { const c = new THREE.Color(); c.set(h); return c; };
   const DUST_C = C('#c9a063'), STORM_C = C('#b98b4e'), RAIN_C = C('#7d8794'), MOON_C = C('#9fb4e8'), WHITE = C('#ffffff');
+  const GROUND_LIFT = C('#6a6053');   // لون أرضي أفتح شوية للأرضية وقت الشمس الواطية
   SKY.forEach(s => { s.cZen = C(s.zen); s.cHor = C(s.hor); s.cSun = C(s.sun); s.cAmbSky = C(s.ambSky); s.cAmbGnd = C(s.ambGnd); });
 
   const cur = { zen: C('#5f9ede'), hor: C('#e7dcc4'), sun: C('#ffe6bd'), ambSky: C('#d8e8ff'), ambGnd: C('#9a8a72'), sunI: 1.9, amb: .22, exp: .95, fog: .0011 };
@@ -331,7 +332,10 @@
     const hor = cur.hor.clone().lerp(rainC, WE.f.cloud * .5).lerp(dustC, haze * .85).lerp(stormC, WE.f.storm * .5);
     const sunC = cur.sun.clone().lerp(dustC, haze * .8);
     const sunI = cur.sunI * (1 - .62 * WE.f.cloud - .5 * haze - .25 * WE.f.storm) + .05;
-    const ambI = cur.amb * (1 + .5 * WE.f.cloud + .25 * haze) + .05;
+    // شمس واطية = ظل طويل والأسفلت بيبقى أسود ومش بيتقري. بنرفع أرضية الإضاءة المحيطة
+    // واللون الأرضي شوية بس وقت الغروب/الشروق، ونسيب تباين الغروب نفسه زي ما هو.
+    const lowSun = golden * (1 - .55 * haze);
+    const ambI = cur.amb * (1 + .5 * WE.f.cloud + .25 * haze) + .05 + .20 * lowSun;
 
     // ---- نطبّق على العالم ----
     try {
@@ -352,7 +356,7 @@
         W.dl.color.copy(useMoon ? MOON_C : sunC);
         W.dl.intensity = useMoon ? .85 * night * (1 - .6 * WE.f.cloud) : Math.max(0, sunI);
       }
-      if (W.hemi) { W.hemi.color.copy(cur.ambSky).lerp(hor, .35 * haze); W.hemi.groundColor.copy(cur.ambGnd); W.hemi.intensity = ambI * 1.2 + .16; }
+      if (W.hemi) { W.hemi.color.copy(cur.ambSky).lerp(hor, .35 * haze); W.hemi.groundColor.copy(cur.ambGnd).lerp(GROUND_LIFT, .45 * lowSun); W.hemi.intensity = ambI * 1.2 + .16; }
       if (W.amb) { W.amb.color.copy(cur.ambSky).lerp(cur.sun, .35); W.amb.intensity = ambI * .9; }
       if (W.renderer) W.renderer.toneMappingExposure = cur.exp * (1 + .10 * WE.f.cloud - .05 * WE.f.storm);
       // ضباب: الرؤية بتقل في الغبار والعاصفة والمطر

@@ -166,7 +166,9 @@
     un.sunDir.value.set(W.sunDir[0], W.sunDir[1], W.sunDir[2]).normalize();
     un.sunC.value.copy(L(a.sunC, b.sunC));
     W.hemi.color.copy(L(a.ambSky, b.ambSky)); W.hemi.groundColor.copy(L(a.ambGnd, b.ambGnd));
-    W.hemi.intensity = (a.amb + (b.amb - a.amb) * k) * 1.2 + .16;
+    const ed = elev * 180 / Math.PI;                                   // ارتفاع الشمس بالدرجات
+    const lowSun = Math.max(0, Math.min(1, (26 - Math.abs(ed)) / 26)); // شمس واطية → أرضية إضاءة
+    W.hemi.intensity = (a.amb + (b.amb - a.amb) * k) * 1.2 + .16 + .18 * lowSun;
     W.renderer.toneMappingExposure = a.exp + (b.exp - a.exp) * k;
     W.FOGD = a.fogD + (b.fogD - a.fogD) * k;
     applyFog();
