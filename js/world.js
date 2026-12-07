@@ -1060,12 +1060,13 @@
       [10, br.len - 10].forEach(sd => [-1, 1].forEach(sg => {
         const p = M.edgePos(br, sd, sg * (br.hw + br.sw - 1.6));
         const g = new T.Group(), st = (geo, col, py, pz, px) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col })); m.position.set(px || 0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
-        st(new T.BoxGeometry(2.4, 1.5, 4.4), '#c9c1ae', .75);                    // القاعدة
-        st(new T.BoxGeometry(1.5, 1.3, 2.9), '#d9d2c0', 2.2, -.2);               // الجسم
-        st(new T.BoxGeometry(1.7, 1.6, 1.2), '#d9d2c0', 2.25, .9);               // الصدر
-        st(new T.BoxGeometry(1.6, 1.6, 1.1), '#cdc5b1', 3.0, 1.15);              // العرف
-        st(new T.BoxGeometry(1.0, 1.05, 1.1), '#e2dbc9', 3.25, 1.6);             // الرأس
-        [-.55, .55].forEach(px => st(new T.BoxGeometry(.45, 1.5, .6), '#d9d2c0', 1.9, 1.45, px));
+        st(new T.BoxGeometry(2.6, 1.6, 4.8), '#c9c1ae', .8);                     // القاعدة
+        st(new T.BoxGeometry(1.5, 1.2, 2.6), '#d9d2c0', 2.2, -.5);               // الجسم
+        st(new T.BoxGeometry(1.6, 1.7, 1.4), '#d9d2c0', 2.45, .85);              // الصدر
+        st(new T.SphereGeometry(.95, 10, 8), '#cdc5b1', 3.15, 1.25);             // العرف
+        st(new T.SphereGeometry(.62, 10, 8), '#e6dfcd', 3.25, 1.85);             // الرأس
+        st(new T.BoxGeometry(.62, .5, .7), '#e6dfcd', 3.05, 2.3);                // الخطم
+        [-.55, .55].forEach(px => st(new T.BoxGeometry(.45, 1.6, .6), '#d9d2c0', 1.95, 1.5, px));
         g.position.set(p.x, 0, p.z); g.rotation.y = Math.atan2(br.dx, br.dz); sc.add(g);
       }));
       const mid = M.edgePos(br, br.len / 2, 0);
