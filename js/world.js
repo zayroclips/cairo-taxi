@@ -1071,7 +1071,7 @@
     if (W.carShadow) {
       const gy = .07 + (W.rampH ? W.rampH(car.x, car.z) : 0);
       W.carShadow.position.set(car.x, gy + .02, car.z);
-      W.carShadow.scale.set(2.5, 5.4, 1); W.carShadow.rotation.z = -car.h;
+      W.carShadow.scale.set(3.8, 6.8, 1); W.carShadow.rotation.z = -car.h;
       // بيفضل ظاهر دايمًا: مع خرائط الظل بيعمل تظليل تلامس خفيف تحت العربية،
       // من غيره العربية بتبان طايرة لأن ظل الشمس الواطية بيكون بعيد على الجنب
       W.carShadow.visible = true;
