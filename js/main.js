@@ -49,7 +49,7 @@
       SV.load(); prog(.05, 'تجهيز الرسومات…'); await tick();
       try { W.init($('c')); } catch (e) { CT.fatal('متصفحك مش بيدعم WebGL'); return; }
       prog(.15, 'رسم خريطة القاهرة…'); await tick(); M.build();
-      prog(.3, 'بناء الشوارع والمباني…'); await tick(); W.build((p, t) => prog(.3 + p * .6, t));
+      prog(.3, 'بناء الشوارع والمباني…'); await tick(); await W.build((p, t) => prog(.3 + p * .6, t));
       prog(.92, 'تجهيز المرور والمشاة…'); await tick();
       CT.traffic.init(); CT.traffic.initParked(); CT.peds.init(); CT.fx.init(); G.init(); UI.init(); UI.applyA11y(); setTimeout(sndHint, 900);
       A.setStation(SV.settings.station || 0); CT.applyQuality(); W.setTod(SV.settings.tod, true);
