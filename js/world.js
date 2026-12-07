@@ -1025,8 +1025,11 @@
       mk(new T.BoxGeometry(30, 2, 14), '#c2ad86', x, 36.5, z);
       const arch = new T.Mesh(new T.TorusGeometry(8, 1.6, 8, 20, Math.PI), new T.MeshLambertMaterial({ color: '#b9a37c' }));
       arch.position.set(x, 21, z); arch.castShadow = arch.receiveShadow = true; sc.add(arch);
-      const dark = new T.Mesh(new T.PlaneGeometry(16, 24), new T.MeshBasicMaterial({ color: '#3a2f24', side: T.DoubleSide }));
-      dark.position.set(x, 12, z - 6.4); sc.add(dark);
+      const darkMat = new T.MeshBasicMaterial({ color: '#3a2f24', side: T.DoubleSide });
+      const dark = new T.Mesh(new T.PlaneGeometry(11, 21), darkMat);
+      dark.position.set(x, 10.5, z - 6.4); sc.add(dark);
+      const darkTop = new T.Mesh(new T.CircleGeometry(6.3, 16, 0, Math.PI), darkMat);
+      darkTop.position.set(x, 21, z - 6.4); sc.add(darkTop);
       mk(new T.BoxGeometry(6, 6, 6), '#dccdaa', x + 24, 3, z);
       mk(new T.CylinderGeometry(2.2, 2.8, 26, 12), '#dccdaa', x + 24, 19, z);
       mk(new T.CylinderGeometry(4.6, 4.6, 1.6, 12), '#b9a37c', x + 24, 33, z);
