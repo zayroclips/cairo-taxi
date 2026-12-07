@@ -84,7 +84,9 @@
     G.race = null; G.travel = 0; beaconY.visible = beaconG.visible = false;
     W.cps.forEach(c2 => { c2.done = c2.fined = false; c2.t = 0; c2.cones.forEach(q => q.visible = true); });
     G.applyCarLook();
-    if (mode === 'race') G.startRace(opt); else { G.newJob(); if (mode === 'missions') G.missionStart(); }
+    if (mode === 'race') G.startRace(opt);
+    else if (mode === 'missions') { G.spot = null; G.dest = null; G.jobState = 'idle'; beaconY.visible = beaconG.visible = false; if (CT.SYS && CT.SYS.beginStory) CT.SYS.beginStory(); }
+    else { G.newJob(); }
   };
   G.quit = function () { G.running = false; G.race = null; G.shift = null; G.endPur(); beaconY.visible = beaconG.visible = false; CT.save.commit(); };
   /** الوردية: ٥ ركاب · ٨ دقايق، +٣٠ ثانية لكل مشوار ناجح و-٢٠ للفاشل */
@@ -234,8 +236,9 @@
   };
 
   // ================== المهمات والتحديات اليومية ==================
-  G.missionStart = function () { const i = G.activeMission(); if (i >= 0 && G.MS[i].dl) G.newJob(G.MS[i].dl); };
+  G.missionStart = function () { if (CT.SYS && CT.SYS.beginStory) CT.SYS.beginStory(); };
   G.checkMissions = function () {
+    if (CT.SYS) return;            // نظام المهمات الجديد هو المسؤول
     const p = P();
     G.MS.forEach((m, i) => {
       if (!p.msn[i] && m.ck()) {
@@ -333,6 +336,11 @@
   // ================== الحلقة الرئيسية ==================
   G.step = function (dt) {
     const c = G.car, k = G.keys, p = P(), t = G.t += dt;
+    if (G.mode === 'missions' && CT.SYS && CT.SYS.objective) {   // عمود المهمة على الهدف الحالي
+      const o = CT.SYS.objective();
+      if (o) { beaconG.visible = true; beaconG.position.set(o.x, 0, o.z); beaconY.visible = false; }
+      else { beaconG.visible = false; }
+    }
     if (G.mode === 'race' && G.race && G.race.s === 'count') { raceStep(dt); c.v = 0; return; }
     const ev = CT.drive(c, k, dt, G.spec(), { turbo: G.turbo, fuel: G.fuel, rampH: W.rampH, ground: W.ground });
     G.travel = (G.travel || 0) + Math.abs(c.v) * dt;   // عدّاد المسافة من أول اللعب (لمهمات الزيارة)

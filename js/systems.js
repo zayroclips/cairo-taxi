@@ -1,0 +1,160 @@
+/* أنظمة المهمات والقصة والتحديات والمكافآت — ربط الموديولات باللعبة
+   Systems bridge: builds the mission/story/challenge/reward systems on top of the
+   game's own world, car and save, so there is one mission flow, one HUD line and one wallet. */
+(function (CT) {
+  'use strict';
+  const SV = CT.save, G = CT.game, M = CT.map, UI = CT.ui;
+  const SYS = CT.SYS = { hud: null, offer: null, next: 0, pending: null };
+
+
+  /** أرشيف المهمات القديمة — نفس المحتوى بس بأهداف check على إحصائيات اللعبة */
+  const G0 = () => CT.game, PR = () => CT.save.profile;
+  SYS.archiveChapter = {
+    id: 'ch-archive', no: 4, title: 'أرشيف الكورنيش', sub: 'المهمات القديمة زي ما هي',
+    intro: [{ who: 'عم صابر', role: 'اللاسلكي', text: 'دي شغلانات قديمة من أيام أول وردية… لسه محتاجة تتعمل. اختار اللي يعجبك.' }],
+    missions: [
+      { id: 'ar-trips', title: 'وصّل ٣ ركاب', type: 'pickup', brief: '٣ ركاب ورا بعض. الكورنيش بيعرفك دلوقتي.',
+        payout: { cash: 100, parts: 1, rep: 8 },
+        steps: [{ kind: 'check', test: () => ((PR().stats && PR().stats.trips) || 0) >= 3, label: 'وصّل ٣ ركاب' }] },
+      { id: 'ar-drift', title: 'دريفت ٣ ثواني', type: 'pickup', brief: 'الدريفت هو اللي بيعرّف الناس بيك.',
+        payout: { cash: 80, parts: 1, rep: 6 },
+        steps: [{ kind: 'check', test: () => (G0().stats.drift || 0) >= 3, label: 'اعمل دريفت ٣ ثواني' }] },
+      { id: 'ar-maadi', title: 'زور المعادي', type: 'pickup', brief: 'المعادي أهدى، بس البوليس صاحي.',
+        payout: { cash: 120, parts: 1, rep: 9 },
+        steps: [{ kind: 'check', test: () => (G0().travel || 0) > 300 && !!(PR().visited && PR().visited['المعادي']), label: 'روح المعادي' }] },
+      { id: 'ar-air', title: 'طيران ٢ ثانية', type: 'pickup', brief: 'أول طيران… الكوبري بقى منصتك.',
+        payout: { cash: 150, parts: 2, rep: 10 },
+        steps: [{ kind: 'check', test: () => (G0().stats.airMax || 0) >= 2, label: 'اطير ثانيتين' }] },
+      { id: 'ar-tips', title: 'بقشيش ١٥٠ ج.م', type: 'pickup', brief: 'البقشيش بيبني اسم، مش بس فلوس.',
+        payout: { cash: 200, parts: 2, rep: 12 },
+        steps: [{ kind: 'check', test: () => (G0().stats.tips || 0) >= 150, label: 'اجمع ١٥٠ بقشيش' }] },
+      { id: 'ar-zamalek', title: 'زور الزمالك', type: 'pickup', brief: 'الزمالك بتفتح لك الجزيرة.',
+        payout: { cash: 150, parts: 2, rep: 10 },
+        steps: [{ kind: 'check', test: () => (G0().travel || 0) > 300 && !!(PR().visited && PR().visited['الزمالك']), label: 'روح الزمالك' }] },
+      { id: 'ar-citystars', title: 'وصّل راكب لسيتي ستارز', type: 'pickup', destination: 'سيتي ستارز', brief: 'مدينة نصر مش بعيدة لما تعرف الطريق.',
+        payout: { cash: 250, parts: 2, rep: 14 } },
+      { id: 'ar-combo', title: 'كومبو ×٥', type: 'pickup', brief: 'كومبو ×٥… الناس بتصوّرك.',
+        payout: { cash: 300, parts: 3, rep: 16 },
+        steps: [{ kind: 'check', test: () => (G0().stats.combo || 0) >= 5, label: 'اعمل كومبو ×٥' }] },
+      { id: 'ar-baron', title: 'وصّل راكب لقصر البارون', type: 'pickup', destination: 'قصر البارون', brief: 'مصر الجديدة بتحب الطرب والسواقة النضيفة.',
+        payout: { cash: 250, parts: 2, rep: 14 } },
+      { id: 'ar-escape', title: 'اهرب من البوليس', type: 'pickup', brief: 'هربت من البوليس! بقيت أسطورة.',
+        payout: { cash: 300, parts: 3, rep: 18 },
+        steps: [{ kind: 'check', test: () => (G0().stats.esc || 0) >= 1, label: 'اهرب من البوليس' }] },
+      { id: 'ar-speed', title: 'سرعة ٢٠٠ كم/س', type: 'pickup', brief: '٢٠٠ كم/س على الكورنيش… أسطورة القاهرة.',
+        payout: { cash: 400, parts: 3, rep: 20 },
+        steps: [{ kind: 'check', test: () => (G0().stats.topKmh || 0) >= 200, label: 'اوصل ٢٠٠ كم/س' }] }
+    ]
+  };
+
+  SYS.build = function () {
+    const R = CT.Rewards, S = CT.Story, MS = CT.Missions, CH = CT.Challenges;
+    if (!R || !S || !MS || !CH) { console.warn('[systems] موديول ناقص'); return SYS; }
+
+    SYS.bus = MS.createBus();
+
+    // محفظة واحدة: كل الفلوس بتروح على CT.save.profile.money
+    SYS.rewards = R.createRewards({
+      wallet: {
+        add(n) { SV.profile.money = Math.max(0, (SV.profile.money || 0) + n); SV.commit(); },
+        get() { return SV.profile.money || 0; }
+      }
+    });
+
+    const vehicle = {
+      position: () => ({ x: G.car.x, z: G.car.z }),
+      speed: () => Math.abs(G.car.v || 0),
+      damage: () => G.dmg || 0,
+      heading: () => G.car.h || 0
+    };
+
+    const world = {
+      spotNear: (pos, o) => {
+        o = o || {};
+        const p = M.randomSpotNear(pos.x, pos.z, o.min || 60, o.max || 160, o.filter);
+        return p ? { x: p.x, z: p.z, name: 'نقطة تجمع' } : null;
+      },
+      landmark: (name) => {
+        const list = M.landmarks || [];
+        if (!list.length) return null;
+        let l = null;
+        if (name) l = list.find(x => x.n === name || x.name === name) || null;
+        if (!l) l = list[Math.floor(Math.random() * list.length)];
+        return { x: l.x, z: l.z, name: l.n || l.name || '' };
+      },
+      distance: (a, b) => Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)),
+      snap: (x, z) => { const p = M.snap(x, z); return p ? { x: p.x, z: p.z } : { x: x, z: z }; }
+    };
+
+    SYS.world = world;
+    const ui = {
+      toast: (t, ms) => UI.msg(t, ms || 2600),
+      offer: (m) => { SYS.offer = m; UI.msg('شغل جديد: ' + m.title, 3200); },
+      brief: (m) => { SYS.offer = null; UI.msg(m.title + ' · ' + (m.steps.length > 1 ? m.steps.length + ' وقفات' : 'مشوار واحد'), 3000); },
+      objective: (h) => { SYS.hud = h; },
+      success: (r) => {
+        SYS.hud = null;
+        UI.notify('success', 'المهمة خلصت · +' + r.cash + ' ج.م' + (r.bonus ? ' (بقشيش ' + r.bonus + ')' : ''), 4200);
+        CT.audio && CT.audio.sfx && CT.audio.sfx('coin');
+        SYS.next = 2.6;
+      },
+      fail: (m, r) => {
+        SYS.hud = null;
+        UI.notify('danger', 'المهمة فشلت · ' + (r.text || ''), 3600);
+        SYS.next = 2.2; SYS.retry = true;
+      }
+    };
+
+    if (!S.CHAPTERS.some(c => c.id === SYS.archiveChapter.id)) S.CHAPTERS.push(SYS.archiveChapter);
+    SYS.missions = MS.createMissionSystem({ bus: SYS.bus, vehicle: vehicle, world: world, ui: ui, rewards: SYS.rewards });
+    SYS.story = S.createStory({ missions: SYS.missions, rewards: SYS.rewards, bus: SYS.bus, ui: ui });
+    SYS.story.wire(SYS.missions);
+    SYS.challenges = CH.createChallenges({ vehicle: vehicle, world: world, ui: ui, bus: SYS.bus });
+    return SYS;
+  };
+
+  /** يبدأ مهمة القصة الحالية */
+  SYS.beginStory = function () {
+    if (!SYS.story) return false;
+    SYS.retry = false; SYS.next = 0;
+    SYS.story.begin((raw) => {
+      const spec = Object.assign({}, raw);
+      try {
+        // الوقت بيتحسب من المسافة الحقيقية مش من أرقام قديمة
+        if (spec.type === 'timed') spec.timeLimit = null;
+        const to = spec.destination ? SYS.world.landmark(spec.destination) : null;
+        if (to) {
+          const d = SYS.world.distance({ x: G.car.x, z: G.car.z }, to);
+          spec.payout = {
+            cash: Math.round(40 + 0.06 * d),
+            parts: Math.min(3, 1 + Math.floor(d / 1200)),
+            rep: Math.max(6, Math.min(20, Math.round(d / 150)))
+          };
+        }
+        SYS.missions.start(spec);
+      } catch (e) { console.error('[systems] مش قدر يبدأ المهمة', e); UI.msg('حصلت مشكلة في المهمة، جرّب تاني', 3000); }
+    });
+    return true;
+  };
+
+  /** كل فريم من حلقة اللعب */
+  SYS.update = function (dt) {
+    if (!SYS.missions) return;
+    if (SYS.next > 0) {
+      SYS.next -= dt;
+      if (SYS.next <= 0) {
+        SYS.next = 0;
+        if (SYS.retry && SYS.missions.mission) { SYS.retry = false; SYS.missions.retry(); }
+        else if (G.mode === 'missions' && !SYS.story.allDone()) SYS.beginStory();
+      }
+    }
+    if (G.mode === 'missions') SYS.missions.update(dt);
+    if (SYS.challenges && SYS.challenges.state && SYS.challenges.state() !== 'idle') SYS.challenges.update(dt);
+  };
+
+  /** الهدف الحالي — للعمود الأخضر والخريطة */
+  SYS.objective = function () {
+    if (!SYS.missions) return null;
+    return SYS.missions.objectivePoint();
+  };
+})(window.CT);

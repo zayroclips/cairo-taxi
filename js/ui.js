@@ -89,7 +89,7 @@
       return panel('اختار وضع اللعب', '<div class="cards">' +
         card('free', I('home',26), 'لعب حر', 'اتجول، وصّل ركاب، واكسب. من غير ضغط.') +
         card('shift', I('taxi',26), 'وردية', '5 ركاب ورا بعض في 8 دقايق. كل مشوار بيزود الفلوس والسمعة.', '5 ركاب · 8 دقايق') +
-        card('missions', I('list',26), 'مهمات', '11 مهمة في 3 فصول بقصة.', 'مهمة ' + (Math.max(0, G.activeMission()) + 1) + ' / ' + G.MS.length) +
+        card('missions', I('list',26), 'مهمات', 'قصة في 3 فصول + أرشيف المهمات القديمة.', (CT.SYS && CT.SYS.story) ? ('الفصل ' + CT.SYS.story.current().chapter.no + ' · ' + CT.SYS.story.current().mission.title) : '') +
         card('race', I('flag',26), 'سباق', 'لفّات في شوارع القاهرة ضد 3 منافسين.') + '</div>', { cls: 'wide' });
     },
     raceLobby() {
@@ -102,12 +102,18 @@
     },
     /* تجهيز المهمة */
     missionPrep() {
-      const i = Math.max(0, G.activeMission()), m = G.MS[i] || G.MS[0];
-      return panel('تجهيز المهمة', '<section><h3>' + m.t + '</h3>' +
-        '<p class="hint">الفصل ' + (m.ch + 1) + ' · ' + (G.CH[m.ch] || '') + '</p>' +
-        '<p>' + (m.st || '') + '</p>' +
-        '<div class="krow"><span>الهدف</span><b>' + m.pr().join('/') + '</b></div>' +
-        '<div class="krow"><span>المكافأة</span><b>+' + m.r + ' ج.م · +XP</b></div></section>',
+      const st = CT.SYS && CT.SYS.story;
+      if (!st) return panel('تجهيز المهمة', '<section><p>المهمات مش جاهزة.</p></section>', { footer: btn('startMission', 'ابدأ', 'primary big') });
+      const cur = st.current(), m = cur.mission, ch = cur.chapter, pay = m.payout || {};
+      const total = st.chapters.reduce((a, c) => a + c.missions.length, 0);
+      return panel('تجهيز المهمة', '<section><h3>' + esc(m.title) + '</h3>' +
+        '<p class="hint">الفصل ' + ch.no + ' من ' + st.chapters.length + ' · ' + esc(ch.title) + '</p>' +
+        '<p>' + esc(m.brief || '') + '</p>' +
+        '<div class="krow"><span>العميل</span><b>' + esc(m.client || '—') + '</b></div>' +
+        (m.destination ? '<div class="krow"><span>المشوار</span><b>' + esc(m.destination) + '</b></div>' : '') +
+        (m.timeLimit ? '<div class="krow"><span>الوقت</span><b>' + Math.round(m.timeLimit) + ' ثانية</b></div>' : '') +
+        '<div class="krow"><span>المكافأة</span><b>+' + (pay.cash || 0) + ' ج.م' + (pay.parts ? ' · ' + pay.parts + ' قطعة' : '') + '</b></div>' +
+        '<p class="hint">' + Object.keys(st.progress.done).length + ' / ' + total + ' مهمة خلصت</p></section>',
         { footer: btn('startMission', 'ابدأ', 'primary big') });
     },
     settings() {
@@ -169,9 +175,17 @@
         (G.mode !== 'race' && G.mode !== 'free' ? btn('summary', I('flag') + ' إنهاء الوردية') : '') + btn('toMain', I('home') + ' القائمة الرئيسية', 'danger') + '</div>', { back: false, cls: 'center', dim: true });
     },
     tasks() {
-      const p = SV.profile, ms = G.MS.map((m, i) => (i === 0 || G.MS[i - 1].ch !== m.ch ? '<h4>الفصل ' + (m.ch + 1) + ' · ' + G.CH[m.ch] + '</h4>' : '') + '<div class="krow"><span>' + (p.msn[i] ? I('check') : I('box')) + ' ' + m.t + '</span><b>' + (p.msn[i] ? 'تمت' : m.pr().join('/')) + '</b></div>').join('');
-      const dq = G.dayPick().map(j => { const q = G.DQ[j]; return '<div class="krow"><span>' + (p.daily && p.daily.done.includes(j) ? I('check') : I('box')) + ' ' + q[0] + '</span><b>' + Math.min(q[2], Math.floor(G.dc[q[1]])) + '/' + q[2] + '</b></div>'; }).join('');
-      return panel('المهمات والتحديات', '<section><h3>' + I('list') + ' المهمات</h3>' + ms + '</section><section><h3>' + I('star') + ' تحديات اليوم</h3>' + dq + '</section>');
+      const st = CT.SYS && CT.SYS.story, chs = CT.SYS && CT.SYS.challenges;
+      let ms = '<p class="hint">المهمات مش جاهزة.</p>', cl = '';
+      if (st) {
+        const done = st.progress.done || {};
+        ms = st.chapters.map(ch => '<h4>الفصل ' + ch.no + ' · ' + esc(ch.title) + '</h4>' +
+          ch.missions.map(m => '<div class="krow"><span>' + (done[m.id] ? I('check') : I('box')) + ' ' + esc(m.title) + '</span><b>' + (done[m.id] ? 'تمت' : '—') + '</b></div>').join('')).join('');
+      }
+      if (chs) {
+        cl = chs.list().map(c => '<div class="krow"><span>' + I('star') + ' ' + esc(c.name) + '</span><b>' + (c.best ? (c.best.score || c.best.time || '—') : 'لسه') + '</b></div>').join('');
+      }
+      return panel('المهمات والتحديات', '<section><h3>' + I('list') + ' القصة</h3>' + ms + '</section>' + (cl ? '<section><h3>' + I('star') + ' التحديات</h3>' + cl + '</section>' : ''));
     },
     garage() {
       const p = SV.profile, up = ['محرك', 'ناقل حركة', 'كاوتش وفرامل'];
@@ -496,7 +510,9 @@
       // لعب حر: مفيش أي كارت — الزبون نفسه عليه ماركر على الأسفلت ودبوس فوقه
       info = '';
       const nb = G.nearPax; if (nb) tg = { x: nb.o.g.position.x, z: nb.o.g.position.z };
-    } else if (G.jobState === 'idle') { tg = G.spot; info = (innerWidth < 480 ? 'زبون ' : 'زبون مستنيك · ') + Math.round(Math.hypot(tg.x - c.x, tg.z - c.z)) + 'م ' + arrow(tg); }
+    } else if (G.jobState === 'idle' && G.spot) { tg = G.spot; info = (innerWidth < 480 ? 'زبون ' : 'زبون مستنيك · ') + Math.round(Math.hypot(tg.x - c.x, tg.z - c.z)) + 'م ' + arrow(tg); }
+    else if (G.mode === 'missions' && CT.SYS && CT.SYS.objective && CT.SYS.objective()) { tg = CT.SYS.objective(); info = ''; }   // سطر المهمة في hTask بس، مش مرتين
+    else if (G.jobState === 'idle') { info = ''; }
     else if (G.dest) { tg = G.dest; info = G.dest.n + ' · العداد ' + G.meter() + ' ج.م · ' + Math.max(0, Math.ceil(G.tLeft)) + 'ث · ' + Math.round(Math.hypot(tg.x - c.x, tg.z - c.z)) + 'م ' + arrow(tg); }
     setH('vInfo', info);
     const ip = $('vInfo').parentNode; if (ip) ip.classList.toggle('empty', !info);
@@ -510,7 +526,8 @@
     const mi = G.activeMission(), tk = $('hTask');
     tk.classList.remove('pax');
     if (G.shift) { tk.classList.remove('hidden'); $('hTask').innerHTML = I('taxi') + ' وردية · باقي ' + G.shift.left + ' ركاب · ' + Math.floor(G.shift.t / 60) + ':' + String(Math.floor(G.shift.t % 60)).padStart(2, '0'); }
-    else if (G.mode === 'missions' && mi >= 0) { tk.classList.remove('hidden'); $('hTask').innerHTML = I('list') + ' ' + (mi + 1) + '/' + G.MS.length + ' · ' + G.MS[mi].t + ' (' + G.MS[mi].pr().join('/') + ')'; }
+    else if (G.mode === 'missions' && CT.SYS && CT.SYS.hud) { const h = CT.SYS.hud; tk.classList.remove('hidden');
+      $('hTask').innerHTML = I('list') + ' ' + esc(h.title) + ' · ' + esc(h.objective || '') + (h.distance ? ' · ' + h.distance + ' م' : '') + (h.timeLeft != null ? ' · ' + Math.ceil(h.timeLeft) + ' ث' : '') + (h.steps > 1 ? ' · ' + h.step + '/' + h.steps : ''); }
     else if (G.mode === 'free' && G.jobState === 'idle' && G.pax && G.pax.length) {
       const c0 = G.car, rows = G.pax.filter(q => !q.got).map(q => ({ q, d: Math.hypot(q.o.g.position.x - c0.x, q.o.g.position.z - c0.z) })).sort((a, b) => a.d - b.d);
       tk.classList.add('pax'); tk.classList.remove('hidden');
