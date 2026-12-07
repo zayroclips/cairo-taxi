@@ -1,0 +1,9 @@
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# nothing to install here, but keep these out if they ever appear
+node_modules/
