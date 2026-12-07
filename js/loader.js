@@ -1,6 +1,6 @@
 /* محمّل الملفات: بيجرّب three.js محلي، بعدين CDN، وبعدين يحمّل ملفات اللعبة بالترتيب */
 (function () {
-  var MODS = ['carkit','utils', 'config', 'save', 'data', 'audio', 'map', 'vehicles', 'camera', 'world', 'traffic', 'peds', 'fx', 'game', 'ui', 'main'];
+  var MODS = ['carkit','utils', 'config', 'save', 'data', 'audio', 'map', 'vehicles', 'camera', 'world', 'traffic', 'peds', 'fx', 'game', 'ui', 'main', 'upgrade'];
   var LIBS = ['libs/three.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'];
   function fail(t) {
     var d = document.createElement('div'); d.className = 'fatal';
@@ -15,7 +15,7 @@
   }
   function mods(i) {
     if (i >= MODS.length) { CT.boot(); return; }
-    load('js/' + MODS[i] + '.js?v=241', function () { mods(i + 1); }, function () { fail('تعذّر تحميل js/' + MODS[i] + '.js'); });
+    load('js/' + MODS[i] + '.js?v=300', function () { mods(i + 1); }, function () { fail('تعذّر تحميل js/' + MODS[i] + '.js'); });
   }
   libs(0);
 })();
