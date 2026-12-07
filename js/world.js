@@ -1016,15 +1016,23 @@
     });
     // خان الخليلي: بوابة حجرية بقوس بين دعامتين + مئذنة
     at('خان الخليلي', (x, z) => {
-      mk(new T.BoxGeometry(28, 4, 22), '#c9b48e', x, 2, z);                       // المصطبة
-      [-8, 8].forEach(o => mk(new T.BoxGeometry(7, 22, 12), '#d8c9a8', x + o, 15, z));
-      mk(new T.BoxGeometry(24, 6, 12), '#d8c9a8', x, 29, z);                      // العتب
-      const arch = new T.Mesh(new T.TorusGeometry(6.5, 1.4, 8, 18, Math.PI), new T.MeshLambertMaterial({ color: '#c2b190' }));
-      arch.position.set(x, 20, z); arch.castShadow = arch.receiveShadow = true; sc.add(arch);
-      mk(new T.CylinderGeometry(2.4, 3.2, 34, 12), '#d8c9a8', x + 22, 17, z);     // المئذنة
-      mk(new T.CylinderGeometry(4.4, 4.4, 2, 12), '#c2b190', x + 22, 35, z);      // الشرفة
-      mk(new T.ConeGeometry(3, 10, 12), '#9aa39a', x + 22, 41, z);
-      lab('خان الخليلي', x, 56, z, .8);
+      mk(new T.BoxGeometry(30, 3, 24), '#c2ad86', x, 1.5, z);
+      [-9, 9].forEach(o => {
+        mk(new T.BoxGeometry(7, 24, 12), '#dccdaa', x + o, 15, z);
+        mk(new T.BoxGeometry(8, 2, 13), '#c2ad86', x + o, 28, z);
+      });
+      mk(new T.BoxGeometry(26, 7, 12), '#dccdaa', x, 32.5, z);
+      mk(new T.BoxGeometry(30, 2, 14), '#c2ad86', x, 36.5, z);
+      const arch = new T.Mesh(new T.TorusGeometry(8, 1.6, 8, 20, Math.PI), new T.MeshLambertMaterial({ color: '#b9a37c' }));
+      arch.position.set(x, 21, z); arch.castShadow = arch.receiveShadow = true; sc.add(arch);
+      const dark = new T.Mesh(new T.PlaneGeometry(16, 24), new T.MeshBasicMaterial({ color: '#3a2f24', side: T.DoubleSide }));
+      dark.position.set(x, 12, z - 6.4); sc.add(dark);
+      mk(new T.BoxGeometry(6, 6, 6), '#dccdaa', x + 24, 3, z);
+      mk(new T.CylinderGeometry(2.2, 2.8, 26, 12), '#dccdaa', x + 24, 19, z);
+      mk(new T.CylinderGeometry(4.6, 4.6, 1.6, 12), '#b9a37c', x + 24, 33, z);
+      mk(new T.CylinderGeometry(2, 2.2, 8, 12), '#dccdaa', x + 24, 38, z);
+      mk(new T.ConeGeometry(2.6, 9, 12), '#8d968f', x + 24, 46, z);
+      lab('خان الخليلي', x, 60, z, .8);
     });
     // حديقة الأزهر: تل أخضر بسور ومئذنة
     at('حديقة الأزهر', (x, z) => {
