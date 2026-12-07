@@ -366,15 +366,16 @@
         let cur = null;
         for (let s = s0; ; s += step) {
           const ss = Math.min(s, s1);
-          const p1 = P(ss, sg * li, 0), p2 = P(ss, sg * lo, 0);
-          const ok = freePave(p1[0], p1[2], e) && freePave(p2[0], p2[2], e);
+          const p1 = P(ss, sg * li, 0), p2 = P(ss, sg * lo, 0), pm = P(ss, sg * (li + lo) / 2, 0);
+          const ok = freePave(p1[0], p1[2], e) && freePave(p2[0], p2[2], e) && freePave(pm[0], pm[2], e);
           if (ok) { if (!cur) cur = [ss, ss]; else cur[1] = ss; }
           else if (cur) { runs.push(cur); cur = null; }
           if (ss >= s1) break;
         }
         if (cur) runs.push(cur);
         e._runs = e._runs || [];
-        runs.forEach(r => {
+        runs.forEach(r0 => {
+          const r = [r0[0] + .55, r0[1] - .55];
           if (r[1] - r[0] < 1) return;
           e._runs.push({ sg: sg, a: r[0], b: r[1] });
           // جاتر غامق بين الأسفلت والبردورة، بعدين بردورة مرفوعة ١٥ سم، بعدين رصيف ببلاط ٦٠ سم
@@ -412,9 +413,9 @@
     // تقاطعات: قرص أسفلت + عبّارات المشاة + خط الوقوف عند الإشارات
     for (const n of M.nodes) {
       const c = cellOf(n.x, n.z), r = n.maxhw, seg = 14, o = c.a.p.length / 3;
-      c.a.p.push(n.x, .0605, n.z); c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push(n.x / 9, n.z / 9);
+      c.a.p.push(n.x, .068, n.z); c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push(n.x / 9, n.z / 9);
       for (let k = 0; k < seg; k++) {
-        const a = k / seg * CT.TAU; c.a.p.push(n.x + Math.cos(a) * r, .0605, n.z + Math.sin(a) * r);
+        const a = k / seg * CT.TAU; c.a.p.push(n.x + Math.cos(a) * r, .068, n.z + Math.sin(a) * r);
         c.a.n.push(0, 1, 0); c.a.c.push(ASPH[0], ASPH[1], ASPH[2]); c.a.u.push((n.x + Math.cos(a) * r) / 9, (n.z + Math.sin(a) * r) / 9);
         c.a.i.push(o, o + 1 + k, o + 1 + (k + 1) % seg);
       }
@@ -422,13 +423,17 @@
       n.sig.arms.forEach(a => {
         const rx = -a.uz, rz = a.ux, hw = a.e.hw, mk = c.m;
         const at = (d, l) => [n.x + a.ux * d + rx * l, MY, n.z + a.uz * d + rz * l];
-        for (let l = -hw + .8; l < hw - .8; l += 1.4)
-          quad(mk, [at(n.zebD - 1.5, l - .35), at(n.zebD + 1.5, l - .35), at(n.zebD + 1.5, l + .35), at(n.zebD - 1.5, l + .35)], WHITE, UP, 0);
+        const okP = (d, l) => { const p = at(d, l); return !blocked(p[0], p[2], a.e); };
+        for (let l = -hw + 1.1; l < hw - 1.1; l += 1.4) {
+          const d0 = n.zebD - 1.4, d1 = n.zebD + 1.4;
+          if (!okP(d0, l - .35) || !okP(d1, l - .35) || !okP(d0, l + .35) || !okP(d1, l + .35)) continue;
+          quad(mk, [at(d0, l - .35), at(d1, l - .35), at(d1, l + .35), at(d0, l + .35)], WHITE, UP, 0);
+        }
         quad(mk, [at(n.zebD + 3.2, -hw + .3), at(n.zebD + 3.7, -hw + .3), at(n.zebD + 3.7, -.2), at(n.zebD + 3.2, -.2)], WHITE, UP, 0);
       });
     }
     if (!W.roadNoiseT) W.roadNoiseT = tex((g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = 205 + Math.random() * 50; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',.55)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, 128, 128, 1);
-    const roadMat = mats.road || (mats.road = new T.MeshLambertMaterial({ vertexColors: true, map: W.roadNoiseT, side: T.DoubleSide }));
+    const roadMat = mats.road || (mats.road = new T.MeshStandardMaterial({ vertexColors: true, map: W.roadNoiseT, side: T.DoubleSide, roughness: .88, metalness: .06, envMapIntensity: .45 }));
     const C_ASPH = [.17, .18, .20], C_PAVE = [.74, .71, .65], C_CURB = [.60, .60, .62], C_MARK = [1, 1, 1];
     const mergeCell = (parts) => {
       const P = [], N = [], Uv = [], C = [], I = []; let off = 0;
