@@ -1000,7 +1000,20 @@
       mk(new T.ConeGeometry(1.2, 6, 8), '#8f8b84', x, 187, z);
       lab('برج القاهرة', x, 199, z, .5);
     });
-    at('القلعة', (x, z) => { mk(new T.CylinderGeometry(70, 110, 28, 10), '#b5a98a', x, 14, z); mk(new T.BoxGeometry(70, 30, 60), '#e3d9bf', x, 43, z); [-18, 18].forEach(o => mk(new T.CylinderGeometry(1.4, 1.8, 45, 8), '#e3d9bf', x + o, 80, z)); lab('القلعة', x, 120, z, .6); });
+    // القلعة وجامع محمد علي: هضبة + سور + حرم بقبة وطبلية + منارتين رفيعة
+    at('القلعة', (x, z) => {
+      mk(new T.CylinderGeometry(70, 110, 28, 10), '#b5a98a', x, 14, z);        // الهضبة
+      mk(new T.BoxGeometry(96, 18, 84), '#d9cdb2', x, 37, z);                  // سور القلعة
+      mk(new T.BoxGeometry(46, 22, 38), '#e6dcc6', x, 57, z);                  // حرم الجامع
+      mk(new T.CylinderGeometry(14, 14, 8, 20), '#e6dcc6', x, 72, z);          // الطبلية
+      mk(new T.SphereGeometry(14, 20, 12, 0, CT.TAU, 0, Math.PI / 2), '#c9d3c9', x, 76, z);   // القبة
+      mk(new T.ConeGeometry(1.4, 5, 8), '#b9a06a', x, 92, z);                  // رأس القبة
+      [-26, 26].forEach(o => {                                                 // المنارتين
+        mk(new T.CylinderGeometry(2.2, 2.8, 58, 12), '#e6dcc6', x + o, 87, z - 6);
+        mk(new T.ConeGeometry(2.4, 8, 12), '#b9a06a', x + o, 120, z - 6);
+      });
+      lab('القلعة', x, 132, z, .7);
+    });
     at('المتحف المصري', (x, z) => { mk(new T.BoxGeometry(50, 14, 32), '#e8a490', x, 7, z); lab('المتحف المصري', x, 26, z, .5); });
     at('استاد القاهرة', (x, z) => { const b = mk(new T.CylinderGeometry(60, 48, 22, 32, 1, true), '#cfc7b5', x, 11, z); b.material.side = T.DoubleSide; mk(new T.CylinderGeometry(46, 46, .5, 24), '#3f8f3a', x, .3, z); lab('استاد القاهرة', x, 38, z, .5); });
     at('قصر البارون', (x, z) => { mk(new T.BoxGeometry(16, 24, 16), '#d9c9a0', x, 12, z); mk(new T.ConeGeometry(12, 16, 4), '#b89b6a', x, 32, z); lab('قصر البارون', x, 46, z, .5); });
