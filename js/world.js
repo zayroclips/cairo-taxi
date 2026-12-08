@@ -383,20 +383,29 @@
       e._s0 = s0; e._s1 = s1;
       if (s1 - s0 > 1) [1, -1].forEach(sg => {
         // الرصيف بيتقطع لقطع: أي جزء واقع فوق أسفلت شارع تاني أو قرص تقاطع بيتشال
-        const runs = [], step = .9, li = hw + Math.min(.15, sw * .3), lo = hw + sw - Math.min(.15, sw * .3);
-        let cur = null;
+        const step = .9, li = hw + Math.min(.15, sw * .3), lo = hw + sw - Math.min(.15, sw * .3);
+        const band = s => { const p1 = P(s, sg * li, 0), p2 = P(s, sg * lo, 0), pm = P(s, sg * (li + lo) / 2, 0); return freePave(p1[0], p1[2], e) && freePave(p2[0], p2[2], e) && freePave(pm[0], pm[2], e); };
+        // نهاية القطعة بالتنصيف: حد الأسفلت بالظبط بدل العينة كل ٠.٩م (كانت بتطلع متعرجة)
+        const edgeAt = (sClear, sBlocked) => { let a = sClear, b = sBlocked; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (band(m)) a = m; else b = m; } return a; };
+        const runs = [];
+        let cur = null, prevOk = true, prevS = s0;
         for (let s = s0; ; s += step) {
           const ss = Math.min(s, s1);
-          const p1 = P(ss, sg * li, 0), p2 = P(ss, sg * lo, 0), pm = P(ss, sg * (li + lo) / 2, 0);
-          const ok = freePave(p1[0], p1[2], e) && freePave(p2[0], p2[2], e) && freePave(pm[0], pm[2], e);
-          if (ok) { if (!cur) cur = [ss, ss]; else cur[1] = ss; }
-          else if (cur) { runs.push(cur); cur = null; }
+          const ok = band(ss);
+          if (ok) {
+            if (!cur) cur = { a: prevOk ? ss : edgeAt(ss, prevS), b: ss };
+            else cur.b = ss;
+          } else if (cur) {
+            cur.b = edgeAt(cur.b, ss);
+            runs.push(cur); cur = null;
+          }
+          prevOk = ok; prevS = ss;
           if (ss >= s1) break;
         }
-        if (cur) runs.push(cur);
+        if (cur) { if (!prevOk) cur.b = edgeAt(cur.b, prevS); runs.push(cur); }
         e._runs = e._runs || [];
         runs.forEach(r0 => {
-          const r = [r0[0] + .55, r0[1] - .55];
+          const r = [r0.a + .02, r0.b - .02];
           if (r[1] - r[0] < 1) return;
           e._runs.push({ sg: sg, a: r[0], b: r[1] });
           // جاتر غامق بين الأسفلت والبردورة، بعدين بردورة مرفوعة ١٥ سم، بعدين رصيف ببلاط ٦٠ سم
@@ -405,6 +414,11 @@
           quad(c.s, [P(r[0], sg * gIn, .21), P(r[1], sg * gIn, .21), P(r[1], sg * gOut, .21), P(r[0], sg * gOut, .21)], PAVE, UP, 2.4);
           quad(c.s, [P(r[0], sg * (gOut - .55), .212), P(r[1], sg * (gOut - .55), .212), P(r[1], sg * gOut, .212), P(r[0], sg * gOut, .212)], PAVE_EDGE, UP, 2.4);
           quad(c.k, [P(r[0], sg * gIn, .065), P(r[1], sg * gIn, .065), P(r[1], sg * gIn, .21), P(r[0], sg * gIn, .21)], CURB, [-sg * e.rx, 0, -sg * e.rz], 4);
+          // قفل طرف البردورة عند نهاية القطعة (كان بيسيب فتحة تشوف منها الأرض)
+          [[r[0], -1], [r[1], 1]].forEach(end => {
+            const se = end[0], dir = end[1];
+            quad(c.k, [P(se, sg * gIn, .065), P(se, sg * gOut, .065), P(se, sg * gOut, .21), P(se, sg * gIn, .21)], CURB, [e.dx * dir, 0, e.dz * dir], 4);
+          });
           // البردورة مدهونة أصفر وأسود بالتبادل (زي القاهرة) — على وش البردورة نفسه
           const PS = 2.4, kl = sg * (gIn - .012);
           for (let s2 = r[0]; s2 < r[1] - .25; s2 += PS) {
