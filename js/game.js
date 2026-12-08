@@ -78,7 +78,11 @@
   G.start = function (mode, opt) {
     G.mode = mode; G.running = true; G.paused = false; G.t = 0; G.opt = opt || {};
     const n = M.eC[44], c = G.car, sp = n.edges.find(e => e.a === n && e.kind === 'corniche') || n.edges[0];
-    c.x = n.x - 5.5; c.z = n.z; c.h = c.m = Math.PI; c.v = 0; c.y = c.y2 = 0; c.gy = .06; c.vy = 0; c.air = false; c.t = 0;
+    // نبدأ على نص الطريق في اتجاه الكورنيش نفسه: قبل كده كنا بنبدأ لازقين في الرصيف
+    // وفيه حاجة قدامنا على طول، فالعربية كانت بتخبط وتاخد ضرر أول ما تتحرك
+    const sp0 = M.edgePos(sp, sp.len * .5, 0);
+    c.x = sp0.x; c.z = sp0.z; c.h = c.m = Math.atan2(sp.dx, -sp.dz);
+    c.v = 0; c.y = c.y2 = 0; c.gy = .06; c.vy = 0; c.air = false; c.t = 0;
     G.fuel = 100; G.dmg = 0; G.turbo = 100; G.combo = G.comboT = 0; G.jobState = 'idle'; G.pur = null; G.endPur();
     G.run = { trips: 0, earned: 0, gSum: 0, gN: 0, viols: 0, tips: 0, top: 0 };
     G.race = null; G.travel = 0; beaconY.visible = beaconG.visible = false;
