@@ -101,7 +101,11 @@
       fail: (m, r) => {
         SYS.hud = null;
         UI.notify('danger', 'المهمة فشلت · ' + (r.text || ''), 3600);
-        SYS.next = 2.2; SYS.retry = true;
+        // شاشة الفشل في missions.js هي اللي بتمسك القرار لما تكون مفتوحة (اللاعب بيختار إعادة أو انسحاب).
+        // الـretry التلقائي بيفضل شغال بس لما الشاشة مش موجودة: مسار الأتمتة (config.failScreen=false)
+        // أو بيئة مفيش فيها DOM. من غير الشرط ده الشاشة بتتخطى واللعبة بتعمل retry من ورا اللاعب.
+        const failScreenOpen = !!(SYS.missions && SYS.missions.failScreenOpen && SYS.missions.failScreenOpen());
+        if (!failScreenOpen) { SYS.next = 2.2; SYS.retry = true; }
       }
     };
 

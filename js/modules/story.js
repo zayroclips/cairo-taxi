@@ -228,6 +228,7 @@ function createStory(opts = {}) {
   if (!progress.done) progress.done = {};
   if (!progress.seen) progress.seen = {};
   let wired = false;
+  let reofferTimer = null;   // إعادة عرض مهمة القصة بعد انسحاب اللاعب
   let panel = null;      // عنصر البانل المفتوح
   let onPanelDone = null;
 
@@ -388,6 +389,7 @@ function createStory(opts = {}) {
     onMissionSuccess(mission, result) {
       const sid = mission && mission.meta && mission.meta.storyId;
       if (!sid) return { advanced: false };
+      if (reofferTimer) { clearTimeout(reofferTimer); reofferTimer = null; }
       if (progress.done[sid]) return { advanced: false, already: true };
       progress.done[sid] = { at: Date.now(), elapsed: result && result.elapsed };
       save();
@@ -411,12 +413,33 @@ function createStory(opts = {}) {
       return out;
     },
 
+    /** اللاعب انسحب من مهمة قصة (أو من شاشة الفشل): بنعرضها تاني بعد لحظة،
+        عشان وضع المهمات ميفضلش فاضي ومفيش شغل — والمهمة اللي اتسحبت مابتتحسبش خلصت. */
+    onMissionWithdraw(mission) {
+      const sid = mission && mission.meta && mission.meta.storyId;
+      if (!sid || progress.done[sid]) return { reoffered: false };
+      if (!opts.missions || typeof opts.missions.start !== 'function') return { reoffered: false };
+      const raw = Number(opts.reofferDelay);
+      const wait = isFinite(raw) && raw >= 0 ? raw : 1.6;
+      if (reofferTimer) clearTimeout(reofferTimer);
+      const spec = Object.assign({}, currentSpec().spec);
+      if (spec.type === 'timed') spec.timeLimit = null;   // الوقت بيتحسب من المسافة زي بداية القصة
+      reofferTimer = setTimeout(() => {
+        reofferTimer = null;
+        try {
+          if (opts.missions.state === 'idle') opts.missions.start(spec);
+        } catch (e) { console.error('[story] مش قدر يعرض المهمة تاني', e); }
+      }, Math.round(wait * 1000));
+      return { reoffered: true, inSeconds: wait };
+    },
+
     /** يربط النظام بباص المهمات */
     wire(missions) {
       if (wired) return api;
       const target = missions || opts.missions;
       if (!target || !target.bus) return api;
       target.bus.on('mission:success', (p) => api.onMissionSuccess(p.mission, p.result));
+      target.bus.on('mission:withdraw', (p) => api.onMissionWithdraw(p && p.mission));
       wired = true;
       return api;
     },
@@ -436,6 +459,7 @@ function createStory(opts = {}) {
     briefCard: briefCard,
     closeDialogue: closePanel,
     reset() {
+      if (reofferTimer) { clearTimeout(reofferTimer); reofferTimer = null; }
       Object.assign(progress, defaultProgress());
       save();
     },
