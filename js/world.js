@@ -96,10 +96,16 @@
     // خريطة بيئة من السما: الانعكاس على الدهان والزجاج والأسفلت هو اللي بيدي إحساس الخامة
     W.envRT = new T.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
     W.envCam = new T.CubeCamera(1, 6000, W.envRT);
+    /* بناء خريطة البيئة. لازم نفصل الـenvironment قبل الرسم: الكاميرا المكعبة بترسم
+       جوه envRT، ولو الـscene لسه شايل envRT.texture كـenvironment بنبقى بنرسم في نفس
+       التكستشر اللي بنقرأ منه = framebuffer feedback loop (GL_INVALID_OPERATION 1282).
+       الترتيب: نفصل → نرسم → نرجّع الهدف الافتراضي → نوصّل التكستشر الجديد. */
     W.buildEnv = function () {
       if (!W.envCam || !W.envRT) return;
+      W.scene.environment = null;
       W.envCam.position.set(0, 40, 0);
       W.envCam.update(W.renderer, W.scene);
+      W.renderer.setRenderTarget(null);
       W.scene.environment = W.envRT.texture;
     };
     W.buildEnv();
