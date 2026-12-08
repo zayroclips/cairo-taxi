@@ -1,6 +1,6 @@
 /* الإعدادات العامة للعبة | Game tunables — عدّل الأرقام هنا بسهولة */
 CT.CFG = {
-  version: '3.1.0', build: 'a47b652',
+  version: '3.1.0', build: 'c8be0d2',
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },          // استهلاك البنزين (أقل بكتير من قبل)
   fare: { base: 35, perKm: 22, perMinWait: 4, min: 45 },      // الأجرة (أعلى)
   checkpoints: 3,                                              // عدد لجان البوليس (قليلة)
