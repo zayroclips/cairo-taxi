@@ -467,6 +467,35 @@
         quad(mk, [at(n.zebD + 3.2, -hw + .3), at(n.zebD + 3.7, -hw + .3), at(n.zebD + 3.7, -.2), at(n.zebD + 3.2, -.2)], WHITE, UP, 0);
       });
     }
+    // ---------- أركان التقاطعات: رصيف وبردورة مستمرة عند كل ركن ----------
+    // قبل كده الرصيف كان بيقف عند حدود الأسفلت وبيسيب حلقة من الأرض المكشوفة عند كل ركن.
+    for (const n of M.nodes) {
+      const es = (n.edges || []).filter(e => e.kind !== 'bridge');
+      if (es.length < 2) continue;
+      const dirs = es.map(e => {
+        const fromStart = e.a === n;
+        return { e: e, ux: fromStart ? e.dx : -e.dx, uz: fromStart ? e.dz : -e.dz };
+      }).map(d => { d.ang = Math.atan2(d.uz, d.ux); return d; }).sort((a, b) => a.ang - b.ang);
+      for (let i = 0; i < dirs.length; i++) {
+        const A = dirs[i], B = dirs[(i + 1) % dirs.length];
+        let d = B.ang - A.ang; if (d <= 0) d += CT.TAU;
+        if (d < .45 || Math.abs(d - Math.PI) < .5) continue;   // على نفس الخط أو عكسه: مفيش ركن
+        const sw = Math.max(1.2, Math.max(A.e.sw, B.e.sw));
+        const R = n.maxhw + .55, Ro = R + sw;
+        const seg = Math.max(3, Math.ceil(d / .2));
+        const c = cellOf(n.x, n.z);
+        let prevI = null, prevO = null;
+        for (let k = 0; k <= seg; k++) {
+          const a = A.ang + d * k / seg, cx = Math.cos(a), cz = Math.sin(a);
+          const pi = [n.x + cx * R, .21, n.z + cz * R], po = [n.x + cx * Ro, .205, n.z + cz * Ro];
+          if (prevI) {
+            quad(c.s, [prevI, pi, po, prevO], PAVE, UP, 2.4);
+            quad(c.k, [prevI, pi, [pi[0], .065, pi[2]], [prevI[0], .065, prevI[2]]], CURB, [-cx, 0, -cz], 4);
+          }
+          prevI = pi; prevO = po;
+        }
+      }
+    }
     // نسيج الأسفلت: DataTexture مش canvas — النسخة اللي كانت بالكانفس كانت بتوصل فاضية
     // (بكسل أسود وألفا صفر) فالخريطة كانت بتضرب الأسفلت للأسود مهما كانت الإضاءة.
     if (!W.roadNoiseT) {
