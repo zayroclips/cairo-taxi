@@ -184,7 +184,16 @@
   G.pickup = function () {
     const c = G.car; let d;
     if (G.forced) d = M.landmarks.find(l => l.n === G.forced);
-    if (!d) { let k = 0, dd = 0; do { d = pk(M.landmarks); dd = Math.hypot(d.x - G.spot.x, d.z - G.spot.z); } while ((dd < 400 || dd > 1600) && k++ < 40); }
+    if (!d) {
+      // الوردية (٨ دقايق، ٥ ركاب): مشاوير أقصر، ٤٥٠–٦٥٠ م خط مستقيم ≈ ٦٠٠–٨٨٠ م على الطريق (ت6 R12).
+      // باقي الأوضاع زي ما هي. لو مفيش معلم في المدى ناخد أقرب واحد لـ٥٥٠ م.
+      const lo = G.mode === 'shift' ? 450 : 400, hi = G.mode === 'shift' ? 650 : 1600;
+      let k = 0, dd = 0;
+      do { d = pk(M.landmarks); dd = Math.hypot(d.x - G.spot.x, d.z - G.spot.z); } while ((dd < lo || dd > hi) && k++ < 40);
+      if (G.mode === 'shift' && (dd < lo || dd > hi)) {
+        d = M.landmarks.slice().sort((a, b) => Math.abs(Math.hypot(a.x - G.spot.x, a.z - G.spot.z) - 550) - Math.abs(Math.hypot(b.x - G.spot.x, b.z - G.spot.z) - 550))[0];
+      }
+    }
     const dist = Math.hypot(d.x - G.spot.x, d.z - G.spot.z);
     G.dest = { x: d.x, z: d.z, n: d.n, dist, arc: dist * 1.35 };
     G.jobState = 'ride'; G.tLeft = G.dest.plan = dist / 12 + 25; G.saidMid = G.saidFast = G.saidNear = 0; G.km = 0; G.stopMin = 0; G.hits = 0; G.hitSev = 0; G.viol = 0; G.sty = 0; G.lastTick = 0;
@@ -269,6 +278,7 @@
   G.spawnPol = function (i) {
     const u = pol[i], c = G.car, b = i ? 120 : 45; u.on = 1; u.x = c.x - Math.sin(c.h) * b; u.z = c.z + Math.cos(c.h) * b; u.h = c.h; u.v = 25; u.m.g.visible = true;
   };
+  G.polList = function () { return pol.map(u => ({ x: u.x, z: u.z, on: !!u.on, v: u.v })); };   // للقياس (qa.police) بس
   G.endPur = function () { G.pur = null; pol.forEach(u => { u.on = 0; u.m.g.visible = false; }); };
   function chase(dt) {
     const c = G.car, pu = G.pur; pu.t0 += dt; pu.t -= dt;
