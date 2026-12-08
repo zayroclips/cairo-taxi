@@ -343,6 +343,15 @@
       }
       return true;
     };
+    // حارس: أي شريحة رصيف أو بردورة مركزها واقع على أسفلت شارع = تتشال قبل الرسم
+    // (حماية دائمة مهما اتغيّرت أرقام الأركان أو عرض الشوارع بعدين)
+    const paveQuad = (g, pts, col, nrm, uv) => {
+      let sx = 0, sz = 0;
+      for (let i = 0; i < pts.length; i++) { sx += pts[i][0]; sz += pts[i][2]; }
+      const zn = M.zone(sx / pts.length, sz / pts.length);
+      if (zn && zn.ok && zn.road) return;
+      quad(g, pts, col, nrm, uv);
+    };
     // علامات الطريق بتتقص على قطع: أي جزء جوه تقاطع (قرص عقدة أو أسفلت شارع تاني) بيتشال
     const MY = .105;                                       // ارتفاع العلامات فوق الأسفلت
     const blocked = (x, z, self) => {
@@ -411,9 +420,9 @@
           // جاتر غامق بين الأسفلت والبردورة، بعدين بردورة مرفوعة ١٥ سم، بعدين رصيف ببلاط ٦٠ سم
           const gIn = hw + .42, gOut = hw + sw;
           quad(c.a, [P(r[0], sg * hw, .065), P(r[1], sg * hw, .065), P(r[1], sg * gIn, .065), P(r[0], sg * gIn, .065)], GUT, UP, 2);
-          quad(c.s, [P(r[0], sg * gIn, .21), P(r[1], sg * gIn, .21), P(r[1], sg * gOut, .21), P(r[0], sg * gOut, .21)], PAVE, UP, 2.4);
-          quad(c.s, [P(r[0], sg * (gOut - .55), .212), P(r[1], sg * (gOut - .55), .212), P(r[1], sg * gOut, .212), P(r[0], sg * gOut, .212)], PAVE_EDGE, UP, 2.4);
-          quad(c.k, [P(r[0], sg * gIn, .065), P(r[1], sg * gIn, .065), P(r[1], sg * gIn, .21), P(r[0], sg * gIn, .21)], CURB, [-sg * e.rx, 0, -sg * e.rz], 4);
+          paveQuad(c.s, [P(r[0], sg * gIn, .21), P(r[1], sg * gIn, .21), P(r[1], sg * gOut, .21), P(r[0], sg * gOut, .21)], PAVE, UP, 2.4);
+          paveQuad(c.s, [P(r[0], sg * (gOut - .55), .212), P(r[1], sg * (gOut - .55), .212), P(r[1], sg * gOut, .212), P(r[0], sg * gOut, .212)], PAVE_EDGE, UP, 2.4);
+          paveQuad(c.k, [P(r[0], sg * gIn, .065), P(r[1], sg * gIn, .065), P(r[1], sg * gIn, .21), P(r[0], sg * gIn, .21)], CURB, [-sg * e.rx, 0, -sg * e.rz], 4);
           // قفل طرف البردورة عند نهاية القطعة (كان بيسيب فتحة تشوف منها الأرض)
           [[r[0], -1], [r[1], 1]].forEach(end => {
             const se = end[0], dir = end[1];
@@ -493,8 +502,8 @@
           const a = a0 + span * k / seg, cx = Math.cos(a), cz = Math.sin(a);
           const pi = [n.x + cx * R, .21, n.z + cz * R], po = [n.x + cx * Ro, .205, n.z + cz * Ro];
           if (prevI) {
-            quad(c.s, [prevI, pi, po, prevO], PAVE, UP, 2.4);
-            quad(c.k, [prevI, pi, [pi[0], .065, pi[2]], [prevI[0], .065, prevI[2]]], CURB, [-cx, 0, -cz], 4);
+            paveQuad(c.s, [prevI, pi, po, prevO], PAVE, UP, 2.4);
+            paveQuad(c.k, [prevI, pi, [pi[0], .065, pi[2]], [prevI[0], .065, prevI[2]]], CURB, [-cx, 0, -cz], 4);
           }
           prevI = pi; prevO = po;
         }
