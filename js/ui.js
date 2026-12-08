@@ -243,7 +243,12 @@
   UI.hide = function () { UI.armReset = false; UI.cur = null; UI.stack = []; $('screens').classList.add('hidden'); $('screens').innerHTML = ''; document.body.classList.remove('menu'); };
   UI.back = function () { const p = UI.stack.pop(); if (p) UI.show(p, undefined, true); else if (G.running) UI.pause(false); else UI.show('main', undefined, true); };
   UI.pause = function (on) {
-    if (!G.running) return;
+    // مفيش لعب شغال: طلب الإيقاف بيوديك للقائمة الرئيسية، ومش بيسيب شاشة الترحيب مفتوحة
+    if (!G.running) {
+      if (on === false) { UI.hide(); return; }
+      if (UI.cur === 'welcome' || !UI.cur) { UI.stack = []; UI.cur = null; UI.show('main'); }
+      return;
+    }
     if (on === false || (on === undefined && G.paused)) { G.paused = false; UI.hide(); $('hud').classList.remove('hidden'); return; }
     G.paused = true; UI.stack = []; UI.cur = null; UI.show('pause');
   };

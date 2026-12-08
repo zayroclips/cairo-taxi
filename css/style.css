@@ -259,6 +259,11 @@ body.touch #touch{display:block}
   .hero h1{font-size:32px}.hero .logo{font-size:56px}
 }
 
+/* تنبيه الصوت: مبيظهرش جوه أي قائمة، وميعدّيش على أي زرار */
+body.menu #snd{display:none}
+/* زرار الأدوات (شغل upgrade.js) كان بيقعد فوق أزرار القوايم — بيختفي جوه أي قايمة وبيفضل في اللعب */
+body.menu #ct3-tools{display:none}
+
 /* ---------- موبايلات صغيرة (320–359): كل المسافات بتتقلّص ---------- */
 @media (max-width:359px){
   #topbar{gap:4px var(--s1)}
@@ -302,6 +307,33 @@ body.touch #touch{display:block}
   #hCombo{top:calc(var(--sat) + 88px);bottom:auto;left:calc(var(--sal) + 108px);right:auto;font-size:12px}
   .hero .logo{font-size:44px}.hero h1{font-size:26px}
 }
+
+/* ---------- شاشات قصيرة (موبايل بالعرض): كل حاجة تدخل من غير ما تتقص ---------- */
+@media (max-height:430px){
+  .panel{max-height:calc(100vh - 12px)}
+  .panel header{padding:var(--s2) var(--s4) var(--s1)}
+  .panel header h2{font-size:17px}
+  .panel main{padding:var(--s2) var(--s4)}
+  .panel footer{padding:var(--s2) var(--s4)}
+  .panel .icon{width:32px;height:32px;font-size:17px}
+  .stack{gap:6px}
+  .panel .stack{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .panel .stack>.btn.big{grid-column:1/-1}
+  .btn{min-height:38px;padding:6px var(--s3);font-size:14px}
+  .btn.big{min-height:42px;font-size:15px}
+  .profile{padding:var(--s1) var(--s3);margin-bottom:var(--s2);font-size:12px}
+  .hero{padding:0 0 var(--s1)}
+  .hero .sub{display:none}
+  .hero .logo{font-size:30px}
+  .hero h1{font-size:22px}
+  .hero .sub{font-size:12px}
+  .meta{margin-top:var(--s2)}
+  .result .grade{font-size:40px;margin:0}
+  .result .money{font-size:22px;margin:0 0 var(--s2)}
+  .result .praise{margin-bottom:var(--s2)}
+  #snd{max-width:44vw;font-size:11px;padding:5px 10px}
+}
+
 
 /* ---------- تقليل الحركة ---------- */
 @media (prefers-reduced-motion: reduce){
