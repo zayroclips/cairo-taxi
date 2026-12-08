@@ -176,7 +176,8 @@ function createMissionSystem(opts = {}) {
     chaseLoseAfter: 5,      // ثواني برّه المدى = فشل
     maxRetries: 2,
     weights: { pickup: 3, timed: 2, chase: 1, delivery: 2, multi: 1 },
-    cleanBonus: 0.15        // زيادة لو مفيش أي خدش
+    cleanBonus: 0.15,       // زيادة لو مفيش أي خدش
+    failScreen: true        // شاشة الإعادة/الانسحاب بعد الفشل (بتتقفل لوحده لو مفيش DOM)
   }, opts.config || {});
 
   const host = {
@@ -194,6 +195,9 @@ function createMissionSystem(opts = {}) {
   let clock = 0;            // إجمالي وقت النظام
   let lastPos = null;
   let chase = null;         // {x, z, name} للهدف المتحرك
+  let failEl = null;        // شاشة الإعادة/الانسحاب المفتوحة
+  let choice = null;        // 'retry' | 'withdraw' — اختيار اللاعب بعد الفشل
+  let wasPaused = false;    // اللعبة كانت متوقفة قبل الشاشة؟
   const listeners = [];
 
   /* -------------------------------------------------- واجهة داخلية */
@@ -306,6 +310,8 @@ function createMissionSystem(opts = {}) {
         reachStep(from, 'استلم ' + (spec.cargo || 'الشحنة'), cfg.pickupRadius),
         reachStep(to, 'سلّم ' + (spec.cargo || 'الشحنة') + ' في ' + (to.name || ''))
       ];
+      m.steps[0].pickup = true;   // الحمولة بتتحسب من لحظة الاستلام، مش من أول المهمة
+      m.cargoPending = true;      // لسه في إيد الراكب: أي خبطة قبل كده مش خبطة على الحمولة
       if (!isNum(spec.damageLimit)) m.damageLimit = 0.06;
       m.meta.from = from; m.meta.to = to; m.meta.cargo = spec.cargo || 'الشحنة';
     } else if (type === MISSION_TYPES.MULTI) {
@@ -370,7 +376,9 @@ function createMissionSystem(opts = {}) {
       clean: clean, steps: m.steps.length
     };
     m.state = 'complete';
+    m.awaitingChoice = false;
     setState('complete');
+    closeFailScreen();
     if (host.rewards && typeof host.rewards.pay === 'function') {
       try { host.rewards.pay({ cash: result.cash, parts: result.parts, rep: result.rep, reason: 'mission:' + m.type }); }
       catch (e) { console.error('[missions] rewards.pay threw:', e); }
@@ -387,6 +395,116 @@ function createMissionSystem(opts = {}) {
     abandoned: 'سيبت المهمة'
   };
 
+  /* -------------------------------------- شاشة الإعادة / الانسحاب بعد الفشل
+     شاشة مستقلة جوه الموديول: مفيش أي لمس لملفات الواجهة.
+     اللاعب بيختار: إعادة المحاولة أو الانسحاب. لحد ما يختار، اللعبة بتتوقف
+     ومفيش أي retry تلقائي بيشتغل من ورا الشاشة. */
+  const FAIL_CSS =
+    '.msf-wrap{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;' +
+    'padding:0 16px;direction:rtl;background:rgba(4,14,19,.72);backdrop-filter:blur(3px);' +
+    'font-family:"Noto Sans Arabic",system-ui,"Segoe UI",Tahoma,sans-serif;animation:msfIn .16s ease-out both}' +
+    '@keyframes msfIn{from{opacity:0}to{opacity:1}}' +
+    '.msf-card{width:min(430px,100%);background:linear-gradient(180deg,#102A33,#08151B);' +
+    'border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px 18px 14px;color:#F4F7F8;' +
+    'box-shadow:0 24px 60px rgba(0,0,0,.6);text-align:center}' +
+    '.msf-badge{display:inline-block;font-size:12.5px;font-weight:800;color:#FFC800;' +
+    'background:rgba(255,200,0,.12);border:1px solid rgba(255,200,0,.35);border-radius:999px;padding:4px 12px}' +
+    '.msf-title{margin:10px 0 4px;font-size:19px}' +
+    '.msf-line{margin:0 0 12px;font-size:14.5px;line-height:1.75;color:#9DB2BA}' +
+    '.msf-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}' +
+    '.msf-b{min-height:44px;padding:10px 18px;border-radius:14px;border:0;cursor:pointer;' +
+    'font:inherit;font-weight:800;font-size:15px}' +
+    '.msf-b:active{transform:scale(.97)}' +
+    '.msf-retry{background:#FFC800;color:#111}' +
+    '.msf-out{background:#16323D;color:#F4F7F8;border:1px solid rgba(255,255,255,.14)}' +
+    '.msf-hint{margin-top:10px;font-size:11.5px;color:#5E6F77;letter-spacing:.4px}';
+
+  const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function failDoc() {
+    return (typeof document !== 'undefined' && document && document.body) ? document : null;
+  }
+
+  /** سطر بيشرح سبب الفشل بالأرقام، عشان اللاعب يعرف غلطه إيه */
+  function failLine(result, m) {
+    if (!result) return '';
+    if (result.reason === 'time') {
+      return 'الوقت خلص وإنت لسه في الطريق. مشيت ' + result.distance + ' م في ' + result.elapsed + ' ث، ' +
+        'وكان لازم توصل في ' + (m && m.timeLimit ? Math.round(m.timeLimit) + ' ث' : 'وقت أقل') + '.';
+    }
+    if (result.reason === 'damage') {
+      return 'الحمولة اتخربت من الخبطات. المسموح ' + (m && m.damageLimit ? Math.round(m.damageLimit * 100) + '٪ ضرر' : 'ضرر أقل') +
+        '، وإنت خدت ' + Math.round((result.damage || 0) * 100) + '٪.';
+    }
+    if (result.reason === 'lost') return 'بعدت عن العربية اللي وراها أكتر من المسموح، فسيبتها تغيب.';
+    if (result.reason === 'abandoned') return 'إنت سيبت المهمة.';
+    return '';
+  }
+
+  function closeFailScreen() {
+    const had = !!failEl;
+    if (failEl) {
+      const doc = failEl.ownerDocument;
+      if (failEl.parentNode) failEl.parentNode.removeChild(failEl);
+      if (doc && failEl._keys) doc.removeEventListener('keydown', failEl._keys, true);
+      failEl = null;
+    }
+    // بنفك التوقف بس لو إحنا اللي وقفنا اللعبة، ومش بنلمس توقف اللاعب
+    if (had && wasPaused === false && CT.game && CT.game.paused) CT.game.paused = false;
+    wasPaused = false;
+    choice = null;
+  }
+
+  function openFailScreen(m, result) {
+    const doc = failDoc();
+    if (!doc || !cfg.failScreen) return false;
+    closeFailScreen();
+    if (!doc.getElementById('msf-style')) {
+      const st = doc.createElement('style');
+      st.id = 'msf-style';
+      st.textContent = FAIL_CSS;
+      doc.head.appendChild(st);
+    }
+    const G = CT.game;
+    wasPaused = !!(G && G.paused);
+    if (G) G.paused = true;
+    const left = Math.max(0, cfg.maxRetries - m.retries);
+    const el = doc.createElement('div');
+    el.id = 'msFail';
+    el.className = 'msf-wrap';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('dir', 'rtl');
+    el.innerHTML =
+      '<div class="msf-card">' +
+        '<span class="msf-badge">' + escHtml(result.text || 'المهمة فشلت') + '</span>' +
+        '<h3 class="msf-title">' + escHtml(m.title || 'مهمة') + '</h3>' +
+        '<p class="msf-line">' + escHtml(failLine(result, m)) + '</p>' +
+        '<div class="msf-btns">' +
+          '<button class="msf-b msf-retry" type="button">' +
+            (left > 0 ? 'إعادة المحاولة · باقي ' + left : 'من الأول') + '</button>' +
+          '<button class="msf-b msf-out" type="button">انسحاب من المهمة</button>' +
+        '</div>' +
+        '<div class="msf-hint">R إعادة · Esc انسحاب</div>' +
+      '</div>';
+    const keys = (e) => {
+      const k = e.key === 'r' || e.key === 'R' || e.code === 'KeyR' ? 'retry'
+        : (e.key === 'Escape' || e.code === 'Escape' ? 'withdraw' : null);
+      if (!k) return;
+      e.preventDefault(); e.stopPropagation();
+      api.choose(k);
+    };
+    el._keys = keys;
+    doc.addEventListener('keydown', keys, true);
+    el.querySelector('.msf-retry').addEventListener('click', (e) => { e.stopPropagation(); api.choose('retry'); });
+    el.querySelector('.msf-out').addEventListener('click', (e) => { e.stopPropagation(); api.choose('withdraw'); });
+    el.addEventListener('click', (e) => e.stopPropagation());
+    doc.body.appendChild(el);
+    failEl = el;
+    return true;
+  }
+
   function fail(reason) {
     const m = mission;
     if (!m) return null;
@@ -396,8 +514,12 @@ function createMissionSystem(opts = {}) {
       missionId: m.id, type: m.type, title: m.title, reason: reason,
       text: FAIL_TEXT[reason] || 'المهمة فشلت',
       elapsed: +m.elapsed.toFixed(1), distance: Math.round(m.distance),
+      damage: +Math.max(0, vehicleDamage() - m.damageAtStart).toFixed(3),
       step: m.stepIndex + 1, steps: m.steps.length
     };
+    // مفيش retry تلقائي غير لما الشاشة تكون مفتوحة واللاعب هو اللي يختار.
+    // لو الشاشة متقفولة (cfg.failScreen=false) السلوك القديم بيفضل زي ما هو.
+    m.awaitingChoice = openFailScreen(m, result);
     bus.emit('mission:fail', { mission: m, reason: reason, result: result });
     ui('fail', m, result);
     return result;
@@ -408,6 +530,8 @@ function createMissionSystem(opts = {}) {
     const step = m.steps[m.stepIndex];
     if (!step || step.done) return;
     step.done = true;
+    // الخبطة بتتحسب على الحمولة من لحظة استلامها، مش من لحظة قبول المهمة
+    if (step.pickup && m.damageLimit !== null) { m.damageAtStart = vehicleDamage(); m.cargoPending = false; m.meta.pickedUp = true; }
     m.stepIndex++;
     if (m.stepIndex >= m.steps.length) { success(); return; }
     bus.emit('mission:step', { mission: m, step: m.steps[m.stepIndex], index: m.stepIndex, total: m.steps.length });
@@ -523,11 +647,15 @@ function createMissionSystem(opts = {}) {
       return true;
     },
 
-    /** إعادة المحاولة بعد الفشل — نفس المهمة من الأول */
-    retry() {
+    /** إعادة المحاولة بعد الفشل — نفس المهمة من الأول.
+        وقت ما شاشة الفشل مفتوحة، الاختيار عند اللاعب: أي retry جاي من برّه بترجع false. */
+    retry(force) {
       if (state !== 'failed' || !mission) return false;
       const m = mission;
-      if (m.retries >= cfg.maxRetries) return false;
+      if (m.awaitingChoice && force !== true) return false;
+      if (m.retries >= cfg.maxRetries && force !== true) return false;
+      closeFailScreen();
+      m.awaitingChoice = false;
       m.retries++;
       m.steps.forEach((s) => { s.done = false; s.t = 0; s.inside = 0; s.outside = 0; });
       m.stepIndex = 0;
@@ -541,19 +669,44 @@ function createMissionSystem(opts = {}) {
       return true;
     },
 
+    /** اختيار اللاعب بعد الفشل: 'retry' أو 'withdraw' */
+    choose(what) {
+      if (state !== 'failed' || !mission) return false;
+      choice = what === 'withdraw' ? 'withdraw' : 'retry';
+      if (choice === 'retry') {
+        if (mission.retries >= cfg.maxRetries) mission.retries = 0;   // خلصت المحاولات: نبدأ من الأول بدل ما اللاعب يتعلّق
+        return api.retry(true);
+      }
+      const m = mission;
+      closeFailScreen();
+      m.awaitingChoice = false;
+      mission = null;
+      setState('idle');
+      bus.emit('mission:abandon', { mission: m });
+      bus.emit('mission:withdraw', { mission: m, fromFail: true });
+      return true;
+    },
+
+    /** الشاشة مفتوحة؟ */
+    failScreenOpen() { return !!failEl; },
+
     /** يسيب المهمة الحالية ويرجع idle */
     abandon() {
       if (!mission || state === 'idle') return false;
       const m = mission;
+      closeFailScreen();
+      m.awaitingChoice = false;
       mission = null;
       setState('idle');
       bus.emit('mission:abandon', { mission: m });
+      bus.emit('mission:withdraw', { mission: m, fromFail: false });
       return true;
     },
 
     /** بعد ما المهمة تخلص أو تفشل — اقفل الشاشة وارجع فاضي */
     dismiss() {
       if (state !== 'complete' && state !== 'failed') return false;
+      closeFailScreen();
       mission = null;
       setState('idle');
       return true;
@@ -575,13 +728,26 @@ function createMissionSystem(opts = {}) {
       return chase ? { x: chase.x, z: chase.z, name: chase.name } : st.target;
     },
 
-    /** الهدف الحالي كنقطة — بيسهّل على أي autopilot أو سهم في الـ HUD */
+    /** الهدف الحالي كنقطة — بيسهّل على أي autopilot أو سهم في الـ HUD.
+        لو الهدف الحالي مش نقطة (استلام/انتظار)، بنرجّع أقرب هدف نقطة جاي عشان
+        الخط على الخريطة ما يختفيش. ولما المهمة مش شغالة، مفيش هدف. */
     objectivePoint() {
       if (!mission) return null;
-      const st = mission.steps[mission.stepIndex];
-      if (!st) return null;
-      if (st.kind === 'chase') return api.getChaseTarget();
-      if (st.kind === 'reach') return { x: st.target.x, z: st.target.z, name: st.target.name };
+      if (state !== 'active' && state !== 'offered') return null;
+      const pointOf = (st) => {
+        if (!st) return null;
+        if (st.kind === 'chase') return api.getChaseTarget();
+        if (st.target && isNum(st.target.x) && isNum(st.target.z)) {
+          return { x: st.target.x, z: st.target.z, name: st.target.name || '' };
+        }
+        return null;
+      };
+      const here = pointOf(mission.steps[mission.stepIndex]);
+      if (here) return here;
+      for (let i = mission.stepIndex; i < mission.steps.length; i++) {
+        const p = pointOf(mission.steps[i]);
+        if (p) return p;
+      }
       return null;
     },
 
@@ -598,6 +764,12 @@ function createMissionSystem(opts = {}) {
         if (st.kind === 'reach' && st.target.name) objective = 'روح لـ ' + st.target.name;
       if (st.kind === 'check') objective = st.label || 'كمّل الشغل';
         if (st.kind === 'chase') objective = 'فضل ورا ' + (t.name || 'العربية') + ' · ' + meters(distance);
+      }
+      // حمولة قابلة للكسر: نسبة سلامتها باينة في نفس سطر الـ HUD بعد الاستلام
+      if (mission.damageLimit !== null && !mission.cargoPending) {
+        const used = Math.max(0, vehicleDamage() - mission.damageAtStart);
+        const left = Math.max(0, Math.round((1 - used / Math.max(1e-6, mission.damageLimit)) * 100));
+        objective += ' · الحمولة ' + left + '٪';
       }
       const timeLeft = mission.timeLimit ? Math.max(0, mission.timeLimit - mission.elapsed) : null;
       const total = mission.steps.length;
@@ -627,7 +799,7 @@ function createMissionSystem(opts = {}) {
       if (lastPos) m.distance += flatDist(pos, lastPos);
       lastPos = pos;
       if (m.timeLimit !== null && m.elapsed > m.timeLimit) { fail('time'); return state; }
-      if (m.damageLimit !== null && vehicleDamage() - m.damageAtStart > m.damageLimit) { fail('damage'); return state; }
+      if (m.damageLimit !== null && !m.cargoPending && vehicleDamage() - m.damageAtStart > m.damageLimit) { fail('damage'); return state; }
       stepTick(d);
       if (state === 'active') emitProgress();
       return state;
@@ -639,13 +811,17 @@ function createMissionSystem(opts = {}) {
       return {
         id: mission.id, type: mission.type, title: mission.title, state: state,
         stepIndex: mission.stepIndex, elapsed: +mission.elapsed.toFixed(1), retries: mission.retries,
-        steps: mission.steps.map((s) => ({ kind: s.kind, label: s.label, target: s.target, radius: s.radius, seconds: s.seconds }))
+        timeLimit: mission.timeLimit, damageLimit: mission.damageLimit, payout: mission.payout, meta: mission.meta,
+        cargoPending: !!mission.cargoPending,
+        steps: mission.steps.map((s) => ({ kind: s.kind, label: s.label, target: s.target, radius: s.radius, seconds: s.seconds, pickup: !!s.pickup }))
       };
     },
     restore(s) {
       if (!s || !s.steps || !s.steps.length) return false;
-      const m = build({ type: s.type, title: s.title, steps: s.steps, id: s.id });
+      const m = build({ type: s.type, title: s.title, steps: s.steps, id: s.id,
+        timeLimit: s.timeLimit, damageLimit: s.damageLimit, payout: s.payout, meta: s.meta });
       m.retries = num(s.retries);
+      m.cargoPending = s.cargoPending === undefined ? (m.steps.some((x) => x.pickup) && num(s.stepIndex) === 0) : !!s.cargoPending;
       mission = m;
       setState('active');
       m.stepIndex = clamp(num(s.stepIndex), 0, m.steps.length - 1);
