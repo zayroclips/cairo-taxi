@@ -206,7 +206,7 @@ function createMissionSystem(opts = {}) {
     boardSeconds: 1.2,      // الراكب بيركب
     chaseKeepWithin: 45,    // متر
     chaseHold: 10,          // ثواني لازم تفضل وراه
-    chaseLoseAfter: 5,      // ثواني برّه المدى = فشل
+    chaseLoseAfter: 9,      // ثواني برّه المدى = فشل (كان ٥ وده كان بيضيّع الجولة مع هدف متحرك)
     maxRetries: 2,
     weights: { pickup: 3, timed: 2, chase: 1, delivery: 2, multi: 1 },
     cleanBonus: 0.15,       // زيادة لو مفيش أي خدش
@@ -393,6 +393,7 @@ function createMissionSystem(opts = {}) {
     m.distance = 0;
     m.damageAtStart = vehicleDamage();
     lastPos = vehiclePos();
+    chaseMisses = 0;
     if (m.steps.some((s) => s.kind === 'chase')) chaseCar = pickChaseCar(vehiclePos());
     bus.emit('mission:start', { mission: m });
     ui('brief', m);
@@ -436,7 +437,10 @@ function createMissionSystem(opts = {}) {
   /* ------------------------------------------------- عربية المطاردة
      الموديول بيمسك عربية المرور بنفسه من غير أي اعتماد على الهوست أو SYS.update:
      بيختارها وقت ما مهمة المطاردة تبدأ، وبيغذّي هدفها كل فريم، وبيغيّرها لو غابت. */
-  const CHASE_PICK_MIN = 15, CHASE_PICK_MAX = 120, CHASE_DROP = 240, CHASE_NAME = 'عربية الهروب';
+  const CHASE_PICK_MIN = 20, CHASE_PICK_MAX = 60, CHASE_DROP = 240, CHASE_NAME = 'عربية الهروب';
+  const CHASE_AHEAD_DOT = 0.2;   // لازم تكون قدام اللاعب، مش وراه ولا على جنبه
+  let chasePickCd = 0;           // لو مفيش هدف مناسب: ثانية ونحاول تاني بدل ما نختار بعيد
+  let chaseMisses = 0;           // كام مرة ملقيناش عربية قدام — بعد مرتين بنوسّع البحث
 
   function trafficList() {
     const t = CT.traffic;
@@ -445,39 +449,54 @@ function createMissionSystem(opts = {}) {
   function carOk(v) {
     return !!v && v.on === true && num(v.v) > 2 && isNum(v.x) && isNum(v.z);
   }
-  /** أقرب عربية شغالة وبتتحرك في مدى ١٥–١٢٠ متر، وإلا أقرب عربية شغالة على أي مسافة */
-  function pickChaseCar(pos) {
+  /** اتجاه العربية الأمامي من الهيدنج: (sin h, -cos h) زي سهم الـ HUD */
+  function headingVec() {
+    const v = host.vehicle;
+    if (!v || typeof v.heading !== 'function') return null;
+    const h = num(v.heading(), NaN);
+    if (!isFinite(h)) return null;
+    return { x: Math.sin(h), z: -Math.cos(h) };
+  }
+  /** هدف متوقّع: شغالة، بتتحرك، في مدى ٢٠–٦٠ متر، وقدّام اللاعب. مفيش بديل بعيد.
+      لو عدّت ثانيتين ومفيش ولا عربية بالشروط دي، بنوسّع (١٥–١٢٠ متر ومش شرط تكون قدام)
+      عشان المطاردة تفضل مطاردة حقيقية بدل ما الهدف يفضل واقف على نقطة ثابتة. */
+  function pickChaseCar(pos, relaxed) {
     const list = trafficList();
     if (!list) return null;
+    const fw = headingVec();
+    const minD = relaxed ? 15 : CHASE_PICK_MIN;
+    const maxD = relaxed ? 120 : CHASE_PICK_MAX;
+    const minDot = relaxed ? -0.5 : CHASE_AHEAD_DOT;
     let best = null, bestD = Infinity;
     for (let i = 0; i < list.length; i++) {
       const v = list[i];
       if (!carOk(v)) continue;
-      const d = flatDist(pos, v);
-      if (d >= CHASE_PICK_MIN && d <= CHASE_PICK_MAX && d < bestD) { best = v; bestD = d; }
-    }
-    if (best) return best;
-    bestD = Infinity;
-    for (let i = 0; i < list.length; i++) {
-      const v = list[i];
-      if (!carOk(v)) continue;
-      const d = flatDist(pos, v);
+      const dx = v.x - pos.x, dz = v.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minD || d > maxD) continue;
+      if (fw && d > 0.001) {
+        const dot = (dx / d) * fw.x + (dz / d) * fw.z;
+        if (dot < minDot) continue;
+      }
       if (d < bestD) { best = v; bestD = d; }
     }
     return best;
   }
-  function dropChaseCar() { chaseCar = null; }
+  function dropChaseCar() { chaseCar = null; chasePickCd = 0; chaseMisses = 0; }
   /** كل فريم: بنمسك عربية المطاردة وبنغذّي هدفها، وبنغيّرها لو غابت أو بعدت */
-  function chaseTick(pos) {
+  function chaseTick(pos, dt) {
     const m = mission;
     if (!m || state !== 'active') return;
     const st = m.steps[m.stepIndex];
     if (!st || st.kind !== 'chase') return;
+    if (chasePickCd > 0) chasePickCd = Math.max(0, chasePickCd - num(dt));
     const gone = !chaseCar || chaseCar.on !== true || !isNum(chaseCar.x);
-    if (gone || flatDist(pos, chaseCar) > CHASE_DROP) {
-      const next = pickChaseCar(pos);
-      if (next) chaseCar = next;
-      else if (gone) chaseCar = null;
+    if (gone) chaseCar = null;
+    const far = !!chaseCar && flatDist(pos, chaseCar) > CHASE_DROP;
+    if ((gone || far) && chasePickCd <= 0) {
+      const next = pickChaseCar(pos, chaseMisses >= 2);
+      if (next) { chaseCar = next; chasePickCd = 0; chaseMisses = 0; }
+      else { chasePickCd = 1; chaseMisses++; }  // مفيش هدف مناسب: ثانية وبعدها نوسّع البحث
     }
     if (chaseCar && chaseCar.on === true && isNum(chaseCar.x) && isNum(chaseCar.z)) {
       api.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: CHASE_NAME });
@@ -856,7 +875,13 @@ function createMissionSystem(opts = {}) {
         distance = W ? W.distance(pos, t) : 0;
         if (st.kind === 'reach' && st.target.name) objective = 'روح لـ ' + st.target.name;
       if (st.kind === 'check') objective = st.label || 'كمّل الشغل';
-        if (st.kind === 'chase') objective = 'فضل ورا ' + (t.name || 'العربية') + ' · ' + meters(distance);
+        if (st.kind === 'chase') {
+          objective = 'فضل ورا ' + (t.name || 'العربية') + ' · ' + meters(distance);
+          if (st.outside > 0 && st.loseAfter) {
+            const left = Math.max(0, Math.ceil(st.loseAfter - st.outside));
+            objective += ' · بعدت! باقي ' + left + ' ث';
+          }
+        }
       }
       // حمولة قابلة للكسر: نسبة سلامتها باينة في نفس سطر الـ HUD بعد الاستلام
       if (mission.damageLimit !== null && !mission.cargoPending) {
@@ -893,7 +918,7 @@ function createMissionSystem(opts = {}) {
       lastPos = pos;
       if (m.timeLimit !== null && m.elapsed > m.timeLimit) { fail('time'); return state; }
       if (m.damageLimit !== null && !m.cargoPending && vehicleDamage() - m.damageAtStart > m.damageLimit) { fail('damage'); return state; }
-      chaseTick(pos);   // عربية المطاردة بتتحرك هنا، مش في الهوست
+      chaseTick(pos, d);   // عربية المطاردة بتتحرك هنا، مش في الهوست
       stepTick(d);
       if (state === 'active') emitProgress();
       return state;
