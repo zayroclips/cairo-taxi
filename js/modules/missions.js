@@ -692,7 +692,9 @@ function createMissionSystem(opts = {}) {
       step.dist = d;
       if (d <= step.keepWithin) {
         step.inside += dt;
-        step.outside = Math.max(0, step.outside - dt * 0.5);
+        // رجعت للعربية؟ الدين القديم بيتشال بسرعة (×٢) مش بنص السرعة — عشان اللاعب
+        // اللي لحق العربية ميفشلش بعدها بشوية بسبب ثواني قديمة
+        step.outside = Math.max(0, step.outside - dt * 2);
         if (step.inside >= step.hold) completeStep();
       } else {
         step.inside = Math.max(0, step.inside - dt * 0.5);
