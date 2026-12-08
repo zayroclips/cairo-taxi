@@ -8,7 +8,20 @@
     document.body.appendChild(d);
   }
   function load(src, ok, err) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = err; document.head.appendChild(s); }
+  // من غير WebGL اللعبة كانت بتطلع شاشة فاضية من غير أي رسالة (ت6 R13)
+  function hasGL() {
+    try {
+      var c = document.createElement('canvas');
+      return !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('experimental-webgl')));
+    } catch (e) { return false; }
+  }
+  function failGL() {
+    var d = document.createElement('div'); d.className = 'fatal';
+    d.innerHTML = '<h2>متصفحك مش بيدعم الرسومات</h2><p>اللعبة محتاجة WebGL. جرّب متصفح تاني أو حدّث المتصفح، ولو على تليفون قديم جرّب Chrome أو Safari آخر نسخة.</p>';
+    document.body.appendChild(d);
+  }
   function libs(i) {
+    if (!hasGL()) return failGL();
     if (window.THREE) return mods(0);
     if (i >= LIBS.length) return fail('مكتبة الرسم ثلاثي الأبعاد ماتحمّلتش');
     load(LIBS[i], function () { window.THREE ? mods(0) : libs(i + 1); }, function () { libs(i + 1); });
