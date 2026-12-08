@@ -326,7 +326,7 @@
     if (document.getElementById('ct3-build')) return;
     const d = document.createElement('div');
     d.id = 'ct3-build';
-    d.textContent = 'v' + CT.CFG.version + ' · ' + CT.CFG.build;
+    d.textContent = 'v' + CT.CFG.version + ' · ' + CT.CFG.build + (CT.CFG.deploy ? ' · ' + CT.CFG.deploy : '');
     d.style.cssText = 'position:fixed;left:8px;bottom:6px;z-index:60;font:600 11px/1.4 system-ui,sans-serif;' +
       'color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.65);pointer-events:none;user-select:none;letter-spacing:.02em';
     document.body.appendChild(d);
