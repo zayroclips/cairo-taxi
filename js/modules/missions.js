@@ -228,6 +228,7 @@ function createMissionSystem(opts = {}) {
   let clock = 0;            // إجمالي وقت النظام
   let lastPos = null;
   let chase = null;         // {x, z, name} للهدف المتحرك
+  let chaseCar = null;      // عربية المرور اللي بنطاردها (الموديول بيمسكها بنفسه)
   let failEl = null;        // شاشة الإعادة/الانسحاب المفتوحة
   let choice = null;        // 'retry' | 'withdraw' — اختيار اللاعب بعد الفشل
   let wasPaused = false;    // اللعبة كانت متوقفة قبل الشاشة؟
@@ -384,6 +385,7 @@ function createMissionSystem(opts = {}) {
   }
 
   function startMission(m) {
+    dropChaseCar();
     mission = m;
     setState('active');
     m.state = 'active';
@@ -391,6 +393,7 @@ function createMissionSystem(opts = {}) {
     m.distance = 0;
     m.damageAtStart = vehicleDamage();
     lastPos = vehiclePos();
+    if (m.steps.some((s) => s.kind === 'chase')) chaseCar = pickChaseCar(vehiclePos());
     bus.emit('mission:start', { mission: m });
     ui('brief', m);
     bus.emit('mission:step', { mission: m, step: m.steps[0], index: 0, total: m.steps.length });
@@ -411,6 +414,7 @@ function createMissionSystem(opts = {}) {
     };
     m.state = 'complete';
     m.awaitingChoice = false;
+    dropChaseCar();
     setState('complete');
     closeFailScreen();
     if (host.rewards && typeof host.rewards.pay === 'function') {
@@ -428,6 +432,57 @@ function createMissionSystem(opts = {}) {
     lost: 'بعدت عن العربية',
     abandoned: 'سيبت المهمة'
   };
+
+  /* ------------------------------------------------- عربية المطاردة
+     الموديول بيمسك عربية المرور بنفسه من غير أي اعتماد على الهوست أو SYS.update:
+     بيختارها وقت ما مهمة المطاردة تبدأ، وبيغذّي هدفها كل فريم، وبيغيّرها لو غابت. */
+  const CHASE_PICK_MIN = 15, CHASE_PICK_MAX = 120, CHASE_DROP = 240, CHASE_NAME = 'عربية الهروب';
+
+  function trafficList() {
+    const t = CT.traffic;
+    return (t && t.list && t.list.length) ? t.list : null;
+  }
+  function carOk(v) {
+    return !!v && v.on === true && num(v.v) > 2 && isNum(v.x) && isNum(v.z);
+  }
+  /** أقرب عربية شغالة وبتتحرك في مدى ١٥–١٢٠ متر، وإلا أقرب عربية شغالة على أي مسافة */
+  function pickChaseCar(pos) {
+    const list = trafficList();
+    if (!list) return null;
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (!carOk(v)) continue;
+      const d = flatDist(pos, v);
+      if (d >= CHASE_PICK_MIN && d <= CHASE_PICK_MAX && d < bestD) { best = v; bestD = d; }
+    }
+    if (best) return best;
+    bestD = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const v = list[i];
+      if (!carOk(v)) continue;
+      const d = flatDist(pos, v);
+      if (d < bestD) { best = v; bestD = d; }
+    }
+    return best;
+  }
+  function dropChaseCar() { chaseCar = null; }
+  /** كل فريم: بنمسك عربية المطاردة وبنغذّي هدفها، وبنغيّرها لو غابت أو بعدت */
+  function chaseTick(pos) {
+    const m = mission;
+    if (!m || state !== 'active') return;
+    const st = m.steps[m.stepIndex];
+    if (!st || st.kind !== 'chase') return;
+    const gone = !chaseCar || chaseCar.on !== true || !isNum(chaseCar.x);
+    if (gone || flatDist(pos, chaseCar) > CHASE_DROP) {
+      const next = pickChaseCar(pos);
+      if (next) chaseCar = next;
+      else if (gone) chaseCar = null;
+    }
+    if (chaseCar && chaseCar.on === true && isNum(chaseCar.x) && isNum(chaseCar.z)) {
+      api.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: CHASE_NAME });
+    }
+  }
 
   /* -------------------------------------- شاشة الإعادة / الانسحاب بعد الفشل
      شاشة مستقلة جوه الموديول: مفيش أي لمس لملفات الواجهة.
@@ -690,6 +745,7 @@ function createMissionSystem(opts = {}) {
       if (m.retries >= cfg.maxRetries && force !== true) return false;
       closeFailScreen();
       m.awaitingChoice = false;
+      dropChaseCar();
       m.retries++;
       m.steps.forEach((s) => { s.done = false; s.t = 0; s.inside = 0; s.outside = 0; });
       m.stepIndex = 0;
@@ -714,6 +770,7 @@ function createMissionSystem(opts = {}) {
       const m = mission;
       closeFailScreen();
       m.awaitingChoice = false;
+      dropChaseCar();
       mission = null;
       setState('idle');
       bus.emit('mission:abandon', { mission: m });
@@ -730,6 +787,7 @@ function createMissionSystem(opts = {}) {
       const m = mission;
       closeFailScreen();
       m.awaitingChoice = false;
+      dropChaseCar();
       mission = null;
       setState('idle');
       bus.emit('mission:abandon', { mission: m });
@@ -741,6 +799,7 @@ function createMissionSystem(opts = {}) {
     dismiss() {
       if (state !== 'complete' && state !== 'failed') return false;
       closeFailScreen();
+      dropChaseCar();
       mission = null;
       setState('idle');
       return true;
@@ -834,6 +893,7 @@ function createMissionSystem(opts = {}) {
       lastPos = pos;
       if (m.timeLimit !== null && m.elapsed > m.timeLimit) { fail('time'); return state; }
       if (m.damageLimit !== null && !m.cargoPending && vehicleDamage() - m.damageAtStart > m.damageLimit) { fail('damage'); return state; }
+      chaseTick(pos);   // عربية المطاردة بتتحرك هنا، مش في الهوست
       stepTick(d);
       if (state === 'active') emitProgress();
       return state;
