@@ -851,12 +851,28 @@
   }
 
   function buildProps() {
-    const palms = [], lamps = [];
+    const palms = [], lamps = [], trees = [], signs = [];
+    const K = Math.max(.45, Math.min(1.6, W.propK || 1));          // كثافة أثاث الرصيف حسب الجودة
+    const gap = m => Math.max(9, m / K);
     for (const e of M.edges) {
+      const L = e.len;
       if (e.kind === 'corniche') {
-        if (e.river) for (let s = 6; s < e.len - 4; s += 38) { const p = M.edgePos(e, s, e.river * (e.hw + e.sw - .9)); palms.push(p); }
-        [1, -1].forEach(sg => { for (let s = 8; s < e.len - 4; s += 45) lamps.push(M.edgePos(e, s, sg * (e.hw + .7))); });
-      } else if (e.kind === 'avenue') for (let s = 10; s < e.len - 12; s += 55) lamps.push(M.edgePos(e, s, e.hw + .7));
+        if (e.river) for (let s = 6; s < L - 4; s += gap(34)) palms.push(M.edgePos(e, s, e.river * (e.hw + e.sw - .9)));
+        [1, -1].forEach(sg => {
+          for (let s = 8; s < L - 4; s += gap(30)) lamps.push(M.edgePos(e, s, sg * (e.hw + .7)));
+          if (e.river !== sg) for (let s = 22; s < L - 6; s += gap(26)) trees.push(M.edgePos(e, s, sg * (e.hw + 1.5)));
+          for (let s = 44; s < L - 8; s += gap(58)) signs.push(M.edgePos(e, s, sg * (e.hw + 1.9)));
+        });
+      } else if (e.kind === 'avenue') {
+        [1, -1].forEach(sg => {
+          for (let s = 10; s < L - 8; s += gap(32)) lamps.push(M.edgePos(e, s, sg * (e.hw + .7)));
+          for (let s = 26; s < L - 10; s += gap(28)) trees.push(M.edgePos(e, s, sg * (e.hw + 1.5)));
+          for (let s = 52; s < L - 10; s += gap(66)) signs.push(M.edgePos(e, s, sg * (e.hw + 1.9)));
+        });
+      } else if (e.kind === 'street') {
+        for (let s = 14; s < L - 8; s += gap(38)) lamps.push(M.edgePos(e, s, ((Math.floor(s / 38) % 2) ? 1 : -1) * (e.hw + .7)));
+        for (let s = 30; s < L - 10; s += gap(44)) trees.push(M.edgePos(e, s, ((Math.floor(s / 44) % 2) ? 1 : -1) * (e.hw + 1.5)));
+      }
     }
     instMesh(new T.CylinderGeometry(.25, .35, 7, 5), new T.MeshLambertMaterial({ color: '#6b4a2b' }), palms.length, i => du.position.set(palms[i].x, 3.5, palms[i].z));
     // نخل: جذع مخروطي بحلقات + ٩ سعفات منحنية
@@ -900,6 +916,16 @@
     if (bol.length) instMesh(new T.CylinderGeometry(.09, .11, .95, 6), new T.MeshLambertMaterial({ color: '#e3e0d6' }), bol.length, i => du.position.set(bol[i].x, .18 + .47, bol[i].z));
     if (ben.length) instMesh(new T.BoxGeometry(2.0, .42, .55), new T.MeshLambertMaterial({ color: '#6d5236' }), ben.length, i => { du.position.set(ben[i].x, .18 + .42, ben[i].z); du.rotation.set(0, Math.atan2(ben[i].x, ben[i].z), 0); });
     if (bin.length) instMesh(new T.CylinderGeometry(.34, .30, 1.0, 8), new T.MeshLambertMaterial({ color: '#3f6b4a' }), bin.length, i => du.position.set(bin[i].x, .18 + .5, bin[i].z));
+    // شجر الشارع: جذع + تاج — بيملى الرصيف اللي كان فاضي
+    if (trees.length) {
+      instMesh(new T.CylinderGeometry(.15, .22, 2.6, 5), new T.MeshLambertMaterial({ color: '#5a4128' }), trees.length, i => du.position.set(trees[i].x, .18 + 1.3, trees[i].z));
+      instMesh(new T.IcosahedronGeometry(1.5, 0), new T.MeshLambertMaterial({ color: '#2f6b33', flatShading: true }), trees.length, i => { du.position.set(trees[i].x, .18 + 3.4, trees[i].z); du.rotation.set(0, i * 1.7, 0); du.scale.set(1, 1.15, 1); });
+    }
+    // يفط إرشادية صغيرة على الرصيف
+    if (signs.length) {
+      instMesh(new T.CylinderGeometry(.06, .06, 2.4, 4), new T.MeshLambertMaterial({ color: '#8e949c' }), signs.length, i => du.position.set(signs[i].x, .18 + 1.2, signs[i].z));
+      instMesh(new T.BoxGeometry(1.15, .7, .07), new T.MeshLambertMaterial({ color: '#1d6fb8' }), signs.length, i => { du.position.set(signs[i].x, .18 + 2.5, signs[i].z); du.rotation.set(0, i * .9, 0); });
+    }
     W.arms = arms; W.sigT = 0;
     W.col = { r: [new T.Color('#ff3b30'), new T.Color('#3a0d0a')], y: [new T.Color('#ffcc00'), new T.Color('#3a3000')], g: [new T.Color('#2cff6a'), new T.Color('#06310f')] };
   }
