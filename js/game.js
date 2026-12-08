@@ -416,6 +416,9 @@
       const sv = Math.abs(c.v), ov = Math.abs(typeof v.v === 'number' ? v.v : 0);
       const rel = Math.max(sv, ov);
       const last = G.trHitAt.get(v);
+      // فصل مكاني قبل أي return: من غيره العربيتين بيتقفلوا في نفس المكان للأبد (ت6 R16، 0.0 م في 160 فريم)
+      { const dx = c.x - v.x, dz = c.z - v.z, dd = Math.hypot(dx, dz) || .001, need = (v.rad || 1) * 2 + .8;
+        if (dd < need) { c.x = v.x + dx / dd * need; c.z = v.z + dz / dd * need; } }
       // تلامس بطيء (أقل من ~١٠ كم/س نسبية): مفيش ارتداد ومفيش توقيف للعربية اللي قدامك.
       // قبل كده كل لمسة كانت بترجّع سرعة اللاعب لورا وتجمّد عربية المرور ١.٥ ث،
       // فالزنقة في الزحمة كانت بتخلّي العربية «تقيلة» وواقفة (شكوى جرجس / قياس ت1)
@@ -428,7 +431,12 @@
         if ((lc == null || G.t - lc > .4) && sv >= 1) { c.v *= .9; if (sv > .6) A.sfx('bump'); }
         return;
       }
-      if (last != null && G.t - last < 1.8) { v.stun = Math.max(v.stun, 1.2); v.v = 0; c.v *= -.25; return; }
+      if (last != null && G.t - last < 1.8) {
+        // مش بنجمّد عربية المرور كل فريم (ده نص القفل)، ومفيش ارتداد لو العربية واقفة أصلاً
+        v.stun = Math.min(v.stun, .2);
+        if (Math.abs(c.v) >= .5) c.v *= -.25;
+        return;
+      }
       G.trHitAt.set(v, G.t);
       v.stun = 1.5; v.v = 0; c.v *= -.4;
       if (rel < 2.8) { if (sv > .6) A.sfx('bump'); return; }   // تلامس بطيء: مفيش ضرر
