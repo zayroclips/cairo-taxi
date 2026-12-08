@@ -62,7 +62,7 @@ const CHAPTERS = [
       },
       {
         id: 'ch1-m3', title: 'شنطة الأدوية', type: 'delivery', client: 'أم خيرية', cargo: 'شنطة الأدوية', destination: 'مستشفى القصر العيني',
-        payout: { cash: 110, parts: 2, rep: 10 }, damageLimit: 0.05,
+        payout: { cash: 110, parts: 2, rep: 10 }, damageLimit: 0.18,
         brief: 'أم خيرية مستنية الدوا. الشنطة فيها حاجات ملهاش بديل، أي خبطة بتبوّظ الشغل.',
         lines: [
           { who: 'أم خيرية', role: 'زبونة', text: 'يا ابني الشنطة دي فيها دوا لوحدة تعبانة. خد بالك من المطبات، مش عايزة أسمع صوت حديد.' },
@@ -139,7 +139,7 @@ const CHAPTERS = [
       },
       {
         id: 'ch3-m2', title: 'العفش في السطوح', type: 'delivery', client: 'المكتب', cargo: 'عفش العروسة', destination: 'القلعة',
-        payout: { cash: 200, parts: 3, rep: 14 }, damageLimit: 0.04,
+        payout: { cash: 200, parts: 3, rep: 14 }, damageLimit: 0.16,
         brief: 'عفش عروسة على السطوح، وطالع من بولاق للقلعة. أي خبطة جامدة والعفش بيتكسر، والفرح يقع.',
         lines: [
           { who: 'عم صابر', role: 'اللاسلكي', text: 'العفش ده بفلوس وشقى ناس. خد المطبات على مهلك، الفلوس هتتأخر شوية بس الشغل هيكمل.' }

@@ -146,6 +146,39 @@ const DISPATCH_TEMPLATES = [
     brief: 'الطلب فيه أكتر من وقفة. رتّبهم ورا بعض وخلّص.' }
 ];
 
+/* مسافة الطريق الحقيقي: بنمشي على شبكة الشوارع لو الخريطة موجودة.
+   الخط المستقيم بيقول ٣٦٪ أقل من الطريق الفعلي (قياس على ٨ أزواج معالم: 1.12 لـ 1.53،
+   الوسيط 1.36)، فالوقت المحسوب بالخط المستقيم كان بيطلع مستحيل. */
+const ROAD_DETOUR = 1.4;      // احتياطي لو مفيش خريطة: متوسط الانحراف + شوية
+const AVG_SPEED = 10;         // متر/ثانية — متوسط واقعي في زحمة القاهرة مع الإشارات
+const TIME_BASE = 45;         // ثانية سماحية أساسية
+const TIME_PER_STOP = 15;     // ثانية لكل وقفة زيادة (توقف، تحميل، طلوع)
+
+function roadLength(CTref, a, b, worldDistance) {
+  const M = CTref && CTref.map;
+  try {
+    if (M && typeof M.path === 'function' && typeof M.nearestNode === 'function') {
+      const na = M.nearestNode(a.x, a.z), nb = M.nearestNode(b.x, b.z);
+      const p = (na && nb) ? M.path(na, nb) : null;
+      if (p && p.length) {
+        let s = Math.hypot(p[0].x - a.x, p[0].z - a.z);
+        for (let i = 1; i < p.length; i++) s += Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z);
+        s += Math.hypot(b.x - p[p.length - 1].x, b.z - p[p.length - 1].z);
+        if (isFinite(s) && s > 0) return s;
+      }
+    }
+  } catch (e) { /* الخريطة مش متاحة: بنكمل بالاحتياطي */ }
+  const straight = typeof worldDistance === 'function' ? worldDistance(a, b) : flatDist(a, b);
+  return num(straight) * ROAD_DETOUR;
+}
+
+/** وقت المهمة من طول الطريق الحقيقي، مش من الخط المستقيم */
+function timeFor(CTref, legs, worldDistance, stops) {
+  let total = 0;
+  legs.forEach((leg) => { total += roadLength(CTref, leg[0], leg[1], worldDistance); });
+  return Math.round(total / AVG_SPEED + TIME_BASE + TIME_PER_STOP * num(stops, 0));
+}
+
 /** نقطة آمنة جنب العربية: لو الخريطة مردّتش نقطة، بنحطها على ٤٥ متر في اتجاه عشوائي */
 function safeSpot(w, pos, o) {
   const s = w.spot(pos, o || {});
@@ -286,9 +319,10 @@ function createMissionSystem(opts = {}) {
       m.meta.from = from; m.meta.to = to;
     } else if (type === MISSION_TYPES.TIMED) {
       const to = safeLandmark(w, spec.destination);
-      const d = w.distance(pos, to);
       m.steps = [reachStep(to, 'الحق ' + (to.name || 'المشوار'))];
-      if (!isNum(spec.timeLimit)) m.timeLimit = Math.round((d * 1.35) / 11 + 30);   // سواقة حقيقية ~١١ م/ث + ٣٠ ثانية سماحية
+      // الوقت من طول الطريق الحقيقي على شبكة الشوارع: الخط المستقيم كان بيطلع مستحيل
+      const need = timeFor(CT, [[pos, to]], w.distance, 0);
+      m.timeLimit = isNum(spec.timeLimit) ? Math.max(spec.timeLimit, need) : need;
       m.meta.to = to;
     } else if (type === MISSION_TYPES.CHASE) {
       const start = safeSpot(w, pos, { min: 25, max: 60 });
@@ -328,12 +362,12 @@ function createMissionSystem(opts = {}) {
       }
       m.steps = steps;
       m.meta.stops = n;
-      if (!isNum(spec.timeLimit)) {
-        let legs = 0;
-        let prev = pos;
-        m.steps.forEach((st) => { legs += flatDist(prev, st.target); prev = st.target; });
-        m.timeLimit = Math.round((legs * 1.35) / 11 + 30);
-      }
+      // نفس الحكاية: طول الطريق الحقيقي + وقت لكل وقفة
+      const legs = [];
+      let prev = pos;
+      m.steps.forEach((st) => { legs.push([prev, st.target]); prev = st.target; });
+      const need = timeFor(CT, legs, w.distance, m.steps.length);
+      m.timeLimit = isNum(spec.timeLimit) ? Math.max(spec.timeLimit, need) : need;
     }
 
     if (!m.steps.length) throw new Error('missions: مقدرتش أبني أهداف للمهمة ' + id);
