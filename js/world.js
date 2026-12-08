@@ -3,7 +3,7 @@
 (function (CT) {
   'use strict';
   const T = THREE, M = CT.map, U = CT.U, D = CT.DATA, CFG = CT.CFG;
-  const W = CT.world = { cellMeshes: [], bCells: [], stations: [], cps: [], ramps: [], q: CFG.quality[2], visT: 0 };
+  const W = CT.world = { cellMeshes: [], bCells: [], stations: [], cps: [], ramps: [], det: [], q: CFG.quality[2], visT: 0 };
   // بنسلّم الشاشة للمتصفح بين المراحل عشان شريط التحميل يترسم فعلاً مش يتجمّد
   const paint = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(() => setTimeout(go, 0)); setTimeout(go, 60); });
   const du = new T.Object3D(); du.rotation.order = 'YXZ';
@@ -161,6 +161,12 @@
     if (q[2]) { W.dl.shadow.mapSize.set(q[2], q[2]); if (W.dl.shadow.map) { W.dl.shadow.map.dispose(); W.dl.shadow.map = null; } }
     if (W.setShadowBox) W.setShadowBox(q[7] || 90);
     W.FF = q[3]; W.detailDist = q[8] || 140; W.propK = (q[9] === undefined ? 1 : q[9]); W.texSize = q[10] || 1024;
+    // تفاصيل الواجهات (واجهات المحلات، بلاطات الأدوار، الشرفات، الدش، الخزانات، التكييفات)
+    // بتتبني مرة واحدة بعدد ثابت، فمن غير السطر ده مستوى الجودة مكانش بيغيّر أي مثلث.
+    const dk = [.3, .55, 1, 1][i]; if (dk !== undefined) (W.det || []).forEach(m => {
+      if (m.userData.full === undefined) m.userData.full = m.count;
+      m.count = Math.max(1, Math.round(m.userData.full * dk));
+    });
     W.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
     W.resize(); applyFog();
   };
@@ -799,8 +805,8 @@
     });
     glass.count = fascia.count = awn.count = units.length; shut.count = shuts.length;
     glass.castShadow = fascia.castShadow = awn.castShadow = shut.castShadow = true;
-    if (units.length) W.scene.add(glass, fascia, awn);
-    if (shuts.length) W.scene.add(shut);
+    if (units.length) { W.scene.add(glass, fascia, awn); W.det.push(glass, fascia, awn); }
+    if (shuts.length) { W.scene.add(shut); W.det.push(shut); }
 
     // ---------- عمق للواجهات: بلاطة دور بارزة، شرفات، دش ----------
     const shopAt = new Map(); shops.forEach(q => shopAt.set(Math.round(q.x) + ',' + Math.round(q.z), q));
@@ -819,7 +825,7 @@
         du.position.set(s2.b.x, s2.y, s2.b.z); du.rotation.set(0, s2.b.rot, 0); du.scale.set(s2.b.w * 1.03, .16, s2.b.d * 1.03); du.updateMatrix();
         sm.setMatrixAt(i, du.matrix); sm.setColorAt(i, new T.Color('#cfc6b4'));
       });
-      sm.castShadow = sm.receiveShadow = true; W.scene.add(sm);
+      sm.castShadow = sm.receiveShadow = true; W.scene.add(sm); W.det.push(sm);
     }
     if (balc.length) {
       const bm = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({}), balc.length);
@@ -831,7 +837,7 @@
         du.position.set(s2.q.x + s2.q.nx * 1.5, s2.y + .42, s2.q.z + s2.q.nz * 1.5); du.rotation.set(0, yaw, 0); du.scale.set(s2.b.w * .5, .55, .1); du.updateMatrix();
         rm.setMatrixAt(i, du.matrix); rm.setColorAt(i, new T.Color('#8a8578'));
       });
-      bm.castShadow = rm.castShadow = true; W.scene.add(bm, rm);
+      bm.castShadow = rm.castShadow = true; W.scene.add(bm, rm); W.det.push(bm, rm);
     }
     if (dish.length) {
       const dm = new T.InstancedMesh(new T.CylinderGeometry(.55, .55, .1, 10), new T.MeshLambertMaterial({ color: '#e3e0d6' }), dish.length);
@@ -839,7 +845,7 @@
         du.position.set(s2.b.x + (R() - .5) * s2.b.w * .5, s2.b.h + 1.1, s2.b.z + (R() - .5) * s2.b.d * .5);
         du.rotation.set(1.1, R() * 6, 0); du.scale.set(1, 1, 1); du.updateMatrix(); dm.setMatrixAt(i, du.matrix);
       });
-      dm.castShadow = true; W.scene.add(dm);
+      dm.castShadow = true; W.scene.add(dm); W.det.push(dm);
     }
 
     const roofs = list.filter(b => b.y0 === 0 && b.h > 9);
@@ -847,12 +853,12 @@
     if (tanks.length) {
       const tm = new T.InstancedMesh(new T.CylinderGeometry(.85, .85, 1.7, 8), new T.MeshLambertMaterial({ color: '#d9d3c5' }), tanks.length);
       tanks.forEach((b, i) => { du.position.set(b.x + (R() - .5) * b.w * .5, b.h + .85, b.z + (R() - .5) * b.d * .5); du.rotation.set(0, R() * 6, 0); du.scale.set(1, 1, 1); du.updateMatrix(); tm.setMatrixAt(i, du.matrix); });
-      tm.castShadow = true; W.scene.add(tm);
+      tm.castShadow = true; W.scene.add(tm); W.det.push(tm);
     }
     if (acs.length) {
       const am = new T.InstancedMesh(new T.BoxGeometry(1.5, .8, 1), new T.MeshLambertMaterial({}), acs.length);
       acs.forEach((b, i) => { du.position.set(b.x + (R() - .5) * b.w * .6, b.h + .45, b.z + (R() - .5) * b.d * .6); du.rotation.set(0, R() * 6, 0); du.scale.set(1, 1, 1); du.updateMatrix(); am.setMatrixAt(i, du.matrix); am.setColorAt(i, new T.Color(['#c9c4b8', '#a8a49a', '#8d9199'][i % 3])); });
-      am.castShadow = true; W.scene.add(am);
+      am.castShadow = true; W.scene.add(am); W.det.push(am);
     }
     W.buildingCount = list.length;
   }
