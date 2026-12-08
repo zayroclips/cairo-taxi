@@ -197,13 +197,24 @@
       if (!M.zone(q.x, q.z).ok) return false;
       return M.zone(q.x + Math.sin(h) * 3, q.z - Math.cos(h) * 3).ok;
     };
+    // لو العربية فعلاً مزنوقة (برّه الأسفلت أو العدّاد بيعدّ) لازم النقلة تكون ٣ متر على الأقل،
+    // غير كده «رجعت للطريق» بتطلع true والعربية واقفة (ت6 R11)
+    const pinned = SYS.stuckFor > 0 || !M.zone(c.x, c.z).ok;
+    const far = (q) => !pinned || Math.hypot(q.x - c.x, q.z - c.z) >= 3;
     let pick = null;
     for (let off = 0; off <= 40 && !pick; off += 4) {
       for (const sgn of [1, -1]) {
         const s2 = Math.min(Math.max((p.s || 0) + sgn * off, 3), Math.max(3, (p.e.len || 10) - 3));
         const q = M.edgePos(p.e, s2, 0);
-        for (const h of [a, b]) if (good(q, h)) { pick = { q: q, h: h }; break; }
+        for (const h of [a, b]) if (good(q, h) && far(q)) { pick = { q: q, h: h }; break; }
         if (pick) break;
+      }
+    }
+    if (!pick && M.nearestNode) {                       // احتياطي: أقرب تقاطع في الخريطة
+      const nn = M.nearestNode(c.x, c.z);
+      if (nn && far(nn)) {
+        const h = Math.atan2(nn.x - c.x, -(nn.z - c.z));
+        if (good({ x: nn.x, z: nn.z }, h)) pick = { q: { x: nn.x, z: nn.z }, h: h };
       }
     }
     if (!pick) return false;
@@ -224,8 +235,12 @@
     const zn = M.zone ? M.zone(c.x, c.z) : null;
     const off = !!(zn && !zn.ok);
     const slow = Math.abs(c.v || 0) < 0.8;
-    if (off && slow) SYS.stuckFor += (dt || 0); else SYS.stuckFor = 0;
-    SYS.stuck = SYS.stuckFor > 4;
+    // دايس بنزين ومش بيتحرك على الأسفلت = زنقة برضه (ت6 R11). بنستثني الوقفات المقصودة:
+    // اللعبة واقفة، عدّاد السباق، أو واجهة مفتوحة، وإلا الزرار هيظهر غلط.
+    const held = !!(G.paused || (G.race && G.race.s === 'count') || (CT.ui && CT.ui.cur && CT.ui.cur !== 'hud' && CT.ui.cur !== 'none'));
+    const gas = !!(G.keys && G.keys.g) && !held && G.fuel > 0;
+    if ((off || gas) && slow) SYS.stuckFor += (dt || 0); else SYS.stuckFor = 0;
+    SYS.stuck = SYS.stuckFor > (off ? 4 : 2.5);
   };
 
   /** كل فريم من حلقة اللعب */
