@@ -76,6 +76,12 @@
 
   // ================== بدء الأوضاع ==================
   G.start = function (mode, opt) {
+    // الخريطة ما اتبنتش (مفيش WebGL أو التحميل وقع): رسالة بدل TypeError وشاشة فاضية (ت6 R13)
+    if (!M || !M.eC || !M.eC[44]) {
+      G.running = false;
+      if (G.hooks && G.hooks.msg) G.hooks.msg('اللعبة ما اتحمّلتش. حدّث الصفحة أو جرّب متصفح تاني', 6000);
+      return false;
+    }
     G.mode = mode; G.running = true; G.paused = false; G.t = 0; G.opt = opt || {};
     const n = M.eC[44], c = G.car, sp = n.edges.find(e => e.a === n && e.kind === 'corniche') || n.edges[0];
     // نبدأ على نص الطريق في اتجاه الكورنيش نفسه: قبل كده كنا بنبدأ لازقين في الرصيف
