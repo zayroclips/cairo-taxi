@@ -211,10 +211,11 @@ body.touch #mm{width:120px;height:120px}
 @media (max-width:359px){#btnRescue{bottom:calc(var(--sab) + 266px);font-size:12px}}
 
 /* ---------- أزرار اللمس ---------- */
-#touch{display:none;position:absolute;inset:0;direction:ltr;pointer-events:none}
+#touch{display:none;position:absolute;inset:0;direction:ltr;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.touch #touch{display:block}
 .tb{position:absolute;border-radius:50%;background:rgba(6,20,26,.52);border:1.5px solid var(--line-2);opacity:.92;
   display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1;touch-action:none;pointer-events:auto;
+  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;
   transition:background .08s ease,transform .08s ease}
 #bl{width:64px;height:64px;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 12px);font-size:24px}
 #br{width:64px;height:64px;left:calc(var(--sal) + 36px);bottom:calc(var(--sab) + 86px);font-size:24px}
@@ -410,4 +411,13 @@ body.touch #snd{inset-block-end:calc(12px + var(--sab));inset-block-start:auto;f
 @media (max-width:760px){ body.touch #snd{font-size:12px;padding:6px 11px} }
 /* كارت الزباين في اللعب الحر: يتدوس عليه عشان تختار */
 #hTask.pax{pointer-events:auto;cursor:pointer}
+/* لوحة دليل الأماكن على الموبايل: شريط صغير مقفول، بيتفتح باللمس وميغطيش الكادر */
+#hTask .paxbar{display:block}
+#hTask .paxbody{display:block}
+#hTask .paxcaret{font-style:normal;opacity:.75;margin-inline-start:5px}
+body.touch #hTask.pax{max-width:70vw}
+body.touch #hTask.pax:not(.open){padding:6px 11px;font-size:12px;line-height:1.2;border-radius:15px}
+body.touch #hTask.pax:not(.open) .paxbody{display:none}
+body.touch #hTask.pax.open{max-width:80vw;padding:6px 10px;font-size:12px;line-height:1.35}
+body.touch #hTask.pax.open .paxbar{margin-bottom:3px;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:3px}
 #hTask.pax .paxh{opacity:.8}
