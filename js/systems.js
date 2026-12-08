@@ -218,6 +218,10 @@
     UI.msg('رجعت للطريق · غرامة صغيرة', 2600);
     return true;
   };
+  // الواجهة (تيم 4) بتدوّر على أول دالة من دول؛ بنوصّلهم كلهم بنفس التنفيذ
+  CT.rescue = SYS.recover;
+  if (CT.game) { CT.game.rescue = SYS.recover; CT.game.recover = SYS.recover; }
+
   /** كل فريم: العربية برّه الأسفلت وواقفة؟ (بعد ٤ ثواني الزرار بيظهر) */
   SYS.updateStuck = function (dt) {
     const c = G.car;
