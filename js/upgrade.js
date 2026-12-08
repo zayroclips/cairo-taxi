@@ -327,6 +327,15 @@
     const d = document.createElement('div');
     d.id = 'ct3-build';
     d.textContent = 'v' + CT.CFG.version + ' · ' + CT.CFG.build + (CT.CFG.deploy ? ' · ' + CT.CFG.deploy : '');
+    // نسخة الكاش كمان، عشان الصورة تبيّن اللاعب على أي نسخة بالظبط
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).then(t => {
+          const m = /CACHE_NAME\s*=\s*'([^']+)'/.exec(t);
+          if (m) d.textContent += ' · ' + m[1].replace('cairo-taxi-', '');
+        }).catch(() => {});
+      }
+    } catch (e) {}
     d.style.cssText = 'position:fixed;left:8px;bottom:6px;z-index:60;font:600 11px/1.4 system-ui,sans-serif;' +
       'color:rgba(255,255,255,.55);text-shadow:0 1px 2px rgba(0,0,0,.65);pointer-events:none;user-select:none;letter-spacing:.02em';
     document.body.appendChild(d);

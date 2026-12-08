@@ -53,6 +53,7 @@
       '<h2>' + title + '</h2></header><main>' + body + '</main>' + (o.footer ? '<footer>' + o.footer + '</footer>' : '') + '</div></div>';
   };
   const plain = t => esc(String(t).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim());
+  const sndStat = () => { const a = CT.audio; const st = a && a.ctx ? a.ctx.state : 'none'; return st + (SV.settings.mute ? ' · مكتوم' : ''); };
   const btn = (act, label, cls, arg) => '<button class="btn ' + (cls || '') + '" data-act="' + act + '" aria-label="' + plain(label) + '"' + (arg !== undefined ? ' data-arg="' + arg + '"' : '') + '>' + label + '</button>';
   const slider = (key, label, icon) => '<label class="row"><span>' + icon + ' ' + label + '</span><input type="range" min="0" max="100" value="' + Math.round(SV.settings[key] * 100) + '" data-set="' + key + '"><b id="sv_' + key + '">' + Math.round(SV.settings[key] * 100) + '%</b></label>';
   const seg = (key, opts, cur) => '<div class="seg" role="group" aria-label="' + esc(key) + '">' + opts.map((o, i) => '<button class="' + (i === cur ? 'on' : '') + '" data-seg="' + key + '" data-arg="' + i + '" aria-label="' + esc(o) + '" aria-pressed="' + (i === cur) + '">' + o + '</button>').join('') + '</div>';
@@ -120,7 +121,8 @@
       const s = SV.settings;
       return panel('الإعدادات', '<section><h3>' + I('speaker') + ' الصوت</h3>' + slider('master', 'الصوت العام', I('speaker')) + slider('engine', 'المحرك', I('taxi')) + slider('sfx', 'المؤثرات', I('speaker')) + slider('radio', 'الراديو', I('radio')) +
         '<div class="row"><span>' + I('radio') + ' المحطة</span>' + seg('station', ['مقفول'].concat(A.stations.map(x => x.n.split('·')[0].trim())), s.station) + '</div>' +
-        '<div class="row"><span>' + I('speaker') + ' كتم الكل</span>' + seg('mute', ['شغّال', 'مكتوم'], s.mute ? 1 : 0) + '</div></section>' +
+        '<div class="row"><span>' + I('speaker') + ' كتم الكل</span>' + seg('mute', ['شغّال', 'مكتوم'], s.mute ? 1 : 0) + '</div>' +
+        '<div class="row"><span>' + I('speaker') + ' اختبار الصوت</span>' + btn('sndTest', 'جرّب', 'sm') + '<b>' + sndStat() + '</b></div></section>' +
         '<section><h3>' + I('image') + ' الرسومات</h3><div class="row"><span>الجودة</span>' + seg('quality', CT.CFG.quality.map(q => q[0].split('/')[0].trim()), s.quality) + '</div>' +
         '<div class="row"><span>الوقت</span>' + seg('tod', W.TOD.map(t => t.n.split('/')[0].trim()), s.tod) + '</div>' +
         '<div class="row"><span>مؤثرات إضافية (دخان وشرر)</span>' + seg('fx', ['مقفولة', 'شغالة'], s.fx === false ? 0 : 1) + '</div></section>' +
@@ -331,6 +333,7 @@
       UI.notify(ok ? 'warn' : 'info', ok ? 'سيبت المهمة' : 'معرفناش نلغي المهمة', 2600);
     },
     share: () => UI.share(),
+    sndTest: () => CT.sndTest(),
     restore: () => { SV.settings = SV.defaults(); SV.commit(); A.apply(); UI.applyTouch(); UI.applyA11y(); UI.show('settings', undefined, true); },
     toMain: () => { G.quit(); $('hud').classList.add('hidden'); UI.stack = []; UI.cur = null; UI.show('main'); },
     reset: () => { if (UI.armReset) SV.reset(); else { UI.armReset = true; UI.show('settings', undefined, true); } },

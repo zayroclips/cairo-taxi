@@ -30,19 +30,51 @@
   const tick = () => new Promise(r => setTimeout(r, 40));
   const prog = (p, t) => { $('bootBar').style.width = Math.round(p * 100) + '%'; if (t) $('bootMsg').textContent = t; };
 
-  // أول لمسة بتفتح الصوت، ولو لسه مقفول بنقول للاعب دوس على الشاشة
+  // أول لمسة بتفتح الصوت، ولو لسه مقفول بنقول للاعب دوس على الشاشة.
+  // على الآيفون WebAudio بيتكتم بسويتش السايلنت؛ نوع الجلسة playback بيتجاهله.
+  function audioSession() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  }
+  function sndOk() { const a = CT.audio; return !!(a && a.ctx && a.ctx.state === 'running'); }
   function sndHint() {
     const el = document.getElementById('snd'); if (!el) return;
-    const a = CT.audio, ok = !!(a.ctx && a.ctx.state === 'running');
-    el.classList.toggle('hidden', ok);
+    el.classList.toggle('hidden', sndOk());
   }
   function sndUnlock() {
-    try { CT.audio.init(); if (CT.audio.ctx && CT.audio.ctx.state === 'suspended') CT.audio.ctx.resume(); } catch (e) {}
-    setTimeout(sndHint, 60);
+    audioSession();
+    try {
+      CT.audio.init();
+      const c = CT.audio.ctx;
+      if (c && c.state !== 'running' && c.resume) { const p = c.resume(); if (p && p.then) p.then(sndHint, sndHint); }
+    } catch (e) {}
+    setTimeout(sndHint, 80); setTimeout(sndHint, 500);
   }
+  // بنحاول مع كل لمسة (pointer + touch + click + كيبورد) لحد ما الحالة تبقى running
   addEventListener('pointerdown', sndUnlock, true);
+  addEventListener('touchend', sndUnlock, true);
+  addEventListener('click', sndUnlock, true);
   addEventListener('keydown', sndUnlock, true);
   CT.sndHint = sndHint;
+  let sndTries = 0;
+  const sndTimer = setInterval(() => { sndHint(); if (sndOk() || ++sndTries > 40) clearInterval(sndTimer); }, 1500);
+  // اختبار الصوت من الإعدادات: بيشغّل بيب وبيحدّث الحالة اللي ظاهرة على الشاشة
+  CT.sndTest = function () {
+    audioSession(); sndUnlock();
+    try { CT.audio.sfx('coin'); } catch (e) {}
+    setTimeout(() => { try { if (UI.cur === 'settings') UI.show('settings', undefined, true); } catch (e) {} }, 400);
+  };
+  // تحديث تلقائي: لو الـservice worker جاب نسخة جديدة، بنعمل reload مرة واحدة بس
+  try {
+    if ('serviceWorker' in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded) return; reloaded = true;
+        try { if (sessionStorage.getItem('ct-sw-reload') === '1') return; sessionStorage.setItem('ct-sw-reload', '1'); } catch (e) {}
+        location.reload();
+      });
+    }
+  } catch (e) {}
 
   CT.boot = async function () {
     try {
