@@ -17,5 +17,11 @@
     if (i >= MODS.length) { CT.boot(); return; }
     load('js/' + MODS[i] + '.js?v=300', function () { mods(i + 1); }, function () { fail('تعذّر تحميل js/' + MODS[i] + '.js'); });
   }
+  // نزّل كل الملفات بالتوازي من الأول: التحميل بالترتيب كان بيضرب زمن الاتصال في ٢٤ مرة
+  // (على اتصال بطيء كان بياخد دقيقة). التنفيذ لسه بالترتيب زي ما هو، بس الملفات بتكون جاهزة في الكاش.
+  try {
+    var hint = function (href) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = href; document.head.appendChild(l); };
+    hint(LIBS[0]); MODS.forEach(function (m) { hint('js/' + m + '.js?v=300'); });
+  } catch (e) {}
   libs(0);
 })();
