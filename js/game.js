@@ -357,6 +357,18 @@
     else { if ((G.driftT || 0) >= 1.2) G.trick(G.driftT, 10, 8, G.driftT >= 2.2 ? 'دريفت جامد!' : 'دريفت!'); G.driftT = 0; }
     if (G.dmg >= 1 && !G.deadT) { G.deadT = 3; note('danger', 'العربية باظت! استنى 3 ثواني', 3200); }
     if (G.deadT > 0) { G.deadT -= dt; c.v = 0; if (G.deadT <= 0) { G.deadT = 0; G.dmg = .5; } }
+    // خروج مضمون: بنزين مستمر وحركة صفر = العربية مزنوقة على حد (ت6 R8)
+    if (k.g && !c.air && Math.abs(c.v) < 0.6) G.pinT = (G.pinT || 0) + dt; else G.pinT = 0;
+    if (G.pinT > 1.2) {
+      G.pinT = 0;
+      const sp = M.snap ? M.snap(c.x, c.z) : null;
+      if (sp && sp.e) {
+        const q = M.edgePos(sp.e, sp.s, 0);
+        const dx = q.x - c.x, dz = q.z - c.z, dd = Math.hypot(dx, dz) || 1;
+        const st = Math.min(dd, 1.5), nx = c.x + dx / dd * st, nz = c.z + dz / dd * st;
+        if (M.zone(nx, nz).ok) { c.x = nx; c.z = nz; c.v = 0; }
+      }
+    }
     if (ev.air) { CT.cam.shake(.10, .25); G.stats.airMax = Math.max(G.stats.airMax, ev.air); if (ev.air >= .5) { G.dc.air++; G.trick(ev.air, 12, 10, ev.air >= 1.4 ? 'طيران عالي!' : 'طيران!'); } G.checkMissions(); }
     // خبطة الحيطة: حساب واحد للضرر، متدرّج بالسرعة، والسباق أخف شوية من الشارع
     if (ev.wall > 0 && G.bump <= 0) {

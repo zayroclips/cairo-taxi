@@ -178,12 +178,12 @@
     if (zn && zn.e && zn.t != null) {
       const s = Math.min(Math.max(zn.t * zn.e.len, 3), Math.max(3, zn.e.len - 3));
       const p = M.edgePos(zn.e, s, 0);
-      return { x: p.x, z: p.z, e: zn.e };
+      return { x: p.x, z: p.z, e: zn.e, s: s };
     }
     const sp = M.snap ? M.snap(x, z) : null;
     if (!sp || !sp.e) return null;
     const p = M.edgePos(sp.e, sp.s, 0);
-    return { x: p.x, z: p.z, e: sp.e };
+    return { x: p.x, z: p.z, e: sp.e, s: sp.s };
   };
   SYS.recover = function () {
     const c = G.car;
@@ -192,11 +192,25 @@
     if (!p) return false;
     const wrap = (t) => { while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; return t; };
     const a = Math.atan2(p.e.dx, -p.e.dz), b = Math.atan2(-p.e.dx, p.e.dz);
-    c.h = Math.abs(wrap(a - c.h)) <= Math.abs(wrap(b - c.h)) ? a : b;
-    c.m = c.h; c.x = p.x; c.z = p.z; c.v = 0; c.y = 0; c.vy = 0; c.air = false;
-    G.dmg = Math.min(1, (G.dmg || 0) + 0.01);   // غرامة صغيرة
+    // المكان الجديد لازم يكون بيتحرك منه: النقطة ok والـ٣ متر اللي قدامها بالهيدنج الجديد ok
+    const good = (q, h) => {
+      if (!M.zone(q.x, q.z).ok) return false;
+      return M.zone(q.x + Math.sin(h) * 3, q.z - Math.cos(h) * 3).ok;
+    };
+    let pick = null;
+    for (let off = 0; off <= 40 && !pick; off += 4) {
+      for (const sgn of [1, -1]) {
+        const s2 = Math.min(Math.max((p.s || 0) + sgn * off, 3), Math.max(3, (p.e.len || 10) - 3));
+        const q = M.edgePos(p.e, s2, 0);
+        for (const h of [a, b]) if (good(q, h)) { pick = { q: q, h: h }; break; }
+        if (pick) break;
+      }
+    }
+    if (!pick) return false;
+    c.h = pick.h; c.m = pick.h; c.x = pick.q.x; c.z = pick.q.z; c.v = 0; c.y = 0; c.vy = 0; c.air = false;
+    if (G.mode !== 'race') G.dmg = Math.min(1, (G.dmg || 0) + 0.01);   // غرامة صغيرة (مش في السباق)
     SYS.stuck = false; SYS.stuckFor = 0;
-    UI.msg('رجعت للطريق · غرامة صغيرة', 2600);
+    UI.msg(G.mode === 'race' ? 'رجعت للطريق' : 'رجعت للطريق · غرامة صغيرة', 2600);
     return true;
   };
   // الواجهة (تيم 4) بتدوّر على أول دالة من دول؛ بنوصّلهم كلهم بنفس التنفيذ

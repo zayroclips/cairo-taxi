@@ -383,10 +383,39 @@
       }
     }
     if (!CT.map.zone(c.x, c.z).ok) {
-      if (CT.map.zone(c.x, pz).ok) c.z = pz; else if (CT.map.zone(px, c.z).ok) c.x = px; else { c.x = px; c.z = pz; }
+      let slid = false;
+      if (CT.map.zone(c.x, pz).ok) c.z = pz;
+      else if (CT.map.zone(px, c.z).ok) c.x = px;
+      else {
+        // زحلقة على حرف الشارع: بنحرّك العربية على اتجاه الشارع بدل ما نرجّع المكان.
+        // من غيرها العربية بتلزق على الرصيف بسرعة صفر، والدركسيون مش بيلف وهي واقفة،
+        // فبتفضل مكانها للأبد وانت داس بنزين (ت6 R8)
+        const znc = CT.map.zone(px, pz);
+        if (znc && znc.e && isFinite(znc.e.dx) && isFinite(znc.e.dz)) {
+          const L = Math.hypot(znc.e.dx, znc.e.dz) || 1;
+          const tx = znc.e.dx / L, tz = znc.e.dz / L;
+          const along = Math.sin(c.m) * c.v * tx - Math.cos(c.m) * c.v * tz;
+          const nx = px + tx * along * dt, nz = pz + tz * along * dt;
+          if (CT.map.zone(nx, nz).ok) { c.x = nx; c.z = nz; slid = true; }
+        }
+        if (!slid) { c.x = px; c.z = pz; }
+      }
+      // دفع للداخل ناحية نص الشارع لو لسه على الحرف
+      {
+        const zn2 = CT.map.zone(c.x, c.z);
+        if (zn2 && zn2.e && zn2.px !== undefined && zn2.rim > -0.8) {
+          const lim = Math.max(1, (zn2.e.hw || 3) - 0.8);
+          const dx = c.x - zn2.px, dz = c.z - zn2.pz, dd = Math.hypot(dx, dz) || 1;
+          if (dd > lim) {
+            const nx = zn2.px + dx / dd * lim, nz = zn2.pz + dz / dd * lim;
+            if (CT.map.zone(nx, nz).ok) { c.x = nx; c.z = nz; }
+          }
+        }
+      }
       const impact = Math.abs(c.v), kmh = impact * 3.6;
       ev.wall = impact;
-      if (kmh < 15) c.v *= .92;
+      if (slid) c.v *= Math.max(0, 1 - 1.2 * dt);        // زحلقة: بتفقد سرعة بالراحة
+      else if (kmh < 15) c.v *= .92;
       else if (kmh < 50) c.v *= -.2;
       else c.v *= -.05;
     }
