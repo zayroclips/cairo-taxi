@@ -386,16 +386,21 @@
     });
     $('btnPause').onclick = () => UI.pause();
     const bf = $('btnFull'); if (bf) bf.onclick = () => UI.toggleFull();
-    const tk0 = $('hTask'); if (tk0) tk0.addEventListener('click', () => { if (tk0.classList.contains('pax')) { A.sfx('click'); G.pickReq = true; } });
+    // لوحة دليل الأماكن: لمسة على الشريط بتفتحها وتقفلها، ولمسة على سطر زبون بتختاره
+    const tk0 = $('hTask'); if (tk0) tk0.addEventListener('click', ev => {
+      if (!tk0.classList.contains('pax')) return;
+      A.sfx('click');
+      const row = ev.target && ev.target.closest ? ev.target.closest('.paxrow') : null;
+      if (row) { G.pickReq = true; UI.paxOpen = false; return; }
+      UI.paxOpen = !UI.paxOpen;
+    });
     const rb0 = $('btnRescue'); if (rb0) rb0.onclick = () => { A.sfx('click'); UI.rescue(); };
     const rg = $('rotGo');
     if (rg) rg.onclick = () => { SV.settings.orient = 'portrait'; $('rotate').classList.add('hidden'); clearTimeout(UI._rotT); SV.commit(); };
     addEventListener('resize', () => { UI.applyTouch(); if (innerHeight > innerWidth) UI.orient(); else $('rotate').classList.add('hidden'); });
     $('skip').onclick = () => { G.intro = 0; CT.cam.skip(); };
-    // أزرار اللمس
-    const hold = (id, k) => { const el = $(id); const on = ev => { ev.preventDefault(); G.keys[k] = 1; el.classList.add('on'); }, off = ev => { ev.preventDefault(); G.keys[k] = 0; el.classList.remove('on'); }; el.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => el.addEventListener(n, off)); };
-    hold('bl', 'l'); hold('br', 'r'); hold('bg', 'g'); hold('bb', 'b'); hold('bh', 'h'); hold('bt', 't'); hold('bk', 'hn');
-    $('bd').onclick = () => UI.msg('راديو: ' + A.next(), 2500);
+    UI.bindTouch();
+    const bd0 = $('bd'); if (bd0) { bd0.addEventListener('pointerdown', ev => { ev.preventDefault(); A.sfx('click'); UI.msg('راديو: ' + A.next(), 2500); }); bd0.addEventListener('click', () => { if (!window.PointerEvent) { A.sfx('click'); UI.msg('راديو: ' + A.next(), 2500); } }); }
     G.hooks.msg = UI.msg; G.hooks.say = UI.say; G.hooks.dispute = UI.dispute; G.hooks.garage = () => { G.paused = true; UI.show('garage'); };
     G.hooks.raceDone = res => { G.paused = true; UI.show('raceResult', res); };
     G.hooks.tripDone = res => { UI.lastTrip = res; G.paused = true; UI.show('tripResult', res); };
@@ -414,19 +419,56 @@
     document.body.classList.toggle('touch', t === 'on' || (t === 'auto' && (coarse || Math.min(innerWidth, innerHeight) < 560)));
   };
 
-  /** شاشة «لفّ الموبايل بالعرض»: بتظهر مرة، والاختيار بيتحفظ. لو الجهاز مقفول طولي بتدخل لوحدها. */
+  /** الوضع الطولي مدعوم بالكامل: مفيش شاشة «لفّ الموبايل» بتحجب اللعب ولا اللمس. */
   UI.orient = function () {
-    const el = $('rotate'); if (!el) return;
-    const portrait = innerHeight > innerWidth;
-    const coarse = window.matchMedia && matchMedia('(pointer:coarse)').matches;
-    const ask = SV.settings.orient !== 'portrait';
-    if (!portrait || !coarse || !ask) { el.classList.add('hidden'); return false; }
-    el.classList.remove('hidden');
-    clearTimeout(UI._rotT);
-    // مفيش لف متاح (مفيش API اتجاهات) → ندخل طولي لوحدنا من غير ما نسأل
-    if (!window.screen || !screen.orientation) UI._rotT = setTimeout(() => { SV.settings.orient = 'portrait'; el.classList.add('hidden'); SV.commit(); }, 1200);
-    else UI._rotT = setTimeout(() => { if (innerHeight > innerWidth) { el.classList.add('hidden'); } }, 9000);
-    return true;
+    const el = $('rotate');
+    if (el) { clearTimeout(UI._rotT); el.classList.add('hidden'); }
+    if (SV.settings.orient !== 'portrait') { SV.settings.orient = 'portrait'; try { SV.commit(); } catch (e) {} }
+    return false;
+  };
+
+  /**
+   * أزرار اللمس: pointer events مع setPointerCapture، وكل إصبع ليه حالته.
+   * pointerleave مبيتفكّش الزرار (ده كان بيقطع الضغط على آيفون)، والرفع الحقيقي بس هو اللي بيفك.
+   * وفي احتياطي touchstart/touchend للأجهزة اللي مش بتدعم Pointer Events.
+   */
+  UI.bindTouch = function () {
+    if (UI._tbBound) return; UI._tbBound = true;
+    const MAP = [['bl', 'l'], ['br', 'r'], ['bb', 'b'], ['bg', 'g'], ['bh', 'h'], ['bt', 't'], ['bk', 'hn']];
+    const held = new Map();                     // pointerId → { key, el }
+    const down = (el, key, id) => {
+      if (id == null) return;
+      if (held.has(id)) return;
+      held.set(id, { key: key, el: el });
+      G.keys[key] = 1; el.classList.add('on');
+    };
+    const up = id => {
+      if (id == null) return;
+      const h = held.get(id); if (!h) return;
+      held.delete(id);
+      let still = false; held.forEach(v => { if (v.key === h.key) still = true; });   // إصبع تاني ماسك نفس الزرار
+      if (!still) G.keys[h.key] = 0;
+      h.el.classList.remove('on');
+    };
+    const clearAll = () => { held.forEach(h => { G.keys[h.key] = 0; h.el.classList.remove('on'); }); held.clear(); };
+    MAP.forEach(pair => {
+      const el = $(pair[0]); if (!el) return;
+      const key = pair[1];
+      el.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); try { el.setPointerCapture(ev.pointerId); } catch (e) {} down(el, key, ev.pointerId); });
+      el.addEventListener('pointerup', ev => { ev.preventDefault(); up(ev.pointerId); });
+      el.addEventListener('pointercancel', ev => up(ev.pointerId));
+      el.addEventListener('lostpointercapture', ev => up(ev.pointerId));
+      el.addEventListener('contextmenu', ev => ev.preventDefault());
+      el.addEventListener('touchstart', ev => { if (window.PointerEvent) return; ev.preventDefault(); const t = ev.changedTouches && ev.changedTouches[0]; down(el, key, t ? 't' + t.identifier : 't0'); }, { passive: false });
+      el.addEventListener('touchend', ev => { if (window.PointerEvent) return; ev.preventDefault(); const t = ev.changedTouches && ev.changedTouches[0]; up(t ? 't' + t.identifier : 't0'); }, { passive: false });
+      el.addEventListener('touchcancel', ev => { if (window.PointerEvent) return; const t = ev.changedTouches && ev.changedTouches[0]; up(t ? 't' + t.identifier : 't0'); });
+    });
+    // إصبع اترفع برّه الزرار: بنفكّه هو بس، مش كل الأصابع
+    addEventListener('pointerup', ev => up(ev.pointerId), true);
+    addEventListener('pointercancel', ev => up(ev.pointerId), true);
+    addEventListener('blur', clearAll);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearAll(); });
+    UI.clearTouch = clearAll;
   };
 
   // ---------- رسائل وحوارات ----------
@@ -572,9 +614,15 @@
       $('hTask').innerHTML = I('list') + ' ' + esc(h.title) + ' · ' + esc(h.objective || '') + (h.distance ? ' · ' + h.distance + ' م' : '') + (h.timeLeft != null ? ' · ' + Math.ceil(h.timeLeft) + ' ث' : '') + (h.steps > 1 ? ' · ' + h.step + '/' + h.steps : ''); }
     else if (G.mode === 'free' && G.jobState === 'idle' && G.pax && G.pax.length) {
       const c0 = G.car, rows = G.pax.filter(q => !q.got).map(q => ({ q, d: Math.hypot(q.o.g.position.x - c0.x, q.o.g.position.z - c0.z) })).sort((a, b) => a.d - b.d);
+      const touch = document.body.classList.contains('touch');
       tk.classList.add('pax'); tk.classList.remove('hidden');
-      tk.innerHTML = I('user') + ' <span class="paxh">اختار زبون — قرّب منه ودوس ' + (document.body.classList.contains('touch') ? 'على الكارت' : kbd('F')) + '</span>' +
-        rows.map((r, i) => '<span class="paxrow' + (i === 0 ? ' near' : '') + '">' + (i + 1) + '. ' + esc(r.q.dest.n) + ' · ' + Math.round(r.d) + ' م</span>').join('');
+      // على الموبايل اللوحة مقفولة في شريط صغير وبتتفتح باللمس، عشان ما تغطيش الكادر
+      tk.classList.toggle('open', !touch || !!UI.paxOpen);
+      const near = rows.length ? Math.round(rows[0].d) + ' م' : '';
+      tk.innerHTML = '<span class="paxbar">' + I('user') + ' <b>' + rows.length + '</b> زبون' + (near ? ' · أقرب ' + near : '') +
+        (touch ? ' <i class="paxcaret">' + (UI.paxOpen ? '▴' : '▾') + '</i>' : '') + '</span>' +
+        '<span class="paxbody"><span class="paxh">اختار زبون — قرّب منه ودوس ' + (touch ? 'على الكارت' : kbd('F')) + '</span>' +
+        rows.map((r, i) => '<span class="paxrow' + (i === 0 ? ' near' : '') + '">' + (i + 1) + '. ' + esc(r.q.dest.n) + ' · ' + Math.round(r.d) + ' م</span>').join('') + '</span>';
     }
     else { tk.classList.add('hidden'); }
     const pr = $('prompt'); const ptxt = G.pur ? I('siren') + ' مطاردة! ' + Math.ceil(G.pur.t) + 'ث · ابعد 180م لمدة 8ث' : G.near ? I('warn') + ' لجنة قدامك — وقّف جوه الصندوق 3 ثواني' : '';
