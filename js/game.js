@@ -380,10 +380,24 @@
     const kmh = Math.abs(c.v) * 3.6; G.stats.topKmh = Math.max(G.stats.topKmh, kmh); p.best.topKmh = Math.max(p.best.topKmh, kmh); G.run.top = Math.max(G.run.top, kmh);
     // المرور والمشاة
     if (W.blob) W.blob.n = 0;
+    /* خبطة عربية مرور: كولداون لكل عربية على حدة (مش كولداون عام)، والضرر بيتناسب مع
+       شدة الخبطة. التلامس البطيء (أقل من ~١٠ كم/س نسبية) مبيعملش ضرر — قبل كده الزحف
+       على عربية واحدة كان بيرجّع الخبطة كل ثانية والضرر يتراكم (٤ خبطات في ٣.٨ ث = 0.268). */
+    if (!G.trHitAt) G.trHitAt = new Map();
     CT.traffic.update(dt, c, t, v => {
-      if (G.bump > 0) return; const sv = Math.abs(c.v);
-      if (G.jobState === 'ride') { G.hits++; G.hitSev += Math.min(1, sv / 30); }
-      G.dmg = Math.min(1, G.dmg + Math.min(.3, sv / 90)); v.stun = 1.5; v.v = 0; c.v *= -.4; G.bump = 1; G.comboT = G.combo = 0; if (G.mode !== 'race') { p.money = Math.max(0, p.money - 5); note('warn', 'خبطة! -٥ ج.م', 1800); } A.sfx('stamp'); if (G.jobState === 'ride' && G.mode !== 'race') say(pk(G.ptype.bad), G.ptype.nm, true);
+      const sv = Math.abs(c.v), ov = Math.abs(typeof v.v === 'number' ? v.v : 0);
+      const rel = Math.max(sv, ov);
+      const last = G.trHitAt.get(v);
+      if (last != null && G.t - last < 1.8) { v.stun = Math.max(v.stun, 1.2); v.v = 0; c.v *= -.25; return; }
+      G.trHitAt.set(v, G.t);
+      v.stun = 1.5; v.v = 0; c.v *= -.4;
+      if (rel < 2.8) { if (sv > .6) A.sfx('bump'); return; }   // تلامس بطيء: مفيش ضرر
+      if (G.jobState === 'ride') { G.hits++; G.hitSev += Math.min(1, rel / 30); }
+      G.dmg = Math.min(1, G.dmg + Math.min(.3, (rel - 2.8) * .012));
+      G.bump = .6; G.comboT = G.combo = 0;
+      CT.cam.shake(rel > 8 ? .18 : .12, .3); A.sfx('stamp'); CT.fx.sparks(c, rel > 8 ? 1.4 : .7);
+      if (G.mode !== 'race') { p.money = Math.max(0, p.money - 5); note('warn', 'خبطة! -٥ ج.م', 1800); }
+      if (G.jobState === 'ride' && G.mode !== 'race') say(pk(G.ptype.bad), G.ptype.nm, true);
     });
     CT.peds.update(dt, c, t, ped => {
       if (G.bump > 0) return; p.money = Math.max(0, p.money - 250); G.viol++; G.run.viols++; G.hits++; G.hitSev++; G.comboT = G.combo = 0; c.v *= .5; G.bump = 1; note('danger', 'مخالفة مرورية! -٢٥٠ ج.م', 3200); A.sfx('buzz');
