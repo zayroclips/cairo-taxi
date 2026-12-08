@@ -206,7 +206,7 @@ function createMissionSystem(opts = {}) {
     boardSeconds: 1.2,      // الراكب بيركب
     chaseKeepWithin: 45,    // متر
     chaseHold: 10,          // ثواني لازم تفضل وراه
-    chaseLoseAfter: 9,      // ثواني برّه المدى = فشل (كان ٥ وده كان بيضيّع الجولة مع هدف متحرك)
+    chaseLoseAfter: 14,     // ثواني برّه المدى = فشل (كان ٥، بعدها ٩، ودلوقتي ١٤ عشان الفشل ميجيش من غير غلط اللاعب)
     maxRetries: 2,
     weights: { pickup: 3, timed: 2, chase: 1, delivery: 2, multi: 1 },
     cleanBonus: 0.15,       // زيادة لو مفيش أي خدش
@@ -394,6 +394,9 @@ function createMissionSystem(opts = {}) {
     m.damageAtStart = vehicleDamage();
     lastPos = vehiclePos();
     chaseMisses = 0;
+    rubberOn = false; rubberT = 0; rubberCap = 0; rubberCar = null;
+    chaseStats.activations = 0; chaseStats.rubberSeconds = 0;
+    chaseStats.maxGap = 0; chaseStats.minGap = Infinity;
     if (m.steps.some((s) => s.kind === 'chase')) chaseCar = pickChaseCar(vehiclePos());
     bus.emit('mission:start', { mission: m });
     ui('brief', m);
@@ -441,6 +444,12 @@ function createMissionSystem(opts = {}) {
   const CHASE_AHEAD_DOT = 0.2;   // لازم تكون قدام اللاعب، مش وراه ولا على جنبه
   let chasePickCd = 0;           // لو مفيش هدف مناسب: ثانية ونحاول تاني بدل ما نختار بعيد
   let chaseMisses = 0;           // كام مرة ملقيناش عربية قدام — بعد مرتين بنوسّع البحث
+  /* رباط مطاطي: لو اللاعب فضل بعيد أكتر من ٥٥ متر لمدة ٣ ثواني، عربية الهروب تخفّف
+     لـ٦٠٪ من سرعتها لحد ما المسافة تنزل تحت ٣٥ متر. تخفيف بس — مش بتختفي ومش بتقف. */
+  const CHASE_WARN = 7;          // التحذير في الـHUD بيبدأ قبل الفشل بـ٧ ثواني
+  const RUBBER_GAP = 55, RUBBER_BACK = 35, RUBBER_NEAR = 10, RUBBER_DELAY = 3, RUBBER_SLOW = 0.6;
+  let rubberOn = false, rubberT = 0, rubberCap = 0, rubberCar = null;
+  const chaseStats = { activations: 0, rubberSeconds: 0, maxGap: 0, minGap: Infinity };
 
   function trafficList() {
     const t = CT.traffic;
@@ -482,7 +491,7 @@ function createMissionSystem(opts = {}) {
     }
     return best;
   }
-  function dropChaseCar() { chaseCar = null; chasePickCd = 0; chaseMisses = 0; }
+  function dropChaseCar() { chaseCar = null; chasePickCd = 0; chaseMisses = 0; rubberOn = false; rubberT = 0; rubberCap = 0; rubberCar = null; }
   /** كل فريم: بنمسك عربية المطاردة وبنغذّي هدفها، وبنغيّرها لو غابت أو بعدت */
   function chaseTick(pos, dt) {
     const m = mission;
@@ -499,6 +508,23 @@ function createMissionSystem(opts = {}) {
       else { chasePickCd = 1; chaseMisses++; }  // مفيش هدف مناسب: ثانية وبعدها نوسّع البحث
     }
     if (chaseCar && chaseCar.on === true && isNum(chaseCar.x) && isNum(chaseCar.z)) {
+      const gap = flatDist(pos, chaseCar);
+      if (gap > chaseStats.maxGap) chaseStats.maxGap = gap;
+      if (gap < chaseStats.minGap) chaseStats.minGap = gap;
+      if (gap > RUBBER_GAP) rubberT += num(dt); else rubberT = 0;
+      if (!rubberOn && rubberT >= RUBBER_DELAY) { rubberOn = true; rubberCap = 0; chaseStats.activations++; }
+      if (rubberOn && gap < RUBBER_BACK) { rubberOn = false; rubberCap = 0; }  // قرب كفاية → سرعتها الطبيعية
+      if (rubberOn && gap >= RUBBER_NEAR) {
+        // سقف السرعة = ٦٠٪ من سرعتها لحظة ما الرباط اشتغل (بحد أدنى ٢ م/ث: تخفيف مش توقف)
+        if (!rubberCap || rubberCar !== chaseCar) {
+          rubberCar = chaseCar;
+          const now = num(chaseCar.v, 8);
+          const base = Math.min(now > 0 ? now : 8, num(chaseCar.sp, now > 0 ? now : 8));
+          rubberCap = Math.max(2, base * RUBBER_SLOW);
+        }
+        if (num(chaseCar.v, 0) > rubberCap) chaseCar.v = rubberCap;
+        chaseStats.rubberSeconds += num(dt);
+      }
       api.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: CHASE_NAME });
     }
   }
@@ -833,6 +859,16 @@ function createMissionSystem(opts = {}) {
         if (st) { st.target.x = chase.x; st.target.z = chase.z; if (p.name) st.target.name = p.name; }
       }
     },
+    /** أرقام جولة المطاردة: كام مرة اشتغل الرباط المطاطي وأبعد/أقرب مسافة */
+    getChaseStats() {
+      return {
+        activations: chaseStats.activations,
+        rubberSeconds: Math.round(chaseStats.rubberSeconds * 10) / 10,
+        maxGap: Math.round(chaseStats.maxGap),
+        minGap: chaseStats.minGap === Infinity ? null : Math.round(chaseStats.minGap),
+        loseAfter: mission && mission.steps[0] ? mission.steps[0].loseAfter : null
+      };
+    },
     getChaseTarget() {
       if (!mission) return null;
       const st = mission.steps.find((s) => s.kind === 'chase');
@@ -877,8 +913,8 @@ function createMissionSystem(opts = {}) {
       if (st.kind === 'check') objective = st.label || 'كمّل الشغل';
         if (st.kind === 'chase') {
           objective = 'فضل ورا ' + (t.name || 'العربية') + ' · ' + meters(distance);
-          if (st.outside > 0 && st.loseAfter) {
-            const left = Math.max(0, Math.ceil(st.loseAfter - st.outside));
+          if (st.loseAfter && st.outside >= st.loseAfter - CHASE_WARN) {
+            const left = Math.max(1, Math.ceil(st.loseAfter - st.outside));
             objective += ' · بعدت! باقي ' + left + ' ث';
           }
         }

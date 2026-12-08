@@ -89,7 +89,7 @@ const CHAPTERS = [
     missions: [
       {
         id: 'ch2-m1', title: 'امشي ورا الأبيض', type: 'chase', client: 'المكتب', targetName: 'التاكسي الأبيض',
-        payout: { cash: 130, parts: 2, rep: 12 }, keepWithin: 42, hold: 12, loseAfter: 9,
+        payout: { cash: 130, parts: 2, rep: 12 }, keepWithin: 42, hold: 12, loseAfter: 14,
         brief: 'عم صابر عايز يعرف أبو المجد بيروح فين. امشي وراه من غير ما يحس، ولو بعدت أكتر من ٤٢ متر هتضيعه.',
         lines: [
           { who: 'عم صابر', role: 'اللاسلكي', text: 'مش عايزين مشاكل، عايزين معلومة. امشي وراه على بعد عربيتين، لو قرّبت هيشمّك.' }
@@ -131,7 +131,7 @@ const CHAPTERS = [
     missions: [
       {
         id: 'ch3-m1', title: 'مطاردة الميكروباص', type: 'chase', client: 'هدى', targetName: 'الميكروباص',
-        payout: { cash: 220, parts: 3, rep: 16 }, keepWithin: 38, hold: 14, loseAfter: 8,
+        payout: { cash: 220, parts: 3, rep: 16 }, keepWithin: 38, hold: 14, loseAfter: 14,
         brief: 'الميكروباص مشي من المعادي. امسك خطه وفضل وراه لحد ما المكتب يحدد مكانه. متسيبهوش يغيب.',
         lines: [
           { who: 'هدى', role: 'كابتنة', text: 'خد بالك، سواقه بيلعب بالفرامل. لو دخل شارع ضيق، دخل وراه ومتقلقش على العربية.' }
