@@ -312,7 +312,7 @@ function createMissionSystem(opts = {}) {
       ];
       m.steps[0].pickup = true;   // الحمولة بتتحسب من لحظة الاستلام، مش من أول المهمة
       m.cargoPending = true;      // لسه في إيد الراكب: أي خبطة قبل كده مش خبطة على الحمولة
-      if (!isNum(spec.damageLimit)) m.damageLimit = 0.06;
+      if (!isNum(spec.damageLimit)) m.damageLimit = 0.18;   // ١٨٪: تلات خبطات معقولة، مش خبطة واحدة على ٥٠ كم/س (طلب ت5)
       m.meta.from = from; m.meta.to = to; m.meta.cargo = spec.cargo || 'الشحنة';
     } else if (type === MISSION_TYPES.MULTI) {
       const n = clamp(num(spec.stops, 3), 2, 5);

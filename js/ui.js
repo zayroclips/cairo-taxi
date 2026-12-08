@@ -171,7 +171,12 @@
         '<p class="hint">النسخة 3.0 · أساس ' + CT.CFG.version + '</p>', { back: 'about' });
     },
     pause() {
+      // زرار الانسحاب بيظهر بس لما تكون فيه مهمة مفتوحة فعلاً
+      const MS = CT.SYS && CT.SYS.missions;
+      const onMission = !!(MS && MS.mission);
       return panel('إيقاف مؤقت', '<div class="stack">' + btn('resume', I('play') + ' كمّل اللعب', 'primary big') + btn('settings', I('gear') + ' الإعدادات') + btn('controls', I('pad') + ' التحكم') + btn('tasks', I('list') + ' المهام') +
+        (onMission ? btn('abandon', I('back') + ' انسحاب من المهمة', 'danger') : '') +
+        btn('rescue', I('nav') + ' رجّعني للطريق') +
         (G.mode !== 'race' && G.mode !== 'free' ? btn('summary', I('flag') + ' إنهاء الوردية') : '') + btn('toMain', I('home') + ' القائمة الرئيسية', 'danger') + '</div>', { back: false, cls: 'center', dim: true });
     },
     tasks() {
@@ -309,6 +314,17 @@
     startMission: () => UI.startGame('missions'),
     startRace: () => UI.startGame('race', { laps: G.laps || 2 }),
     resume: () => UI.pause(false),
+    // رجّعني للطريق: الواجهة بتطلب النقل بس؛ اللي بينفّذه المالك (CT.rescue / game.rescue / game.recover)
+    rescue: () => { const ok = UI.rescue(); if (ok && G.paused) UI.pause(false); },
+    // انسحاب من المهمة: بيقفل القائمة ويرجّع اللعب، وسيبة المهمة نفسها شغل missions.js
+    abandon: () => {
+      const MS = CT.SYS && CT.SYS.missions;
+      if (!MS || !MS.mission || typeof MS.abandon !== 'function') { UI.msg('مفيش مهمة مفتوحة تنسحب منها', 2400); return; }
+      UI.pause(false);                     // اقفل القائمة الأول، عشان أي شاشة بتفتحها missions.js متتقفلش
+      let ok = false;
+      try { ok = MS.abandon() !== false; } catch (e) { ok = false; }
+      UI.notify(ok ? 'warn' : 'info', ok ? 'سيبت المهمة' : 'معرفناش نلغي المهمة', 2600);
+    },
     share: () => UI.share(),
     restore: () => { SV.settings = SV.defaults(); SV.commit(); A.apply(); UI.applyTouch(); UI.applyA11y(); UI.show('settings', undefined, true); },
     toMain: () => { G.quit(); $('hud').classList.add('hidden'); UI.stack = []; UI.cur = null; UI.show('main'); },
@@ -366,6 +382,7 @@
     $('btnPause').onclick = () => UI.pause();
     const bf = $('btnFull'); if (bf) bf.onclick = () => UI.toggleFull();
     const tk0 = $('hTask'); if (tk0) tk0.addEventListener('click', () => { if (tk0.classList.contains('pax')) { A.sfx('click'); G.pickReq = true; } });
+    const rb0 = $('btnRescue'); if (rb0) rb0.onclick = () => { A.sfx('click'); UI.rescue(); };
     const rg = $('rotGo');
     if (rg) rg.onclick = () => { SV.settings.orient = 'portrait'; $('rotate').classList.add('hidden'); clearTimeout(UI._rotT); SV.commit(); };
     addEventListener('resize', () => { UI.applyTouch(); if (innerHeight > innerWidth) UI.orient(); else $('rotate').classList.add('hidden'); });
@@ -457,6 +474,26 @@
     } catch (e) { UI.msg('الشاشة الكاملة مش متاحة هنا', 2600); }
   };
 
+  /** رجّعني للطريق: بتلاقي أول دالة نقل متاحة وبتناديها. مفيش دالة = رسالة واضحة، مش زرار ميّت. */
+  UI.rescue = function () {
+    const g = CT.game;
+    const fns = [CT.rescue, g && g.rescue, g && g.recover, CT.world && CT.world.rescue];
+    for (let i = 0; i < fns.length; i++) {
+      const f = fns[i];
+      if (typeof f !== 'function') continue;
+      let ok = false;
+      try { ok = f.call(i === 0 ? CT : (i === 3 ? CT.world : g)) !== false; } catch (e) { ok = false; }
+      if (ok) { UI._offT = 0; const b = $('btnRescue'); if (b) b.classList.add('hidden'); UI.notify('success', 'رجّعتك للطريق', 2200); return true; }
+    }
+    UI.notify('warn', 'الرجوع للطريق لسه مش موصول في النسخة دي', 3000);
+    return false;
+  };
+
+  /** العربية برّه الأسفلت؟ المصدر هو خريطة اللعبة نفسها (zone.road). */
+  const offRoad = c => {
+    try { const z = M.zone(c.x, c.z); return !!(z && z.road === false); } catch (e) { return false; }
+  };
+
   UI.msg = function (t, ms) { UI.notify('info', t, ms); };
   UI.clearMsgs = function () { NQ.length = 0; slots.forEach((s, i) => clearSlot(i)); };
   /** تلميح بيظهر مرة واحدة في عمر اللعبة */
@@ -538,6 +575,13 @@
     const pr = $('prompt'); const ptxt = G.pur ? I('siren') + ' مطاردة! ' + Math.ceil(G.pur.t) + 'ث · ابعد 180م لمدة 8ث' : G.near ? I('warn') + ' لجنة قدامك — وقّف جوه الصندوق 3 ثواني' : '';
     if (UI.cache.prompt !== ptxt) { UI.cache.prompt = ptxt; pr.innerHTML = ptxt; }
     $('siren').className = G.pur ? 'on' : '';
+    // زرار «رجّعني للطريق»: بيظهر لما العربية تفضل برّه الأسفلت ٤ ثواني متواصلة
+    const rb = $('btnRescue');
+    if (rb) {
+      UI._offT = (!G.paused && offRoad(c)) ? (UI._offT || 0) + dt : 0;
+      const show = UI._offT >= 4;
+      if (rb.classList.contains('hidden') === show) rb.classList.toggle('hidden', !show);
+    }
     G.tgt = tg;
   };
   /** الخريطة الصغيرة: رادار بيلف مع اتجاهك + خط المسار على الشوارع */
