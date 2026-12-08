@@ -15,7 +15,7 @@
   }
   function mods(i) {
     if (i >= MODS.length) { CT.boot(); return; }
-    load('js/' + MODS[i] + '.js?v=309', function () { mods(i + 1); }, function () { fail('تعذّر تحميل js/' + MODS[i] + '.js'); });
+    load('js/' + MODS[i] + '.js?v=310', function () { mods(i + 1); }, function () { fail('تعذّر تحميل js/' + MODS[i] + '.js'); });
   }
   // ---------- فقدان سياق WebGL (webglcontextlost) ----------
   // المتصفح بيفصل كارت الجرافيكس عن الصفحة من غير ما يسأل: تبديل تطبيق، ضغط ذاكرة،
@@ -76,7 +76,7 @@
   // (على اتصال بطيء كان بياخد دقيقة). التنفيذ لسه بالترتيب زي ما هو، بس الملفات بتكون جاهزة في الكاش.
   try {
     var hint = function (href) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = href; document.head.appendChild(l); };
-    hint(LIBS[0]); MODS.forEach(function (m) { hint('js/' + m + '.js?v=309'); });
+    hint(LIBS[0]); MODS.forEach(function (m) { hint('js/' + m + '.js?v=310'); });
   } catch (e) {}
   libs(0);
 })();
