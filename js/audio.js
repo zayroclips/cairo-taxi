@@ -528,7 +528,11 @@
     safe(() => {
       const s = ST[A.radio - 1]; if (!s) return;
       const sp = 60 / s.bpm / 4;
-      while (nextB < A.ctx.currentTime + .2) {
+      // لو اللوب وقف (هنج، تاب مخفي، تحميل) ممنوع نعوّض كل الضربات الفايتة مرة واحدة:
+      // قبل كده أول tick بعد أي توقف كان بيعمل مئات الموصلات في استدعاء واحد كلهم في الماضي.
+      if (nextB < A.ctx.currentTime - 1) { nextB = A.ctx.currentTime + .05; }
+      let guard = 0;
+      while (nextB < A.ctx.currentTime + .2 && guard++ < 32) {
         const t = nextB, i = bar % 16, deg = (bar >> 4) % s.sc.length; nextB += sp; bar++;
         if (s.k[i] === 'x') kick(t); if (s.h[i] === 'x') hat(t);
         if (s.b[i] === 'x') note(s.root / 2 * Math.pow(2, s.sc[deg] / 12), s.w, .3, .35, t, 300);
