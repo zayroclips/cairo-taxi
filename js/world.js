@@ -482,11 +482,15 @@
         if (d < .45 || Math.abs(d - Math.PI) < .5) continue;   // على نفس الخط أو عكسه: مفيش ركن
         const sw = Math.max(1.2, Math.max(A.e.sw, B.e.sw));
         const R = n.maxhw + .55, Ro = R + sw;
-        const seg = Math.max(3, Math.ceil(d / .2));
+        // القوس ما يمتدّش جوه فتحات الشوارع: يبدأ من حرف بردورة كل شارع مش من نص الشارع
+        const da = Math.asin(Math.min(.95, (A.e.hw + .10) / R)), db = Math.asin(Math.min(.95, (B.e.hw + .10) / R));
+        const a0 = A.ang + da, span = d - da - db;
+        if (span < .05) continue;
+        const seg = Math.max(3, Math.ceil(span / .2));
         const c = cellOf(n.x, n.z);
         let prevI = null, prevO = null;
         for (let k = 0; k <= seg; k++) {
-          const a = A.ang + d * k / seg, cx = Math.cos(a), cz = Math.sin(a);
+          const a = a0 + span * k / seg, cx = Math.cos(a), cz = Math.sin(a);
           const pi = [n.x + cx * R, .21, n.z + cz * R], po = [n.x + cx * Ro, .205, n.z + cz * Ro];
           if (prevI) {
             quad(c.s, [prevI, pi, po, prevO], PAVE, UP, 2.4);
