@@ -146,6 +146,8 @@
     return null;
   };
 
+  qa.police = function () { var G = CT.game; return G && G.polList ? G.polList() : []; };
+
   qa.teleport = function (x, z, v) {
     var c = CT.game.car;
     c.x = x; c.z = z; c.v = v || 0; c.y = 0; c.vy = 0;
