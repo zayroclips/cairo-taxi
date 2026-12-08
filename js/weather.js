@@ -47,8 +47,6 @@
   WE.wxKind = 'clear';
   WE.f = { rain: 0, dust: 0, storm: 0, cloud: .12, wind: .1, wet: 0 };
   let wxLeft = 200;
-  // مؤقتات ثابتة: ممنوع Color جديد كل فريم (بتعمل GC كل ثانية وبتقطّع اللعب)
-  const TZ = C('#000000'), TH = C('#000000'), TS = C('#000000');
   // بناء خريطة البيئة = ٦ رسمات للمشهد. كل ٦ ثواني مع حركة الشمس = تقطيع مستمر
   const ENV_EVERY = 20, ENV_DEG = 4;
 
@@ -84,6 +82,8 @@
   const DUST_C = C('#c9a063'), STORM_C = C('#b98b4e'), RAIN_C = C('#7d8794'), MOON_C = C('#9fb4e8'), WHITE = C('#ffffff');
   const GROUND_LIFT = C('#6a6053');   // لون أرضي أفتح شوية للأرضية وقت الشمس الواطية
   SKY.forEach(s => { s.cZen = C(s.zen); s.cHor = C(s.hor); s.cSun = C(s.sun); s.cAmbSky = C(s.ambSky); s.cAmbGnd = C(s.ambGnd); });
+  // مؤقتات ثابتة: ممنوع Color جديد كل فريم (بتعمل GC كل ثانية وبتقطّع اللعب)
+  const TZ = C('#000000'), TH = C('#000000'), TS = C('#000000');
 
   const cur = { zen: C('#5f9ede'), hor: C('#e7dcc4'), sun: C('#ffe6bd'), ambSky: C('#d8e8ff'), ambGnd: C('#9a8a72'), sunI: 1.9, amb: .22, exp: .95, fog: .0011 };
 
