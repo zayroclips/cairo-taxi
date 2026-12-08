@@ -159,43 +159,13 @@
     }
     return best;
   };
-  /** بيربط هدف المطاردة بعربية مرور كل فريم — من غير كده الهدف واقف والمهمة بتخلص لوحدها.
-      ممنوع نعلن هدف بعيد: أي عربية أبعد من 160 م من اللاعب مش بتتحسب هدف، عشان المهمة
-      ما تقفزش باللاعب ٦٠٠ متر (اللي قاسه الفحص على build 09b7cb0). */
+  /** هدف المطاردة بقى ملك موديول المهام نفسه (js/modules/missions.js — chaseTick):
+      الموديول بيختار عربية المرور وبيغذّي هدفها كل فريم. الدالة دي بتفضل موجودة
+      كواجهة للفحص بس ومش بتلمس الهدف، عشان ما يحصلش ربط مزدوج (هدفين بيتبادلوا
+      كل فريم بين عربيتين). pickChaseCar بتفضل متاحة للفحص. */
   SYS.wireChase = function (dt) {
     if (chaseForce > 0) chaseForce -= (dt || 0);
-    if (!SYS.missions || !G.car || !SYS.missions.hud) return;
-    const h = SYS.missions.hud();
-    if (!h || h.type !== 'chase') { chaseCar = null; chaseGood = null; return; }
-    const px = G.car.x, pz = G.car.z;
-    if (chaseCar && (!chaseCar.on || Math.hypot(chaseCar.x - px, chaseCar.z - pz) > 240)) chaseCar = null;
-    if (!chaseCar) chaseCar = SYS.pickChaseCar();
-    if (chaseCar) {
-      const d = Math.hypot(chaseCar.x - px, chaseCar.z - pz);
-      if (d <= 160) {
-        chaseGood = { x: chaseCar.x, z: chaseCar.z };
-        SYS.missions.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: 'عربية الهروب' });
-        return;
-      }
-      chaseCar = null;
-    }
-    // مفيش عربية قريبة: بنثبت الهدف على آخر نقطة قريبة معروفة، وبنرجّع أبعد عربية
-    // لدورة السباون بتاعة traffic عشان تظهر جنب اللاعب
-    if (chaseGood && Math.hypot(chaseGood.x - px, chaseGood.z - pz) <= 400) {
-      SYS.missions.setChaseTarget({ x: chaseGood.x, z: chaseGood.z, name: 'عربية الهروب' });
-    }
-    if (chaseForce <= 0) {
-      const Tr = CT.traffic;
-      let far = null, fd = -1;
-      const L = (Tr && Tr.list) || [];
-      for (let i = 0; i < L.length; i++) {
-        const v = L[i];
-        if (!v || !v.on) continue;
-        const d = Math.hypot(v.x - px, v.z - pz);
-        if (d > fd) { fd = d; far = v; }
-      }
-      if (far) { far.on = false; chaseForce = 2.0; }
-    }
+    chaseCar = null; chaseGood = null;
   };
 
   /* ------------------------------- الخروج من الزنقة (طلب ت6 R1)
