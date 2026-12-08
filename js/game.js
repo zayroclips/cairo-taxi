@@ -416,6 +416,10 @@
       const sv = Math.abs(c.v), ov = Math.abs(typeof v.v === 'number' ? v.v : 0);
       const rel = Math.max(sv, ov);
       const last = G.trHitAt.get(v);
+      // تلامس بطيء (أقل من ~١٠ كم/س نسبية): مفيش ارتداد ومفيش توقيف للعربية اللي قدامك.
+      // قبل كده كل لمسة كانت بترجّع سرعة اللاعب لورا وتجمّد عربية المرور ١.٥ ث،
+      // فالزنقة في الزحمة كانت بتخلّي العربية «تقيلة» وواقفة (شكوى جرجس / قياس ت1)
+      if (rel < 2.8) { if (sv > .6) A.sfx('bump'); c.v *= .9; return; }
       if (last != null && G.t - last < 1.8) { v.stun = Math.max(v.stun, 1.2); v.v = 0; c.v *= -.25; return; }
       G.trHitAt.set(v, G.t);
       v.stun = 1.5; v.v = 0; c.v *= -.4;
