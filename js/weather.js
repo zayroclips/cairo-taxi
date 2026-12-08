@@ -47,6 +47,10 @@
   WE.wxKind = 'clear';
   WE.f = { rain: 0, dust: 0, storm: 0, cloud: .12, wind: .1, wet: 0 };
   let wxLeft = 200;
+  // مؤقتات ثابتة: ممنوع Color جديد كل فريم (بتعمل GC كل ثانية وبتقطّع اللعب)
+  const TZ = C('#000000'), TH = C('#000000'), TS = C('#000000');
+  // بناء خريطة البيئة = ٦ رسمات للمشهد. كل ٦ ثواني مع حركة الشمس = تقطيع مستمر
+  const ENV_EVERY = 20, ENV_DEG = 4;
 
   // =====================================================================
   //  الشمس والقمر
@@ -267,7 +271,8 @@
     });
     if (found.length) {
       wetMats = found;
-      wetBase = { rough: found[0].roughness, metal: found[0].metalness, env: found[0].envMapIntensity, col: found[0].color.clone() };
+      // أساس لكل مادة لوحدها: قبل كده كل الأسفلت كان بياخد لون أول مادة
+      wetBase = found.map(m => ({ rough: m.roughness, metal: m.metalness, env: m.envMapIntensity, col: m.color.clone() }));
       matTries = 99;
     }
   }
@@ -275,10 +280,11 @@
   function applyWet(wet) {
     for (let i = 0; i < wetMats.length; i++) {
       const m = wetMats[i];
-      m.roughness = lerp(wetBase.rough, .16, wet);
-      m.metalness = lerp(wetBase.metal, .48, wet);
-      m.envMapIntensity = lerp(wetBase.env, 1.55, wet);
-      m.color.copy(wetBase.col).multiplyScalar(1 - .22 * wet);
+      const b = wetBase[i] || wetBase[0];
+      m.roughness = lerp(b.rough, .16, wet);
+      m.metalness = lerp(b.metal, .48, wet);
+      m.envMapIntensity = lerp(b.env, 1.55, wet);
+      m.color.copy(b.col).multiplyScalar(1 - .22 * wet);
     }
   }
 
@@ -287,10 +293,27 @@
   // =====================================================================
   let prayerDone = {}, envT = 0, panelT = 0, inited = false;
 
+  /** إعادة بناء خريطة البيئة غالية (٦ رسمات للمشهد). بنعملها نادر وبس لما تنشاف فعلاً */
+  function envOk(elev) {
+    const W = W0();
+    if (!W || !W.buildEnv) return false;
+    if (W.q && W.q[2] < 1024) return false;                       // جودة منخفضة: الانعكاس مقفول
+    if (WE.clock - lastEnvT < ENV_EVERY) return false;            // مش كل شوية
+    if (!(Math.abs(elev - lastEnvElev) >= ENV_DEG)) return false; // مش مستاهلة
+    if (WE.f.rain > .35 || WE.f.storm > .35) return false;        // مطر/عاصفة: الضباب بيغطي الانعكاس
+    if (typeof document !== 'undefined' && document.hidden) return false;
+    return true;
+  }
+
   function weatherStep(dt) {
     const W = W0();
     if (!W || !W.scene) return;
     dt = clamp(dt || .016, 0, .1);
+    // لو الـWebGL context ضاع، بنسكت خالص لحد ما t3 يرجّعه (بدل ما نغرق الطابور بأوامر مرفوضة)
+    if (W.renderer && W.renderer.getContext) {
+      const gl = W.renderer.getContext();
+      if (gl && gl.isContextLost && gl.isContextLost()) { WE.lastError = 'context lost'; return; }
+    }
     WE.clock += dt;
 
     // ---- الساعة ----
@@ -315,6 +338,9 @@
     // البلل بيطلع أسرع بكتير من ما بينشف
     const wetT = WE.f.rain;
     WE.f.wet = wetT > WE.f.wet ? ease(WE.f.wet, wetT, 7) : ease(WE.f.wet, wetT, 46);
+    // حرس: أي رقم مش منتهي بيسمّم الضباب والقبضة والإضاءة كلها في فريم واحد
+    for (const k in WE.f) if (!isFinite(WE.f[k])) WE.f[k] = isFinite(target[k]) ? target[k] : 0;
+    if (!isFinite(WE.hour)) WE.hour = 12;
 
     // ---- الشمس والقمر ----
     const sun = solar(WE.hour);
@@ -328,9 +354,9 @@
     // ---- تعديل الألوان بالجو ----
     const dustC = DUST_C, stormC = STORM_C, rainC = RAIN_C;
     const haze = clamp(WE.f.dust * .85 + WE.f.storm, 0, 1);
-    const zen = cur.zen.clone().lerp(rainC, WE.f.cloud * .45).lerp(dustC, haze * .75);
-    const hor = cur.hor.clone().lerp(rainC, WE.f.cloud * .5).lerp(dustC, haze * .85).lerp(stormC, WE.f.storm * .5);
-    const sunC = cur.sun.clone().lerp(dustC, haze * .8);
+    const zen = TZ.copy(cur.zen).lerp(rainC, WE.f.cloud * .45).lerp(dustC, haze * .75);
+    const hor = TH.copy(cur.hor).lerp(rainC, WE.f.cloud * .5).lerp(dustC, haze * .85).lerp(stormC, WE.f.storm * .5);
+    const sunC = TS.copy(cur.sun).lerp(dustC, haze * .8);
     const sunI = cur.sunI * (1 - .62 * WE.f.cloud - .5 * haze - .25 * WE.f.storm) + .05;
     // شمس واطية = ظل طويل والأسفلت بيبقى أسود ومش بيتقري. بنرفع أرضية الإضاءة المحيطة
     // واللون الأرضي شوية بس وقت الغروب/الشروق، ونسيب تباين الغروب نفسه زي ما هو.
@@ -383,7 +409,7 @@
     try { drawWeather(dt, W, night); } catch (e) { WE.lastError = 'wx:' + (e && e.message); }
 
     // ---- البيئة (انعكاس السما على الدهان والأسفلت المبلول) ----
-    if (W.buildEnv && (!W.q || W.q[2] >= 1024) && Math.abs(sun.elev - lastEnvElev) > 2.5 && WE.clock - lastEnvT > 6) {
+    if (envOk(sun.elev)) {
       lastEnvElev = sun.elev; lastEnvT = WE.clock;
       try { W.buildEnv(); } catch (e) {}
     }
@@ -452,8 +478,24 @@
   }
 
   // ---------- المطر والرمل والبِرَك ----------
+  // عدد الجزيئات بيتظبط مع مستوى الجودة: المطر والرمل خطوط رقيقة بتتغطّى فوق بعض،
+  // وعلى الأجهزة الضعيفة ده اللي بيقتل الـfill rate ويوقّف التاب.
+  let qRef = null;
+  function applyDensity() {
+    const W = W0(); if (!W) return;
+    const q = W.q || null;
+    if (q === qRef) return;
+    qRef = q;
+    const lvl = q ? (q[2] >= 2048 ? 1 : q[2] >= 1024 ? .8 : .5) : 1;
+    WE.density = lvl;
+    if (S3.rain) S3.rain.geometry.setDrawRange(0, Math.max(2, Math.round(1500 * 2 * lvl)));
+    if (S3.sand) S3.sand.geometry.setDrawRange(0, Math.max(2, Math.round(900 * 2 * lvl)));
+    if (S3.motes) S3.motes.geometry.setDrawRange(0, Math.max(1, Math.round(320 * lvl)));
+  }
+
   function drawWeather(dt, W, night) {
     const cam = W.camera;
+    applyDensity();
     const ox = Math.round(cam.position.x / 4) * 4, oz = Math.round(cam.position.z / 4) * 4;
     const rainA = clamp(WE.f.rain * (1 - WE.f.storm), 0, 1);
     if (S3.rain) {
@@ -482,7 +524,8 @@
     // البِرَك
     if (S3.puddles.length) {
       const wet = WE.f.wet;
-      for (let i = 0; i < S3.puddles.length; i++) {
+      const pn = Math.max(4, Math.round(S3.puddles.length * (WE.density || 1)));
+      for (let i = 0; i < pn; i++) {
         const p = S3.puddles[i], o = p.userData.off;
         p.visible = wet > .08;
         if (!p.visible) continue;
