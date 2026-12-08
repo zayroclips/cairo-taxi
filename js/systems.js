@@ -142,7 +142,7 @@
   };
 
   /** عربية مرور حقيقية تتطارَد: بتتختار مرة، وبتتغيّر لو بعدت أو اختفت */
-  let chaseCar = null;
+  let chaseCar = null, chaseForce = 0;
   SYS.chaseCar = function () { return chaseCar; };
   SYS.pickChaseCar = function () {
     const Tr = CT.traffic;
@@ -153,20 +153,80 @@
       const v = Tr.list[i];
       if (!v || !v.on) continue;
       const d = Math.hypot(v.x - px, v.z - pz);
-      if (d < 14 || d > 170) continue;
+      if (d < 10 || d > 200) continue;
       const score = (v.v || 0) * 4 - d * 0.05;   // بتفضّل العربية اللي ماشية والقريبة
       if (score > bs) { bs = score; best = v; }
     }
     return best;
   };
   /** بيربط هدف المطاردة بعربية مرور كل فريم — من غير كده الهدف واقف والمهمة بتخلص لوحدها */
-  SYS.wireChase = function () {
+  SYS.wireChase = function (dt) {
+    if (chaseForce > 0) chaseForce -= (dt || 0);
     if (!SYS.missions || !G.car || !SYS.missions.hud) return;
     const h = SYS.missions.hud();
     if (!h || h.type !== 'chase') { chaseCar = null; return; }
     const px = G.car.x, pz = G.car.z;
-    if (!chaseCar || !chaseCar.on || Math.hypot(chaseCar.x - px, chaseCar.z - pz) > 240) chaseCar = SYS.pickChaseCar();
-    if (chaseCar) SYS.missions.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: 'عربية الهروب' });
+    if (chaseCar && (!chaseCar.on || Math.hypot(chaseCar.x - px, chaseCar.z - pz) > 240)) chaseCar = null;
+    if (!chaseCar) chaseCar = SYS.pickChaseCar();
+    if (!chaseCar) {
+      // مفيش عربية قريبة: بنرجّع أبعد عربية لدورة السباون بتاعة traffic عشان تظهر جنب اللاعب
+      if (chaseForce <= 0) {
+        const Tr = CT.traffic;
+        let far = null, fd = -1;
+        const L = (Tr && Tr.list) || [];
+        for (let i = 0; i < L.length; i++) {
+          const v = L[i];
+          if (!v || !v.on) continue;
+          const d = Math.hypot(v.x - px, v.z - pz);
+          if (d > fd) { fd = d; far = v; }
+        }
+        if (far) { far.on = false; chaseForce = 2.0; }
+      }
+      return;
+    }
+    SYS.missions.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: 'عربية الهروب' });
+  };
+
+  /* ------------------------------- الخروج من الزنقة (طلب ت6 R1)
+     العربية بتقدر تتزنق برّه الأسفلت (zone.ok = false) والتصادم بيصفّر السرعة،
+     ومفيش أي طريقة تطلع. recover() بترجّعها على نص أقرب شارع بغرامة صغيرة. */
+  SYS.stuck = false;
+  SYS.stuckFor = 0;
+  SYS.nearestRoad = function (x, z) {
+    const zn = M.zone ? M.zone(x, z) : null;
+    if (zn && zn.e && zn.t != null) {
+      const s = Math.min(Math.max(zn.t * zn.e.len, 3), Math.max(3, zn.e.len - 3));
+      const p = M.edgePos(zn.e, s, 0);
+      return { x: p.x, z: p.z, e: zn.e };
+    }
+    const sp = M.snap ? M.snap(x, z) : null;
+    if (!sp || !sp.e) return null;
+    const p = M.edgePos(sp.e, sp.s, 0);
+    return { x: p.x, z: p.z, e: sp.e };
+  };
+  SYS.recover = function () {
+    const c = G.car;
+    if (!c) return false;
+    const p = SYS.nearestRoad(c.x, c.z);
+    if (!p) return false;
+    const wrap = (t) => { while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; return t; };
+    const a = Math.atan2(p.e.dx, -p.e.dz), b = Math.atan2(-p.e.dx, p.e.dz);
+    c.h = Math.abs(wrap(a - c.h)) <= Math.abs(wrap(b - c.h)) ? a : b;
+    c.m = c.h; c.x = p.x; c.z = p.z; c.v = 0; c.y = 0; c.vy = 0; c.air = false;
+    G.dmg = Math.min(1, (G.dmg || 0) + 0.01);   // غرامة صغيرة
+    SYS.stuck = false; SYS.stuckFor = 0;
+    UI.msg('رجعت للطريق · غرامة صغيرة', 2600);
+    return true;
+  };
+  /** كل فريم: العربية برّه الأسفلت وواقفة؟ (بعد ٤ ثواني الزرار بيظهر) */
+  SYS.updateStuck = function (dt) {
+    const c = G.car;
+    if (!c) return;
+    const zn = M.zone ? M.zone(c.x, c.z) : null;
+    const off = !!(zn && !zn.ok);
+    const slow = Math.abs(c.v || 0) < 0.8;
+    if (off && slow) SYS.stuckFor += (dt || 0); else SYS.stuckFor = 0;
+    SYS.stuck = SYS.stuckFor > 4;
   };
 
   /** كل فريم من حلقة اللعب */
@@ -180,7 +240,9 @@
         else if (G.mode === 'missions' && !SYS.story.allDone()) SYS.beginStory();
       }
     }
-    if (G.mode === 'missions') { SYS.wireChase(); SYS.missions.update(dt); }
+    SYS.updateStuck(dt);
+    SYS.wireChase(dt);
+    if (G.mode === 'missions') SYS.missions.update(dt);
     if (SYS.challenges && SYS.challenges.state && SYS.challenges.state() !== 'idle') SYS.challenges.update(dt);
   };
 
