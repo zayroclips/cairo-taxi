@@ -3,7 +3,7 @@
    The cache name carries the build number: bump it on every deploy so an old
    cache can never outlive a new build. */
 'use strict';
-const CACHE_NAME = 'cairo-taxi-v3-12';
+const CACHE_NAME = 'cairo-taxi-v3-13';
 const CORE_ASSETS = [
   './',
   './index.html',
