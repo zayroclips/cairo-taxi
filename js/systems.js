@@ -137,6 +137,34 @@
     return true;
   };
 
+  /** عربية مرور حقيقية تتطارَد: بتتختار مرة، وبتتغيّر لو بعدت أو اختفت */
+  let chaseCar = null;
+  SYS.chaseCar = function () { return chaseCar; };
+  SYS.pickChaseCar = function () {
+    const Tr = CT.traffic;
+    if (!Tr || !Tr.list || !G.car) return null;
+    const px = G.car.x, pz = G.car.z;
+    let best = null, bs = -1e9;
+    for (let i = 0; i < Tr.list.length; i++) {
+      const v = Tr.list[i];
+      if (!v || !v.on) continue;
+      const d = Math.hypot(v.x - px, v.z - pz);
+      if (d < 14 || d > 170) continue;
+      const score = (v.v || 0) * 4 - d * 0.05;   // بتفضّل العربية اللي ماشية والقريبة
+      if (score > bs) { bs = score; best = v; }
+    }
+    return best;
+  };
+  /** بيربط هدف المطاردة بعربية مرور كل فريم — من غير كده الهدف واقف والمهمة بتخلص لوحدها */
+  SYS.wireChase = function () {
+    if (!SYS.missions || !G.car || !SYS.missions.hud) return;
+    const h = SYS.missions.hud();
+    if (!h || h.type !== 'chase') { chaseCar = null; return; }
+    const px = G.car.x, pz = G.car.z;
+    if (!chaseCar || !chaseCar.on || Math.hypot(chaseCar.x - px, chaseCar.z - pz) > 240) chaseCar = SYS.pickChaseCar();
+    if (chaseCar) SYS.missions.setChaseTarget({ x: chaseCar.x, z: chaseCar.z, name: 'عربية الهروب' });
+  };
+
   /** كل فريم من حلقة اللعب */
   SYS.update = function (dt) {
     if (!SYS.missions) return;
@@ -148,7 +176,7 @@
         else if (G.mode === 'missions' && !SYS.story.allDone()) SYS.beginStory();
       }
     }
-    if (G.mode === 'missions') SYS.missions.update(dt);
+    if (G.mode === 'missions') { SYS.wireChase(); SYS.missions.update(dt); }
     if (SYS.challenges && SYS.challenges.state && SYS.challenges.state() !== 'idle') SYS.challenges.update(dt);
   };
 
