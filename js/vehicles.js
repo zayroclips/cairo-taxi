@@ -272,7 +272,7 @@
     const aoG = aoC.getContext('2d'); const rg = aoG.createRadialGradient(32, 32, 4, 32, 32, 31);
     rg.addColorStop(0, 'rgba(0,0,0,.55)'); rg.addColorStop(.62, 'rgba(0,0,0,.26)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
     aoG.fillStyle = rg; aoG.fillRect(0, 0, 64, 64);
-    const ao = new T.Mesh(new T.PlaneGeometry(W * 1.7, L * 1.15), new T.MeshBasicMaterial({ map: new T.CanvasTexture(aoC), transparent: true, depthWrite: false }));
+    const ao = new T.Mesh(new T.PlaneGeometry(W * 1.3, L * 1.05), new T.MeshBasicMaterial({ map: new T.CanvasTexture(aoC), transparent: true, depthWrite: false }));
     ao.rotation.x = -Math.PI / 2; ao.position.y = .02; g.add(ao);
     return { g, bm: m.bm, hood: sg, c: m.roof, lb: [], base: new T.Color(col), L, W, H: K.H, rad: K.rad, wr: K.wr, wh: m.wh };
   }
