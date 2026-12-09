@@ -68,7 +68,7 @@ export function createHUD(opts) {
     b.onclick = () => opts.onStory();
     sgrp.appendChild(b);
   }
-  const tods = [['morning', 'صباح'], ['sunset', 'غروب'], ['night', 'ليل']];
+  const tods = [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']];
   const tButtons = {};
   for (const [k, label] of tods) {
     const b = document.createElement('button');

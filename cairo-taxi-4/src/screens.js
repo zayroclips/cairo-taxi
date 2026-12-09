@@ -57,7 +57,7 @@ export function createScreens(opts) {
         (opts.qualities || []).map((q) => '<button data-q="' + q.k + '" class="' + (q.k === opts.quality() ? 'on' : '') + '">' + q.label + '</button>').join('') +
         '</span></div>' +
         '<div class="srow"><b>الوقت</b><span class="seg">' +
-        [['morning', 'صباح'], ['sunset', 'غروب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + l + '</button>').join('') +
+        [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + l + '</button>').join('') +
         '</span></div>' +
         '<div class="srow"><b>الحفظ</b><span class="seg"><button data-act="export">تصدير</button><button data-act="import">استيراد</button></span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';
