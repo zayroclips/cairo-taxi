@@ -31,6 +31,7 @@ import { createJobs } from './jobs.js';
 import { createStory } from './story.js';
 import { createGarage } from './garage.js';
 import { createRace } from './race.js';
+import { createAudio } from './audio.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -54,7 +55,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -165,8 +166,9 @@ async function boot() {
   initInput({ onKey: (k) => {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     if (k === 'reset') taxi.reset();
+    if (k === 'horn' && audio) audio.horn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -182,6 +184,10 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs);
+  audio = createAudio();
+  const wakeAudio = () => { if (audio) audio.start(); };
+  addEventListener('pointerdown', wakeAudio, { once: true });
+  addEventListener('keydown', wakeAudio, { once: true });
 
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
@@ -189,7 +195,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b14',
+    build: 'b15',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -331,6 +337,7 @@ function loop() {
   if (jobs) jobs.update(dt);
   if (garage) garage.update();
   if (race) race.update(dt);
+  if (audio) audio.update(taxi, inp);
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
   perf.draws = 0;
