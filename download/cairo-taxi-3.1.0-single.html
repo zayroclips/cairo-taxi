@@ -8588,7 +8588,7 @@ CT.Story = { createStory: createStory, CHAPTERS: CHAPTERS, STORY_VERSION: STORY_
   addEventListener('resize', () => { if (W.renderer) W.resize(); });
   // سيرفس وركر: تشغيل أوفلاين. لو المتصفح أو الاستضافة رفضوا، اللعبة بتكمل عادي
   if ('serviceWorker' in navigator) {
-    try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+    if (!window.__CT_SINGLE) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
   }
   addEventListener('pagehide', () => SV.commit());
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.running && !G.paused) UI.pause(); });
