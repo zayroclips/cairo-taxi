@@ -281,8 +281,56 @@
     buildProps(); progress(.85, 'الإشارات والأعمدة'); await paint();
     buildSigns(); buildNeon(); progress(.9, 'اليفط'); await paint();
     buildRailing(); buildShore(); buildDecor(); progress(.97, 'اليفط والمعالم'); await paint();
-    splitInstanced(); progress(.99, 'تجهيز الرسم'); await paint();
+    splitInstanced(); mergeStatics(); progress(.99, 'تجهيز الرسم'); await paint();
   };
+
+  // ---------- دمج الـmeshes الساكنة اللي بتشترك في نفس المادة ----------
+  // بيتنادى في آخر W.build، ووقتها المشهد فيه جغرافيا العالم بس — العربيات والمشاة
+  // والمؤثرات بتتضاف بعده — فمفيش حاجة متحركة ممكن تتلجم في مكانها.
+  // بنستثني خلايا الأسفلت والمباني لأنهم بيتقلبوا visible/material كل فريم.
+  function mergeStatics() {
+    const skip = new Set();
+    (W.bCells || []).forEach(c => skip.add(c.m));
+    (W.cellMeshes || []).forEach(c => (c.ms || []).forEach(m => skip.add(m)));
+    (W.det || []).forEach(m => skip.add(m));
+    const groups = new Map();
+    W.scene.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || skip.has(o)) return;
+      if (!o.visible || o.renderOrder !== 0 || Array.isArray(o.material)) return;
+      const m = o.material; if (!m || m.transparent || m.polygonOffset || m.alphaTest > 0) return;
+      const g = o.geometry;
+      if (!g || !g.index || !g.attributes.position || !g.attributes.normal || !g.attributes.uv || !g.attributes.color) return;
+      const k = m.uuid;
+      let a = groups.get(k); if (!a) { a = { mat: m, ms: [], tri: 0, shadow: false }; groups.set(k, a); }
+      a.ms.push(o); a.tri += g.index.count / 3; if (o.castShadow) a.shadow = true;
+    });
+    const v = new T.Vector3(), nm = new T.Vector3(), nmat = new T.Matrix3();
+    groups.forEach(gr => {
+      if (gr.ms.length < 6 || gr.tri > 60000) return;   // الكبيرة بلا مكسب وممكن تخسر قص
+      const P = [], N = [], Uv = [], C = [], I = []; let off = 0;
+      gr.ms.forEach(o => {
+        const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ca = g.attributes.color, ia = g.index;
+        o.updateMatrixWorld(true); nmat.getNormalMatrix(o.matrixWorld);
+        for (let i = 0; i < pa.count; i++) {
+          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z);
+          nm.fromBufferAttribute(na, i).applyMatrix3(nmat).normalize(); N.push(nm.x, nm.y, nm.z);
+          Uv.push(ua.getX(i), ua.getY(i)); C.push(ca.getX(i), ca.getY(i), ca.getZ(i));
+        }
+        for (let i = 0; i < ia.count; i++) I.push(ia.getX(i) + off);
+        off += pa.count;
+      });
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+      geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
+      geo.setAttribute('uv', new T.Float32BufferAttribute(Uv, 2));
+      geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+      geo.setIndex(I); geo.computeBoundingSphere();
+      const mm = new T.Mesh(geo, gr.mat);
+      mm.castShadow = gr.shadow; mm.receiveShadow = true; mm.frustumCulled = true; mm.matrixAutoUpdate = false;
+      W.scene.add(mm);
+      gr.ms.forEach(o => { if (o.parent) o.parent.remove(o); });
+    });
+  }
 
   // ---------- تقسيم الـinstanced على خلايا ----------
   // كل نسخة كانت InstancedMesh واحد عالمي بـfrustumCulled=false، يعني كل النخل والعمدة
