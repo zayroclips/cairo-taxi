@@ -7,10 +7,11 @@ export function createHUD(opts) {
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
   const stats = document.getElementById('stats');
+  const perf = opts.perf || { draws: 0, max: 0 };
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
   // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
-  const order = isPhone() ? ['ultra', 'high', 'mobile'] : ['ultra', 'high', 'medium', 'mobile'];
+  const order = isPhone() ? ['mobile'] : ['ultra', 'high', 'medium', 'mobile'];
   const qButtons = {};
   for (const k of order) {
     const b = document.createElement('button');
@@ -38,15 +39,8 @@ export function createHUD(opts) {
       const nowMs = performance.now();
       if (lastNow) acc += (nowMs - lastNow) / 1000; else acc += dt;
       lastNow = nowMs;
-      const eng0 = taxi.scene.getEngine();
-      if (acc > 0.5) {
-        fps = Math.round(frames / acc);
-        // _drawCalls.current تراكمي، فبنقيس الفرق على عدد الفريمات في النافذة
-        const cur = (eng0._drawCalls && eng0._drawCalls.current) || 0;
-        if (lastDC) dc = frames ? Math.round((cur - lastDC) / frames) : 0;
-        lastDC = cur;
-        frames = 0; acc = 0;
-      }
+      dc = perf.draws;
+      if (acc > 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
       kmh.textContent = Math.round(Math.abs(taxi.speed) * 3.6);
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
@@ -57,7 +51,7 @@ export function createHUD(opts) {
       const am = taxi.scene.getActiveMeshes();
       let tri = 0;
       for (let i = 0; i < am.length; i++) { const me = am.data[i]; if (me) tri += me.getTotalIndices() / 3; }
-      stats.textContent = fps + ' FPS\n' + dc + ' dc\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
+      stats.textContent = fps + ' FPS\n' + dc + ' dc (max ' + perf.max + ')\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
     }
   };
 }

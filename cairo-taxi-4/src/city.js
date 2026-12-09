@@ -222,8 +222,12 @@ export function buildCity(scene, q, opts = {}) {
   const getShopMat = (shop, t) => {
     if (shopMatCache.has(shop.ar)) return shopMatCache.get(shop.ar);
     const m = new StandardMaterial('shm', scene);
-    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(1, 1, 1);
-    m.specularColor = new Color3(0.05, 0.05, 0.05);
+    // اللافتات مش متأثرة بالشمس: تكستشر نضيف على طول ومقروء في أي زاوية
+    t.anisotropicFilteringLevel = 8;
+    m.diffuseTexture = t; m.diffuseColor = new Color3(0, 0, 0);
+    m.emissiveTexture = t; m.emissiveColor = new Color3(1, 1, 1);
+    m.specularColor = new Color3(0, 0, 0);
+    m.backFaceCulling = false;
     shopMatCache.set(shop.ar, m); signMats.push(m);
     return m;
   };
@@ -268,8 +272,8 @@ export function buildCity(scene, q, opts = {}) {
       const smat = getShopMat(shop, t);
       const sgn = MeshBuilder.CreatePlane('shop', { width: Math.min(sw, 4.8), height: 1.55 }, scene);
       const off = -spanLen / 2 + (i + 0.5) * (spanLen / nShops);
-      if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.02 : -0.02)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
-      else { sgn.position.set(faceX + (facing === 'e' ? 0.02 : -0.02), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
+      if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.22 : -0.22)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
+      else { sgn.position.set(faceX + (facing === 'e' ? 0.22 : -0.22), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
       sgn.material = smat; sgn.isPickable = false;
       add(sgn);
       signMats.push(smat);
@@ -335,7 +339,7 @@ export function buildCity(scene, q, opts = {}) {
       const st = getShopSign(shop);
       const sm = getShopMat(shop, st);
       const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
-      sgn.position.set(px + nx * 0.06, 3.3, pz + nz * 0.06); sgn.rotation.y = rotY;
+      sgn.position.set(px + nx * 0.24, 3.3, pz + nz * 0.24); sgn.rotation.y = rotY;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
       // مظلة بميل وعمودين
       const awW2 = Math.min(segLen * 0.94, 4.4);
@@ -397,7 +401,9 @@ export function buildCity(scene, q, opts = {}) {
   musSign.position.set(SQUARE.cx, 13.4, SQUARE.z0 - 0.3);
   const musSignMat = new StandardMaterial('msm', scene);
   const mt = shopSignTex(scene, { ar:'المتحف المصري', en:'THE EGYPTIAN MUSEUM', bg:'#2a2118', fg:'#f0e0c0', accent:'#c9a227' });
-  musSignMat.diffuseTexture = mt; musSignMat.emissiveTexture = mt; musSignMat.emissiveColor = new Color3(0.9, 0.9, 0.9);
+  mt.anisotropicFilteringLevel = 8;
+  musSignMat.diffuseTexture = mt; musSignMat.diffuseColor = new Color3(0, 0, 0);
+  musSignMat.emissiveTexture = mt; musSignMat.emissiveColor = new Color3(1, 1, 1);
   musSign.material = musSignMat; add(musSign); signMats.push(musSignMat);
 
   // ---------- مجمع التحرير (جنوب الميدان) ----------
@@ -411,7 +417,9 @@ export function buildCity(scene, q, opts = {}) {
   mogSign.position.set(SQUARE.cx, 12, SQUARE.z1 + 3.9); mogSign.rotation.y = Math.PI;
   const mogSignMat = new StandardMaterial('mgsm', scene);
   const mgt = shopSignTex(scene, { ar:'مجمع التحرير', en:'THE MOGAMMA', bg:'#243b26', fg:'#ffffff', accent:'#c9a227' });
-  mogSignMat.diffuseTexture = mgt; mogSignMat.emissiveTexture = mgt; mogSignMat.emissiveColor = new Color3(0.9, 0.9, 0.9);
+  mgt.anisotropicFilteringLevel = 8;
+  mogSignMat.diffuseTexture = mgt; mogSignMat.diffuseColor = new Color3(0, 0, 0);
+  mogSignMat.emissiveTexture = mgt; mogSignMat.emissiveColor = new Color3(1, 1, 1);
   mogSign.material = mogSignMat; add(mogSign); signMats.push(mogSignMat);
 
   // ---------- لوحات أسماء الشوارع ----------
