@@ -257,13 +257,25 @@ export function buildCity(scene, q, opts = {}) {
       sgn.material = smat; sgn.isPickable = false;
       add(sgn);
       signMats.push(smat);
-      // مظلة
-      const aw = MeshBuilder.CreateBox('awn', { width: sw * 0.92, height: 0.08, depth: 1.5 }, scene);
-      aw.position.set(sgn.position.x, 2.45, sgn.position.z);
-      aw.rotation.y = sgn.rotation.y;
+      // مظلة بميل وعمودين
       const awm = mat('awnm', scene, null, { color: i % 2 ? '#b23b32' : '#2f6b46', roughness: 0.85 });
-      aw.material = awm; aw.isPickable = false;
-      add(aw);
+      const awW = Math.min(sw * 0.92, 4.4);
+      const aw = MeshBuilder.CreateBox('awn', { width: awW, height: 0.06, depth: 1.35 }, scene);
+      const dirx = facing === 's' ? 0 : (facing === 'e' ? 1 : -1);
+      const dirz = facing === 's' ? 1 : 0;
+      aw.position.set(sgn.position.x + dirx * 0.62, 2.62, sgn.position.z + dirz * 0.62);
+      aw.rotation.y = sgn.rotation.y;
+      aw.rotation.x = dirz !== 0 ? dirz * 0.16 : 0;
+      aw.rotation.z = dirx !== 0 ? -dirx * 0.16 : 0;
+      aw.material = awm; aw.isPickable = false; add(aw);
+      const postMat = mat('awnPost', scene, null, { color: '#6b6f73', metallic: 0.5, roughness: 0.5 });
+      for (const sgn2 of [-1, 1]) {
+        const post = MeshBuilder.CreateCylinder('awnPost', { height: 2.45, diameter: 0.07, tessellation: 6 }, scene);
+        const ox = dirz !== 0 ? sgn2 * awW * 0.44 : dirx * 1.18;
+        const oz = dirz !== 0 ? dirz * 1.18 : sgn2 * awW * 0.44;
+        post.position.set(sgn.position.x + ox, 1.24, sgn.position.z + oz);
+        post.material = postMat; post.isPickable = false; add(post);
+      }
     }
   };
 
@@ -311,11 +323,21 @@ export function buildCity(scene, q, opts = {}) {
       const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
       sgn.position.set(px + nx * 0.06, 3.3, pz + nz * 0.06); sgn.rotation.y = rotY;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
-      // مظلة
-      const aw = MeshBuilder.CreateBox('awn2', { width: Math.min(segLen, 5.2) * 0.94, height: 0.09, depth: 1.4 }, scene);
-      aw.position.set(px + nx * 0.75, 2.5, pz + nz * 0.75); aw.rotation.y = rotY;
+      // مظلة بميل وعمودين
+      const awW2 = Math.min(segLen * 0.94, 4.4);
+      const aw = MeshBuilder.CreateBox('awn2', { width: awW2, height: 0.06, depth: 1.3 }, scene);
+      aw.position.set(px + nx * 0.62, 2.66, pz + nz * 0.62); aw.rotation.y = rotY;
+      aw.rotation.x = nz !== 0 ? nz * 0.16 : 0;
+      aw.rotation.z = nx !== 0 ? -nx * 0.16 : 0;
       aw.material = mat('awnm2' + (shopIdx % 3), scene, null, { color: ['#b23b32', '#2f6b46', '#2b4a7a'][shopIdx % 3], roughness: 0.85 });
       aw.isPickable = false; add(aw);
+      const postMat2 = mat('awnPost2', scene, null, { color: '#6b6f73', metallic: 0.5, roughness: 0.5 });
+      for (const sgn2 of [-1, 1]) {
+        const post = MeshBuilder.CreateCylinder('awnPost2', { height: 2.45, diameter: 0.07, tessellation: 6 }, scene);
+        const tx = -nz, tz = nx; // اتجاه موازي للواجهة
+        post.position.set(px + nx * 1.18 + tx * sgn2 * awW2 * 0.44, 1.24, pz + nz * 1.18 + tz * sgn2 * awW2 * 0.44);
+        post.material = postMat2; post.isPickable = false; add(post);
+      }
       // مكيف فوق اللافتة
       if (i % 2 === 0) {
         const ac = MeshBuilder.CreateBox('ac2', { width: 0.9, height: 0.6, depth: 0.45 }, scene);

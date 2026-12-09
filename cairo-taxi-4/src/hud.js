@@ -27,13 +27,20 @@ export function createHUD(opts) {
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
-  let acc = 0, frames = 0, fps = 0;
+  let acc = 0, frames = 0, fps = 0, dc = 0, lastDC = 0;
   return {
     setQuality(k) { setActive(qButtons, k); },
     setTime(k) { setActive(tButtons, k); },
     update(dt, taxi, engine) {
       frames++; acc += dt;
-      if (acc > 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
+      const eng0 = taxi.scene.getEngine();
+      if (acc > 0.5) {
+        fps = Math.round(frames / acc);
+        const cur = (eng0._drawCalls && eng0._drawCalls.current) || 0;
+        dc = frames ? Math.round((cur - lastDC) / frames) : 0;
+        lastDC = cur;
+        frames = 0; acc = 0;
+      }
       kmh.textContent = Math.round(Math.abs(taxi.speed) * 3.6);
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
@@ -41,7 +48,7 @@ export function createHUD(opts) {
         streetAr.textContent = s.ar; streetEn.textContent = s.en;
       }
       const c = engine.getRenderingCanvas();
-      stats.textContent = fps + ' FPS\n' + taxi.scene.getActiveMeshes().length + ' mesh\n' + c.width + 'x' + c.height;
+      stats.textContent = fps + ' FPS\n' + dc + ' dc\n' + taxi.scene.getActiveMeshes().length + ' mesh\n' + c.width + 'x' + c.height;
     }
   };
 }

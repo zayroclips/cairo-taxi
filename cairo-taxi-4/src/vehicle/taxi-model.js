@@ -380,8 +380,8 @@ function textTexture(BABYLON, scene, name, text, { w = 256, h = 128, bg = COLORS
   // a dynamic texture lands on the mesh upside down; draw the lettering
   // pre-flipped so it reads the right way up
   ctx.save();
-  ctx.translate(0, h);
-  ctx.scale(1, -1);
+  ctx.translate(w, h);
+  ctx.scale(-1, -1); // game scene is left-handed: also mirror horizontally
   if (border) {
     ctx.strokeStyle = "#1b1b1b";
     ctx.lineWidth = 8;
@@ -525,6 +525,14 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     size: 58,
     border: true,
   });
+
+  // the game can hand in its own PBR materials (paint, glass, chrome...) and
+  // keep the model's shapes; anything not supplied stays StandardMaterial
+  if (opts.materials) {
+    for (const [key, m] of Object.entries(opts.materials)) {
+      if (m && mat[key] !== undefined) mat[key] = m;
+    }
+  }
 
   /* ---- nodes: root (world) → body (centre of mass) → shell (ground frame) ---- */
   const root = new BABYLON.TransformNode("taxi-root", scene);
