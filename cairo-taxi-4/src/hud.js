@@ -35,6 +35,12 @@ export function createHUD(opts) {
     brad.onclick = () => { const n = opts.onRadio(); if (n) brad.title = n; };
     sgrp.appendChild(brad);
   }
+  if (sgrp && opts.onPause) {
+    const bp = document.createElement('button');
+    bp.textContent = '☰';
+    bp.onclick = () => opts.onPause();
+    sgrp.appendChild(bp);
+  }
   if (sgrp && opts.onChallenges) {
     const bc = document.createElement('button');
     bc.textContent = 'تحديات';

@@ -34,6 +34,7 @@ import { createRace } from './race.js';
 import { createAudio } from './audio.js';
 import { createTraffic } from './traffic.js';
 import { createChallenges } from './challenges.js';
+import { createScreens } from './screens.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -57,7 +58,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -171,7 +172,7 @@ async function boot() {
     if (k === 'reset') taxi.reset();
     if (k === 'horn' && audio) audio.horn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -189,6 +190,15 @@ async function boot() {
   race = createRace(scene, taxi, hud, jobs);
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
+  screens = createScreens({
+    audio,
+    qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
+    quality: () => qualityKey, onQuality: (k) => setQuality(k),
+    time: () => timeKey, onTime: (k) => applyTime(k),
+    build: () => 'b18',
+    onReset: () => { taxi.reset(); },
+    onPauseChange: (v) => { paused = v; }
+  });
   const wakeAudio = () => { if (audio) audio.start(); };
   addEventListener('pointerdown', wakeAudio, { once: true });
   addEventListener('keydown', wakeAudio, { once: true });
@@ -199,7 +209,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b17',
+    build: 'b18',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -214,7 +224,7 @@ async function boot() {
       reset: () => taxi.reset()
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
-    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k),
+    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({ dc: perf.draws, max: perf.max, active: scene.getActiveMeshes().length })
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
@@ -222,6 +232,8 @@ async function boot() {
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
+  const pz = new URLSearchParams(location.search).get('pause');
+  if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
   const dbg = new URLSearchParams(location.search).get('cam');
   if (dbg === 'orbit') camMode = 2;
@@ -328,8 +340,10 @@ function setQuality(k) {
   if (hud) hud.setQuality(k);
 }
 
+let paused = false;
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  if (paused) { scene.render(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
   physAcc += dt;

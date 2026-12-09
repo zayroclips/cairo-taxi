@@ -101,6 +101,19 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .crow i{font-size:11px;color:#ffe08a;font-style:normal;}
 .crow .cbest{font-size:10.5px;color:#8fd3ff;}
 .cclose{flex:0 0 auto;width:100%;border:0;border-top:1px solid rgba(120,190,255,.18);background:rgba(255,255,255,.06);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13px;padding:12px;}
+#screen{position:fixed;inset:0;z-index:48;background:rgba(4,8,12,.9);display:flex;align-items:center;justify-content:center;padding:10px;}
+#screen[hidden]{display:none;}
+#screen .swrap{width:100%;max-width:430px;max-height:100%;overflow:auto;background:rgba(10,17,26,.99);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;}
+.stitle{font-size:18px;font-weight:700;margin-bottom:4px;}
+.sbtn{width:100%;border-radius:12px;border:1px solid rgba(140,200,255,.28);background:rgba(255,255,255,.05);color:#eaf2ff;font-family:'Cairo',sans-serif;font-size:13.5px;padding:11px;}
+.sbtn.primary{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);border-color:#8fd3ff;font-weight:700;}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-top:1px solid rgba(255,255,255,.06);}
+.srow b{font-size:13px;}
+.srow span{font-size:12px;color:#a8bccf;}
+.srow input[type=range]{flex:1 1 120px;accent-color:#8fd3ff;}
+.seg{display:flex;gap:5px;flex-wrap:wrap;}
+.seg button{border-radius:9px;border:1px solid rgba(140,200,255,.28);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 9px;}
+.seg button.on{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -142,6 +155,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="msg" id="bmsg">جاري التحميل…</div>
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
+<div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
 <div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
 <div id="race" hidden><div class="rbig"></div><div class="rsub"></div></div>
 <div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
@@ -159,7 +173,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b17.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b18.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
