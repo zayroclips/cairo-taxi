@@ -82,7 +82,7 @@ async function boot() {
   scene.autoClearDepthAndStencil = true;
 
   cam = new TargetCamera('cam', camPos, scene);
-  cam.minZ = 0.6; cam.maxZ = q.drawDist * 2.4; cam.fov = 0.86;
+  cam.minZ = 0.6; cam.maxZ = q.key === 'mobile' ? 150 : q.drawDist * 2.4; cam.fov = 0.86;
   cam.inertia = 0; cam.speed = 0;
   scene.activeCamera = cam;
 
@@ -167,7 +167,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b1',
+    build: 'b2',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -175,7 +175,7 @@ async function boot() {
         const v = taxi.body.linvel();
         const r = taxi.body.rotation();
         const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
-        return (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6;
+        return -(v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6; // forward = positive (verified by mobile team: raw projection was inverted)
       },
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
@@ -238,7 +238,7 @@ function applyTime(k) {
 function setQuality(k) {
   qualityKey = k; q = PRESETS[k]; saveQuality(k);
   engine.setHardwareScalingLevel(q.scaling);
-  if (scene.activeCamera) scene.activeCamera.maxZ = q.drawDist * 3.2;
+  if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 150 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
   if (shadowGen) shadowGen.dispose();
   if (q.shadow > 0) {
