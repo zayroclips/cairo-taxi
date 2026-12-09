@@ -35,6 +35,8 @@
     $('bootBar').style.width = Math.round(p * 100) + '%'; if (t) $('bootMsg').textContent = t;
     try { CT.bootTimes.push([Math.round(performance.now() - bootT0), Math.round(p * 100), t || '']); } catch (e) {}
   };
+  // علامة قياس من غير ما تغيّر نص شاشة التحميل
+  const mark = (t) => { try { CT.bootTimes.push([Math.round(performance.now() - bootT0), 100, t]); } catch (e) {} };
 
   // أول لمسة بتفتح الصوت، ولو لسه مقفول بنقول للاعب دوس على الشاشة.
   // على الآيفون WebAudio بيتكتم بسويتش السايلنت؛ نوع الجلسة playback بيتجاهله.
@@ -87,12 +89,20 @@
       SV.load(); prog(.05, 'تجهيز الرسومات…'); await tick();
       try { W.init($('c')); } catch (e) { CT.fatal('متصفحك مش بيدعم WebGL'); return; }
       prog(.15, 'رسم خريطة القاهرة…'); await tick(); M.build();
-      prog(.3, 'بناء الشوارع والمباني…'); await tick(); await W.build((p, t) => prog(.3 + p * .6, t));
+      prog(.3, 'بناء الشوارع والمباني…'); await tick();
+      // خريطة البيئة بتتبني في setTod بعد كده بالإضاءة الصح، فمش بنبنيها جوه البناء كمان (كانت بتتبني مرتين)
+      const beSave = W.buildEnv; W.buildEnv = null;
+      await W.build((p, t) => prog(.3 + p * .6, t));
+      W.buildEnv = beSave;
+      mark('نهاية البناء');
       prog(.92, 'تجهيز المرور والمشاة…'); await tick();
       CT.traffic.init(); CT.traffic.initParked(); CT.peds.init(); CT.fx.init(); G.init(); UI.init(); try { CT.SYS.build(); } catch (e) { console.error('[systems] build failed', e); } UI.applyA11y(); setTimeout(sndHint, 900);
-      A.setStation(SV.settings.station || 0); CT.applyQuality(); W.setTod(SV.settings.tod, true);
-      G.applyCarLook(); prog(1, 'جاهز'); await tick();
-      $('boot').classList.add('hidden'); UI.show(SV.settings.seen ? 'main' : 'welcome'); requestAnimationFrame(frame);
+      A.setStation(SV.settings.station || 0); CT.applyQuality(); mark('جودة');
+      W.setTod(SV.settings.tod, true); mark('إضاءة وبيئة');
+      G.applyCarLook(); prog(1, 'جاهز'); await tick(); mark('بعد tick');
+      $('boot').classList.add('hidden'); mark('إخفاء التحميل');
+      UI.show(SV.settings.seen ? 'main' : 'welcome'); mark('واجهة');
+      requestAnimationFrame(frame); mark('طلب أول فريم');
       CT.bootReadyMs = Math.round(performance.now() - bootT0);
       try { CT.bootTimes.push([CT.bootReadyMs, 100, 'ready']); console.log('[boot]', CT.bootReadyMs + 'ms', JSON.stringify(CT.bootTimes)); } catch (e) {}
     } catch (e) { console.error(e); CT.fatal('حصلت مشكلة أثناء التحميل: ' + (e.message || e)); }
