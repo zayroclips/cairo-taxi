@@ -1,0 +1,294 @@
+// CAIRO TAXI 4.0 — النموذج التقني: المحرك والكاميرا والمشهد
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
+import '@babylonjs/core/Layers/effectLayerSceneComponent';
+import '@babylonjs/core/Rendering/depthRendererSceneComponent';
+import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
+
+import RAPIER from '@dimforge/rapier3d-compat';
+
+import { PRESETS, loadQuality, saveQuality } from './quality.js';
+import { buildCity, SQUARE } from './city.js';
+import { Taxi } from './taxi.js';
+import { Pedestrians, makeLoop } from './peds.js';
+import { initInput, readInput } from './input.js';
+import { skyTex } from './tex.js';
+import { createHUD } from './hud.js';
+
+const canvas = document.getElementById('game');
+const bootEl = document.getElementById('boot');
+const barEl = document.getElementById('bar');
+const bmsgEl = document.getElementById('bmsg');
+const errEl = document.getElementById('err');
+
+function fail(e) {
+  console.error(e);
+  errEl.style.display = 'block';
+  errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
+}
+addEventListener('error', (ev) => fail(ev.error || ev.message));
+addEventListener('unhandledrejection', (ev) => fail(ev.reason));
+const progress = (p, msg) => { barEl.style.width = Math.round(p * 100) + '%'; if (msg) bmsgEl.textContent = msg; };
+
+const TOD = {
+  morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0022, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35 },
+  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0028, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7 },
+  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
+};
+
+let engine, scene, taxi, peds, city, hud, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let qualityKey = loadQuality();
+let q = PRESETS[qualityKey];
+let timeKey = 'morning';
+let world;
+let camPos = new Vector3(-8, 4.6, 74);
+let camLook = new Vector3(-8, 1.5, 62);
+let camMode = 0;
+let physAcc = 0;
+const FIXED = 1 / 60;
+
+async function boot() {
+  progress(0.05, 'تحميل الخطوط…');
+  try {
+    await Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]);
+    await document.fonts.ready;
+  } catch (e) { console.warn('font', e); }
+
+  progress(0.15, 'تشغيل محرك الفيزياء Rapier…');
+  await RAPIER.init();
+
+  progress(0.3, 'بناء محرك العرض Babylon.js…');
+  engine = new Engine(canvas, true, { stencil: true, antialias: true, powerPreference: 'high-performance' }, true);
+  engine.setHardwareScalingLevel(q.scaling);
+  scene = new Scene(engine);
+  scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  scene.ambientColor = new Color3(0.35, 0.36, 0.4);
+  scene.skipPointerMovePicking = true;
+  scene.autoClearDepthAndStencil = true;
+
+  cam = new TargetCamera('cam', camPos, scene);
+  cam.minZ = 0.6; cam.maxZ = q.drawDist * 2.4; cam.fov = 0.86;
+  cam.inertia = 0; cam.speed = 0;
+  scene.activeCamera = cam;
+
+  progress(0.4, 'تحميل بيئة الإضاءة…');
+  try {
+    envTex = CubeTexture.CreateFromPrefilteredData('env.b1.env', scene);
+    scene.environmentTexture = envTex;
+  } catch (e) { console.warn('env', e); }
+
+  skyDome = MeshBuilder.CreateSphere('sky', { diameter: 1400, segments: 20, sideOrientation: Mesh.BACKSIDE }, scene);
+  const skyMat = new StandardMaterial('skyMat', scene);
+  skyMat.disableLighting = true; skyMat.emissiveColor = new Color3(1, 1, 1);
+  skyMat.backFaceCulling = false;
+  skyMat.fogEnabled = false;
+  skyMat.fogEnabled = false;
+  skyDome.material = skyMat; skyDome.isPickable = false; skyDome.infiniteDistance = true;
+
+  sun = new DirectionalLight('sun', TOD[timeKey].sunDir.clone(), scene);
+  sun.intensity = TOD[timeKey].sunI;
+  sun.diffuse = Color3.FromHexString(TOD[timeKey].sun);
+  sun.shadowMinZ = 1; sun.shadowMaxZ = 220;
+  ambLight = new HemisphericLight('amb', new Vector3(0, 1, 0), scene);
+  ambLight.diffuse = new Color3(0.75, 0.82, 0.95);
+  ambLight.groundColor = new Color3(0.3, 0.26, 0.2);
+
+  shadowGen = new ShadowGenerator(q.shadow || 512, sun);
+  shadowGen.usePercentageCloserFiltering = true;
+  shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+  shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+
+  progress(0.5, 'بناء وسط البلد وميدان التحرير…');
+  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+  world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
+
+  city = buildCity(scene, q, {});
+  for (const b of city.BLOCKS) {
+    const w = b.x1 - b.x0, d = b.z1 - b.z0;
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.x0 + b.x1) / 2, 9, (b.z0 + b.z1) / 2));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb);
+  }
+  const addBoxCollider = (cx, cy, cz, hw, hh, hd) => {
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(hw, hh, hd), rb);
+  };
+  addBoxCollider(SQUARE.cx, 9, SQUARE.z0 - 32, 54, 9, 29);
+  addBoxCollider(SQUARE.cx, 15, SQUARE.z1 + 24, 52, 15, 20);
+  addBoxCollider(SQUARE.cx, 0.16, SQUARE.cz, 23, 0.18, 14);
+
+  progress(0.72, 'التاكسي والمشاة…');
+  taxi = new Taxi(scene, world, q, { x: -8, z: 62, yaw: Math.PI });
+  for (const m of taxi.meshes) { shadowGen.addShadowCaster(m); m.receiveShadows = true; }
+  for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+
+  const loops = [
+    makeLoop(-12, -100, 92, -16),
+    makeLoop(-12, -8, 92, 80),
+    makeLoop(101, -100, 196, 80),
+    makeLoop(SQUARE.x0 + 6, SQUARE.z0 + 6, SQUARE.x1 - 6, SQUARE.z1 - 6),
+    makeLoop(-12, 88, 92, 146)
+  ];
+  peds = new Pedestrians(scene, 40, loops);
+  peds.setCount(q.peds);
+
+  setupPipeline();
+  glowLayer = new GlowLayer('glow', scene, { blurKernelSize: 32 });
+  glowLayer.intensity = TOD[timeKey].glow;
+  for (const m of city.glowMeshes) glowLayer.addIncludedOnlyMesh(m);
+
+  applyTime(timeKey, true);
+
+  initInput({ onKey: (k) => {
+    if (k === 'cam') camMode = (camMode + 1) % 3;
+    if (k === 'reset') taxi.reset();
+  } });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k) });
+  hud.setQuality(qualityKey); hud.setTime(timeKey);
+
+  engine.runRenderLoop(loop);
+  addEventListener('resize', () => engine.resize());
+  progress(1, 'جاهز');
+  setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
+  window.__ct4 = {
+    build: 'b1',
+    engine, scene,
+    vehicle: {
+      pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
+      speed: () => Math.abs(taxi.speed) * 3.6,
+      heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
+      wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
+      reset: () => taxi.reset()
+    },
+    stats: () => ({ cars: 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
+    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k)
+  };
+  const dbg = new URLSearchParams(location.search).get('cam');
+  if (dbg === 'orbit') camMode = 2;
+  if (dbg === 'side') { camMode = 3; }
+  if (dbg === 'top') { camMode = 4; }
+}
+
+function setupPipeline() {
+  if (pipeline) { pipeline.dispose(); pipeline = null; }
+  pipeline = new DefaultRenderingPipeline('pipe', q.fxaa, scene, [scene.activeCamera]);
+  pipeline.fxaaEnabled = !!q.fxaa;
+  pipeline.bloomEnabled = !!q.bloom;
+  pipeline.bloomThreshold = 0.75;
+  pipeline.bloomWeight = 0.32;
+  pipeline.bloomKernel = 32;
+  pipeline.imageProcessingEnabled = true;
+  pipeline.imageProcessing.toneMappingEnabled = true;
+  pipeline.imageProcessing.toneMappingType = 1;
+  pipeline.imageProcessing.exposure = TOD[timeKey].exposure;
+  pipeline.imageProcessing.contrast = 1.1;
+  pipeline.imageProcessing.vignetteEnabled = q.key !== 'mobile';
+  pipeline.imageProcessing.vignetteWeight = 2.0;
+}
+
+function applyTime(k) {
+  timeKey = k;
+  const t = TOD[k];
+  if (skyDome) {
+    const st = skyTex(scene, t.sky);
+    const m = skyDome.material;
+    if (m.emissiveTexture) m.emissiveTexture.dispose();
+    m.emissiveTexture = st;
+  }
+  if (sun) { sun.direction = t.sunDir.clone(); sun.intensity = t.sunI; sun.diffuse = Color3.FromHexString(t.sun); }
+  if (scene) { scene.fogColor = Color3.FromHexString(t.fog); scene.fogDensity = t.fogD; }
+  if (ambLight) ambLight.intensity = t.amb;
+  if (pipeline && pipeline.imageProcessing) pipeline.imageProcessing.exposure = t.exposure;
+  if (glowLayer) glowLayer.intensity = t.glow;
+  if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : 0.9;
+  if (city) {
+    const s = k === 'night' ? 1.6 : k === 'sunset' ? 0.9 : 0.55;
+    for (const m of city.signMats) m.emissiveColor = new Color3(1, 1, 1).scale(s);
+  }
+  if (hud) hud.setTime(k);
+}
+
+function setQuality(k) {
+  qualityKey = k; q = PRESETS[k]; saveQuality(k);
+  engine.setHardwareScalingLevel(q.scaling);
+  if (scene.activeCamera) scene.activeCamera.maxZ = q.drawDist * 3.2;
+  if (peds) peds.setCount(q.peds);
+  if (shadowGen) shadowGen.dispose();
+  if (q.shadow > 0) {
+    shadowGen = new ShadowGenerator(q.shadow, sun);
+    shadowGen.usePercentageCloserFiltering = true;
+    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    for (const m of taxi.meshes) shadowGen.addShadowCaster(m);
+    for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+  }
+  setupPipeline();
+  if (hud) hud.setQuality(k);
+}
+
+function loop() {
+  const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  const inp = readInput();
+  physAcc += dt;
+  let steps = 0;
+  while (physAcc >= FIXED && steps < 4) {
+    taxi.update(FIXED, inp);
+    world.step();
+    physAcc -= FIXED; steps++;
+  }
+  taxi.syncVisual();
+  peds.update(dt, performance.now() / 1000);
+  updateCamera(dt);
+  scene.render();
+  hud.update(dt, taxi, engine);
+}
+
+const _tmpTarget = new Vector3();
+function updateCamera(dt) {
+  const p = taxi.root.position;
+  const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
+  const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
+  const speedF = Math.min(1, Math.abs(taxi.speed) / 26);
+  if (camMode === 3) {
+    cam.position.set(p.x + 9.5, p.y + 1.4, p.z + 1.0);
+    cam.setTarget(new Vector3(p.x, p.y + 0.8, p.z));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 4) {
+    cam.position.set(p.x + 0.1, p.y + 34, p.z + 26);
+    cam.setTarget(new Vector3(p.x, p.y, p.z - 4));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 2) {
+    const a = performance.now() / 6000;
+    const r = 12;
+    cam.position.set(p.x + Math.cos(a) * r, p.y + 5.5, p.z + Math.sin(a) * r);
+    cam.setTarget(new Vector3(p.x, p.y + 1.0, p.z));
+    camPos.copyFrom(cam.position);
+    return;
+  }
+  const back = camMode === 1 ? 2.4 : 8.4 + speedF * 1.8;
+  const height = camMode === 1 ? 1.65 : 3.5 + speedF * 0.3;
+  const desired = new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back);
+  const lerp = 1 - Math.pow(0.0016, dt);
+  camPos = Vector3.Lerp(camPos, desired, lerp);
+  cam.position.copyFrom(camPos);
+  _tmpTarget.set(p.x + fwd.x * 4.5, p.y + 1.15, p.z + fwd.z * 4.5);
+  camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.pow(0.0009, dt));
+  cam.setTarget(camLook);
+}
+
+boot().catch(fail);

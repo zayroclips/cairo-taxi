@@ -1,0 +1,308 @@
+// كل الخامات مولّدة برمجياً (بدون أي أصول خارجية) — ترخيص المشروع نفسه
+import { DynamicTexture, Texture } from '@babylonjs/core/Materials/Textures';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+
+export function rng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+function cv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+function noise(ctx, w, h, amount, alpha, rand, light = true) {
+  for (let i = 0; i < amount; i++) {
+    const x = rand() * w, y = rand() * h, r = rand() * 2.2 + 0.4;
+    const v = light ? 255 : 0;
+    ctx.fillStyle = `rgba(${v},${v},${v},${(rand() * alpha).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.284); ctx.fill();
+  }
+}
+
+// ---------- الأسفلت ----------
+export function asphaltTex(scene, px = 512) {
+  const c = cv(px, px), x = c.getContext('2d'), rand = rng(7);
+  x.fillStyle = '#45474a'; x.fillRect(0, 0, px, px);
+  // رقع إسفلت مختلفة الدرجة
+  for (let i = 0; i < 14; i++) {
+    const w = 40 + rand() * 150, h = 30 + rand() * 120;
+    x.fillStyle = `rgba(${52 + rand() * 18 | 0},${52 + rand() * 18 | 0},${54 + rand() * 18 | 0},.28)`;
+    x.beginPath(); x.ellipse(rand() * px, rand() * px, w / 2, h / 2, rand() * 3, 0, 6.284); x.fill();
+  }
+  noise(x, px, px, px * 10, 0.16, rand, true);
+  noise(x, px, px, px * 6, 0.14, rand, false);
+  // شقوق
+  x.strokeStyle = 'rgba(20,20,22,.55)'; x.lineWidth = 1.2;
+  for (let i = 0; i < 14; i++) {
+    x.beginPath(); let px0 = rand() * px, py0 = rand() * px; x.moveTo(px0, py0);
+    for (let j = 0; j < 5; j++) { px0 += (rand() - .5) * 60; py0 += (rand() - .5) * 60; x.lineTo(px0, py0); }
+    x.stroke();
+  }
+  // بقع زيت
+  for (let i = 0; i < 5; i++) {
+    x.fillStyle = 'rgba(10,10,12,.35)';
+    x.beginPath(); x.ellipse(rand() * px, rand() * px, 10 + rand() * 26, 8 + rand() * 18, rand() * 3, 0, 6.284); x.fill();
+  }
+  const t = new DynamicTexture('asphalt', { width: px, height: px }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  return t;
+}
+
+// ---------- بلاط الرصيف ----------
+export function pavingTex(scene, px = 512) {
+  const c = cv(px, px), x = c.getContext('2d'), rand = rng(19);
+  x.fillStyle = '#b9b3a8'; x.fillRect(0, 0, px, px);
+  const n = 6, s = px / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = 178 + (rand() * 26 - 13) | 0;
+    x.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
+    x.fillRect(i * s + 1.5, j * s + 1.5, s - 3, s - 3);
+    x.fillStyle = `rgba(255,255,255,.05)`; x.fillRect(i * s + 1.5, j * s + 1.5, s - 3, 3);
+  }
+  // بقع واتساخ
+  for (let i = 0; i < 40; i++) {
+    x.fillStyle = `rgba(${60 + rand() * 40 | 0},${55 + rand() * 40 | 0},${50 + rand() * 40 | 0},${.05 + rand() * .12})`;
+    x.beginPath(); x.ellipse(rand() * px, rand() * px, 6 + rand() * 40, 5 + rand() * 30, rand() * 3, 0, 6.284); x.fill();
+  }
+  noise(x, px, px, px * 12, 0.18, rand, false);
+  const t = new DynamicTexture('paving', { width: px, height: px }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  return t;
+}
+
+// ---------- واجهة مبنى ----------
+const PALETTE = [
+  { wall: '#d8c9a8', trim: '#efe4cb', shut: '#4a5b4f' }, // كريمي قديم
+  { wall: '#c9a98c', trim: '#e2cdb6', shut: '#5a4636' }, // بني فاتح
+  { wall: '#b8a894', trim: '#d5c8b8', shut: '#3f4a55' }, // رمادي دافئ
+  { wall: '#cfb59b', trim: '#e8d8c6', shut: '#4d5a48' }, // بيج
+  { wall: '#a8a093', trim: '#c8c1b4', shut: '#39434d' }, // رمادي
+  { wall: '#d9c3ae', trim: '#f0e2d2', shut: '#54463a' }, // وردي فاتح
+  { wall: '#9fa89c', trim: '#c3cabf', shut: '#3a463c' }, // أخضر باهت
+  { wall: '#c2ab8f', trim: '#ded0bb', shut: '#463b30' }
+];
+
+export function facadeTex(scene, opt) {
+  const {
+    seed = 3, floors = 5, bays = 4, px = 512, shopRow = true,
+    palette = null, name = 'facade', aspect = null
+  } = opt;
+  const rand = rng(seed * 977 + floors * 31 + bays);
+  const pal = palette || PALETTE[(seed * 3 + floors) % PALETTE.length];
+  const W = px, H = Math.max(64, Math.round(aspect ? px / Math.max(0.4, aspect) : px * (floors / Math.max(2, bays)) * 0.62));
+  const c = cv(W, H), x = c.getContext('2d');
+
+  x.fillStyle = pal.wall; x.fillRect(0, 0, W, H);
+  // اتساخ الجير والرشح
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = `rgba(${70 + rand() * 40 | 0},${65 + rand() * 35 | 0},${55 + rand() * 30 | 0},${.03 + rand() * .07})`;
+    const w = 8 + rand() * 70, h = 20 + rand() * 200;
+    x.fillRect(rand() * W, rand() * H, w, h);
+  }
+  const floorH = H / floors, bayW = W / bays;
+  // فواصل الطوابق
+  for (let f = 0; f <= floors; f++) {
+    const y = f * floorH;
+    x.fillStyle = 'rgba(0,0,0,.10)'; x.fillRect(0, y - 1, W, 2.5);
+    x.fillStyle = 'rgba(255,255,255,.13)'; x.fillRect(0, y + 1.5, W, 1.5);
+  }
+  for (let f = 0; f < floors; f++) {
+    const y0 = f * floorH;
+    const isGround = shopRow && f === floors - 1;
+    for (let b = 0; b < bays; b++) {
+      const x0 = b * bayW;
+      if (isGround) continue;
+      // شباك
+      const ww = bayW * (0.42 + rand() * 0.1), wh = floorH * (0.44 + rand() * 0.1);
+      const wx = x0 + (bayW - ww) / 2, wy = y0 + floorH * 0.26;
+      // إطار
+      x.fillStyle = pal.trim; x.fillRect(wx - ww * 0.09, wy - wh * 0.09, ww * 1.18, wh * 1.18);
+      // زجاج
+      const g = x.createLinearGradient(wx, wy, wx + ww, wy + wh);
+      const lit = rand() < 0.18;
+      if (lit) { g.addColorStop(0, '#ffe9b8'); g.addColorStop(1, '#e8b866'); }
+      else { g.addColorStop(0, '#5b6b78'); g.addColorStop(0.45, '#8ea4b2'); g.addColorStop(1, '#39464f'); }
+      x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
+      // ضلفة/شيش
+      x.strokeStyle = 'rgba(30,35,40,.75)'; x.lineWidth = Math.max(1, px / 340);
+      x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.stroke();
+      x.beginPath(); x.moveTo(wx, wy + wh / 2); x.lineTo(wx + ww, wy + wh / 2); x.stroke();
+      // شبكة حديد على بعض الشبابيك
+      if (rand() < 0.35) {
+        x.strokeStyle = 'rgba(40,45,50,.5)'; x.lineWidth = 1;
+        for (let i = 1; i < 5; i++) { x.beginPath(); x.moveTo(wx + (ww * i / 5), wy); x.lineTo(wx + (ww * i / 5), wy + wh); x.stroke(); }
+      }
+      // شيشة/ستارة
+      if (rand() < 0.3) { x.fillStyle = 'rgba(230,225,210,.55)'; x.fillRect(wx, wy, ww * 0.35, wh); }
+      // تكييف
+      if (rand() < 0.4) {
+        const ax = wx + ww * (rand() < .5 ? -0.16 : 1.02), ay = wy + wh * 0.72;
+        x.fillStyle = '#cfd2d0'; x.fillRect(ax, ay, bayW * 0.18, floorH * 0.12);
+        x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1; x.strokeRect(ax, ay, bayW * 0.18, floorH * 0.12);
+      }
+      // شرفة
+      if (rand() < 0.55) {
+        const by = wy + wh * 1.06;
+        x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(x0 + bayW * 0.06, by, bayW * 0.88, floorH * 0.055);
+        x.strokeStyle = 'rgba(60,65,70,.85)'; x.lineWidth = Math.max(1, px / 300);
+        for (let i = 0; i <= 10; i++) {
+          const bx = x0 + bayW * 0.06 + (bayW * 0.88) * i / 10;
+          x.beginPath(); x.moveTo(bx, by - floorH * 0.13); x.lineTo(bx, by); x.stroke();
+        }
+        x.beginPath(); x.moveTo(x0 + bayW * 0.06, by - floorH * 0.13); x.lineTo(x0 + bayW * 0.94, by - floorH * 0.13); x.stroke();
+      }
+      // غسيل معلق
+      if (rand() < 0.12) {
+        x.strokeStyle = 'rgba(240,240,235,.8)'; x.lineWidth = 1.4;
+        x.beginPath(); x.moveTo(x0 + bayW * 0.1, y0 + floorH * 0.14); x.lineTo(x0 + bayW * 0.9, y0 + floorH * 0.14); x.stroke();
+        for (let i = 0; i < 4; i++) {
+          x.fillStyle = ['#e9e4dc', '#c25b4a', '#4a6fa5', '#d9b25c'][i % 4];
+          x.fillRect(x0 + bayW * (0.18 + i * 0.18), y0 + floorH * 0.14, bayW * 0.1, floorH * 0.1);
+        }
+      }
+    }
+    // محلات الدور الأرضي
+    if (isGround) {
+      x.fillStyle = 'rgba(35,38,42,.92)'; x.fillRect(0, y0 + floorH * 0.22, W, floorH * 0.78);
+      for (let b = 0; b < bays; b++) {
+        const x0 = b * bayW;
+        x.fillStyle = 'rgba(120,150,170,.35)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.88, floorH * 0.6);
+        x.fillStyle = 'rgba(255,240,200,.10)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.3, floorH * 0.6);
+        x.strokeStyle = 'rgba(200,205,210,.35)'; x.lineWidth = 2;
+        x.strokeRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.88, floorH * 0.6);
+      }
+    }
+  }
+  const t = new DynamicTexture(name, { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  t.wrapU = Texture.WRAP_ADDRESSMODE; t.wrapV = Texture.WRAP_ADDRESSMODE;
+  return t;
+}
+
+// ---------- لوحة اسم شارع (زي لوحات القاهرة الزرقاء) ----------
+export function streetPlateTex(scene, ar, en) {
+  const W = 512, H = 160, c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = '#0b3f8f'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.strokeRect(9, 9, W - 18, H - 18);
+  x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 54px Cairo, sans-serif'; x.direction = 'rtl';
+  x.fillText(ar, W / 2, 62);
+  x.font = '400 30px Cairo, sans-serif'; x.direction = 'ltr';
+  x.fillText(en, W / 2, 116);
+  const t = new DynamicTexture('plate', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- لوحة محل ----------
+export function shopSignTex(scene, opt) {
+  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b', sub = '' } = opt;
+  const W = 512, H = 128, c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.fillStyle = accent; x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = fg; x.font = '700 56px Cairo, sans-serif'; x.direction = 'rtl';
+  x.fillText(ar, W / 2, sub ? 50 : 62, W - 30);
+  if (en) { x.fillStyle = 'rgba(255,255,255,.78)'; x.font = '400 24px Cairo, sans-serif'; x.direction = 'ltr'; x.fillText(en, W / 2, sub ? 92 : 100, W - 40); }
+  const t = new DynamicTexture('sign', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- إعلان كبير ----------
+export function billboardTex(scene, opt) {
+  const { ar, sub, bg = '#c0392b', fg = '#ffffff', tag = '' } = opt;
+  const W = 512, H = 256, c = cv(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, bg); g.addColorStop(1, '#1b1f26');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = 'rgba(255,255,255,.08)';
+  for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(W * (0.1 + i * 0.18), H * 0.2, 60, 0, 6.284); x.fill(); }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = fg; x.font = '700 66px Cairo, sans-serif'; x.direction = 'rtl';
+  x.fillText(ar, W / 2, H * 0.42, W - 40);
+  if (sub) { x.font = '400 34px Cairo, sans-serif'; x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(sub, W / 2, H * 0.66, W - 40); }
+  if (tag) { x.font = '700 26px Cairo, sans-serif'; x.fillStyle = '#ffd166'; x.fillText(tag, W / 2, H * 0.86, W - 40); }
+  const t = new DynamicTexture('billboard', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- لافتة تاكسي ----------
+export function taxiSignTex(scene) {
+  const W = 256, H = 96, c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = '#f6c445'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#101418'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 52px Cairo, sans-serif'; x.direction = 'rtl'; x.fillText('تاكسي', W / 2, 42);
+  x.font = '700 20px Cairo, sans-serif'; x.direction = 'ltr'; x.fillText('TAXI', W / 2, 76);
+  const t = new DynamicTexture('taxisign', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- لوحة نمرة ----------
+export function plateTex(scene, text = '٢٨٤٧ ط ق') {
+  const W = 256, H = 64, c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = '#f2f2ee'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#1a1a1a'; x.lineWidth = 4; x.strokeRect(3, 3, W - 6, H - 6);
+  x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = '700 34px Cairo, sans-serif'; x.direction = 'rtl'; x.fillText(text, W / 2, H / 2 + 2);
+  const t = new DynamicTexture('plate', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- سماء ----------
+export function skyTex(scene, opt = {}) {
+  const { top = '#2f6fb5', mid = '#a8c8e0', bot = '#e6dcc8', sun = '#fff3d0', sunU = 0.5, sunV = 0.72, haze = 0.0 } = opt;
+  const W = 1024, H = 512, c = cv(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, top); g.addColorStop(0.55, mid); g.addColorStop(0.86, bot); g.addColorStop(1, bot);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // وهج الشمس
+  const sx = sunU * W, sy = sunV * H;
+  const rg = x.createRadialGradient(sx, sy, 2, sx, sy, 260);
+  rg.addColorStop(0, sun); rg.addColorStop(0.12, 'rgba(255,240,200,.55)'); rg.addColorStop(1, 'rgba(255,240,200,0)');
+  x.fillStyle = rg; x.fillRect(0, 0, W, H);
+  // سحاب خفيف
+  const rand = rng(91);
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = `rgba(255,255,255,${.02 + rand() * .07})`;
+    x.beginPath(); x.ellipse(rand() * W, H * (0.12 + rand() * 0.42), 40 + rand() * 120, 8 + rand() * 22, 0, 0, 6.284); x.fill();
+  }
+  if (haze > 0) { x.fillStyle = `rgba(220,210,190,${haze})`; x.fillRect(0, H * 0.55, W, H * 0.45); }
+  const t = new DynamicTexture('sky', { width: W, height: H }, scene, false);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+
+// ---------- واجهة المتحف المصري (كلاسيكي بأقواس) ----------
+export function museumTex(scene, px = 1024) {
+  const W = px, H = Math.round(px * 0.42);
+  const c = cv(W, H), x = c.getContext('2d'), rand = rng(313);
+  x.fillStyle = '#c68a68'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) {
+    x.fillStyle = `rgba(${150 + rand() * 40 | 0},${110 + rand() * 30 | 0},${80 + rand() * 25 | 0},${.04 + rand() * .08})`;
+    x.fillRect(rand() * W, rand() * H, 20 + rand() * 120, 30 + rand() * 200);
+  }
+  x.fillStyle = '#d8b191'; x.fillRect(0, 0, W, H * 0.10);
+  x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, H * 0.10, W, H * 0.012);
+  const rows = 2, cols = 11;
+  for (let r = 0; r < rows; r++) {
+    const y0 = H * (0.20 + r * 0.36), h = H * 0.26;
+    for (let i = 0; i < cols; i++) {
+      const x0 = W * (0.045 + i * 0.086), w = W * 0.055;
+      x.fillStyle = '#e0c0a4'; x.fillRect(x0 - w * 0.18, y0 - h * 0.06, w * 1.36, h * 1.12);
+      x.fillStyle = '#2b2420';
+      x.beginPath();
+      x.moveTo(x0, y0 + h); x.lineTo(x0, y0 + h * 0.35);
+      x.arc(x0 + w / 2, y0 + h * 0.35, w / 2, Math.PI, 0);
+      x.lineTo(x0 + w, y0 + h); x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(190,180,170,.45)'; x.lineWidth = 2;
+      for (let k = 1; k < 4; k++) { x.beginPath(); x.moveTo(x0, y0 + h * k / 4); x.lineTo(x0 + w, y0 + h * k / 4); x.stroke(); }
+    }
+  }
+  x.fillStyle = '#a9755a'; x.fillRect(0, H * 0.88, W, H * 0.12);
+  const t = new DynamicTexture('museum', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
