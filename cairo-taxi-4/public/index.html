@@ -52,6 +52,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #gate h1{font-size:24px;margin:0;font-weight:700;}
 #gate p{font-size:13px;color:#8ea6bd;margin:0;line-height:1.75;max-width:290px;}
 #gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
+#job .ar{font-size:12.5px;font-weight:700;color:#fff;max-width:200px;display:block;}
+#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -62,6 +64,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="row">
     <div id="top">
       <div class="badge" id="street"><div class="ar">ميدان التحرير</div><div class="en">TAHRIR SQUARE</div></div>
+      <div class="badge" id="job"><div class="ar">استنى راكب…</div></div>
       <div id="menu">
         <div class="grp" id="qgrp"></div>
         <div class="grp" id="tgrp"></div>
@@ -70,6 +73,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
     <div id="stats">--</div>
   </div>
   <div class="row" style="align-items:flex-end">
+    <div class="badge" id="cash">0 ج.م</div>
     <div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
   </div>
   <div id="controls">
@@ -103,7 +107,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b9.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b10.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
