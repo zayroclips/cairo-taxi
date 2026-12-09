@@ -12,6 +12,9 @@ export function createHUD(opts) {
   const streetEn = document.querySelector('#street .en');
   const jobEl = document.querySelector('#job .ar');
   const cashEl = document.getElementById('cash');
+  const fuelBar = document.getElementById('fuelbar');
+  const dmgBar = document.getElementById('dmgbar');
+  const comboChip = document.getElementById('combochip');
   // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
   const order = isPhone() ? ['mobile'] : ['ultra', 'high', 'medium', 'mobile'];
   const qButtons = {};
@@ -81,6 +84,20 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
+    setEco(o) {
+      if (fuelBar) {
+        fuelBar.style.width = Math.max(0, Math.min(100, o.fuel)) + '%';
+        fuelBar.parentNode.classList.toggle('low', o.fuel < 20);
+      }
+      if (dmgBar) {
+        dmgBar.style.width = Math.max(0, Math.min(100, o.dmg * 100)) + '%';
+        dmgBar.parentNode.classList.toggle('low', o.dmg > 0.6);
+      }
+      if (comboChip) {
+        if (o.combo > 1) { comboChip.hidden = false; comboChip.textContent = 'كومبو ×' + o.combo; }
+        else comboChip.hidden = true;
+      }
+    },
     setTime(k) { setActive(tButtons, k); },
     update(dt, taxi, engine) {
       frames++;

@@ -1,0 +1,189 @@
+// الاقتصاد والضرر: بنزين + ضرر + كومبو + مخالفات اللجان والرادار + محطات بنزين وخدمة
+// الأرقام منقولة من 3.1.0 (js/config.js + js/game.js) ومكتوبة من جديد على محرك 4.0
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { STREETS } from './city.js';
+
+const CFG = {
+  fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
+  refuelRate: 35, repairRate: 0.25, repairPrice: 160,
+  towFine: 50, towRefill: 20,
+  violFine: 150, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
+  dmgStop: 0.6, dmgHeavy: 0.85,
+  comboMax: 8, comboBonus: 8
+};
+
+function onStreet(st, t, side) {
+  return st.axis === 'z'
+    ? { x: st.c + side * (st.w * 0.5 + 6), z: st.from + (st.to - st.from) * t }
+    : { x: st.from + (st.to - st.from) * t, z: st.c + side * (st.w * 0.5 + 6) };
+}
+
+export function createEconomy(scene, taxi, hud, jobs) {
+  const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0 };
+  let lastTrips = jobs ? jobs.state().trips : 0;
+  let violTrip = false, prevV = 0, deadT = 0, hudAcc = 0;
+  let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
+
+  const matLit = (hex) => { const m = new StandardMaterial('eco_' + hex, scene); m.diffuseColor = Color3.FromHexString(hex); return m; };
+  const matGlow = (hex) => {
+    const m = new StandardMaterial('ecog_' + hex, scene);
+    m.emissiveColor = Color3.FromHexString(hex); m.diffuseColor = new Color3(0, 0, 0); m.disableLighting = true; return m;
+  };
+
+  // ---------- محطات البنزين ----------
+  const stations = [];
+  const sIdx = [1, 6, 11];
+  for (let i = 0; i < sIdx.length; i++) {
+    const st = STREETS[sIdx[i] % STREETS.length];
+    const p = onStreet(st, 0.32 + 0.18 * i, i % 2 ? 1 : -1);
+    const slab = MeshBuilder.CreateBox('stSlab' + i, { width: 10, height: 0.14, depth: 14 }, scene);
+    slab.position.set(p.x, 0.07, p.z); slab.material = matLit('#2b3340'); slab.isPickable = false;
+    const roof = MeshBuilder.CreateBox('stRoof' + i, { width: 8.4, height: 0.32, depth: 11 }, scene);
+    roof.position.set(p.x, 4.1, p.z); roof.material = matGlow('#f2c14e'); roof.isPickable = false;
+    for (let c = 0; c < 4; c++) {
+      const col = MeshBuilder.CreateBox('stCol' + i + c, { width: 0.26, height: 4.1, depth: 0.26 }, scene);
+      col.position.set(p.x + (c % 2 ? 3.6 : -3.6), 2.05, p.z + (c < 2 ? 4.6 : -4.6));
+      col.material = matLit('#8d99a8'); col.isPickable = false;
+    }
+    const pump = MeshBuilder.CreateBox('stPump' + i, { width: 0.7, height: 1.5, depth: 0.5 }, scene);
+    pump.position.set(p.x - 2.6, 0.75, p.z); pump.material = matGlow('#38e08a'); pump.isPickable = false;
+    const ring = MeshBuilder.CreateTorus('stRing' + i, { diameter: 9, thickness: 0.3, tessellation: 22 }, scene);
+    ring.position.set(p.x, 0.2, p.z); ring.material = matGlow('#38e08a'); ring.isPickable = false;
+    stations.push({ x: p.x, z: p.z, ring });
+  }
+
+  // ---------- لجان/رادار ----------
+  const committees = [];
+  const cIdx = [3, 8, 14];
+  for (let i = 0; i < cIdx.length; i++) {
+    const st = STREETS[cIdx[i] % STREETS.length];
+    const p = onStreet(st, 0.55 - 0.15 * i, i % 2 ? -1 : 1);
+    const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
+    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#e8eef5'); booth.isPickable = false;
+    const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);
+    lamp.position.set(p.x, 2.5, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
+    for (let k = 0; k < 3; k++) {
+      const cone = MeshBuilder.CreateCylinder('cmCone' + i + k, { diameterTop: 0.06, diameterBottom: 0.42, height: 0.7 }, scene);
+      cone.position.set(p.x + (k - 1) * 1.6, 0.35, p.z + 2.4); cone.material = matGlow('#ff8a1e'); cone.isPickable = false;
+    }
+    committees.push({ x: p.x, z: p.z, warn: 0, cool: 0, lamp });
+  }
+
+  // الضرر بيتضاعف على التعديلات بدل ما يلغيها: بنلف setTuning وبنطبّق معامل الضرر فوق أي قيمة
+  const base = { power: taxi.tuning.power, grip: taxi.tuning.grip, speed: taxi.tuning.speed };
+  const K = { power: 1, grip: 1, speed: 1 };
+  const origSet = taxi.setTuning.bind(taxi);
+  const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+  taxi.setTuning = (t) => {
+    base.power = num(t && t.power, base.power);
+    base.grip = num(t && t.grip, base.grip);
+    base.speed = num(t && t.speed, base.speed);
+    origSet({ power: base.power * K.power, grip: base.grip * K.grip, speed: base.speed * K.speed });
+  };
+
+  const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
+  const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
+
+  function service(dt) {
+    const p = taxi.root.position, v = Math.abs(taxi.speed);
+    for (const s of stations) {
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d > 11 || v > 1.4) continue;
+      let did = '';
+      if (E.fuel < 100 && jobs.money() > 1) {
+        const a = Math.min(CFG.refuelRate * dt, 100 - E.fuel);
+        E.fuel += a; E.svc += a * CFG.fuel.price; E.refuels++; did = 'بنزين';
+      }
+      if (E.dmg > 0.01 && jobs.money() > 1) {
+        const r = Math.min(CFG.repairRate * dt, E.dmg);
+        E.dmg -= r; E.svc += r * CFG.repairPrice; E.repairs++; did = did ? 'بنزين + تصليح' : 'تصليح';
+      }
+      if (E.svc >= 1) {
+        const w = Math.floor(E.svc);
+        if (pay(w)) { E.spent += w; E.svc -= w; } else { E.svc = 0; }
+      }
+      if (did) say('محطة · ' + did + ' · بنزين ' + Math.round(E.fuel) + '% · ضرر ' + Math.round(E.dmg * 100) + '%');
+      break;
+    }
+  }
+
+  function update(dt) {
+    const v = Math.abs(taxi.speed);
+    const p = taxi.root.position;
+
+    // الوقود
+    E.fuel -= (CFG.fuel.idle + (v / 36) * CFG.fuel.perSpeed) * dt;
+    if (E.fuel <= 0) {
+      E.fuel = 0;
+      if (v < 1) { pay(CFG.towFine); E.fuel = CFG.towRefill; E.towed++; say('خلص البنزين! ونش بـ٥٠ ج.م · ٢٠% بنزين'); }
+      else say('البنزين خلص! وقّف العربية عشان الونش');
+    }
+
+    // الضرر من الخبطات (فرق سرعة كبير في فريم)
+    const drop = prevV - v; prevV = v;
+    if (drop > 6) {
+      E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
+      E.combo = 0; violTrip = true;
+    }
+    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
+    if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
+
+    // أداء العربية حسب الضرر
+    const limK = E.dmg >= CFG.dmgHeavy ? 0.65 : (E.dmg >= CFG.dmgStop ? 0.85 : 1);
+    const accK = E.dmg >= CFG.dmgHeavy ? 0.60 : (E.dmg >= CFG.dmgStop ? 0.82 : 1);
+    if (limK !== K.speed || accK !== K.power) {
+      K.speed = K.grip = limK; K.power = accK;
+      origSet({ power: base.power * K.power, grip: base.grip * K.grip, speed: base.speed * K.speed });
+    }
+
+    // الكومبو: مشاوير ورا بعض من غير مخالفة ولا خبطة
+    if (jobs) {
+      const st = jobs.state();
+      if (st.trips > lastTrips) {
+        lastTrips = st.trips;
+        if (!violTrip) {
+          E.combo = Math.min(CFG.comboMax, E.combo + 1);
+          const bonus = E.combo * CFG.comboBonus;
+          if (bonus) { jobs.addMoney(bonus); say('كومبو ×' + E.combo + ' · +' + bonus + ' ج.م'); }
+        } else { E.combo = 0; say('الكومبو راح — خبطة أو مخالفة'); }
+        violTrip = false;
+      }
+    }
+
+    // اللجان والرادار
+    for (const c of committees) {
+      const d = Math.hypot(p.x - c.x, p.z - c.z);
+      if (c.cool > 0) c.cool -= dt;
+      if (d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
+      if (d > CFG.radarWarn) c.warn = 0;
+      if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
+        c.cool = 12; pay(CFG.violFine); E.viols++; E.combo = 0; violTrip = true;
+        say('مخالفة لجنة! -١٥٠ ج.م');
+      }
+      if (c.lamp) c.lamp.rotation.y += dt * 3;
+    }
+
+    service(dt);
+
+    // تحذيرات وتلميحات أول مرة
+    if (E.fuel < 18 && !warnFuel) { warnFuel = true; say('البنزين قل'); }
+    if (E.fuel > 25) warnFuel = false;
+    if (E.dmg > 0.8 && !warnDmg) { warnDmg = true; say('العربية تعبانة'); }
+    if (E.dmg < 0.6) warnDmg = false;
+    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say('العربية اتضررت. المحطة بتصلّحها'); }
+    if (E.fuel < 30 && !hintFuel) { hintFuel = true; say('البنزين قل. فيه محطة على الخريطة'); }
+
+    hudAcc += dt;
+    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
+  }
+
+  if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });
+
+  return {
+    update,
+    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: E.viols, spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length }),
+    stations, committees
+  };
+}
