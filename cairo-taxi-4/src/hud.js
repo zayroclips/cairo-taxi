@@ -21,6 +21,13 @@ export function createHUD(opts) {
     b.onclick = () => opts.onQuality(k);
     qgrp.appendChild(b); qButtons[k] = b;
   }
+  const sgrp = document.getElementById('sgrp');
+  if (sgrp && opts.onStory) {
+    const b = document.createElement('button');
+    b.textContent = 'القصة';
+    b.onclick = () => opts.onStory();
+    sgrp.appendChild(b);
+  }
   const tods = [['morning', 'صباح'], ['sunset', 'غروب'], ['night', 'ليل']];
   const tButtons = {};
   for (const [k, label] of tods) {

@@ -1,10 +1,10 @@
-// باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات) + عداد أجرة + بقشيش + محفظة
+// باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
-import { STREETS } from './city.js';
+import { STREETS, AREA } from './city.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
@@ -31,12 +31,13 @@ export function createJobs(scene, taxi, hud) {
   const test = (() => { try { return new URLSearchParams(location.search).has('jobtest'); } catch (e) { return false; } })();
   let money = readMoney();
   const J = {
-    state: 'idle',            // idle | pickup | drop | done
+    state: 'idle',            // idle | pickup | drop | chase | done
     kind: 'ride',
     pick: null, legs: [], leg: 0,
     name: NAMES[0], place: PLACES[0],
     meters: 0, fare: 0, limit: 0, t0: 0, wait: 0,
-    paid: 0, trips: 0, failed: false
+    paid: 0, trips: 0, failed: false,
+    spec: null, chase: null
   };
 
   // ---------- ماركر ----------
@@ -58,6 +59,15 @@ export function createJobs(scene, taxi, hud) {
   headMat.diffuseColor = new Color3(0.72, 0.55, 0.42); head.material = headMat; head.isPickable = false;
   const pax = [body, head];
 
+  // ---------- عربية الهروب (المطاردة) ----------
+  const chaseBody = MeshBuilder.CreateBox('chaseBody', { width: 1.7, height: 0.95, depth: 3.7 }, scene);
+  const chaseMat = new StandardMaterial('chaseMat', scene);
+  chaseMat.diffuseColor = new Color3(0.55, 0.08, 0.1); chaseMat.emissiveColor = new Color3(0.18, 0.02, 0.02);
+  chaseBody.material = chaseMat; chaseBody.isPickable = false;
+  const chaseRoof = MeshBuilder.CreateBox('chaseRoof', { width: 1.45, height: 0.6, depth: 1.7 }, scene);
+  chaseRoof.material = chaseMat; chaseRoof.isPickable = false;
+  const chase = [chaseBody, chaseRoof];
+
   const fwdOf = () => {
     const q = taxi.root.rotationQuaternion || Quaternion.Identity();
     return new Vector3(0, 0, 1).rotateByQuaternionToRef(q, new Vector3());
@@ -74,30 +84,48 @@ export function createJobs(scene, taxi, hud) {
     ring.setEnabled(true); pin.setEnabled(true);
   }
 
-  function newJob(first) {
+  function resetJob(kind, spec) {
     const p = pos();
-    const kind = first ? 'ride' : KINDS[(Math.random() * KINDS.length) | 0];
     J.kind = kind;
+    J.spec = spec || null;
     J.name = NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
     J.pick = test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 70, 190);
-    // وقفات المشوار
+    if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
     let from = J.pick;
     for (let i = 0; i < n; i++) {
       const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, 90, 240);
-      J.legs.push({ x: s.x, z: s.z, place: PLACES[(Math.random() * PLACES.length) | 0] });
+      J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       from = s;
     }
-    if (kind === 'delivery') { body.setEnabled(false); head.setEnabled(false); }
-    else { body.setEnabled(true); head.setEnabled(true); }
+    const hidePax = kind === 'delivery';
+    body.setEnabled(!hidePax); head.setEnabled(!hidePax);
     body.position.set(J.pick.x + 0.9, 0.62, J.pick.z);
     head.position.set(J.pick.x + 0.9, 1.45, J.pick.z);
     markAt(J.pick, false);
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
     say(label + ' في ' + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');
+  }
+
+  function newJob(first) {
+    resetJob(first ? 'ride' : KINDS[(Math.random() * KINDS.length) | 0], null);
+  }
+
+  function beginChase(spec) {
+    const p = pos(); const f = fwdOf();
+    J.kind = 'chase'; J.spec = spec || null; J.state = 'chase'; J.fare = 0; J.meters = 0;
+    J.t0 = performance.now();
+    J.chase = { x: p.x + f.x * 34, z: p.z + f.z * 34, vx: f.x * 12, vz: f.z * 12 };
+    chaseBody.position.set(J.chase.x, 0.75, J.chase.z);
+    chaseRoof.position.set(J.chase.x, 1.45, J.chase.z);
+    const yaw = Math.atan2(J.chase.vx, J.chase.vz);
+    chaseBody.rotation.y = yaw; chaseRoof.rotation.y = yaw;
+    for (const m of chase) m.setEnabled(true);
+    ring.setEnabled(false); pin.setEnabled(false);
+    say('امسك عربية الهروب — ' + Math.round(dist(J.chase)) + ' م');
   }
 
   function board() {
@@ -106,15 +134,14 @@ export function createJobs(scene, taxi, hud) {
     const d0 = J.legs[0];
     markAt(d0, true);
     J.t0 = performance.now();
-    // الوقت المسموح: مسافة الطريق على 8.5 م/ث + سماحية
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += Math.hypot(l.x - from.x, l.z - from.z); from = l; }
     J.limit = Math.round(total / 8.5 + 20 + 12 * (J.legs.length - 1));
-    const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات' }[J.kind];
+    const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
   }
 
-  function finish() {
+  function finish(ok) {
     const base = Math.round(6 + J.meters * 0.32);
     const secs = (performance.now() - J.t0) / 1000;
     const inTime = secs <= J.limit;
@@ -122,24 +149,46 @@ export function createJobs(scene, taxi, hud) {
     if (J.kind === 'timed') mult = inTime ? 1.5 : 0.6;
     else if (J.kind === 'delivery') mult = 1.4;
     else if (J.kind === 'multi') mult = inTime ? 1.7 : 1.1;
-    const fare = Math.round(base * mult);
-    const tip = inTime ? Math.round(fare * 0.25) : 0;
+    else if (J.kind === 'chase') mult = 2.2;
+    let fare = Math.round(base * mult);
+    if (J.spec && typeof J.spec.cash === 'number') fare = J.spec.cash;
+    if (ok === false) fare = 0;
+    const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * 0.25) : 0;
     const total = fare + tip;
     money += total; writeMoney(money); J.trips++; J.paid = total;
     if (hud.setCash) hud.setCash(money);
-    const why = inTime ? '' : ' (فات الوقت)';
+    const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + ' = ' + total + ' ج.م');
     J.state = 'done'; J.wait = 2.6;
     ring.setEnabled(false); pin.setEnabled(false);
+    for (const m of chase) m.setEnabled(false);
+    const spec = J.spec; J.spec = null;
+    if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: ok !== false, fare, tip, total });
+  }
+
+  function updateChase(dt) {
+    const c = J.chase;
+    c.x += c.vx * dt; c.z += c.vz * dt;
+    // خليها جوه المنطقة وترتد على الحواف
+    if (c.x < AREA.x0 + 12 || c.x > AREA.x1 - 12) { c.vx = -c.vx; c.x = Math.max(AREA.x0 + 12, Math.min(AREA.x1 - 12, c.x)); }
+    if (c.z < AREA.z0 + 12 || c.z > AREA.z1 - 12) { c.vz = -c.vz; c.z = Math.max(AREA.z0 + 12, Math.min(AREA.z1 - 12, c.z)); }
+    chaseBody.position.set(c.x, 0.75, c.z);
+    chaseRoof.position.set(c.x, 1.45, c.z);
+    const yaw = Math.atan2(c.vx, c.vz);
+    chaseBody.rotation.y = yaw; chaseRoof.rotation.y = yaw;
+    J.meters += Math.abs(taxi.speed) * dt;
+    const d = dist(c);
+    if (d < 12) finish(true);
+    else say('امسك عربية الهروب — ' + Math.round(d) + ' م');
   }
 
   function update(dt) {
-    if (!J.pick) { newJob(true); return; }
+    if (!J.pick && J.state !== 'chase') { newJob(true); return; }
     pin.rotation.y += dt * 1.6;
-    const stop = taxi.speed === undefined ? 0 : Math.abs(taxi.speed) < 1.4;
+    const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
-      if (d < 4.6 && stop) board();
+      if (d < 4.6 && stopped) board();
       else say((J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
@@ -147,15 +196,17 @@ export function createJobs(scene, taxi, hud) {
       const leg = J.legs[J.leg];
       const d = dist(leg);
       const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
-      if (d < 4.6 && stop) {
+      if (d < 4.6 && stopped) {
         if (J.leg < J.legs.length - 1) {
           J.leg++; markAt(J.legs[J.leg], true);
           say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place);
-        } else finish();
+        } else finish(true);
       } else {
         say('ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + leg.place +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }
+    } else if (J.state === 'chase') {
+      updateChase(dt);
     } else if (J.state === 'done') {
       J.wait -= dt;
       if (J.wait <= 0) newJob(false);
@@ -168,6 +219,14 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
+    addMoney(n) {
+      money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
+    },
+    startMission(spec) {
+      J.pick = null; J.state = 'idle';
+      if (spec && spec.kind === 'chase') beginChase(spec);
+      else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
+    },
     ring, pin
   };
 }

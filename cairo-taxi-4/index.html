@@ -54,6 +54,12 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
 #job .ar{font-size:12.5px;font-weight:700;color:#fff;max-width:200px;display:block;}
 #cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;}
+#dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
+#dlg[hidden]{display:none;}
+#dlg .card{width:100%;max-width:420px;background:rgba(10,17,26,.94);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);}
+#dlg .who{font-size:11px;color:#7fc7ff;font-weight:700;margin-bottom:4px;}
+#dlg .txt{font-size:14px;line-height:1.65;color:#eaf2ff;}
+#dlg .tap{font-size:10.5px;color:#6f8aa3;margin-top:8px;text-align:left;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -68,6 +74,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
       <div id="menu">
         <div class="grp" id="qgrp"></div>
         <div class="grp" id="tgrp"></div>
+        <div class="grp" id="sgrp"></div>
       </div>
     </div>
     <div id="stats">--</div>
@@ -94,6 +101,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="msg" id="bmsg">جاري التحميل…</div>
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
+<div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">اضغط للمتابعة</div></div></div>
 <div id="err"></div>
 <div id="gate" hidden>
   <div class="dot"></div>
@@ -107,7 +115,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b11.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b12.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
