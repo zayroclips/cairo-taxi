@@ -20,7 +20,7 @@ export const PRESETS = {
   },
   mobile: {
     key:'mobile', label:'موبايل', labelEn:'MOBILE',
-    scaling: 1.45, shadow: 512, shadowBlur: 8, ssao: false, ssaoSamples: 2,
+    scaling: 1.45, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 2,
     fxaa: false, bloom: false, glow: false, envIntensity: 0.85, texSize: 256,
     peds: 10, parked: 5, drawDist: 130, aniso: 1, reflections: false, grass: false
   }
