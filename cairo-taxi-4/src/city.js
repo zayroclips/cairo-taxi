@@ -69,8 +69,14 @@ const BILLBOARDS = [
 ];
 
 // ---------- مواد ----------
+const _matCache = new Map();
 function mat(name, scene, tex, opt = {}) {
+  // نفس الخامة = نفس الماتيريال، عشان الدمج حسب الماتيريال يشتغل فعلاً
+  const key = name.replace(/\d+$/, '') + '|' + (tex ? tex.uniqueId : '') + '|' + JSON.stringify(opt);
+  const hit = _matCache.get(key);
+  if (hit && hit.getScene() === scene) return hit;
   const m = new PBRMaterial(name, scene);
+  _matCache.set(key, m);
   m.albedoTexture = tex || null;
   m.metallic = opt.metallic ?? 0.02;
   m.roughness = opt.roughness ?? 0.85;
@@ -210,6 +216,16 @@ export function buildCity(scene, q, opts = {}) {
     return t;
   };
 
+  const shopMatCache = new Map();
+  const getShopMat = (shop, t) => {
+    if (shopMatCache.has(shop.ar)) return shopMatCache.get(shop.ar);
+    const m = new StandardMaterial('shm', scene);
+    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(1, 1, 1);
+    m.specularColor = new Color3(0.05, 0.05, 0.05);
+    shopMatCache.set(shop.ar, m); signMats.push(m);
+    return m;
+  };
+
   const building = (cx, cz, w, d, floors, facing) => {
     const h = 3.3 * floors + 1.2;
     const bays = Math.max(2, Math.round(w / 4.2));
@@ -247,9 +263,7 @@ export function buildCity(scene, q, opts = {}) {
       const shop = SHOPS[(Math.abs(Math.round(cx * 7 + cz * 3)) + i * 5) % SHOPS.length];
       const t = getShopSign(shop);
       const sw = spanLen / nShops - 0.5;
-      const smat = new StandardMaterial('shm', scene);
-      smat.diffuseTexture = t; smat.emissiveTexture = t; smat.emissiveColor = new Color3(1, 1, 1);
-      smat.specularColor = new Color3(0.05, 0.05, 0.05);
+      const smat = getShopMat(shop, t);
       const sgn = MeshBuilder.CreatePlane('shop', { width: Math.min(sw, 4.8), height: 1.55 }, scene);
       const off = -spanLen / 2 + (i + 0.5) * (spanLen / nShops);
       if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.02 : -0.02)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
@@ -317,9 +331,7 @@ export function buildCity(scene, q, opts = {}) {
       add(gf);
       // لافتة المحل
       const st = getShopSign(shop);
-      const sm = new StandardMaterial('shm2', scene);
-      sm.diffuseTexture = st; sm.emissiveTexture = st; sm.emissiveColor = new Color3(1, 1, 1);
-      sm.specularColor = new Color3(0.05, 0.05, 0.05);
+      const sm = getShopMat(shop, st);
       const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
       sgn.position.set(px + nx * 0.06, 3.3, pz + nz * 0.06); sgn.rotation.y = rotY;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
