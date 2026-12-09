@@ -14,10 +14,33 @@ const CFG = {
   comboMax: 8, comboBonus: 8
 };
 
-function onStreet(st, t, side) {
-  return st.axis === 'z'
-    ? { x: st.c + side * (st.w * 0.5 + 6), z: st.from + (st.to - st.from) * t }
-    : { x: st.from + (st.to - st.from) * t, z: st.c + side * (st.w * 0.5 + 6) };
+function insideStreet(x, z) {
+  for (const st of STREETS) {
+    if (st.axis === 'z') { if (Math.abs(x - st.c) < st.w * 0.5 + 1.2 && z > st.from - 2 && z < st.to + 2) return true; }
+    else { if (Math.abs(z - st.c) < st.w * 0.5 + 1.2 && x > st.from - 2 && x < st.to + 2) return true; }
+  }
+  return false;
+}
+
+// محطة/لجنة لازم تقف على الرصيف مش على الأسفلت: بنجرّب أوضاع على جانب الشارع
+// وبنرفض أي نقطة واقعة جوه أي شارع تاني (تقاطعات)
+function sideSpot(st, t, side) {
+  const x = st.axis === 'z' ? st.c + side * (st.w * 0.5 + 2.4) : st.from + (st.to - st.from) * t;
+  const z = st.axis === 'z' ? st.from + (st.to - st.from) * t : st.c + side * (st.w * 0.5 + 2.4);
+  return { x, z };
+}
+
+function pickSpot(st, t, side) {
+  const tries = [];
+  for (const off of [2.4, 3.0, 1.8]) {
+    for (const tt of [t, t + 0.06, t - 0.06, t + 0.12, t - 0.12]) {
+      const x = st.axis === 'z' ? st.c + side * (st.w * 0.5 + off) : st.from + (st.to - st.from) * tt;
+      const z = st.axis === 'z' ? st.from + (st.to - st.from) * tt : st.c + side * (st.w * 0.5 + off);
+      tries.push({ x, z });
+    }
+  }
+  for (const p of tries) if (!insideStreet(p.x, p.z)) return p;
+  return sideSpot(st, t, side);
 }
 
 export function createEconomy(scene, taxi, hud, jobs) {
@@ -37,7 +60,7 @@ export function createEconomy(scene, taxi, hud, jobs) {
   const sIdx = [1, 6, 11];
   for (let i = 0; i < sIdx.length; i++) {
     const st = STREETS[sIdx[i] % STREETS.length];
-    const p = onStreet(st, 0.32 + 0.18 * i, i % 2 ? 1 : -1);
+    const p = pickSpot(st, 0.32 + 0.18 * i, i % 2 ? 1 : -1);
     const slab = MeshBuilder.CreateBox('stSlab' + i, { width: 10, height: 0.14, depth: 14 }, scene);
     slab.position.set(p.x, 0.07, p.z); slab.material = matLit('#2b3340'); slab.isPickable = false;
     const roof = MeshBuilder.CreateBox('stRoof' + i, { width: 8.4, height: 0.32, depth: 11 }, scene);
@@ -59,7 +82,7 @@ export function createEconomy(scene, taxi, hud, jobs) {
   const cIdx = [3, 8, 14];
   for (let i = 0; i < cIdx.length; i++) {
     const st = STREETS[cIdx[i] % STREETS.length];
-    const p = onStreet(st, 0.55 - 0.15 * i, i % 2 ? -1 : 1);
+    const p = pickSpot(st, 0.55 - 0.15 * i, i % 2 ? -1 : 1);
     const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
     booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#e8eef5'); booth.isPickable = false;
     const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);

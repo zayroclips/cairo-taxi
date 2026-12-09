@@ -372,7 +372,7 @@ function checkerTexture(BABYLON, scene) {
   return t;
 }
 
-function textTexture(BABYLON, scene, name, text, { w = 256, h = 128, bg = COLORS.sign, fg = "#141414", size = 62, border = false } = {}) {
+function textTexture(BABYLON, scene, name, text, { w = 256, h = 128, bg = COLORS.sign, fg = "#141414", size = 62, border = false, hmirror = true } = {}) {
   const t = new BABYLON.DynamicTexture(name, { width: w, height: h }, scene, false);
   const ctx = t.getContext();
   ctx.fillStyle = bg;
@@ -380,8 +380,8 @@ function textTexture(BABYLON, scene, name, text, { w = 256, h = 128, bg = COLORS
   // a dynamic texture lands on the mesh upside down; draw the lettering
   // pre-flipped so it reads the right way up
   ctx.save();
-  ctx.translate(w, h);
-  ctx.scale(-1, -1); // game scene is left-handed: also mirror horizontally
+  // اللافتات اللي بتتقري من بره (زي لافتة السقف) بتتكتب عادي، والبلاكة بتتعكس
+  if (hmirror) { ctx.translate(w, h); ctx.scale(-1, -1); }
   if (border) {
     ctx.strokeStyle = "#1b1b1b";
     ctx.lineWidth = 8;
@@ -514,6 +514,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   mat.checker.diffuseTexture = checkerTexture(BABYLON, scene);
   mat.checker.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);
   mat.sign.diffuseTexture = textTexture(BABYLON, scene, "sign", opts.signText || "تاكسي", {
+    hmirror: false,
     w: 512,
     h: 160,
     size: 112,
@@ -856,7 +857,6 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
         scene
       )
     );
-    // الوشين بيقروا صح من غير قلب: ترتيب الرؤوس نفسه بيعكس u على وش -z
     face.material = mat.sign;
   }
 

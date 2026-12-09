@@ -8,7 +8,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex } from './tex.js';
+import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex } from './tex.js';
 
 // ---------- الشوارع ----------
 export const STREETS = [
@@ -192,8 +192,10 @@ export function buildCity(scene, q, opts = {}) {
   const flag = MeshBuilder.CreatePlane('flag', { width: 5, height: 3.2 }, scene);
   flag.position.set(SQUARE.cx + 2.6, 19.4, SQUARE.cz); flag.rotation.y = Math.PI / 2;
   const flagMat = new StandardMaterial('flagMat', scene);
-  flagMat.diffuseColor = new Color3(0.85, 0.2, 0.2); flagMat.emissiveColor = new Color3(0.3, 0.05, 0.05);
-  flagMat.backFaceCulling = false; flag.material = flagMat;
+  const flagTex = egyptFlagTex(scene, 384, 256);
+  flagMat.diffuseTexture = flagTex; flagMat.emissiveTexture = flagTex;
+  flagMat.emissiveColor = new Color3(0.6, 0.6, 0.6); flagMat.diffuseColor = new Color3(1, 1, 1);
+  flagMat.backFaceCulling = false; flagMat.twoSidedLighting = true; flag.material = flagMat;
   add(flag);
 
   // ---------- مباني البلوكات ----------
