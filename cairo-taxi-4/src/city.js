@@ -203,7 +203,8 @@ export function buildCity(scene, q, opts = {}) {
     const ratio = Math.max(0.5, Math.min(2.0, aspect));
     const key = floors + 'x' + bays + 'x' + ratio.toFixed(2) + 'x' + (seed % 6);
     if (facadeCache.has(key)) return facadeCache.get(key);
-    const px = q.texSize >= 512 ? 512 : 256;
+    // الواجهات 1024 على high/خرافي بس؛ متوسط 512 وموبايل 256 عشان ذاكرة الموبايل
+    const px = (q.key === 'high' || q.key === 'ultra') ? 1024 : (q.key === 'medium' ? 512 : 256);
     const t = facadeTex(scene, { seed: seed++, floors, bays, px, aspect: ratio });
     facadeCache.set(key, t);
     return t;
