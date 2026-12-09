@@ -110,23 +110,57 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
 <div id="err"></div>
+<div id="gate" hidden>
+  <div class="dot"></div>
+  <h1>قيد التطوير</h1>
+  <p>نسخة جديدة من تاكسي القاهرة لسه تحت التطوير ومش متاحة للاستخدام دلوقتي.</p>
+</div>
+<style>
+#gate { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 14px; padding: 28px; text-align: center; direction: rtl; background: #0d1117; color: #f5f1e6;
+        font-family: "Cairo", system-ui, sans-serif; }
+#gate[hidden] { display: none; }
+#gate .dot { width: 10px; height: 10px; border-radius: 50%; background: #f2c230; box-shadow: 0 0 0 6px rgba(242,194,48,.15); }
+#gate h1 { margin: 0; font-size: 22px; }
+#gate p { margin: 0; max-width: 320px; font-size: 14px; line-height: 1.7; color: #b9b3a4; }
+</style>
 <script>
-/* بنجيب اسم الـbundle الحالي من index.html بتاع المحرك نفسه، عشان أي ترقية (b1→b2) متكسرش الصفحة */
-(async function () {
-  var name = 'bundle.b2.js';
-  try {
-    var r = await fetch('/cairo-taxi/cairo-taxi-4/index.html', { cache: 'no-store' });
-    var t = await r.text();
-    var m = /src="(bundle\.[A-Za-z0-9_.]+\.js)"/.exec(t);
-    if (m) name = m[1];
-  } catch (e) {}
-  var s = document.createElement('script');
-  s.src = '/cairo-taxi/cairo-taxi-4/' + name;
-  document.body.appendChild(s);
+/* قفل مرحلة التطوير — نفس كود النسخة الرئيسية:
+   من غير ?k=<الكود> مفيش bundle بيتحمّل خالص ومفيش لعبة بتشتغل، بس صفحة «قيد التطوير». */
+(function () {
+  var KEY = 'k4dc15ee044f1e43091abf0d9d0102a2e';
+  var ok = false;
+  try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
+  if (!ok) {
+    var g = document.getElementById('gate');
+    if (g) g.hidden = false;
+    document.title = 'قيد التطوير';
+    var hud = document.getElementById('hud'); if (hud) hud.style.display = 'none';
+    var boot = document.getElementById('boot'); if (boot) boot.style.display = 'none';
+    return;
+  }
+  /* بنجيب اسم الـbundle الحالي من index.html بتاع المحرك نفسه، عشان أي ترقية (b2→b9) متكسرش الصفحة */
+  (async function () {
+    var name = 'bundle.b6.js';
+    try {
+      var r = await fetch('/cairo-taxi/cairo-taxi-4/index.html', { cache: 'no-store' });
+      var t = await r.text();
+      var m = /src="(bundle\.[A-Za-z0-9_.]+\.js)"/.exec(t);
+      if (m) name = m[1];
+    } catch (e) {}
+    function load(src) {
+      return new Promise(function (res) {
+        var s = document.createElement('script');
+        s.src = src; s.onload = res; s.onerror = res;
+        document.body.appendChild(s);
+      });
+    }
+    await load('/cairo-taxi/cairo-taxi-4/' + name);
+    await load('/cairo-taxi/cairo-taxi-4-lab/mobile/controls.js');
+    await load('/cairo-taxi/cairo-taxi-4-lab/mobile/quality.js');
+    await load('/cairo-taxi/cairo-taxi-4-lab/mobile/real/adapter.js');
+  })();
 })();
 </script>
-<script src="/cairo-taxi/cairo-taxi-4-lab/mobile/controls.js"></script>
-<script src="/cairo-taxi/cairo-taxi-4-lab/mobile/quality.js"></script>
-<script src="/cairo-taxi/cairo-taxi-4-lab/mobile/real/adapter.js"></script>
 </body>
 </html>
