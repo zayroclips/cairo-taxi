@@ -18,6 +18,10 @@
   }
   // ---------- أدوات الهندسة المدمجة (Geometry builder) ----------
   const GB = () => ({ p: [], n: [], u: [], c: [], i: [] });
+  // كاش مواد للأجسام الساكنة: نفس اللون = نفس المادة، فالأجسام اللي بنفس اللون
+  // تقدر تتدمج في draw call واحد. ممنوع يستخدم للعربيات أو المشاة (ألوانهم بتتغير في اللعب).
+  const matCache = new Map();
+  const matLam = (col) => { const k = 'L|' + col; let m = matCache.get(k); if (!m) { m = new T.MeshLambertMaterial({ color: col }); matCache.set(k, m); } return m; };
   function quad(g, pts, col, nrm, uvs) {
     const o = g.p.length / 3, n = nrm || UP, c = col || [1, 1, 1];
     pts.forEach((q, k) => {
@@ -307,7 +311,9 @@
       o.updateMatrixWorld(true);
       const e = o.matrixWorld.elements;
       const hasC = !!g.attributes.color, hasU = !!g.attributes.uv;
-      const k = m.uuid + '|' + Math.floor(e[12] / CS) + '_' + Math.floor(e[14] / CS) + '|' + (hasC ? 'c' : 'n') + (hasU ? 'u' : 'x');
+      const tri = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const cs = tri <= 60 ? 600 : CS;            // القطعة الصغيرة تتجمع على خلية أوسع: مثلثاتها مش بتفرق
+      const k = m.uuid + '|' + Math.floor(e[12] / cs) + '_' + Math.floor(e[14] / cs) + '|' + (hasC ? 'c' : 'n') + (hasU ? 'u' : 'x');
       let a = groups.get(k);
       if (!a) { a = { mat: m, ms: [], tri: 0, shadow: false, hasC: hasC }; groups.set(k, a); }
       a.ms.push(o); a.tri += (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -1163,7 +1169,7 @@
 
   // ---------- معالم وبنزينات ومعرض ولجان وطلعات ----------
   function buildDecor() {
-    const sc = W.scene, mk = (geo, col, x, y, z) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; sc.add(m); return m; };
+    const sc = W.scene, mk = (geo, col, x, y, z) => { const m = new T.Mesh(geo, matLam(col)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; sc.add(m); return m; };
     const lab = (t, x, y, z, s) => {
       const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
       g.font = 'bold 70px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(t, 256, 64); g.fillStyle = '#fff'; g.fillText(t, 256, 64);
@@ -1262,7 +1268,7 @@
     const sailMat = new T.MeshLambertMaterial({ color: '#f2ece0', side: T.DoubleSide });
     const boat = (x, z, s, yaw) => {
       const g = new T.Group();
-      const put = (geo, col, py, pz, mat) => { const m = new T.Mesh(geo, mat || new T.MeshLambertMaterial({ color: col })); m.position.set(0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+      const put = (geo, col, py, pz, mat) => { const m = new T.Mesh(geo, mat || matLam(col)); m.position.set(0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
       put(new T.BoxGeometry(3.4, 1.5, 11), '#e6dcc4', .55);            // الهيكل
       put(new T.BoxGeometry(2.7, .25, 8), '#cdbf9f', 1.4);             // الدكة
       put(new T.CylinderGeometry(.14, .22, 10, 6), '#c2ab7f', 6.2);    // الصاري
@@ -1282,7 +1288,7 @@
     if (br) {
       [10, br.len - 10].forEach(sd => [-1, 1].forEach(sg => {
         const p = M.edgePos(br, sd, sg * (br.hw + br.sw - 1.6));
-        const g = new T.Group(), st = (geo, col, py, pz, px) => { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col })); m.position.set(px || 0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+        const g = new T.Group(), st = (geo, col, py, pz, px) => { const m = new T.Mesh(geo, matLam(col)); m.position.set(px || 0, py, pz || 0); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
         st(new T.BoxGeometry(2.6, 1.6, 4.8), '#c9c1ae', .8);                     // القاعدة
         st(new T.BoxGeometry(1.5, 1.2, 2.6), '#d9d2c0', 2.2, -.5);               // الجسم
         st(new T.BoxGeometry(1.6, 1.7, 1.4), '#d9d2c0', 2.45, .85);              // الصدر
