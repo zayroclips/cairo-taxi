@@ -194,7 +194,7 @@ export function streetPlateTex(scene, ar, en) {
 
 // ---------- لوحة محل ----------
 export function shopSignTex(scene, opt) {
-  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b', sub = '' } = opt;
+  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b', sub = '', flip = true } = opt;
   const W = 640, H = 176, c = cv(W, H), x = c.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   x.fillStyle = accent; x.fillRect(0, 0, W, 10); x.fillRect(0, H - 10, W, 10);
@@ -207,7 +207,13 @@ export function shopSignTex(scene, opt) {
     x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50);
     x.fillText(en, W / 2, enY, W - 50); }
   const t = new DynamicTexture('sign', { width: W, height: H }, scene, true);
-  t.getContext().drawImage(c, 0, 0); t.update(false);
+  const g = t.getContext();
+  // The sign planes are viewed from their back face (backFaceCulling off), which
+  // renders the texture mirrored on both axes. Rotate 180deg so the text reads
+  // correctly from the street.
+  if (flip) { g.save(); g.translate(W, H); g.rotate(Math.PI); g.drawImage(c, 0, 0); g.restore(); }
+  else g.drawImage(c, 0, 0);
+  t.update(false);
   return t;
 }
 

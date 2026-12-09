@@ -400,7 +400,7 @@ export function buildCity(scene, q, opts = {}) {
   const musSign = MeshBuilder.CreatePlane('musSign', { width: 20, height: 2.6 }, scene);
   musSign.position.set(SQUARE.cx, 13.4, SQUARE.z0 - 0.3);
   const musSignMat = new StandardMaterial('msm', scene);
-  const mt = shopSignTex(scene, { ar:'المتحف المصري', en:'THE EGYPTIAN MUSEUM', bg:'#2a2118', fg:'#f0e0c0', accent:'#c9a227' });
+  const mt = shopSignTex(scene, { ar:'المتحف المصري', en:'THE EGYPTIAN MUSEUM', bg:'#2a2118', fg:'#f0e0c0', accent:'#c9a227', flip: false });
   mt.anisotropicFilteringLevel = 8;
   musSignMat.diffuseTexture = mt; musSignMat.diffuseColor = new Color3(0, 0, 0);
   musSignMat.emissiveTexture = mt; musSignMat.emissiveColor = new Color3(1, 1, 1);
@@ -416,7 +416,7 @@ export function buildCity(scene, q, opts = {}) {
   const mogSign = MeshBuilder.CreatePlane('mogSign', { width: 22, height: 2.4 }, scene);
   mogSign.position.set(SQUARE.cx, 12, SQUARE.z1 + 3.9); mogSign.rotation.y = Math.PI;
   const mogSignMat = new StandardMaterial('mgsm', scene);
-  const mgt = shopSignTex(scene, { ar:'مجمع التحرير', en:'THE MOGAMMA', bg:'#243b26', fg:'#ffffff', accent:'#c9a227' });
+  const mgt = shopSignTex(scene, { ar:'مجمع التحرير', en:'THE MOGAMMA', bg:'#243b26', fg:'#ffffff', accent:'#c9a227', flip: false });
   mgt.anisotropicFilteringLevel = 8;
   mogSignMat.diffuseTexture = mgt; mogSignMat.diffuseColor = new Color3(0, 0, 0);
   mogSignMat.emissiveTexture = mgt; mogSignMat.emissiveColor = new Color3(1, 1, 1);
