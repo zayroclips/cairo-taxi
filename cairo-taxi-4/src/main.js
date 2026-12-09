@@ -108,10 +108,13 @@ async function boot() {
   ambLight.diffuse = new Color3(0.75, 0.82, 0.95);
   ambLight.groundColor = new Color3(0.3, 0.26, 0.2);
 
-  shadowGen = new ShadowGenerator(q.shadow || 512, sun);
-  shadowGen.usePercentageCloserFiltering = true;
-  shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-  shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+  // المستويات اللي مفيهاش ظلال (متوسط) مكانش لازم تدفع خرائط ظل من الأول
+  if (q.shadow > 0) {
+    shadowGen = new ShadowGenerator(q.shadow, sun);
+    shadowGen.usePercentageCloserFiltering = true;
+    shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+  }
 
   progress(0.5, 'بناء وسط البلد وميدان التحرير…');
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
@@ -134,8 +137,8 @@ async function boot() {
 
   progress(0.72, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, { x: -8, z: 62, yaw: Math.PI });
-  for (const m of taxi.meshes) { shadowGen.addShadowCaster(m); m.receiveShadows = true; }
-  for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+  for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
+  if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
 
   const loops = [
     makeLoop(-12, -100, 92, -16),
@@ -167,7 +170,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b3',
+    build: 'b4',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },

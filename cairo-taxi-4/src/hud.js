@@ -1,5 +1,5 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
-import { PRESETS } from './quality.js';
+import { PRESETS, isPhone } from './quality.js';
 import { streetAt } from './city.js';
 
 export function createHUD(opts) {
@@ -9,7 +9,8 @@ export function createHUD(opts) {
   const stats = document.getElementById('stats');
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
-  const order = ['ultra', 'high', 'medium', 'mobile'];
+  // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
+  const order = isPhone() ? ['ultra', 'high', 'mobile'] : ['ultra', 'high', 'medium', 'mobile'];
   const qButtons = {};
   for (const k of order) {
     const b = document.createElement('button');
