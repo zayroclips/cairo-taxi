@@ -201,7 +201,8 @@ export function buildCity(scene, q, opts = {}) {
   const facadeCache = new Map();
   const getFacade = (floors, bays, aspect) => {
     const ratio = Math.max(0.5, Math.min(2.0, aspect));
-    const key = floors + 'x' + bays + 'x' + ratio.toFixed(2) + 'x' + (seed % 6);
+    // تنويع أقل = تكستشرات أقل = draw calls أقل، والفرق مش باين للعين
+    const key = floors + 'x' + bays + 'x' + (Math.round(ratio * 4) / 4) + 'x' + (seed % 3);
     if (facadeCache.has(key)) return facadeCache.get(key);
     // الواجهات 1024 على high/خرافي بس؛ متوسط 512 وموبايل 256 عشان ذاكرة الموبايل
     const px = (q.key === 'high' || q.key === 'ultra') ? 1024 : (q.key === 'medium' ? 512 : 256);
@@ -551,7 +552,7 @@ export function buildCity(scene, q, opts = {}) {
   // ---------- دمج الهندسة الساكنة لتقليل draw calls ----------
   // دمج كامل على high/خرافي (أقل draws). على الموبايل/المتوسط بنقسم المدينة
   // خلايا مكانية: الدمج الكامل بيمنع الـfrustum culling فالمثلثات بتتضاعف
-  const cell = q.key === 'mobile' ? 100 : (q.key === 'medium' ? 120 : 0);
+  const cell = q.key === 'mobile' ? 100 : 0;
   const keepOut = new Set(glowMeshes);
   // ماتيريالات متطابقة الشكل (نفس التكستشر والألوان) بتتشارك ماتيريال واحد،
   // عشان الدمج يلمها في mesh واحد بدل draw لكل واحدة
@@ -599,7 +600,7 @@ export function buildCity(scene, q, opts = {}) {
   const casters = merged.filter((m) => {
     const bb = m.getBoundingInfo().boundingBox;
     const ex = bb.extendSizeWorld || bb.extendSize;
-    return Math.max(ex.x, ex.z) >= 6 && ex.y >= 1.5;
+    return Math.max(ex.x, ex.z) >= 8 && ex.y >= 4;
   });
   return { root, staticMeshes: merged, signMats, glowMeshes, shadowCasters: casters, grassMat, groundMat: paveMat, roadMat, lamps, BLOCKS, sidewalk };
 }

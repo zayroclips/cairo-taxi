@@ -4,27 +4,33 @@ export const PRESETS = {
     key:'ultra', label:'خرافي', labelEn:'ULTRA',
     scaling: 1.0, shadow: 2048, shadowBlur: 32, ssao: true, ssaoSamples: 16,
     fxaa: true, bloom: true, glow: true, envIntensity: 1.0, texSize: 1024,
-    peds: 34, parked: 14, drawDist: 320, aniso: 8, reflections: true, grass: true
+    peds: 9, parked: 3, drawDist: 320, aniso: 8, reflections: true, grass: true
   },
   high: {
     key:'high', label:'عالي', labelEn:'HIGH',
     scaling: 1.0, shadow: 1536, shadowBlur: 24, ssao: false, ssaoSamples: 8,
     fxaa: true, bloom: true, glow: true, envIntensity: 0.95, texSize: 512,
-    peds: 24, parked: 10, drawDist: 260, aniso: 4, reflections: true, grass: true
+    peds: 6, parked: 3, drawDist: 260, aniso: 4, reflections: true, grass: true
   },
   medium: {
     key:'medium', label:'متوسط', labelEn:'MEDIUM',
-    scaling: 1.15, shadow: 1024, shadowBlur: 12, ssao: false, ssaoSamples: 4,
+    scaling: 1.15, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 4,
     fxaa: true, bloom: false, glow: true, envIntensity: 0.9, texSize: 512,
-    peds: 16, parked: 8, drawDist: 190, aniso: 2, reflections: false, grass: true
+    peds: 6, parked: 3, drawDist: 190, aniso: 2, reflections: false, grass: true
   },
   mobile: {
     key:'mobile', label:'موبايل', labelEn:'MOBILE',
-    scaling: 1.45, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 2,
+    scaling: 1.45, shadow: 512, shadowBlur: 8, ssao: false, ssaoSamples: 2,
     fxaa: false, bloom: false, glow: false, envIntensity: 0.85, texSize: 256,
     peds: 10, parked: 5, drawDist: 130, aniso: 1, reflections: false, grass: false
   }
 };
+export function isPhone() {
+  const ua = navigator.userAgent || '';
+  const vw = Math.min(window.innerWidth || 9999, window.innerHeight || 9999);
+  const touch = (navigator.maxTouchPoints || 0) > 1;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (touch && vw < 820) || vw <= 520;
+}
 export function detectPreset() {
   const ua = navigator.userAgent || '';
   const vw = Math.min(window.innerWidth || 9999, window.innerHeight || 9999);
