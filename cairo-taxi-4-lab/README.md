@@ -8,7 +8,7 @@ Independent browser-test paths, one per team. Each team pushes only its own fold
 | `cairo-taxi-4-lab/street/`  | Egyptian street (asphalt, sidewalks, facades, signs) |
 | `cairo-taxi-4-lab/mobile/`  | mobile (touch controls, HUD, 390 width) |
 
-Live base: https://zayroclips.github.io/cairo-taxi-4-lab/
+Live base: https://zayroclips.github.io/cairo-taxi/cairo-taxi-4-lab/
 
 Rules:
 - Push to `main`, your folder only: `git add cairo-taxi-4-lab/<yours> && git commit -m "..." && git push origin HEAD:main`
