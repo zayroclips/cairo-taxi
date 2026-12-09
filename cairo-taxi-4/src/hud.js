@@ -22,6 +22,12 @@ export function createHUD(opts) {
     qgrp.appendChild(b); qButtons[k] = b;
   }
   const sgrp = document.getElementById('sgrp');
+  if (sgrp && opts.onGarage) {
+    const bg = document.createElement('button');
+    bg.textContent = 'جراج';
+    bg.onclick = () => opts.onGarage();
+    sgrp.appendChild(bg);
+  }
   if (sgrp && opts.onStory) {
     const b = document.createElement('button');
     b.textContent = 'القصة';
@@ -38,7 +44,8 @@ export function createHUD(opts) {
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
-  let acc = 0, frames = 0, fps = 0, dc = 0, lastDC = 0, lastNow = 0;
+  let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
+  const samples = [];
   return {
     setQuality(k) { setActive(qButtons, k); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
@@ -48,10 +55,19 @@ export function createHUD(opts) {
       frames++;
       // بنقيس بالوقت الحقيقي مش بدلتا المحرك، عشان القياس يشتغل في أي وضع تشغيل
       const nowMs = performance.now();
-      if (lastNow) acc += (nowMs - lastNow) / 1000; else acc += dt;
+      if (!lastNow) lastNow = nowMs;
+      const delta = (nowMs - lastNow) / 1000;
       lastNow = nowMs;
+      if (delta > 0 && delta < 5) { samples.push(delta); if (samples.length > 40) samples.shift(); }
+      acc += delta > 0 ? delta : 0;
       dc = perf.draws;
-      if (acc > 0.5) { fps = Math.round(frames / acc); frames = 0; acc = 0; }
+      if (acc > 0.5) {
+        let sum = 0;
+        for (const d of samples) sum += d;
+        fps = sum > 0 ? samples.length / sum : 0;
+        frames = 0; acc = 0;
+      }
+      const fpsTxt = fps >= 10 ? String(Math.round(fps)) : (fps > 0 ? fps.toFixed(1) : '--');
       kmh.textContent = Math.round(Math.abs(taxi.speed) * 3.6);
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
@@ -62,7 +78,7 @@ export function createHUD(opts) {
       const am = taxi.scene.getActiveMeshes();
       let tri = 0;
       for (let i = 0; i < am.length; i++) { const me = am.data[i]; if (me) tri += me.getTotalIndices() / 3; }
-      stats.textContent = fps + ' FPS\n' + dc + ' dc (max ' + perf.max + ')\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
+      stats.textContent = fpsTxt + ' FPS\n' + dc + ' dc (max ' + perf.max + ')\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
     }
   };
 }
