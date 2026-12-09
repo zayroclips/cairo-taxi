@@ -347,3 +347,51 @@ export function egyptFlagTex(scene, w = 384, h = 256) {
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
 }
+
+// ---------- كشك الصحف (كان صندوق أزرق سادة) ----------
+export function kioskTex(scene, w = 256, h = 256) {
+  const c = cv(w, h), x = c.getContext('2d'), rand = rng(21);
+  x.fillStyle = '#2f6b8a'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#e9eef2'; x.fillRect(0, 0, w, h * 0.11);
+  x.fillStyle = '#12202a'; x.fillRect(w * 0.1, h * 0.19, w * 0.8, h * 0.35);
+  const cols = ['#c0392b', '#e0a800', '#2e86c1', '#27ae60', '#8e44ad', '#d35400'];
+  for (let r = 0; r < 3; r++) {
+    for (let i = 0; i < 6; i++) {
+      x.fillStyle = cols[(r * 6 + i) % cols.length];
+      x.fillRect(w * 0.12 + i * (w * 0.125), h * 0.21 + r * (h * 0.105), w * 0.105, h * 0.085);
+    }
+  }
+  x.fillStyle = '#1b3d52'; x.fillRect(w * 0.08, h * 0.55, w * 0.84, h * 0.045);
+  x.fillStyle = '#f2e7d0'; x.fillRect(w * 0.12, h * 0.65, w * 0.36, h * 0.29);
+  x.fillStyle = '#d8cbb0'; x.fillRect(w * 0.52, h * 0.65, w * 0.36, h * 0.29);
+  x.fillStyle = 'rgba(0,0,0,0.10)'; x.fillRect(0, h * 0.96, w, h * 0.04);
+  noise(x, w, h, 900, 0.07, rand, false);
+  const t = new DynamicTexture('kioskTex', { width: w, height: h }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- كابينة لجنة المرور (كانت صندوق أبيض سادة) ----------
+export function boothTex(scene, w = 256, h = 256) {
+  const c = cv(w, h), x = c.getContext('2d'), rand = rng(33);
+  x.fillStyle = '#eef2f7'; x.fillRect(0, 0, w, h);
+  // شريط أزرق علوي
+  x.fillStyle = '#1f4f8a'; x.fillRect(0, 0, w, h * 0.16);
+  // شباك زجاج داكن
+  x.fillStyle = '#1a2733'; x.fillRect(w * 0.1, h * 0.24, w * 0.8, h * 0.38);
+  const g = x.createLinearGradient(w * 0.1, h * 0.24, w * 0.9, h * 0.62);
+  g.addColorStop(0, 'rgba(255,255,255,0.30)'); g.addColorStop(0.45, 'rgba(255,255,255,0.04)');
+  g.addColorStop(1, 'rgba(255,255,255,0.16)');
+  x.fillStyle = g; x.fillRect(w * 0.1, h * 0.24, w * 0.8, h * 0.38);
+  // شريط أحمر/أبيض سفلي زي حواجز الشرطة
+  const bw = w / 8;
+  for (let i = 0; i < 8; i++) {
+    x.fillStyle = i % 2 ? '#ffffff' : '#c0392b';
+    x.fillRect(i * bw, h * 0.72, bw, h * 0.12);
+  }
+  x.fillStyle = '#dfe6ee'; x.fillRect(0, h * 0.84, w, h * 0.16);
+  noise(x, w, h, 700, 0.05, rand, false);
+  const t = new DynamicTexture('boothTex', { width: w, height: h }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}

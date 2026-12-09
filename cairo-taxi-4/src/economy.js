@@ -4,6 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
+import { boothTex } from './tex.js';
 
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
@@ -49,7 +50,12 @@ export function createEconomy(scene, taxi, hud, jobs) {
   let violTrip = false, prevV = 0, deadT = 0, hudAcc = 0;
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
 
-  const matLit = (hex) => { const m = new StandardMaterial('eco_' + hex, scene); m.diffuseColor = Color3.FromHexString(hex); return m; };
+  const matLit = (hex, tex) => {
+    const m = new StandardMaterial('eco_' + hex + (tex ? '_t' : ''), scene);
+    m.diffuseColor = Color3.FromHexString(hex);
+    if (tex) { m.diffuseTexture = tex; m.emissiveTexture = tex; m.emissiveColor = new Color3(0.22, 0.22, 0.22); }
+    return m;
+  };
   const matGlow = (hex) => {
     const m = new StandardMaterial('ecog_' + hex, scene);
     m.emissiveColor = Color3.FromHexString(hex); m.diffuseColor = new Color3(0, 0, 0); m.disableLighting = true; return m;
@@ -82,9 +88,14 @@ export function createEconomy(scene, taxi, hud, jobs) {
   const cIdx = [3, 8, 14];
   for (let i = 0; i < cIdx.length; i++) {
     const st = STREETS[cIdx[i] % STREETS.length];
-    const p = pickSpot(st, 0.55 - 0.15 * i, i % 2 ? -1 : 1);
+    // اللجنة بتقف على حرف الأسفلت جوه الشارع: مضمونة إنها مش جوه مبنى ومش بعيدة عن الطريق
+    const side = i % 2 ? -1 : 1;
+    const tt = 0.55 - 0.15 * i;
+    const p = st.axis === 'z'
+      ? { x: st.c + side * (st.w * 0.5 - 1.4), z: st.from + (st.to - st.from) * tt }
+      : { x: st.from + (st.to - st.from) * tt, z: st.c + side * (st.w * 0.5 - 1.4) };
     const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
-    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#e8eef5'); booth.isPickable = false;
+    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothTex(scene, 256)); booth.isPickable = false;
     const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);
     lamp.position.set(p.x, 2.5, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
     for (let k = 0; k < 3; k++) {

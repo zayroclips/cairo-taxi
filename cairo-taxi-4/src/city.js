@@ -8,7 +8,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex } from './tex.js';
+import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex } from './tex.js';
 
 // ---------- الشوارع ----------
 export const STREETS = [
@@ -547,7 +547,7 @@ export function buildCity(scene, q, opts = {}) {
   for (let z = -90; z < 160; z += 34) { addPalm(-8 - 12, z, 6 + (z % 2)); addPalm(96 + 12, z + 16, 6); }
 
   // أكشاك
-  const kioskMat = mat('kioskMat', scene, null, { color: '#2f6b8a', roughness: 0.7 });
+  const kioskMat = mat('kioskMat', scene, kioskTex(scene, 256), { color: '#ffffff', roughness: 0.7 });
   const addKiosk = (x, z, rotY) => {
     const k = MeshBuilder.CreateBox('kiosk', { width: 2.6, height: 2.5, depth: 1.8 }, scene);
     k.position.set(x, 1.25, z); k.rotation.y = rotY; k.material = kioskMat; add(k); shadowCasters.push(k);
