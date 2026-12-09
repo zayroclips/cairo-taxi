@@ -1,0 +1,128 @@
+// مشاة: 6 أجزاء × InstancedMesh = 6 draw calls لكل المشاة
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { rng } from './tex.js';
+
+const SHIRTS = ['#2f5f8a', '#8a3a2f', '#3a6b46', '#6b5a8a', '#c9b48a', '#2a2f38', '#a8552f', '#e0e0d8', '#5a7a9a', '#8a7a3a', '#b23b32', '#2b6f7a'];
+const PANTS = ['#2a2f38', '#3a3f48', '#5a5248', '#26303a', '#6b6558', '#1f2833'];
+const SKIN = ['#c98d5e', '#a86b3f', '#e0b088', '#8a5a32', '#d9a878'];
+
+export class Pedestrians {
+  constructor(scene, maxCount, loops) {
+    this.scene = scene; this.loops = loops; this.count = maxCount;
+    const skinMat = new StandardMaterial('pedSkin', scene);
+    skinMat.diffuseColor = new Color3(1, 1, 1); skinMat.specularColor = new Color3(0.04, 0.04, 0.04);
+    const clothMat = new StandardMaterial('pedCloth', scene);
+    clothMat.diffuseColor = new Color3(1, 1, 1); clothMat.specularColor = new Color3(0.03, 0.03, 0.03);
+
+    const mk = (name, builder, mat) => {
+      const m = builder(); m.material = mat; m.name = name; m.isVisible = false;
+      m.alwaysSelectAsActiveMesh = true;
+      return m;
+    };
+    this.master = {
+      torso: mk('pTor', () => MeshBuilder.CreateBox('t', { width: 0.4, height: 0.62, depth: 0.23 }, scene), clothMat),
+      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.23, segments: 6 }, scene), skinMat),
+      armL: mk('pArmL', () => MeshBuilder.CreateBox('al', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
+      armR: mk('pArmR', () => MeshBuilder.CreateBox('ar', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
+      legL: mk('pLegL', () => MeshBuilder.CreateBox('ll', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat),
+      legR: mk('pLegR', () => MeshBuilder.CreateBox('lr', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat)
+    };
+    for (const k of ['torso', 'armL', 'armR', 'legL', 'legR', 'head']) this.master[k].registerInstancedBuffer('color', 4);
+    this.inst = {};
+    for (const k in this.master) {
+      this.inst[k] = [];
+      for (let i = 0; i < maxCount; i++) {
+        const inst = this.master[k].createInstance('i_' + k + '_' + i);
+        inst.isVisible = true; inst.alwaysSelectAsActiveMesh = true;
+        inst.rotationQuaternion = null;
+        this.inst[k].push(inst);
+      }
+    }
+    const rand = rng(4242);
+    this.peds = [];
+    for (let i = 0; i < maxCount; i++) {
+      const loop = loops[i % loops.length];
+      const scale = 0.93 + rand() * 0.18;
+      const p = {
+        loop, t: rand() * loop.len, speed: (1.0 + rand() * 0.6) * scale, scale,
+        phase: rand() * 6.28, shirt: SHIRTS[(rand() * SHIRTS.length) | 0],
+        pants: PANTS[(rand() * PANTS.length) | 0], skin: SKIN[(rand() * SKIN.length) | 0]
+      };
+      this.peds.push(p);
+      const c = Color3.FromHexString(p.shirt), pc = Color3.FromHexString(p.pants), sc = Color3.FromHexString(p.skin);
+      this.inst.torso[i].instancedBuffers.color = c;
+      this.inst.armL[i].instancedBuffers.color = c;
+      this.inst.armR[i].instancedBuffers.color = c;
+      this.inst.legL[i].instancedBuffers.color = pc;
+      this.inst.legR[i].instancedBuffers.color = pc;
+      this.inst.head[i].instancedBuffers.color = sc;
+    }
+    this.max = maxCount;
+  }
+
+  setCount(n) {
+    this.count = Math.max(0, Math.min(n, this.max));
+    for (let i = 0; i < this.max; i++) {
+      const on = i < this.count;
+      for (const k in this.inst) this.inst[k][i].setEnabled(on);
+    }
+  }
+
+  update(dt, time) {
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      p.t += p.speed * dt;
+      if (p.t > p.loop.len) p.t -= p.loop.len;
+      const s = p.t / 1;
+      const pos = p.loop.at(p.t);
+      const heading = Math.atan2(pos.nx, pos.nz);
+      const walk = Math.sin(time * 7.2 + p.phase);
+      const bob = Math.abs(walk) * 0.02 * p.scale;
+      const sc = p.scale;
+      const baseY = 0.18 + bob; // فوق الرصيف
+      const setP = (mesh, lx, ly, lz, rx, rz) => {
+        mesh.position.set(pos.x, 0, pos.z);
+        mesh.rotation.set(0, heading, 0);
+        mesh.scaling.set(sc, sc, sc);
+        // إزاحة محلية
+        const sinH = Math.sin(heading), cosH = Math.cos(heading);
+        const wx = lx * cosH + lz * sinH;
+        const wz = -lx * sinH + lz * cosH;
+        mesh.position.set(pos.x + wx, baseY + ly, pos.z + wz);
+        mesh.rotation.set(rx, heading, rz);
+      };
+      setP(this.inst.torso[i], 0, 1.02, 0, 0, 0);
+      setP(this.inst.head[i], 0, 1.46, 0, 0, 0);
+      setP(this.inst.armL[i], -0.26, 1.0, 0, walk * 0.8, 0.05);
+      setP(this.inst.armR[i], 0.26, 1.0, 0, -walk * 0.8, -0.05);
+      setP(this.inst.legL[i], -0.11, 0.55, 0, -walk * 0.75, 0);
+      setP(this.inst.legR[i], 0.11, 0.55, 0, walk * 0.75, 0);
+    }
+  }
+}
+
+export function makeLoop(x0, z0, x1, z1) {
+  const pts = [new Vector3(x0, 0, z0), new Vector3(x1, 0, z0), new Vector3(x1, 0, z1), new Vector3(x0, 0, z1)];
+  const segs = []; let len = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const d = Vector3.Distance(a, b);
+    segs.push({ a, b, d, start: len }); len += d;
+  }
+  return {
+    len,
+    at(t) {
+      t = ((t % len) + len) % len;
+      for (const s of segs) {
+        if (t <= s.start + s.d) {
+          const f = (t - s.start) / s.d;
+          return { x: s.a.x + (s.b.x - s.a.x) * f, z: s.a.z + (s.b.z - s.a.z) * f, nx: (s.b.x - s.a.x) / s.d, nz: (s.b.z - s.a.z) / s.d };
+        }
+      }
+      return { x: pts[0].x, z: pts[0].z, nx: 1, nz: 0 };
+    }
+  };
+}
