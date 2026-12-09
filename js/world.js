@@ -281,7 +281,45 @@
     buildProps(); progress(.85, 'الإشارات والأعمدة'); await paint();
     buildSigns(); buildNeon(); progress(.9, 'اليفط'); await paint();
     buildRailing(); buildShore(); buildDecor(); progress(.97, 'اليفط والمعالم'); await paint();
+    splitInstanced(); progress(.99, 'تجهيز الرسم'); await paint();
   };
+
+  // ---------- تقسيم الـinstanced على خلايا ----------
+  // كل نسخة كانت InstancedMesh واحد عالمي بـfrustumCulled=false، يعني كل النخل والعمدة
+  // واليفط والشرفات بيترسموا كل فريم مهما كانت الكاميرا فين (٢ مليون مثلث). هنا بنقسّمها
+  // على خلايا ٣٠٠ م زي خلايا الأسفلت، فقص المسافة والـfrustum يشتغلوا فعلًا.
+  function splitInstanced() {
+    const ICS = 300;
+    const srcs = W.scene.children.filter(o => o.isInstancedMesh && o.count > 24);
+    const mtx = new T.Matrix4(), pos = new T.Vector3(), col = new T.Color();
+    srcs.forEach(src => {
+      const n = src.count, buckets = new Map();
+      for (let i = 0; i < n; i++) {
+        src.getMatrixAt(i, mtx); pos.setFromMatrixPosition(mtx);
+        const k = Math.floor(pos.x / ICS) + ',' + Math.floor(pos.z / ICS);
+        let b = buckets.get(k); if (!b) { b = []; buckets.set(k, b); }
+        b.push(i);
+      }
+      if (buckets.size < 2) { src.frustumCulled = true; try { if (src.computeBoundingSphere) src.computeBoundingSphere(); } catch (e) {} return; }
+      const inDet = W.det.indexOf(src) >= 0;
+      buckets.forEach(ids => {
+        const m = new T.InstancedMesh(src.geometry, src.material, ids.length);
+        ids.forEach((idx, j) => {
+          src.getMatrixAt(idx, mtx); m.setMatrixAt(j, mtx);
+          if (src.instanceColor) { src.getColorAt(idx, col); m.setColorAt(j, col); }
+        });
+        m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow;
+        m.frustumCulled = true;
+        try { if (m.computeBoundingSphere) m.computeBoundingSphere(); } catch (e) {}
+        if (m.instanceMatrix) m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        W.scene.add(m);
+        if (inDet) W.det.push(m);
+      });
+      W.scene.remove(src);
+      W.det = W.det.filter(x => x !== src);
+    });
+  }
 
   // ---------- الشوارع: أسفلت + رصيف + بردورة + علامات ----------
   function buildRoads(mats) {
