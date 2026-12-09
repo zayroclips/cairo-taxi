@@ -27,17 +27,22 @@ export function createHUD(opts) {
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
-  let acc = 0, frames = 0, fps = 0, dc = 0, lastDC = 0;
+  let acc = 0, frames = 0, fps = 0, dc = 0, lastDC = 0, lastNow = 0;
   return {
     setQuality(k) { setActive(qButtons, k); },
     setTime(k) { setActive(tButtons, k); },
     update(dt, taxi, engine) {
-      frames++; acc += dt;
+      frames++;
+      // بنقيس بالوقت الحقيقي مش بدلتا المحرك، عشان القياس يشتغل في أي وضع تشغيل
+      const nowMs = performance.now();
+      if (lastNow) acc += (nowMs - lastNow) / 1000; else acc += dt;
+      lastNow = nowMs;
       const eng0 = taxi.scene.getEngine();
       if (acc > 0.5) {
         fps = Math.round(frames / acc);
+        // _drawCalls.current تراكمي، فبنقيس الفرق على عدد الفريمات في النافذة
         const cur = (eng0._drawCalls && eng0._drawCalls.current) || 0;
-        dc = frames ? Math.round((cur - lastDC) / frames) : 0;
+        if (lastDC) dc = frames ? Math.round((cur - lastDC) / frames) : 0;
         lastDC = cur;
         frames = 0; acc = 0;
       }
@@ -48,7 +53,10 @@ export function createHUD(opts) {
         streetAr.textContent = s.ar; streetEn.textContent = s.en;
       }
       const c = engine.getRenderingCanvas();
-      stats.textContent = fps + ' FPS\n' + dc + ' dc\n' + taxi.scene.getActiveMeshes().length + ' mesh\n' + c.width + 'x' + c.height;
+      const am = taxi.scene.getActiveMeshes();
+      let tri = 0;
+      for (let i = 0; i < am.length; i++) { const me = am.data[i]; if (me) tri += me.getTotalIndices() / 3; }
+      stats.textContent = fps + ' FPS\n' + dc + ' dc\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
     }
   };
 }

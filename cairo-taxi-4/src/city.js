@@ -549,11 +549,38 @@ export function buildCity(scene, q, opts = {}) {
   addKiosk(40, -12 - 10.5, 0);
 
   // ---------- دمج الهندسة الساكنة لتقليل draw calls ----------
+  // دمج كامل على high/خرافي (أقل draws). على الموبايل/المتوسط بنقسم المدينة
+  // خلايا مكانية: الدمج الكامل بيمنع الـfrustum culling فالمثلثات بتتضاعف
+  const cell = q.key === 'mobile' ? 100 : (q.key === 'medium' ? 120 : 0);
   const keepOut = new Set(glowMeshes);
+  // ماتيريالات متطابقة الشكل (نفس التكستشر والألوان) بتتشارك ماتيريال واحد،
+  // عشان الدمج يلمها في mesh واحد بدل draw لكل واحدة
+  const signSet = new Set(signMats);
+  const sigOf = (mt) => {
+    const t = mt.albedoTexture || mt.diffuseTexture || null;
+    const c = mt.albedoColor || mt.diffuseColor || null;
+    const e = mt.emissiveColor || null;
+    return [t ? t.uniqueId : '-', c ? c.toHexString() : '-', e ? e.toHexString() : '-',
+      mt.metallic ?? '-', mt.roughness ?? '-', mt.alpha ?? 1, mt.backFaceCulling ? 1 : 0,
+      mt.emissiveTexture ? mt.emissiveTexture.uniqueId : '-'].join('|');
+  };
+  const canon = new Map();
+  for (const m of staticMeshes) {
+    const mt = m.material;
+    if (!mt || keepOut.has(m) || signSet.has(mt) || m.isDisposed()) continue;
+    const sg = sigOf(mt);
+    const hit = canon.get(sg);
+    if (!hit) canon.set(sg, mt);
+    else if (hit !== mt && hit.getScene() === mt.getScene()) m.material = hit;
+  }
   const groups = new Map();
   for (const m of staticMeshes) {
     if (!m.material || keepOut.has(m) || m.isDisposed()) continue;
-    const k = m.material.uniqueId;
+    let k = m.material.uniqueId;
+    if (cell) {
+      // كل العناصر مضافة على root في الأصل، فـposition هي الإحداثي العالمي
+      k += '|' + Math.floor(m.position.x / cell) + ',' + Math.floor(m.position.z / cell);
+    }
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(m);
   }
@@ -567,5 +594,12 @@ export function buildCity(scene, q, opts = {}) {
     } catch (e) { merged.push(...list); }
   }
   for (const m of merged) m.receiveShadows = true;
-  return { root, staticMeshes: merged, signMats, glowMeshes, shadowCasters: merged, grassMat, groundMat: paveMat, roadMat, lamps, BLOCKS, sidewalk };
+  // الظلال من الكتل الكبيرة بس: العناصر الصغيرة كانت بتضيف draws في خرائط الظل
+  // من غير فرق مرئي
+  const casters = merged.filter((m) => {
+    const bb = m.getBoundingInfo().boundingBox;
+    const ex = bb.extendSizeWorld || bb.extendSize;
+    return Math.max(ex.x, ex.z) >= 6 && ex.y >= 1.5;
+  });
+  return { root, staticMeshes: merged, signMats, glowMeshes, shadowCasters: casters, grassMat, groundMat: paveMat, roadMat, lamps, BLOCKS, sidewalk };
 }
