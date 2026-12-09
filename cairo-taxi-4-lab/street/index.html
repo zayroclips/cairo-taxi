@@ -1,29 +1,33 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>معمل الشارع المصري</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>شارع مصري — كيت تفاصيل القاهرة 4.0</title>
 <style>
-:root{color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0f14;color:#e6edf3;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px}
-.card{max-width:640px;width:100%;background:#131a22;border:1px solid #243040;border-radius:16px;padding:24px}
-h1{font-size:20px;margin:0 0 4px}
-.tag{display:inline-block;font-size:12px;color:#0b0f14;background:#f2c14e;border-radius:999px;padding:2px 10px;margin-bottom:14px}
-p{margin:0 0 10px;color:#b7c3d0}
-code{background:#0b0f14;border:1px solid #243040;border-radius:6px;padding:1px 6px;font-size:13px;direction:ltr;display:inline-block}
-a{color:#f2c14e}
-.meta{font-size:13px;color:#7d8b9a;margin-top:16px;border-top:1px solid #243040;padding-top:12px}
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #cfd6da; font-family: system-ui, "Segoe UI", sans-serif; }
+  #c { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #hud {
+    position: fixed; inset-inline-start: 12px; top: 12px; z-index: 5;
+    background: rgba(12,16,20,.72); color: #f2efe6; border-radius: 10px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.7; direction: rtl;
+    backdrop-filter: blur(6px); max-width: 260px;
+  }
+  #hud b { color: #ffd479; font-weight: 700; }
+  #views { position: fixed; inset-inline-end: 12px; bottom: 12px; z-index: 5; display: flex; gap: 6px; flex-wrap: wrap; max-width: 60vw; }
+  #views button {
+    background: rgba(12,16,20,.75); color: #f2efe6; border: 1px solid rgba(255,255,255,.18);
+    border-radius: 8px; padding: 7px 11px; font-size: 12px; cursor: pointer;
+  }
+  #views button.on { background: #d9a13b; color: #1a1208; border-color: #d9a13b; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; background: #0f1418; color: #e9e3d3; z-index: 9; font-size: 15px; }
 </style>
 </head>
 <body>
-<div class="card">
-<span class="tag">تيم الشارع</span>
-<h1>معمل الشارع المصري</h1>
-<p>مساحة اختبار مستقلة لتيم الشارع المصري (أسفلت، أرصفة، واجهات، لافتات، أسماء شوارع).</p><p>ارفع ملفاتك في الفولدر ده بس: <code>cairo-taxi-4-lab/street/</code> — من غير ما تلمس أي فولدر تاني.</p><p>الصفحة دي بتتبدّل بأول نسخة ترفعها.</p>
-<div class="meta">آخر تحديث للصفحة: 9 ديسمبر 2026 — 11:00 ص · المسار: <code>cairo-taxi-4-lab/street</code></div>
-</div>
+<canvas id="c"></canvas>
+<div id="hud">جارٍ التحميل…</div>
+<div id="views"></div>
+<div id="load">بنجهّز الشارع…</div>
+<script type="module" src="./bundle.js"></script>
 </body>
 </html>
