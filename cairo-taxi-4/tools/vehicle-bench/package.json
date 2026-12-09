@@ -1,0 +1,14 @@
+{
+  "name": "cairo-taxi-4-vehicle-bench",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Measured numbers for the Cairo Taxi 4.0 vehicle physics module",
+  "scripts": {
+    "bench": "node bench.mjs",
+    "bench:json": "node bench.mjs --json"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  }
+}
