@@ -22,6 +22,19 @@ export function createHUD(opts) {
     qgrp.appendChild(b); qButtons[k] = b;
   }
   const sgrp = document.getElementById('sgrp');
+  let muteBtn = null;
+  if (sgrp && opts.onMute) {
+    muteBtn = document.createElement('button');
+    muteBtn.textContent = 'صوت';
+    muteBtn.onclick = () => { opts.onMute(); muteBtn.classList.toggle('act'); };
+    sgrp.appendChild(muteBtn);
+  }
+  if (sgrp && opts.onRadio) {
+    const brad = document.createElement('button');
+    brad.textContent = 'راديو';
+    brad.onclick = () => { const n = opts.onRadio(); if (n) brad.title = n; };
+    sgrp.appendChild(brad);
+  }
   if (sgrp && opts.onRace) {
     const br = document.createElement('button');
     br.textContent = 'سباق';
