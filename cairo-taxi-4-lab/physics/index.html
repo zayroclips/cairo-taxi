@@ -27,6 +27,11 @@
   #hint { position:fixed; inset-inline-end:12px; bottom:12px; color:var(--dim); font-size:12px; text-align:end; }
   #err { position:fixed; inset-inline:12px; top:50%; transform:translateY(-50%);
     background:#2a1010; border:1px solid #6b2a2a; border-radius:10px; padding:14px; display:none; white-space:pre-wrap; }
+  #pads { display:none; position:fixed; inset-inline:0; bottom:0; padding:10px 12px 16px;
+    gap:10px; justify-content:space-between; align-items:flex-end; }
+  #pads button { flex:1 1 0; padding:18px 8px; font-size:15px; border-radius:14px; background:#12262ecc; }
+  #pads .grp { display:flex; gap:10px; flex:1 1 0; }
+  @media (pointer: coarse) { #pads { display:flex; } #hint { display:none; } #bar { bottom:96px; } }
 </style>
 </head>
 <body>
@@ -40,6 +45,7 @@
   <div><span class="k">زاوية الانزلاق</span> <b id="hDrift">0</b>°</div>
   <div><span class="k">توجيه</span> <b id="hSteer">0</b>° · <span class="k">عجلات</span> <b id="hGround">4</b>/4</div>
   <div><span class="k">خطوة</span> <b id="hStep">0</b> مللي · <b id="hFps">0</b> إطار/ث</div>
+  <div><span class="k">مصدر</span> <b id="hSrc">—</b></div>
 </div>
 
 <div id="bar">
@@ -50,6 +56,16 @@
 </div>
 
 <div id="hint">W/↑ بنزين · S/↓ فرامل · A D / ← → توجيه · مسافة فرامل يد</div>
+<div id="pads">
+  <div class="grp">
+    <button data-k="left" aria-label="شمال">◀</button>
+    <button data-k="right" aria-label="يمين">▶</button>
+  </div>
+  <div class="grp">
+    <button data-k="down" aria-label="فرامل">فرامل</button>
+    <button data-k="up" aria-label="بنزين">بنزين</button>
+  </div>
+</div>
 <div id="out"><span id="outText"></span></div>
 <div id="err"></div>
 
@@ -180,22 +196,32 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => {
   if (map[e.code]) { keys[map[e.code]] = false; e.preventDefault(); }
 });
-// touch: hold on the left half = steer, right half = throttle/brake is overkill;
-// three big pads are enough for a lab
-let touchSteer = 0;
-let touchDrive = 0;
 const view = document.getElementById("view");
 const ctx = view.getContext("2d");
 
 function readInput() {
   input.throttle = keys.up ? 1 : 0;
   input.brake = keys.down ? 1 : 0;
-  input.steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0) + touchSteer;
+  input.steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
   input.handbrake = keys.handbrake ? 1 : 0;
-  if (touchDrive) input.throttle = touchDrive > 0 ? touchDrive : 0;
-  if (touchDrive < 0) input.brake = -touchDrive;
-  input.steer = Math.max(-1, Math.min(1, input.steer));
   car.setInput(input);
+}
+
+// on-screen pads for touch: hold to press, release anywhere to let go
+for (const pad of document.querySelectorAll("#pads button")) {
+  const k = pad.dataset.k;
+  const press = (e) => {
+    e.preventDefault();
+    keys[k] = true;
+    // capture keeps the press alive if the finger slides off the pad; it throws
+    // on a synthetic event with no live pointer, so never let it break input
+    try { pad.setPointerCapture(e.pointerId); } catch (err) { /* no active pointer */ }
+  };
+  const release = (e) => { e.preventDefault(); keys[k] = false; };
+  pad.addEventListener("pointerdown", press);
+  pad.addEventListener("pointerup", release);
+  pad.addEventListener("pointercancel", release);
+  pad.addEventListener("pointerleave", release);
 }
 
 /* ---------------- draw ---------------- */
@@ -404,6 +430,19 @@ btnProfile.addEventListener("click", () => {
 });
 
 document.getElementById("btnReset").addEventListener("click", spawn);
+
+// where the code actually came from: local files, the branch, or a CDN
+const shortSource = (url) => {
+  if (!url) return "?";
+  if (url.startsWith("blob:")) return "inline";
+  if (url.includes("cdn.jsdelivr.net/gh/")) return "branch";
+  if (url.startsWith("http")) return "cdn";
+  return "local";
+};
+document.getElementById("hSrc").textContent =
+  shortSource(window.__modulesFrom && window.__modulesFrom.vehicle) +
+  "/" +
+  shortSource(window.__rapierFrom);
 
 // expose for the console / automated checks
 window.__lab = {

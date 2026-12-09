@@ -449,24 +449,35 @@ export function createVehicle(RAPIER, world, options = {}) {
     body.addForceAtPoint(mul(worldUp, -f), b.mountWorld, true);
   }
 
-  /** copy the chassis transform into any object with position/quaternion (or x/y/z) */
+  /**
+   * Copy the chassis transform onto a renderer node.
+   *
+   * Works with three.js (`.position` + `.quaternion`) and Babylon
+   * (`.position` + `.rotationQuaternion`). Babylon only respects
+   * `rotationQuaternion` once the node owns one, so do this at setup:
+   *   node.rotationQuaternion = new BABYLON.Quaternion();
+   */
   function syncVisual(target) {
     const t = body.translation();
     const q = body.rotation();
-    if (target.position) {
-      if ("x" in target.position) {
-        target.position.x = t.x;
-        target.position.y = t.y;
-        target.position.z = t.z;
-      } else target.position.set(t.x, t.y, t.z);
+    writeVec(target.position, t.x, t.y, t.z);
+    const rot = target.quaternion || target.rotationQuaternion;
+    if (rot) writeVec(rot, q.x, q.y, q.z, q.w);
+    else if (typeof target.setRotationQuaternion === "function") {
+      target.setRotationQuaternion(q.x, q.y, q.z, q.w);
     }
-    if (target.quaternion) {
-      if ("x" in target.quaternion) {
-        target.quaternion.x = q.x;
-        target.quaternion.y = q.y;
-        target.quaternion.z = q.z;
-        target.quaternion.w = q.w;
-      } else target.quaternion.set(q.x, q.y, q.z, q.w);
+  }
+
+  function writeVec(v, x, y, z, w) {
+    if (!v) return;
+    if (typeof v.x === "number") {
+      v.x = x;
+      v.y = y;
+      v.z = z;
+      if (w !== undefined) v.w = w;
+    } else if (typeof v.set === "function") {
+      if (w === undefined) v.set(x, y, z);
+      else v.set(x, y, z, w);
     }
   }
 

@@ -92,6 +92,14 @@ node bench.mjs --json
 - مفيش قوة دفع هوائية لأسفل (downforce) ولا مقاومة هوائية جانبية.
 - الـcollider بتاع الشاسيه صندوق واحد. التصادم مع الحواجز شغال (سقوط/مطب متجربين) لكن مش متجرب تصادم كامل بعربية تانية.
 
+## صفحة المختبر
+
+`cairo-taxi-4-lab/physics/index.html` — منظر من فوق (2D canvas) مش رندرر 3D، لأن اللي بيتقاس الفيزياء مش الجرافيك. فيها:
+- العربية + العجلات + خط السير + مطبّات وحواجز
+- HUD مباشر: سرعة، تسارع جانبي، معدل دوران، ميل، انحدار، زاوية انزلاق، توجيه، عجلات على الأرض، تكلفة الخطوة، و**مصدر الكود** (local/branch/cdn)
+- زرار «شغّل القياس» بيجري نفس سيناريوهات `measure.js` جوّه المتصفح ويطبع الجدول
+- تحكم كيبورد (WASD/الأسهم/مسافة) + 4 أزرار لمس بتظهر على الموبايل (`pointer: coarse`)
+
 ## التركيب في اللعبة
 
 ```js
@@ -109,8 +117,13 @@ car.setInput({ throttle: 1, brake: 0, steer: -1, handbrake: 0 });
 car.step(1 / 60);   // القوى والتوجيه — لازم قبل world.step()
 world.step();
 
-car.syncVisual(taxiMesh);          // الشاسيه
+car.syncVisual(taxiMesh);          // الشاسيه — three.js أو Babylon
 for (const w of car.wheelTransforms()) placeWheel(w);  // العجلات
+```
+
+`syncVisual` بتشتغل مع three.js (`.position` + `.quaternion`) ومع Babylon (`.position` + `.rotationQuaternion`). في Babylon لازم العقدة تبقى مالكا quaternion الأول:
+```js
+node.rotationQuaternion = new BABYLON.Quaternion();
 ```
 
 `car.state` فيه: `speedKmh`, `lateralSpeed`, `yawRate`, `driftAngle`, `roll`, `pitch`, `steerAngle`, `groundedWheels` — كله جاهز للـHUD.
