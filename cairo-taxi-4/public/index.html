@@ -47,6 +47,11 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #boot .msg{font-size:12px;color:#8ea6bd;min-height:16px;text-align:center;padding:0 20px;}
 #boot .hint{font-size:11px;color:#5f7park;color:#5f7488;max-width:300px;text-align:center;line-height:1.6;}
 #err{position:fixed;inset:auto 10px 10px 10px;background:#3a1016;border:1px solid #a33;border-radius:10px;padding:10px;font-size:11px;direction:ltr;display:none;z-index:99;max-height:35%;overflow:auto;font-family:monospace;white-space:pre-wrap;}
+#gate{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 38%,#152235,#070b10 70%);}
+#gate[hidden]{display:none;}
+#gate h1{font-size:24px;margin:0;font-weight:700;}
+#gate p{font-size:13px;color:#8ea6bd;margin:0;line-height:1.75;max-width:290px;}
+#gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -86,6 +91,25 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
 <div id="err"></div>
-<script src="bundle.b6.js"></script>
+<div id="gate" hidden>
+  <div class="dot"></div>
+  <h1>قيد التطوير</h1>
+  <p>نسخة جديدة من تاكسي القاهرة لسه تحت التطوير ومش متاحة للاستخدام دلوقتي.</p>
+</div>
+<script>
+/* حماية مرحلة التطوير: اللعبة مش بتتحمل خالص غير لما الكود يكون صح في اللينك */
+(function () {
+  var KEY = 'k4dc15ee044f1e43091abf0d9d0102a2e';
+  var ok = false;
+  try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
+  if (ok) {
+    document.write('<scr' + 'ipt src="bundle.b9.js"></scr' + 'ipt>');
+  } else {
+    var g = document.getElementById('gate');
+    if (g) g.hidden = false;
+    document.title = 'قيد التطوير';
+  }
+})();
+</script>
 </body>
 </html>
