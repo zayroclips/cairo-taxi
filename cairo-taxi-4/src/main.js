@@ -263,8 +263,8 @@ function updateCamera(dt) {
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
   const speedF = Math.min(1, Math.abs(taxi.speed) / 26);
   if (camMode === 3) {
-    cam.position.set(p.x + 9.5, p.y + 1.4, p.z + 1.0);
-    cam.setTarget(new Vector3(p.x, p.y + 0.8, p.z));
+    cam.position.set(p.x + 11, p.y + 4.2, p.z + 9);
+    cam.setTarget(new Vector3(p.x, p.y + 0.9, p.z));
     camPos.copyFrom(cam.position); return;
   }
   if (camMode === 4) {

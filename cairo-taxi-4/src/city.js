@@ -242,7 +242,7 @@ export function buildCity(scene, q, opts = {}) {
     const faceX = facing === 'e' ? cx + w / 2 + 0.06 : cx - w / 2 - 0.06;
     const isZ = facing === 's' || facing === 'n';
     const spanLen = isZ ? w : d;
-    const nShops = Math.max(1, Math.floor(spanLen / 8));
+    const nShops = Math.max(1, Math.floor(spanLen / 12));
     for (let i = 0; i < nShops; i++) {
       const shop = SHOPS[(Math.abs(Math.round(cx * 7 + cz * 3)) + i * 5) % SHOPS.length];
       const t = getShopSign(shop);
@@ -250,10 +250,10 @@ export function buildCity(scene, q, opts = {}) {
       const smat = new StandardMaterial('shm', scene);
       smat.diffuseTexture = t; smat.emissiveTexture = t; smat.emissiveColor = new Color3(1, 1, 1);
       smat.specularColor = new Color3(0.05, 0.05, 0.05);
-      const sgn = MeshBuilder.CreatePlane('shop', { width: sw, height: 1.15 }, scene);
+      const sgn = MeshBuilder.CreatePlane('shop', { width: Math.min(sw, 4.8), height: 1.55 }, scene);
       const off = -spanLen / 2 + (i + 0.5) * (spanLen / nShops);
-      if (isZ) { sgn.position.set(cx + off, 3.1, faceZ + (facing === 's' ? 0.02 : -0.02)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
-      else { sgn.position.set(faceX + (facing === 'e' ? 0.02 : -0.02), 3.1, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
+      if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.02 : -0.02)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
+      else { sgn.position.set(faceX + (facing === 'e' ? 0.02 : -0.02), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
       sgn.material = smat; sgn.isPickable = false;
       add(sgn);
       signMats.push(smat);
@@ -308,8 +308,8 @@ export function buildCity(scene, q, opts = {}) {
       const sm = new StandardMaterial('shm2', scene);
       sm.diffuseTexture = st; sm.emissiveTexture = st; sm.emissiveColor = new Color3(1, 1, 1);
       sm.specularColor = new Color3(0.05, 0.05, 0.05);
-      const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 5.2), height: 1.15 }, scene);
-      sgn.position.set(px + nx * 0.06, 3.15, pz + nz * 0.06); sgn.rotation.y = rotY;
+      const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
+      sgn.position.set(px + nx * 0.06, 3.3, pz + nz * 0.06); sgn.rotation.y = rotY;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
       // مظلة
       const aw = MeshBuilder.CreateBox('awn2', { width: Math.min(segLen, 5.2) * 0.94, height: 0.09, depth: 1.4 }, scene);
@@ -487,10 +487,10 @@ export function buildCity(scene, q, opts = {}) {
     const tr = MeshBuilder.CreateCylinder('trunk', { height: h, diameterTop: 0.28, diameterBottom: 0.5, tessellation: 8 }, scene);
     tr.position.set(x, h / 2, z); tr.material = trunkMat; add(tr); shadowCasters.push(tr);
     for (let i = 0; i < 7; i++) {
-      const leaf = MeshBuilder.CreateBox('leaf', { width: 0.5, height: 0.08, depth: 3.2 }, scene);
+      const leaf = MeshBuilder.CreateBox('leaf', { width: 0.42, height: 0.06, depth: 3.0 }, scene);
       const a = (i / 7) * Math.PI * 2;
-      leaf.position.set(x + Math.cos(a) * 1.4, h + 0.3 - 0.35, z + Math.sin(a) * 1.4);
-      leaf.rotation.y = -a; leaf.rotation.x = 0.42;
+      leaf.position.set(x + Math.cos(a) * 1.35, h + 0.05, z + Math.sin(a) * 1.35);
+      leaf.rotation.y = -a + Math.PI / 2; leaf.rotation.z = 0.30;
       leaf.material = leafMat; add(leaf);
     }
   };
