@@ -297,7 +297,7 @@
     (W.bCells || []).forEach(c => skip.add(c.m));
     (W.cellMeshes || []).forEach(c => (c.ms || []).forEach(m => skip.add(m)));
     (W.det || []).forEach(m => skip.add(m));
-    const CS = 150;
+    const CS = 400;
     const groups = new Map();
     W.scene.traverse(o => {
       if (!o.isMesh || o.isInstancedMesh || skip.has(o)) return;
@@ -312,7 +312,7 @@
       const e = o.matrixWorld.elements;
       const hasC = !!g.attributes.color, hasU = !!g.attributes.uv;
       const tri = (g.index ? g.index.count : g.attributes.position.count) / 3;
-      const cs = tri <= 60 ? 600 : CS;            // القطعة الصغيرة تتجمع على خلية أوسع: مثلثاتها مش بتفرق
+      const cs = tri <= 60 ? 600 : CS;   // القطعة الصغيرة على خلية ٦٠٠ م، والباقي على خلية ٤٠٠ م            // القطعة الصغيرة تتجمع على خلية أوسع: مثلثاتها مش بتفرق
       const k = m.uuid + '|' + Math.floor(e[12] / cs) + '_' + Math.floor(e[14] / cs) + '|' + (hasC ? 'c' : 'n') + (hasU ? 'u' : 'x');
       let a = groups.get(k);
       if (!a) { a = { mat: m, ms: [], tri: 0, shadow: false, hasC: hasC }; groups.set(k, a); }
