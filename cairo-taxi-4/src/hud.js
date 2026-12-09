@@ -22,6 +22,12 @@ export function createHUD(opts) {
     qgrp.appendChild(b); qButtons[k] = b;
   }
   const sgrp = document.getElementById('sgrp');
+  if (sgrp && opts.onRace) {
+    const br = document.createElement('button');
+    br.textContent = 'سباق';
+    br.onclick = () => opts.onRace();
+    sgrp.appendChild(br);
+  }
   if (sgrp && opts.onGarage) {
     const bg = document.createElement('button');
     bg.textContent = 'جراج';

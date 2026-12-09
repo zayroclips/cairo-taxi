@@ -60,29 +60,36 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #dlg .who{font-size:11px;color:#7fc7ff;font-weight:700;margin-bottom:4px;}
 #dlg .txt{font-size:14px;line-height:1.65;color:#eaf2ff;}
 #dlg .tap{font-size:10.5px;color:#6f8aa3;margin-top:8px;text-align:left;}
-#garage{position:fixed;inset:0;z-index:45;background:rgba(4,8,12,.86);display:flex;align-items:center;justify-content:center;padding:12px;}
+#garage{position:fixed;inset:0;z-index:45;background:rgba(4,8,12,.92);display:flex;padding:8px;overflow:hidden;}
 #garage[hidden]{display:none;}
-#garage .gwrap{width:100%;max-width:430px;max-height:92%;overflow:auto;background:rgba(10,17,26,.98);border:1px solid rgba(120,190,255,.28);border-radius:18px;padding:12px;}
-.ghead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;}
-.gttl{font-size:18px;font-weight:700;}
-.gmeta{font-size:11px;color:#8ea6bd;}
-.gsec{font-size:11px;color:#7fc7ff;font-weight:700;margin:10px 0 6px;}
-.gcars{display:grid;gap:6px;}
-.gcar{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:7px 9px;}
+#garage .gwrap{width:100%;height:100%;min-width:0;display:flex;flex-direction:column;background:rgba(10,17,26,.99);border:1px solid rgba(120,190,255,.28);border-radius:16px;overflow:hidden;}
+.gbody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 12px 12px;-webkit-overflow-scrolling:touch;}
+.ghead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;}
+.gttl{font-size:17px;font-weight:700;}
+.gmeta{font-size:11px;color:#8ea6bd;white-space:nowrap;}
+.gsec{font-size:11px;color:#7fc7ff;font-weight:700;margin:12px 0 8px;}
+.gcars{display:flex;flex-direction:column;gap:8px;}
+.gcar{display:flex;align-items:center;gap:10px;min-width:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:8px 10px;}
 .gcar.sel{border-color:#8fd3ff;background:rgba(60,140,220,.18);}
-.gcar i{width:16px;height:16px;border-radius:5px;display:block;border:1px solid rgba(255,255,255,.25);}
-.gcar b{font-size:13px;}
-.gcar span{font-size:10.5px;color:#93a9bf;grid-column:2;}
-.gcar button{grid-row:1/3;grid-column:3;border-radius:9px;border:1px solid rgba(140,200,255,.35);background:rgba(30,90,150,.55);color:#fff;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 10px;}
-.gcar button[disabled]{opacity:.45;}
-.gu{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:6px 2px;}
-.gu b{font-size:13px;}
-.dots{display:flex;gap:3px;}
+.gcar i{flex:0 0 14px;width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.25);}
+.gcar .info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.gcar b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gcar span{font-size:10.5px;color:#93a9bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.gcar button{flex:0 0 auto;border-radius:9px;border:1px solid rgba(140,200,255,.35);background:rgba(30,90,150,.55);color:#fff;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 10px;}
+.gcar button[disabled]{opacity:.4;}
+.gupg{display:flex;flex-direction:column;gap:2px;}
+.gu{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid rgba(255,255,255,.06);}
+.gu .uname{flex:1 1 auto;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dots{display:flex;gap:3px;flex:0 0 auto;}
 .dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.16);display:block;}
 .dots i.on{background:#8fd3ff;}
-.gu button{border-radius:9px;border:1px solid rgba(140,200,255,.35);background:rgba(30,90,150,.55);color:#fff;font-family:'Cairo',sans-serif;font-size:11.5px;padding:5px 9px;}
-.gu .max{font-size:10.5px;color:#7f97ad;}
-.gclose{width:100%;margin-top:12px;border-radius:12px;border:1px solid rgba(140,200,255,.3);background:rgba(255,255,255,.06);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13px;padding:9px;}
+.gu button{flex:0 0 auto;border-radius:9px;border:1px solid rgba(140,200,255,.35);background:rgba(30,90,150,.55);color:#fff;font-family:'Cairo',sans-serif;font-size:11.5px;padding:5px 9px;}
+.gu .max{flex:0 0 auto;font-size:10.5px;color:#7f97ad;}
+.gclose{flex:0 0 auto;width:100%;border:0;border-top:1px solid rgba(120,190,255,.18);background:rgba(255,255,255,.06);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13px;padding:12px;}
+#race{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;text-align:center;}
+#race[hidden]{display:none;}
+#race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
+#race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -124,7 +131,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="msg" id="bmsg">جاري التحميل…</div>
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
-<div id="garage" hidden><div class="gwrap"><div class="gbody"></div></div></div>
+<div id="race" hidden><div class="rbig"></div><div class="rsub"></div></div>
+<div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
 <div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">اضغط للمتابعة</div></div></div>
 <div id="err"></div>
 <div id="gate" hidden>
@@ -139,7 +147,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b13.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b14.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
