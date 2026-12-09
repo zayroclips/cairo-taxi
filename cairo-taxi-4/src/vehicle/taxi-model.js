@@ -822,31 +822,38 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   rp.material = mat.plateTex;
 
   /* ---- roof sign ---- */
-  const signBase = attach(box(BABYLON, scene, "sign-base", 0.66, 0.05, 0.20, 0, 1.465, 0.02));
+  const signBase = attach(box(BABYLON, scene, "sign-base", 0.84, 0.05, 0.22, 0, 1.465, 0.02));
   signBase.material = mat.trim;
-  const signBox = attach(box(BABYLON, scene, "sign-box", 0.64, 0.24, 0.16, 0, 1.60, 0.02));
+  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.60, 0.02));
   signBox.material = mat.sign;
   for (const s of [-1, 1]) {
     // +x is the car's LEFT: looking at the +z face, +x runs to the right of
     // the screen, so u must rise with x there and fall with x on the -z face.
     // Otherwise one side of the sign reads mirrored.
-    const zz = 0.02 + s * 0.082;
-    const x0 = s > 0 ? -0.30 : 0.30;
+    const zz = 0.02 + s * 0.092;
+    const x0 = s > 0 ? -0.37 : 0.37;
     const x1 = -x0;
     const face = attach(
       quad(
         BABYLON,
         "sign-face",
         [
-          { x: x0, y: 1.485, z: zz },
-          { x: x1, y: 1.485, z: zz },
-          { x: x1, y: 1.715, z: zz },
-          { x: x0, y: 1.715, z: zz },
+          { x: x0, y: 1.435, z: zz },
+          { x: x1, y: 1.435, z: zz },
+          { x: x1, y: 1.765, z: zz },
+          { x: x0, y: 1.765, z: zz },
         ],
         scene
       )
     );
-    face.material = mat.sign;
+    if (s < 0) {
+      // rear face: mirror the lettering horizontally so it reads correctly from behind
+      const rm = mat.sign.clone('taxi-sign-rear');
+      const rt = mat.sign.diffuseTexture.clone();
+      rt.uScale = -1; rt.uOffset = 1;
+      rm.diffuseTexture = rt; if (rm.emissiveTexture) rm.emissiveTexture = rt;
+      face.material = rm;
+    } else face.material = mat.sign;
   }
 
   /* ---- exhaust ---- */
