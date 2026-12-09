@@ -110,7 +110,21 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
 <div id="err"></div>
-<script src="bundle.b1.js"></script>
+<script>
+/* بنجيب اسم الـbundle الحالي من index.html بتاع المحرك نفسه، عشان أي ترقية (b1→b2) متكسرش الصفحة */
+(async function () {
+  var name = 'bundle.b2.js';
+  try {
+    var r = await fetch('/cairo-taxi/cairo-taxi-4/index.html', { cache: 'no-store' });
+    var t = await r.text();
+    var m = /src="(bundle\.[A-Za-z0-9_.]+\.js)"/.exec(t);
+    if (m) name = m[1];
+  } catch (e) {}
+  var s = document.createElement('script');
+  s.src = '/cairo-taxi/cairo-taxi-4/' + name;
+  document.body.appendChild(s);
+})();
+</script>
 <script src="/cairo-taxi/cairo-taxi-4-lab/mobile/controls.js"></script>
 <script src="/cairo-taxi/cairo-taxi-4-lab/mobile/quality.js"></script>
 <script src="/cairo-taxi/cairo-taxi-4-lab/mobile/real/adapter.js"></script>
