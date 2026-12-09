@@ -27,6 +27,7 @@ import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input } from './input.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
+import { createJobs } from './jobs.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -50,7 +51,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -174,6 +175,7 @@ async function boot() {
     engine.drawArraysType = function (...a) { perf.draws++; return _da(...a); };
   }
   hud.setQuality(qualityKey); hud.setTime(timeKey);
+  jobs = createJobs(scene, taxi, hud);
 
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
@@ -181,7 +183,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b9',
+    build: 'b10',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -316,6 +318,7 @@ function loop() {
     physAcc -= FIXED; steps++;
   }
   taxi.syncVisual();
+  if (jobs) jobs.update(dt);
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
   perf.draws = 0;

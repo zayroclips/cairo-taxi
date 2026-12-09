@@ -10,6 +10,8 @@ export function createHUD(opts) {
   const perf = opts.perf || { draws: 0, max: 0 };
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
+  const jobEl = document.querySelector('#job .ar');
+  const cashEl = document.getElementById('cash');
   // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
   const order = isPhone() ? ['mobile'] : ['ultra', 'high', 'medium', 'mobile'];
   const qButtons = {};
@@ -32,6 +34,8 @@ export function createHUD(opts) {
   let acc = 0, frames = 0, fps = 0, dc = 0, lastDC = 0, lastNow = 0;
   return {
     setQuality(k) { setActive(qButtons, k); },
+    setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
     setTime(k) { setActive(tButtons, k); },
     update(dt, taxi, engine) {
       frames++;
