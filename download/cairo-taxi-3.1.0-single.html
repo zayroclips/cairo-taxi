@@ -8928,7 +8928,7 @@ CT.Story = { createStory: createStory, CHAPTERS: CHAPTERS, STORY_VERSION: STORY_
     d.textContent = 'v' + CT.CFG.version + ' · ' + CT.CFG.build + (CT.CFG.deploy ? ' · ' + CT.CFG.deploy : '');
     // نسخة الكاش كمان، عشان الصورة تبيّن اللاعب على أي نسخة بالظبط
     try {
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      if (!window.__CT_SINGLE && navigator.serviceWorker && navigator.serviceWorker.controller) {
         fetch('sw.js', { cache: 'no-store' }).then(r => r.text()).then(t => {
           const m = /CACHE_NAME\s*=\s*'([^']+)'/.exec(t);
           if (m) d.textContent += ' · ' + m[1].replace('cairo-taxi-', '');
