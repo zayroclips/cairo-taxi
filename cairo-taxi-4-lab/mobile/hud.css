@@ -1,0 +1,122 @@
+/* Cairo Taxi 4.0 — تخطيط الموبايل: RTL، safe-area، من غير أي تداخل
+   المقاس المرجعي: 390×844 طولي. كل الأزرار ≥ 56px. */
+
+:root {
+  --ct4-safe-t: env(safe-area-inset-top, 0px);
+  --ct4-safe-b: env(safe-area-inset-bottom, 0px);
+  --ct4-safe-l: env(safe-area-inset-left, 0px);
+  --ct4-safe-r: env(safe-area-inset-right, 0px);
+  --ct4-pad-gap: 12px;
+  --ct4-btn: 64px;
+  --ct4-ink: #f5f1e6;
+  --ct4-panel: rgba(18, 20, 24, .62);
+  --ct4-accent: #f2c230;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #0d0f12; color: var(--ct4-ink);
+  font-family: "Cairo", "Segoe UI", system-ui, -apple-system, "Noto Naskh Arabic", sans-serif;
+  overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none;
+  touch-action: none;
+}
+
+#app { position: fixed; inset: 0; direction: rtl; }
+
+#view { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+/* ---------- HUD علوي ---------- */
+#hud {
+  position: absolute;
+  top: calc(var(--ct4-safe-t) + 8px);
+  right: calc(var(--ct4-safe-r) + 12px);
+  left: calc(var(--ct4-safe-l) + 12px);
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 8px; pointer-events: none; z-index: 5;
+}
+.hud-chip {
+  background: var(--ct4-panel); border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 14px; padding: 6px 10px; font-size: 13px; line-height: 1.5;
+  backdrop-filter: blur(6px);
+}
+#hud .stack { display: flex; flex-direction: column; gap: 6px; }
+#speed b { font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* ---------- لوحة التحكم ---------- */
+#pad {
+  direction: ltr;                 /* التحكم مش بيتقلب مع RTL: التوجيه شمال الشاشة والبدالات يمين */
+  position: absolute;
+  right: calc(var(--ct4-safe-r) + 12px);
+  left: calc(var(--ct4-safe-l) + 12px);
+  bottom: calc(var(--ct4-safe-b) + 10px);
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: var(--ct4-pad-gap);
+  pointer-events: none;           /* اللوحة نفسها مش بتاخد لمس، الأزرار بس */
+  z-index: 6;
+}
+#pad .cluster { direction: ltr; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
+#pad .cluster.pedals { gap: 26px; }        /* الفرامل والبنزين منفصلين بصريًا ومسافة لمس كافية */
+#pad .col { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+
+.tb {
+  pointer-events: auto;
+  display: grid; place-items: center;
+  width: var(--ct4-btn); height: var(--ct4-btn);
+  border-radius: 50%;
+  background: rgba(20, 23, 28, .94);          /* معتمة: المشهد مايبانش من ورا الأزرار */
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+  border: 1.5px solid rgba(255, 255, 255, .16);
+  color: var(--ct4-ink);
+  font-size: 15px; font-weight: 700;
+  touch-action: none;
+  transition: transform .06s ease, background-color .06s ease, border-color .06s ease;
+  will-change: transform;
+}
+.tb svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tb.on {
+  background: rgba(242, 194, 48, .97);
+  border-color: #fff3c4;
+  color: #1a1405;
+  transform: scale(.94);
+}
+.tb.wide { width: calc(var(--ct4-btn) * 1.75); border-radius: 26px; }
+.tb.tall { height: calc(var(--ct4-btn) * 1.55); border-radius: 26px; }
+.tb.small { width: 52px; height: 52px; font-size: 12px; }
+
+/* البدالات بألوان وأسماء واضحة: أخضر بنزين، أحمر فرامل */
+.tb.gas   { width: 72px; height: 100px; border-radius: 24px;
+            background: rgba(34, 122, 76, .96); border-color: rgba(150, 255, 190, .45); font-size: 16px; }
+.tb.brake { width: 116px; height: 64px; border-radius: 20px;
+            background: rgba(158, 46, 46, .96); border-color: rgba(255, 160, 160, .45); font-size: 16px; }
+.tb.hand  { background: rgba(120, 96, 32, .96); border-color: rgba(255, 220, 140, .40); }
+.tb.cam   { background: rgba(40, 46, 58, .96); }
+.tb.gas.on   { background: rgba(58, 200, 122, .98); border-color: #d8ffe8; color: #06210f; }
+.tb.brake.on { background: rgba(230, 70, 70, .98); border-color: #ffe0e0; color: #2a0505; }
+
+#pad .row { display: flex; gap: 10px; }
+
+/* منطقة الوقوف الآمنة على أجهزة فيها شق/زر رئيسي */
+@supports (padding: max(0px)) {
+  #pad { bottom: max(10px, calc(var(--ct4-safe-b) + 10px)); }
+}
+
+/* شاشة أفقية: نفس اللوحة بس أصغر شوية */
+@media (orientation: landscape) {
+  :root { --ct4-btn: 56px; }
+  #pad { bottom: calc(var(--ct4-safe-b) + 6px); }
+}
+
+/* ---------- شريط تشخيص (FPS/جودة) ---------- */
+#diag {
+  position: absolute;
+  top: calc(var(--ct4-safe-t) + 8px); left: 50%; transform: translateX(-50%);
+  font-size: 11px; padding: 3px 8px; border-radius: 9px;
+  background: rgba(0, 0, 0, .55); color: #9ef0a0; direction: ltr;
+  pointer-events: none; z-index: 7; display: none;
+}
+#diag.on { display: block; }

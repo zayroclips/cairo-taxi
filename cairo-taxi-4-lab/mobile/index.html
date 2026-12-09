@@ -1,29 +1,164 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>معمل الموبايل</title>
-<style>
-:root{color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-background:#0b0f14;color:#e6edf3;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px}
-.card{max-width:640px;width:100%;background:#131a22;border:1px solid #243040;border-radius:16px;padding:24px}
-h1{font-size:20px;margin:0 0 4px}
-.tag{display:inline-block;font-size:12px;color:#0b0f14;background:#f2c14e;border-radius:999px;padding:2px 10px;margin-bottom:14px}
-p{margin:0 0 10px;color:#b7c3d0}
-code{background:#0b0f14;border:1px solid #243040;border-radius:6px;padding:1px 6px;font-size:13px;direction:ltr;display:inline-block}
-a{color:#f2c14e}
-.meta{font-size:13px;color:#7d8b9a;margin-top:16px;border-top:1px solid #243040;padding-top:12px}
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d0f12">
+<title>تاكسي القاهرة 4.0 — طبقة الموبايل</title>
+<link rel="stylesheet" href="hud.css">
 </head>
 <body>
-<div class="card">
-<span class="tag">تيم الموبايل</span>
-<h1>معمل الموبايل</h1>
-<p>مساحة اختبار مستقلة لتيم الموبايل (تحكم لمس، واجهة، مقاس 390).</p><p>ارفع ملفاتك في الفولدر ده بس: <code>cairo-taxi-4-lab/mobile/</code> — من غير ما تلمس أي فولدر تاني.</p><p>الصفحة دي بتتبدّل بأول نسخة ترفعها.</p>
-<div class="meta">آخر تحديث للصفحة: 9 ديسمبر 2026 — 11:00 ص · المسار: <code>cairo-taxi-4-lab/mobile</code></div>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <div id="hud">
+    <div class="stack">
+      <div class="hud-chip" id="speed"><b>0</b> كم/س</div>
+      <div class="hud-chip" id="quality">جودة: medium</div>
+    </div>
+    <div class="stack">
+      <div class="hud-chip" id="trip">الرحلات 0 / 3</div>
+      <div class="hud-chip" id="fare">٠ ج.م</div>
+    </div>
+  </div>
+
+  <div id="diag">--</div>
+
+  <div id="pad">
+    <div class="cluster steer">
+      <div class="col">
+        <div class="tb small cam" data-ctl="camera" role="button" aria-label="كاميرا" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>
+        </div>
+        <div class="row">
+          <div class="tb" data-ctl="left" role="button" aria-label="شمال" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg>
+          </div>
+          <div class="tb" data-ctl="right" role="button" aria-label="يمين" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cluster pedals">
+      <div class="col">
+        <div class="tb small hand" data-ctl="hand" role="button" aria-label="فرامل يد" aria-pressed="false">يد</div>
+        <div class="tb brake" data-ctl="brake" role="button" aria-label="فرامل" aria-pressed="false">فرامل</div>
+      </div>
+      <div class="tb tall gas" data-ctl="gas" role="button" aria-label="بنزين" aria-pressed="false">بنزين</div>
+    </div>
+  </div>
 </div>
+
+<script src="controls.js"></script>
+<script src="quality.js"></script>
+<script>
+/* ---------- مشهد تجريبي بسيط: يثبت إن اللمس بيوصل ويحرّك العربية ---------- */
+(function () {
+  var cv = document.getElementById('view'), ctx = cv.getContext('2d');
+  var dpr = 1, W = 0, H = 0;
+  var car = { x: 0, speed: 0, steer: 0 };
+  var road = 0, last = performance.now(), frames = 0, acc = 0;
+
+  function resize() {
+    var pr = Math.min(window.devicePixelRatio || 1, (CT4.quality.preset || {}).pixelRatio || 2);
+    dpr = pr;
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * pr); cv.height = Math.round(H * pr);
+    ctx.setTransform(pr, 0, 0, pr, 0, 0);
+  }
+
+  CT4.quality.init({
+    onApply: function (level, preset) {
+      document.getElementById('quality').textContent = 'جودة: ' + level;
+      resize();
+    }
+  });
+  CT4.controls.mount(document.getElementById('pad'));
+  resize();
+  window.addEventListener('resize', resize);
+
+  var diagEl = document.getElementById('diag');
+  if (/[?&]diag=1/.test(location.search)) diagEl.classList.add('on');
+
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    CT4.quality.sample(dt * 1000);
+    var s = CT4.controls.update(dt);
+
+    car.speed += (s.gas * 26 - s.brake * 34) * dt;
+    car.speed *= (1 - 0.6 * dt) * (s.handbrake ? 0.2 : 1);
+    if (car.speed < 0) car.speed = Math.max(car.speed, -12);
+    car.steer += (s.steer - car.steer) * Math.min(1, dt * 10);
+    car.x += car.steer * car.speed * dt * 0.09;
+    car.x = Math.max(-1.2, Math.min(1.2, car.x));
+    road += car.speed * dt * 26;
+
+    draw();
+    document.getElementById('speed').innerHTML = '<b>' + Math.round(Math.abs(car.speed) * 3.6) + '</b> كم/س';
+    frames++; acc += dt;
+    if (acc > 0.5) {
+      var st = CT4.quality.stats();
+      diagEl.textContent = Math.round(frames / acc) + ' fps · ' + st.level + ' · ' + (st.avg | 0) + 'ms';
+      frames = 0; acc = 0;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function draw() {
+    var hz = H * 0.42;
+    ctx.fillStyle = '#11151a'; ctx.fillRect(0, 0, W, H);
+    // سماء
+    var g = ctx.createLinearGradient(0, 0, 0, hz);
+    g.addColorStop(0, '#3a4a63'); g.addColorStop(1, '#c9a06a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, hz);
+    // أسفلت
+    ctx.fillStyle = '#2b2f36'; ctx.fillRect(0, hz, W, H - hz);
+    // خطوط الطريق بتتحرك مع السرعة
+    var lane = 0.5 + car.x * 0.22;
+    for (var i = 0; i < 9; i++) {
+      var t = ((i * 0.16 + (road / 900) % 0.16) % 1);
+      var y = hz + Math.pow(t, 2.2) * (H - hz);
+      var w = 6 + t * 26;
+      ctx.fillStyle = 'rgba(240,240,230,' + (0.18 + t * 0.5) + ')';
+      ctx.fillRect(W * lane - w / 2, y, w, 10 + t * 40);
+    }
+    // العربية
+    var cx = W * (0.5 + car.x * 0.28), cy = H * 0.78, cw = W * 0.19, ch = cw * 0.62;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-car.steer * 0.12);
+    ctx.fillStyle = '#f2c230'; ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+    ctx.fillStyle = '#1b1d22'; ctx.fillRect(-cw * 0.34, -ch * 0.28, cw * 0.68, ch * 0.34);
+    ctx.restore();
+  }
+
+  requestAnimationFrame(function (t) { last = t; requestAnimationFrame(frame); });
+  window.CT4.demo = { car: car };
+})();
+</script>
+<script>
+/* ?debug=1 — إطارات حمراء وأسماء وإحداثيات على كل زرار */
+(function(){
+  if (!/[?&]debug=1/.test(location.search)) return;
+  var box = document.createElement('div');
+  box.id = 'debug-overlay';
+  box.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99;font:11px monospace;direction:ltr';
+  document.body.appendChild(box);
+  function draw(){
+    box.innerHTML = '';
+    document.querySelectorAll('[data-ctl]').forEach(function(e){
+      var r = e.getBoundingClientRect();
+      var d = document.createElement('div');
+      d.style.cssText = 'position:absolute;border:2px solid #ff2d2d;left:'+(r.left-2)+'px;top:'+(r.top-2)+'px;width:'+r.width+'px;height:'+r.height+'px';
+      var t = document.createElement('div');
+      t.textContent = e.dataset.ctl + ' ' + Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height);
+      t.style.cssText = 'position:absolute;left:'+Math.min(Math.max(0,r.left-2), innerWidth-128)+'px;top:'+Math.max(0,r.top+1)+'px;color:#fff;background:#c00;padding:1px 4px;border-radius:3px;white-space:nowrap;font-size:10px';
+      box.appendChild(d); box.appendChild(t);
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
 </body>
 </html>
