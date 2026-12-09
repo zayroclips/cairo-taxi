@@ -57,6 +57,7 @@ let world;
 let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-8, 1.5, 62);
 let camMode = 0;
+const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0;
 const FIXED = 1 / 60;
 
@@ -164,23 +165,35 @@ async function boot() {
   addEventListener('resize', () => engine.resize());
   progress(1, 'جاهز');
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
+  const vehicles = [taxi];
   window.__ct4 = {
     build: 'b1',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
-      speed: () => Math.abs(taxi.speed) * 3.6,
+      speed: () => {
+        const v = taxi.body.linvel();
+        const r = taxi.body.rotation();
+        const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
+        return (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6;
+      },
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
       reset: () => taxi.reset()
     },
-    stats: () => ({ cars: 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
+    stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k)
   };
   const dbg = new URLSearchParams(location.search).get('cam');
   if (dbg === 'orbit') camMode = 2;
   if (dbg === 'side') { camMode = 3; }
   if (dbg === 'top') { camMode = 4; }
+  if (dbg === 'at') {
+    const sp = new URLSearchParams(location.search);
+    DBG.x = parseFloat(sp.get('x') || '0'); DBG.y = parseFloat(sp.get('y') || '1.6');
+    DBG.z = parseFloat(sp.get('z') || '0'); DBG.yaw = parseFloat(sp.get('yaw') || '0');
+    camMode = 5;
+  }
 }
 
 function setupPipeline() {
@@ -270,6 +283,11 @@ function updateCamera(dt) {
   if (camMode === 4) {
     cam.position.set(p.x + 0.1, p.y + 34, p.z + 26);
     cam.setTarget(new Vector3(p.x, p.y, p.z - 4));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 5) {
+    cam.position.set(DBG.x, DBG.y, DBG.z);
+    cam.setTarget(new Vector3(DBG.x + Math.sin(DBG.yaw) * 12, DBG.y, DBG.z + Math.cos(DBG.yaw) * 12));
     camPos.copyFrom(cam.position); return;
   }
   if (camMode === 2) {

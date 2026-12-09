@@ -27,13 +27,20 @@ export const PRESETS = {
 };
 export function detectPreset() {
   const ua = navigator.userAgent || '';
-  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 820);
+  const vw = Math.min(window.innerWidth || 9999, window.innerHeight || 9999);
+  const touch = (navigator.maxTouchPoints || 0) > 1;
+  // أي شاشة ضيقة (موبايل طولي 390) تبدأ على mobile حتى لو المتصفح مش معلن موبايل
+  const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (touch && vw < 820) || vw <= 520;
   if (mobile) return 'mobile';
   const cores = navigator.hardwareConcurrency || 4;
   if (cores >= 8) return 'high';
   return 'medium';
 }
 export function loadQuality() {
+  try {
+    const qp = new URLSearchParams(location.search).get('q');
+    if (qp && PRESETS[qp]) return qp;
+  } catch (e) {}
   try { const s = localStorage.getItem('ct4.quality'); if (s && PRESETS[s]) return s; } catch(e){}
   return detectPreset();
 }
