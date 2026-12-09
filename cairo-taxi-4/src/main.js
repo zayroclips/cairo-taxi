@@ -137,7 +137,9 @@ async function boot() {
   addBoxCollider(SQUARE.cx, 0.16, SQUARE.cz, 23, 0.18, 14);
 
   progress(0.72, 'التاكسي والمشاة…');
-  taxi = new Taxi(scene, world, q, { x: -8, z: 62, yaw: Math.PI });
+  taxi = new Taxi(scene, world, q, spawnPose());
+  snapCamera();
+  applySpotCam();
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
   if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
 
@@ -179,7 +181,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b6',
+    build: 'b7',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -261,6 +263,30 @@ function ensureGlow() {
   }
 }
 
+// نقاط بداية للمراجعة بالعين: ?spot=shops | sign | square | street
+const SPOTS = {
+  street: { x: -8, z: 62, yaw: Math.PI },      // البداية العادية
+  shops:  { x: -6, z: 30, yaw: 1.5708,         // قدام صف محلات شارع التحرير
+            cam: { x: -15, y: 3.4, z: 24, yaw: 0.62 } },
+  sign:   { x: -6, z: 30, yaw: 1.5708,         // قدام لافتة محل قريبة
+            cam: { x: -17, y: 2.9, z: 30, yaw: 1.5708 } },
+  square: { x: -40, z: 6, yaw: -1.5708,        // جوّه ميدان التحرير
+            cam: { x: -28, y: 3.2, z: 6, yaw: -1.5708 } }
+};
+function spotKey() {
+  try { return new URLSearchParams(location.search).get('spot') || ''; } catch (e) { return ''; }
+}
+function spawnPose() {
+  const k = spotKey();
+  return (k && SPOTS[k]) ? SPOTS[k] : SPOTS.street;
+}
+function applySpotCam() {
+  const sp = SPOTS[spotKey()];
+  if (!sp || !sp.cam) return;
+  DBG.x = sp.cam.x; DBG.y = sp.cam.y; DBG.z = sp.cam.z; DBG.yaw = sp.cam.yaw;
+  camMode = 5;
+}
+
 function setQuality(k) {
   qualityKey = k; q = PRESETS[k]; saveQuality(k);
   engine.setHardwareScalingLevel(q.scaling);
@@ -299,6 +325,16 @@ function loop() {
 }
 
 const _tmpTarget = new Vector3();
+function snapCamera() {
+  const p = taxi.root.position;
+  const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
+  const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
+  camPos = new Vector3(p.x - fwd.x * 8.4, p.y + 3.5, p.z - fwd.z * 8.4);
+  cam.position.copyFrom(camPos);
+  camLook = new Vector3(p.x + fwd.x * 4.5, p.y + 1.15, p.z + fwd.z * 4.5);
+  cam.setTarget(camLook);
+}
+
 function updateCamera(dt) {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
