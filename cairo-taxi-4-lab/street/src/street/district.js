@@ -131,13 +131,13 @@ export function buildDistrict(scene, opts = {}) {
   for (const p of plateSpots) kit.streetPlate({ pos: p.pos, rotY: p.rotY, ar: p.st.ar, en: p.st.en, zone: p.st.zone });
 
   // ---------- عناصر الشارع ----------
-  for (let i = 0; i < 6; i++) {
-    const z = 14 + i * 26;
+  for (let i = 0; i < 4; i++) {
+    const z = 16 + i * 30;
     kit.lamp({ pos: [-(nsHalf + 1.0), z], rotY: -Math.PI / 2 });
     kit.lamp({ pos: [(nsHalf + 1.0), -z], rotY: Math.PI / 2 });
   }
-  for (let i = 0; i < 4; i++) {
-    const x = 16 + i * 24;
+  for (let i = 0; i < 3; i++) {
+    const x = 20 + i * 30;
     kit.lamp({ pos: [x, -(ewHalf + 1.0)], rotY: 0 });
     kit.lamp({ pos: [-x, (ewHalf + 1.0)], rotY: Math.PI });
   }
@@ -153,8 +153,8 @@ export function buildDistrict(scene, opts = {}) {
     kit.parkedCar({ pos: [-(nsHalf - 1.3), 22 + i * 6.2], rotY: 0, color: carColors[i % carColors.length], taxi: i === 1 });
   }
   // أسلاك كهربا عابرة الشارع (شكل الشوارع المصرية)
-  for (let i = 0; i < 5; i++) {
-    const z = 14 + i * 20;
+  for (let i = 0; i < 3; i++) {
+    const z = 16 + i * 26;
     kit.wires({ from: [-(nsHalf + 2.2), 7.6, z], to: [(nsHalf + 2.2), 7.9, z + 1.2], sag: 0.8 });
     kit.wires({ from: [-(nsHalf + 2.2), 6.9, z + 2.4], to: [(nsHalf + 2.2), 7.1, z + 3.1], sag: 0.5 });
   }

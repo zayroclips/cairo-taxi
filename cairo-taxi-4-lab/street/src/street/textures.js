@@ -224,14 +224,14 @@ export function signTexture(scene, { ar, en = '', tel = '', bg = '#1f2937', fg =
   x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const telH = tel ? h * 0.20 : 0;
   const enH = en ? h * 0.24 : 0;
-  const arSize = Math.min(h * (en ? 0.50 : 0.62), (w / Math.max(4, ar.length)) * 1.75);
+  const arSize = Math.min(h * (en ? 0.60 : 0.72), (w / Math.max(4, ar.length)) * 2.05);
   x.fillStyle = fg;
   x.font = `900 ${arSize}px CairoSign, "Noto Sans Arabic", sans-serif`;
-  x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = arSize * 0.10;
+  x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = arSize * 0.12;
   x.fillText(ar, w / 2, h * 0.42 - (telH + enH) * 0.12);
   x.shadowBlur = 0;
   if (en) {
-    x.font = `600 ${Math.round(h * 0.17)}px "Arial", sans-serif`;
+    x.font = `600 ${Math.round(h * 0.15)}px "Arial", sans-serif`;
     x.fillStyle = fg; x.globalAlpha = 0.92;
     x.fillText(en, w / 2, h * 0.80 - telH * 0.35);
     x.globalAlpha = 1;

@@ -386,6 +386,7 @@ export class StreetKit {
       const glassMesh = MeshBuilder.CreatePlane('shopglass-' + seed + '-' + i, { width: gw, height: gh }, s);
       glassMesh.material = gm;
       glassMesh.position.set(0, 0.35 + gh / 2, 0.10);
+      glassMesh.rotation.y = Math.PI;   // وش البلين في Babylon لـ-z
       glassMesh.parent = shopNode;
       // إطار المحل (ورا الزجاج)
       const frameMesh = MeshBuilder.CreateBox('shopf-' + seed + '-' + i, { width: gw + 0.3, height: gh + 0.3, depth: 0.10 }, s);
@@ -402,6 +403,7 @@ export class StreetKit {
       sm.backFaceCulling = false;
       signMesh.material = sm;
       signMesh.position.set(0, SCALE.groundH - 0.55, 0.16);
+      signMesh.rotation.y = Math.PI;
       signMesh.parent = shopNode;
       // صندوق اللافتة
       const signBox = MeshBuilder.CreateBox('signbox-' + seed + '-' + i, { width: signW + 0.1, height: signH + 0.1, depth: 0.22 }, s);
@@ -427,8 +429,8 @@ export class StreetKit {
       const nTex = houseNumberTexture(s, { n: houseNumber });
       const nm = MeshBuilder.CreatePlane('num-' + seed, { width: 0.42, height: 0.32 }, s);
       nm.material = pbr(s, 'm-num-' + seed, { albedo: nTex, rough: 0.4 });
-      if (along === 'x') { nm.position.set(halfW - 0.5, 2.4, faceZ + dir * 0.05); nm.rotation.y = dir > 0 ? 0 : Math.PI; }
-      else { nm.position.set(faceZ + dir * 0.05, 2.4, halfW - 0.5); nm.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      if (along === 'x') { nm.position.set(halfW - 0.5, 2.4, faceZ + dir * 0.05); nm.rotation.y = dir > 0 ? Math.PI : 0; }
+      else { nm.position.set(faceZ + dir * 0.05, 2.4, halfW - 0.5); nm.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
       nm.parent = node;
     }
 
@@ -491,8 +493,8 @@ export class StreetKit {
       const pt = streetPlateTexture(s, { ar: plate.ar, en: plate.en, zone: plate.zone });
       const pm = MeshBuilder.CreatePlane('plate-' + seed, { width: 1.9, height: 0.64 }, s);
       pm.material = pbr(s, 'm-plate-' + seed, { albedo: pt, rough: 0.4, emissive: '#1a1a16' });
-      if (along === 'x') { pm.position.set(-halfW + 1.3, SCALE.plateY, faceZ + dir * 0.08); pm.rotation.y = dir > 0 ? 0 : Math.PI; }
-      else { pm.position.set(faceZ + dir * 0.08, SCALE.plateY, -halfW + 1.3); pm.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+      if (along === 'x') { pm.position.set(-halfW + 1.3, SCALE.plateY, faceZ + dir * 0.08); pm.rotation.y = dir > 0 ? Math.PI : 0; }
+      else { pm.position.set(faceZ + dir * 0.08, SCALE.plateY, -halfW + 1.3); pm.rotation.y = dir > 0 ? -Math.PI / 2 : Math.PI / 2; }
       pm.parent = node;
     }
 
@@ -507,9 +509,14 @@ export class StreetKit {
     const pole = MeshBuilder.CreateCylinder('pole', { diameter: 0.09, height: 3.2, tessellation: 10 }, s);
     pole.material = this.materials.lamp; pole.position.y = 1.6; pole.parent = node;
     const tex = streetPlateTexture(s, { ar, en, zone });
-    const plate = MeshBuilder.CreatePlane('plate', { width: 1.8, height: 0.6, sideOrientation: 2 }, s);
-    plate.material = pbr(s, 'm-plate-pole', { albedo: tex, rough: 0.4, emissive: '#1a1a16' });
-    plate.position.set(0, 3.05, 0); plate.parent = node;
+    const pmat = pbr(s, 'm-plate-pole-' + ar, { albedo: tex, rough: 0.4, emissive: '#1a1a16' });
+    for (const flip of [0, Math.PI]) {
+      const plate = MeshBuilder.CreatePlane('plate', { width: 1.8, height: 0.6 }, s);
+      plate.material = pmat;
+      plate.position.set(0, 3.05, 0);
+      plate.rotation.y = flip;
+      plate.parent = node;
+    }
     this.stats.signs++;
     return node;
   }
@@ -519,12 +526,16 @@ export class StreetKit {
     const s = this.scene;
     const node = new TransformNode('lamp', s);
     node.position.set(pos[0], 0, pos[1]); node.rotation.y = rotY; node.parent = this.root;
-    const pole = MeshBuilder.CreateCylinder('lp', { diameter: 0.16, height: 7.2, tessellation: 10 }, s);
-    pole.material = this.materials.lamp; pole.position.y = 3.6; pole.parent = node;
-    const arm = MeshBuilder.CreateBox('la', { width: 1.6, height: 0.12, depth: 0.12 }, s);
-    arm.material = this.materials.lamp; arm.position.set(0.8, 7.1, 0); arm.parent = node;
-    const head = MeshBuilder.CreateBox('lh', { width: 0.8, height: 0.18, depth: 0.34 }, s);
-    head.material = this.materials.bulb; head.position.set(1.55, 7.0, 0); head.parent = node;
+    const base = MeshBuilder.CreateCylinder('lb', { diameter: 0.62, height: 0.55, tessellation: 12 }, s);
+    base.material = this.materials.concreteDark; base.position.y = 0.27; base.parent = node;
+    const pole = MeshBuilder.CreateCylinder('lp', { diameter: 0.24, height: 7.4, tessellation: 12 }, s);
+    pole.material = this.materials.lamp; pole.position.y = 3.9; pole.parent = node;
+    const arm = MeshBuilder.CreateCylinder('la', { diameter: 0.14, height: 1.7, tessellation: 8 }, s);
+    arm.material = this.materials.lamp; arm.rotation.z = Math.PI / 2; arm.position.set(0.85, 7.45, 0); arm.parent = node;
+    const head = MeshBuilder.CreateBox('lh', { width: 1.05, height: 0.26, depth: 0.46 }, s);
+    head.material = this.materials.lamp; head.position.set(1.7, 7.36, 0); head.parent = node;
+    const lens = MeshBuilder.CreateBox('ll', { width: 0.9, height: 0.07, depth: 0.34 }, s);
+    lens.material = this.materials.bulb; lens.position.set(1.7, 7.2, 0); lens.parent = node;
     return node;
   }
 
