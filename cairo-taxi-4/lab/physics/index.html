@@ -108,6 +108,7 @@ addBox(-3.5, 0.5, -30, 0.4, 0.5, 0.4);
 
 let profileName = "taxi";
 let car = null;
+const trail = [];
 
 function spawn() {
   if (car) {
@@ -162,9 +163,6 @@ function readInput() {
   car.setInput(input);
 }
 
-/* ---------------- trail ---------------- */
-const trail = [];
-
 /* ---------------- draw ---------------- */
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -187,7 +185,10 @@ function draw() {
   ctx.fillStyle = "#0a1418";
   ctx.fillRect(0, 0, w, h);
 
-  const toScreen = (x, z) => [w / 2 + (x - p.x) * SCALE, h / 2 + (z - p.z) * SCALE];
+  // Top-down view from above: the car's forward (+z) points up the screen and
+  // its right side (-x, since +x is the car's left in a Y-up right-handed
+  // frame) points right. Flipping both axes keeps the view un-mirrored.
+  const toScreen = (x, z) => [w / 2 - (x - p.x) * SCALE, h / 2 - (z - p.z) * SCALE];
 
   // grid
   ctx.strokeStyle = "#12262e";
@@ -223,33 +224,62 @@ function draw() {
     ctx.stroke();
   }
 
+  // body-space point -> screen point, through the body yaw
+  const cy0 = Math.cos(yaw);
+  const sy0 = Math.sin(yaw);
+  const bodyPoint = (bx, bz) => {
+    const wx = p.x + bx * cy0 + bz * sy0;
+    const wz = p.z - bx * sy0 + bz * cy0;
+    return toScreen(wx, wz);
+  };
+  const poly = (pts, fill, stroke) => {
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+
   // chassis
   const ch = car.profile.chassis;
-  ctx.save();
-  const [cx, cy] = toScreen(p.x, p.z);
-  ctx.translate(cx, cy);
-  ctx.rotate(-yaw);
-  ctx.fillStyle = "#e0a33a";
-  ctx.strokeStyle = "#0a1418";
-  ctx.lineWidth = 2;
-  ctx.fillRect(-ch.hx * SCALE, -ch.hz * SCALE, ch.hx * 2 * SCALE, ch.hz * 2 * SCALE);
-  ctx.strokeRect(-ch.hx * SCALE, -ch.hz * SCALE, ch.hx * 2 * SCALE, ch.hz * 2 * SCALE);
-  // nose marker
-  ctx.fillStyle = "#0a1418";
-  ctx.fillRect(-ch.hx * SCALE * 0.4, ch.hz * SCALE * 0.55, ch.hx * 0.8 * SCALE, 4);
-  ctx.restore();
+  poly(
+    [
+      bodyPoint(-ch.hx, -ch.hz),
+      bodyPoint(ch.hx, -ch.hz),
+      bodyPoint(ch.hx, ch.hz),
+      bodyPoint(-ch.hx, ch.hz),
+    ],
+    "#e0a33a",
+    "#0a1418"
+  );
+  // windscreen marker so the nose is obvious
+  poly(
+    [
+      bodyPoint(-ch.hx * 0.7, ch.hz * 0.55),
+      bodyPoint(ch.hx * 0.7, ch.hz * 0.55),
+      bodyPoint(ch.hx * 0.7, ch.hz * 0.75),
+      bodyPoint(-ch.hx * 0.7, ch.hz * 0.75),
+    ],
+    "#0a1418"
+  );
 
-  // wheels
+  // wheels: each one is a rectangle along its own forward direction
+  const W = car.profile.wheel;
   for (const wt of car.wheelTransforms()) {
-    const [wx, wy] = toScreen(wt.position.x, wt.position.z);
-    ctx.save();
-    ctx.translate(wx, wy);
-    ctx.rotate(-(yaw + (wt.steer || 0)));
-    ctx.fillStyle = wt.grounded ? "#e8f1f4" : "#6b2a2a";
-    const halfL = car.profile.wheel.radius * SCALE * 0.9;
-    const halfW = car.profile.wheel.width * SCALE * 0.6;
-    ctx.fillRect(-halfW, -halfL, halfW * 2, halfL * 2);
-    ctx.restore();
+    const f = wt.forward;                       // world-space, already steered
+    const l = { x: f.z, z: -f.x };              // perpendicular in the xz plane
+    const hl = W.radius * 0.95;
+    const hw = W.width * 0.6;
+    const corner = (a, b) => {
+      const x = wt.position.x + f.x * a + l.x * b;
+      const z = wt.position.z + f.z * a + l.z * b;
+      return toScreen(x, z);
+    };
+    poly(
+      [corner(hl, -hw), corner(hl, hw), corner(-hl, hw), corner(-hl, -hw)],
+      wt.grounded ? "#e8f1f4" : "#6b2a2a",
+      "#0a1418"
+    );
   }
 
   // HUD
