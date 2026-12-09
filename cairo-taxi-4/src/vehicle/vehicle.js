@@ -58,12 +58,13 @@ export const PROFILES = {
     wheel: {
       radius: 0.33,
       width: 0.22,
-      // mount points in chassis space (x right, y up, z forward)
+      // mount points in chassis space (x, y up, z forward). In a Y-up
+      // right-handed frame with forward = +z, +x points to the car's LEFT.
       mounts: [
-        { x: 0.76, y: -0.02, z: 1.36 }, // front left
-        { x: -0.76, y: -0.02, z: 1.36 }, // front right
-        { x: 0.76, y: -0.02, z: -1.32 }, // rear left
-        { x: -0.76, y: -0.02, z: -1.32 }, // rear right
+        { x: 0.76, y: -0.02, z: 1.36 }, // front, car's left
+        { x: -0.76, y: -0.02, z: 1.36 }, // front, car's right
+        { x: 0.76, y: -0.02, z: -1.32 }, // rear, car's left
+        { x: -0.76, y: -0.02, z: -1.32 }, // rear, car's right
       ],
       restLength: 0.30,
       travel: 0.22,
@@ -252,7 +253,9 @@ export function createVehicle(RAPIER, world, options = {}) {
 
     const worldUp = rot(q, up);
     const forward = rot(q, { x: 0, y: 0, z: 1 });
-    const right = rot(q, { x: 1, y: 0, z: 0 });
+    // +x is the car's left (see the mount comment above); `lat` is the lateral
+    // basis used for tire forces, so a positive steer turns the car left.
+    const lat = rot(q, { x: 1, y: 0, z: 0 });
     const speed = len(lv);
 
     // ---- steering: speed sensitive, rate limited ----
@@ -324,12 +327,12 @@ export function createVehicle(RAPIER, world, options = {}) {
 
       // ---- tire basis ----
       let fwd = forward;
-      let rgt = right;
+      let rgt = lat;
       if (w.front && Math.abs(w.steer) > 1e-6) {
         const c = Math.cos(w.steer);
         const s = Math.sin(w.steer);
-        fwd = add(mul(forward, c), mul(right, s));
-        rgt = add(mul(right, c), mul(forward, -s));
+        fwd = add(mul(forward, c), mul(lat, s));
+        rgt = add(mul(lat, c), mul(forward, -s));
       }
 
       const vLong = dot(pointVel, fwd);
@@ -415,7 +418,7 @@ export function createVehicle(RAPIER, world, options = {}) {
 
     // ---- state for readouts ----
     const vForward = dot(lv, forward);
-    const vLateral = dot(lv, right);
+    const vLateral = dot(lv, lat);
     state.speed = speed;
     state.speedKmh = speed * 3.6;
     state.forwardSpeed = vForward;
@@ -427,7 +430,8 @@ export function createVehicle(RAPIER, world, options = {}) {
     // Body attitude against the world vertical. The old atan2(dot(up,right), ...)
     // form is identically zero for a pure roll or pitch: both vectors stay
     // perpendicular. Project the body axes onto the world vertical instead.
-    state.roll = Math.asin(clamp(dot(right, up), -1, 1));
+    // Positive roll = the car's left side is up (it leans right).
+    state.roll = Math.asin(clamp(dot(lat, up), -1, 1));
     state.pitch = Math.asin(clamp(-dot(forward, up), -1, 1));
     state.steerAngle = steerAngle;
   }
