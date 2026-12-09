@@ -78,6 +78,8 @@ export function createScreens(opts) {
         '<div class="srow"><b>النسخة</b><span>' + (opts.build ? opts.build() : '') + '</span></div>' +
         '<div class="srow"><b>الدمج</b><span>أنظمة 3.1.0 على محرك 4.0</span></div>' +
         '<div class="srow"><b>الصور والأصوات</b><span>مولّدة داخليًا، بلا ملفات خارجية</span></div>' +
+        '<div class="srow"><b>بيانات الخريطة</b><span>© مساهمو OpenStreetMap</span></div>' +
+        '<div class="srow"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';
     }
     if (box) box.hidden = false;
