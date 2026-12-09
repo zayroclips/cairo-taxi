@@ -21,26 +21,31 @@ function noise(ctx, w, h, amount, alpha, rand, light = true) {
 export function asphaltTex(scene, px = 512) {
   const c = cv(px, px), x = c.getContext('2d'), rand = rng(7);
   x.fillStyle = '#45474a'; x.fillRect(0, 0, px, px);
-  // رقع إسفلت مختلفة الدرجة
-  for (let i = 0; i < 14; i++) {
-    const w = 40 + rand() * 150, h = 30 + rand() * 120;
-    x.fillStyle = `rgba(${52 + rand() * 18 | 0},${52 + rand() * 18 | 0},${54 + rand() * 18 | 0},.28)`;
-    x.beginPath(); x.ellipse(rand() * px, rand() * px, w / 2, h / 2, rand() * 3, 0, 6.284); x.fill();
+  // رقع إسفلت ناعمة بحواف متدرجة (كانت بقع صلبة بحواف مسننة على الأسفلت)
+  const blob = (cx, cy, rx, ry, rot, rgb, a) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry));
+    g.addColorStop(0, `rgba(${rgb},${a})`);
+    g.addColorStop(0.55, `rgba(${rgb},${a * 0.55})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = g; x.scale(rx / Math.max(rx, ry), ry / Math.max(rx, ry));
+    x.beginPath(); x.arc(0, 0, Math.max(rx, ry), 0, 6.284); x.fill(); x.restore();
+  };
+  for (let i = 0; i < 12; i++) {
+    const v = 48 + rand() * 16 | 0;
+    blob(rand() * px, rand() * px, 50 + rand() * 120, 40 + rand() * 100, rand() * 3, `${v},${v},${v + 2}`, 0.10);
   }
   noise(x, px, px, px * 10, 0.16, rand, true);
   noise(x, px, px, px * 6, 0.14, rand, false);
   // شقوق
-  x.strokeStyle = 'rgba(20,20,22,.55)'; x.lineWidth = 1.2;
-  for (let i = 0; i < 14; i++) {
+  x.strokeStyle = 'rgba(20,20,22,.45)'; x.lineWidth = 1.2;
+  for (let i = 0; i < 12; i++) {
     x.beginPath(); let px0 = rand() * px, py0 = rand() * px; x.moveTo(px0, py0);
     for (let j = 0; j < 5; j++) { px0 += (rand() - .5) * 60; py0 += (rand() - .5) * 60; x.lineTo(px0, py0); }
     x.stroke();
   }
-  // بقع زيت
-  for (let i = 0; i < 5; i++) {
-    x.fillStyle = 'rgba(10,10,12,.35)';
-    x.beginPath(); x.ellipse(rand() * px, rand() * px, 10 + rand() * 26, 8 + rand() * 18, rand() * 3, 0, 6.284); x.fill();
-  }
+  // بقع زيت خفيفة
+  for (let i = 0; i < 4; i++) blob(rand() * px, rand() * px, 14 + rand() * 26, 12 + rand() * 20, rand() * 3, '16,16,18', 0.16);
   const t = new DynamicTexture('asphalt', { width: px, height: px }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
   return t;
@@ -313,6 +318,32 @@ export function museumTex(scene, px = 1024) {
   }
   x.fillStyle = '#a9755a'; x.fillRect(0, H * 0.88, W, H * 0.12);
   const t = new DynamicTexture('museum', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
+
+// ---------- علم مصر (أحمر/أبيض/أسود + نسر ذهبي) ----------
+export function egyptFlagTex(scene, w = 384, h = 256) {
+  const c = cv(w, h), x = c.getContext('2d');
+  const band = h / 3;
+  x.fillStyle = '#ce1126'; x.fillRect(0, 0, w, band);
+  x.fillStyle = '#ffffff'; x.fillRect(0, band, w, band);
+  x.fillStyle = '#000000'; x.fillRect(0, band * 2, w, band);
+  const cx = w / 2, cy = h / 2, g = '#c09300';
+  x.fillStyle = g;
+  x.beginPath(); x.moveTo(cx, cy - band * 0.42);
+  x.lineTo(cx + band * 0.16, cy - band * 0.1);
+  x.lineTo(cx + band * 0.5, cy - band * 0.02);
+  x.lineTo(cx + band * 0.16, cy + band * 0.12);
+  x.lineTo(cx + band * 0.1, cy + band * 0.4);
+  x.lineTo(cx - band * 0.1, cy + band * 0.4);
+  x.lineTo(cx - band * 0.16, cy + band * 0.12);
+  x.lineTo(cx - band * 0.5, cy - band * 0.02);
+  x.lineTo(cx - band * 0.16, cy - band * 0.1);
+  x.closePath(); x.fill();
+  x.fillStyle = '#8a6a00';
+  x.beginPath(); x.arc(cx, cy - band * 0.5, band * 0.09, 0, 6.284); x.fill();
+  const t = new DynamicTexture('egyptFlag', { width: w, height: h }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
 }
