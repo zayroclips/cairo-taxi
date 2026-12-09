@@ -183,10 +183,10 @@ export function streetPlateTex(scene, ar, en) {
   x.fillStyle = '#0b3f8f'; x.fillRect(0, 0, W, H);
   x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.strokeRect(9, 9, W - 18, H - 18);
   x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '700 54px Cairo, sans-serif'; x.direction = 'rtl';
-  x.fillText(ar, W / 2, 62);
-  x.font = '400 30px Cairo, sans-serif'; x.direction = 'ltr';
-  x.fillText(en, W / 2, 116);
+  x.font = '700 70px Cairo, sans-serif'; x.direction = 'rtl';
+  x.fillText(ar, W / 2, 58);
+  x.font = '700 38px Cairo, sans-serif'; x.direction = 'ltr';
+  x.fillText(en, W / 2, 120);
   const t = new DynamicTexture('plate', { width: W, height: H }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
@@ -195,13 +195,17 @@ export function streetPlateTex(scene, ar, en) {
 // ---------- لوحة محل ----------
 export function shopSignTex(scene, opt) {
   const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b', sub = '' } = opt;
-  const W = 512, H = 128, c = cv(W, H), x = c.getContext('2d');
+  const W = 640, H = 176, c = cv(W, H), x = c.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = accent; x.fillRect(0, 0, W, 8); x.fillRect(0, H - 8, W, 8);
+  x.fillStyle = accent; x.fillRect(0, 0, W, 10); x.fillRect(0, H - 10, W, 10);
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillStyle = fg; x.font = '700 56px Cairo, sans-serif'; x.direction = 'rtl';
-  x.fillText(ar, W / 2, sub ? 50 : 62, W - 30);
-  if (en) { x.fillStyle = 'rgba(255,255,255,.78)'; x.font = '400 24px Cairo, sans-serif'; x.direction = 'ltr'; x.fillText(en, W / 2, sub ? 92 : 100, W - 40); }
+  const arY = en ? 66 : 92, enY = 128;
+  x.font = '700 86px Cairo, sans-serif'; x.direction = 'rtl';
+  x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(ar, W / 2, arY, W - 40);
+  x.fillStyle = fg; x.fillText(ar, W / 2, arY, W - 40);
+  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 38px Cairo, sans-serif'; x.direction = 'ltr';
+    x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50);
+    x.fillText(en, W / 2, enY, W - 50); }
   const t = new DynamicTexture('sign', { width: W, height: H }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
