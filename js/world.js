@@ -293,37 +293,49 @@
     (W.bCells || []).forEach(c => skip.add(c.m));
     (W.cellMeshes || []).forEach(c => (c.ms || []).forEach(m => skip.add(m)));
     (W.det || []).forEach(m => skip.add(m));
+    const CS = 150;
     const groups = new Map();
     W.scene.traverse(o => {
       if (!o.isMesh || o.isInstancedMesh || skip.has(o)) return;
       if (!o.visible || o.renderOrder !== 0 || Array.isArray(o.material)) return;
       const m = o.material; if (!m || m.transparent || m.polygonOffset || m.alphaTest > 0) return;
       const g = o.geometry;
-      if (!g || !g.index || !g.attributes.position || !g.attributes.normal || !g.attributes.uv || !g.attributes.color) return;
-      const k = m.uuid;
-      let a = groups.get(k); if (!a) { a = { mat: m, ms: [], tri: 0, shadow: false }; groups.set(k, a); }
-      a.ms.push(o); a.tri += g.index.count / 3; if (o.castShadow) a.shadow = true;
+      if (!g || !g.attributes.position || !g.attributes.normal) return;
+      let p = o.parent, hidden = false;
+      while (p && p !== W.scene) { if (!p.visible) { hidden = true; break; } p = p.parent; }
+      if (hidden) return;
+      o.updateMatrixWorld(true);
+      const e = o.matrixWorld.elements;
+      const hasC = !!g.attributes.color, hasU = !!g.attributes.uv;
+      const k = m.uuid + '|' + Math.floor(e[12] / CS) + '_' + Math.floor(e[14] / CS) + '|' + (hasC ? 'c' : 'n') + (hasU ? 'u' : 'x');
+      let a = groups.get(k);
+      if (!a) { a = { mat: m, ms: [], tri: 0, shadow: false, hasC: hasC }; groups.set(k, a); }
+      a.ms.push(o); a.tri += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      if (o.castShadow) a.shadow = true;
     });
     const v = new T.Vector3(), nm = new T.Vector3(), nmat = new T.Matrix3();
     groups.forEach(gr => {
-      if (gr.ms.length < 6 || gr.tri > 60000) return;   // الكبيرة بلا مكسب وممكن تخسر قص
+      if (gr.ms.length < 3 || gr.tri > 120000) return;
       const P = [], N = [], Uv = [], C = [], I = []; let off = 0;
       gr.ms.forEach(o => {
-        const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, ua = g.attributes.uv, ca = g.attributes.color, ia = g.index;
+        const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal;
+        const ua = g.attributes.uv, ca = g.attributes.color, ia = g.index;
         o.updateMatrixWorld(true); nmat.getNormalMatrix(o.matrixWorld);
         for (let i = 0; i < pa.count; i++) {
           v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z);
           nm.fromBufferAttribute(na, i).applyMatrix3(nmat).normalize(); N.push(nm.x, nm.y, nm.z);
-          Uv.push(ua.getX(i), ua.getY(i)); C.push(ca.getX(i), ca.getY(i), ca.getZ(i));
+          if (ua) Uv.push(ua.getX(i), ua.getY(i)); else Uv.push(0, 0);
+          if (ca) C.push(ca.getX(i), ca.getY(i), ca.getZ(i)); else C.push(1, 1, 1);
         }
-        for (let i = 0; i < ia.count; i++) I.push(ia.getX(i) + off);
+        if (ia) { for (let i = 0; i < ia.count; i++) I.push(ia.getX(i) + off); }
+        else { for (let i = 0; i < pa.count; i++) I.push(i + off); }
         off += pa.count;
       });
       const geo = new T.BufferGeometry();
       geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
       geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute(Uv, 2));
-      geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
+      if (gr.hasC || gr.mat.vertexColors) geo.setAttribute('color', new T.Float32BufferAttribute(C, 3));
       geo.setIndex(I); geo.computeBoundingSphere();
       const mm = new T.Mesh(geo, gr.mat);
       mm.castShadow = gr.shadow; mm.receiveShadow = true; mm.frustumCulled = true; mm.matrixAutoUpdate = false;
