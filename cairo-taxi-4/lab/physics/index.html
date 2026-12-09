@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>مختبر فيزياء تاكسي القاهرة 4.0</title>
+<style>
+  :root { --bg:#0a1418; --ink:#e8f1f4; --dim:#7c9aa4; --ok:#4fd1a5; --warn:#f0b45a; --line:#1d333b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  #view { display:block; width:100%; height:100%; touch-action:none; }
+  #hud { position:fixed; inset-inline-start:12px; top:12px; padding:10px 12px;
+    background:#08161bcc; border:1px solid var(--line); border-radius:10px;
+    font-size:13px; line-height:1.7; min-width:230px; backdrop-filter: blur(6px); }
+  #hud b { color:var(--ok); font-variant-numeric: tabular-nums; }
+  #hud .k { color:var(--dim); }
+  #bar { position:fixed; inset-inline-start:12px; bottom:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  button { background:#12262e; color:var(--ink); border:1px solid var(--line);
+    border-radius:9px; padding:8px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  button:hover { border-color:var(--ok); }
+  button:disabled { opacity:.5; cursor:default; }
+  #out { position:fixed; inset:12px; background:#040c10f2; border:1px solid var(--line);
+    border-radius:12px; padding:14px; overflow:auto; display:none; white-space:pre;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12px; line-height:1.55; direction:ltr; }
+  #out.on { display:block; }
+  #hint { position:fixed; inset-inline-end:12px; bottom:12px; color:var(--dim); font-size:12px; text-align:end; }
+  #err { position:fixed; inset-inline:12px; top:50%; transform:translateY(-50%);
+    background:#2a1010; border:1px solid #6b2a2a; border-radius:10px; padding:14px; display:none; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div><span class="k">سرعة</span> <b id="hSpeed">0</b> كم/س</div>
+  <div><span class="k">تسارع جانبي</span> <b id="hG">0.00</b> g</div>
+  <div><span class="k">معدل الدوران</span> <b id="hYaw">0</b> °/س</div>
+  <div><span class="k">ميل</span> <b id="hRoll">0</b>° · <span class="k">انحدار</span> <b id="hPitch">0</b>°</div>
+  <div><span class="k">زاوية الانزلاق</span> <b id="hDrift">0</b>°</div>
+  <div><span class="k">توجيه</span> <b id="hSteer">0</b>° · <span class="k">عجلات</span> <b id="hGround">4</b>/4</div>
+  <div><span class="k">خطوة</span> <b id="hStep">0</b> مللي · <b id="hFps">0</b> إطار/ث</div>
+</div>
+
+<div id="bar">
+  <button id="btnBench">شغّل القياس</button>
+  <button id="btnProfile">البروفايل: تاكسي</button>
+  <button id="btnReset">إعادة (R)</button>
+  <button id="btnClose" style="display:none">إغلاق</button>
+</div>
+
+<div id="hint">W/↑ بنزين · S/↓ فرامل · A D / ← → توجيه · مسافة فرامل يد</div>
+<div id="out"><span id="outText"></span></div>
+<div id="err"></div>
+
+<script type="module">
+const errBox = document.getElementById("err");
+const fail = (e) => {
+  errBox.style.display = "block";
+  errBox.textContent = "خطأ:\n" + (e && e.stack ? e.stack : e);
+  console.error(e);
+};
+window.addEventListener("error", (e) => fail(e.error || e.message));
+
+let RAPIER;
+try {
+  // vendored copy first: the deployed game must not depend on a CDN
+  RAPIER = (await import("../../vendor/rapier.mjs")).default;
+} catch (e) {
+  RAPIER = (
+    await import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/rapier.mjs")
+  ).default;
+}
+await RAPIER.init();
+
+const { createVehicle, PROFILES } = await import("../../src/vehicle/vehicle.js");
+const { runBench, formatBench } = await import("../../src/vehicle/measure.js");
+
+/* ---------------- world ---------------- */
+const DT = 1 / 60;
+const G = 9.81;
+const DEG = 180 / Math.PI;
+
+const world = new RAPIER.World({ x: 0, y: -G, z: 0 });
+world.timestep = DT;
+const groundBody = world.createRigidBody(
+  RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0)
+);
+world.createCollider(
+  RAPIER.ColliderDesc.cuboid(3000, 0.5, 3000).setFriction(0.9),
+  groundBody
+);
+
+// a few kerbs and a slalom of boxes so the page is not an empty plane
+const obstacles = [];
+function addBox(x, y, z, hx, hy, hz, friction = 0.9) {
+  const b = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  world.createCollider(
+    RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(friction),
+    b
+  );
+  obstacles.push({ x, y, z, hx, hy, hz });
+}
+addBox(0, 0.04, 22, 6, 0.04, 0.3);      // low kerb
+addBox(0, 0.08, 60, 6, 0.08, 0.4);      // higher kerb
+addBox(3.5, 0.5, -30, 0.4, 0.5, 0.4);   // cones / blocks to clip
+addBox(-3.5, 0.5, -30, 0.4, 0.5, 0.4);
+
+let profileName = "taxi";
+let car = null;
+
+function spawn() {
+  if (car) {
+    world.removeRigidBody(car.body);
+  }
+  car = createVehicle(RAPIER, world, {
+    profile: PROFILES[profileName],
+    position: { x: 0, y: 0.8, z: 0 },
+    yaw: 0,
+  });
+  trail.length = 0;
+  for (let i = 0; i < 60; i++) {
+    car.setInput({ throttle: 0, brake: 0, steer: 0, handbrake: 0 });
+    car.step(DT);
+    world.step();
+  }
+}
+spawn();
+
+/* ---------------- input ---------------- */
+const keys = Object.create(null);
+const input = { throttle: 0, brake: 0, steer: 0, handbrake: 0 };
+const map = {
+  ArrowUp: "up", KeyW: "up",
+  ArrowDown: "down", KeyS: "down",
+  ArrowLeft: "left", KeyA: "left",
+  ArrowRight: "right", KeyD: "right",
+  Space: "handbrake",
+};
+addEventListener("keydown", (e) => {
+  if (map[e.code]) { keys[map[e.code]] = true; e.preventDefault(); }
+  if (e.code === "KeyR") spawn();
+});
+addEventListener("keyup", (e) => {
+  if (map[e.code]) { keys[map[e.code]] = false; e.preventDefault(); }
+});
+// touch: hold on the left half = steer, right half = throttle/brake is overkill;
+// three big pads are enough for a lab
+let touchSteer = 0;
+let touchDrive = 0;
+const view = document.getElementById("view");
+const ctx = view.getContext("2d");
+
+function readInput() {
+  input.throttle = keys.up ? 1 : 0;
+  input.brake = keys.down ? 1 : 0;
+  input.steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0) + touchSteer;
+  input.handbrake = keys.handbrake ? 1 : 0;
+  if (touchDrive) input.throttle = touchDrive > 0 ? touchDrive : 0;
+  if (touchDrive < 0) input.brake = -touchDrive;
+  input.steer = Math.max(-1, Math.min(1, input.steer));
+  car.setInput(input);
+}
+
+/* ---------------- trail ---------------- */
+const trail = [];
+
+/* ---------------- draw ---------------- */
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  view.width = Math.round(innerWidth * dpr);
+  view.height = Math.round(innerHeight * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener("resize", resize);
+resize();
+
+const SCALE = 9; // px per metre
+
+function draw() {
+  const w = innerWidth;
+  const h = innerHeight;
+  const p = car.body.translation();
+  const q = car.body.rotation();
+  const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+
+  ctx.fillStyle = "#0a1418";
+  ctx.fillRect(0, 0, w, h);
+
+  const toScreen = (x, z) => [w / 2 + (x - p.x) * SCALE, h / 2 + (z - p.z) * SCALE];
+
+  // grid
+  ctx.strokeStyle = "#12262e";
+  ctx.lineWidth = 1;
+  const step = 10;
+  const x0 = Math.floor((p.x - w / 2 / SCALE) / step) * step;
+  const z0 = Math.floor((p.z - h / 2 / SCALE) / step) * step;
+  for (let x = x0; x < p.x + w / 2 / SCALE; x += step) {
+    const [sx] = toScreen(x, 0);
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+  }
+  for (let z = z0; z < p.z + h / 2 / SCALE; z += step) {
+    const [, sy] = toScreen(0, z);
+    ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke();
+  }
+
+  // obstacles
+  for (const o of obstacles) {
+    const [sx, sy] = toScreen(o.x, o.z);
+    ctx.fillStyle = o.hy > 0.2 ? "#3b2a1e" : "#2b4a52";
+    ctx.fillRect(sx - o.hx * SCALE, sy - o.hz * SCALE, o.hx * 2 * SCALE, o.hz * 2 * SCALE);
+  }
+
+  // trail
+  if (trail.length > 1) {
+    ctx.strokeStyle = "#2f6f5f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    trail.forEach(([x, z], i) => {
+      const [sx, sy] = toScreen(x, z);
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    });
+    ctx.stroke();
+  }
+
+  // chassis
+  const ch = car.profile.chassis;
+  ctx.save();
+  const [cx, cy] = toScreen(p.x, p.z);
+  ctx.translate(cx, cy);
+  ctx.rotate(-yaw);
+  ctx.fillStyle = "#e0a33a";
+  ctx.strokeStyle = "#0a1418";
+  ctx.lineWidth = 2;
+  ctx.fillRect(-ch.hx * SCALE, -ch.hz * SCALE, ch.hx * 2 * SCALE, ch.hz * 2 * SCALE);
+  ctx.strokeRect(-ch.hx * SCALE, -ch.hz * SCALE, ch.hx * 2 * SCALE, ch.hz * 2 * SCALE);
+  // nose marker
+  ctx.fillStyle = "#0a1418";
+  ctx.fillRect(-ch.hx * SCALE * 0.4, ch.hz * SCALE * 0.55, ch.hx * 0.8 * SCALE, 4);
+  ctx.restore();
+
+  // wheels
+  for (const wt of car.wheelTransforms()) {
+    const [wx, wy] = toScreen(wt.position.x, wt.position.z);
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.rotate(-(yaw + (wt.steer || 0)));
+    ctx.fillStyle = wt.grounded ? "#e8f1f4" : "#6b2a2a";
+    const halfL = car.profile.wheel.radius * SCALE * 0.9;
+    const halfW = car.profile.wheel.width * SCALE * 0.6;
+    ctx.fillRect(-halfW, -halfL, halfW * 2, halfL * 2);
+    ctx.restore();
+  }
+
+  // HUD
+  const s = car.state;
+  const g = (s.speed * Math.abs(s.yawRate)) / G;
+  document.getElementById("hSpeed").textContent = s.speedKmh.toFixed(1);
+  document.getElementById("hG").textContent = g.toFixed(2);
+  document.getElementById("hYaw").textContent = (s.yawRate * DEG).toFixed(1);
+  document.getElementById("hRoll").textContent = (s.roll * DEG).toFixed(2);
+  document.getElementById("hPitch").textContent = (s.pitch * DEG).toFixed(2);
+  document.getElementById("hDrift").textContent = (s.driftAngle * DEG).toFixed(1);
+  document.getElementById("hSteer").textContent = (s.steerAngle * DEG).toFixed(1);
+  document.getElementById("hGround").textContent = s.groundedWheels;
+}
+
+/* ---------------- loop ---------------- */
+let last = performance.now();
+let acc = 0;
+let frames = 0;
+let fpsAt = last;
+let stepMs = 0;
+
+function frame(t) {
+  const dtReal = Math.min((t - last) / 1000, 0.25);
+  last = t;
+  acc += dtReal;
+  let steps = 0;
+  const t0 = performance.now();
+  while (acc >= DT && steps < 5) {
+    readInput();
+    car.step(DT);
+    world.step();
+    acc -= DT;
+    steps++;
+  }
+  if (steps) stepMs = (performance.now() - t0) / steps;
+  const p = car.body.translation();
+  if (!trail.length || Math.hypot(p.x - trail[trail.length - 1][0], p.z - trail[trail.length - 1][1]) > 0.6) {
+    trail.push([p.x, p.z]);
+    if (trail.length > 900) trail.shift();
+  }
+  draw();
+  frames++;
+  if (t - fpsAt > 500) {
+    document.getElementById("hFps").textContent = Math.round((frames * 1000) / (t - fpsAt));
+    document.getElementById("hStep").textContent = stepMs.toFixed(2);
+    frames = 0;
+    fpsAt = t;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------------- bench ---------------- */
+const out = document.getElementById("out");
+const outText = document.getElementById("outText");
+const btnBench = document.getElementById("btnBench");
+const btnProfile = document.getElementById("btnProfile");
+const btnClose = document.getElementById("btnClose");
+
+btnBench.addEventListener("click", () => {
+  btnBench.disabled = true;
+  outText.textContent = "جاري القياس… (بيمشي نفس السيناريوهات بالظبط زي نسخة Node)";
+  out.classList.add("on");
+  btnClose.style.display = "inline-block";
+  setTimeout(() => {
+    try {
+      const res = runBench(RAPIER, { createVehicle, PROFILES }, { profile: profileName });
+      outText.textContent = formatBench(res);
+      window.__bench = res;
+    } catch (e) {
+      outText.textContent = "فشل القياس:\n" + (e && e.stack ? e.stack : e);
+    }
+    btnBench.disabled = false;
+  }, 50);
+});
+
+btnClose.addEventListener("click", () => {
+  out.classList.remove("on");
+  btnClose.style.display = "none";
+});
+
+btnProfile.addEventListener("click", () => {
+  profileName = profileName === "taxi" ? "microbus" : "taxi";
+  btnProfile.textContent = "البروفايل: " + (profileName === "taxi" ? "تاكسي" : "ميكروباص");
+  spawn();
+});
+
+document.getElementById("btnReset").addEventListener("click", spawn);
+
+// expose for the console / automated checks
+window.__lab = {
+  get car() { return car; },
+  world,
+  RAPIER,
+  spawn,
+  runBench: () => runBench(RAPIER, { createVehicle, PROFILES }, { profile: profileName }),
+  ready: true,
+};
+</script>
+</body>
+</html>
