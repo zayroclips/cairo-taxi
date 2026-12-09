@@ -20,6 +20,7 @@ const WHEEL_X = 0.76, WHEEL_Z = 1.34;
 export class Taxi {
   constructor(scene, world, quality, start = { x: -8, z: 70, yaw: Math.PI }) {
     this.scene = scene; this.world = world;
+    this.spawn = { x: start.x, z: start.z, yaw: start.yaw };
     this.speed = 0; this.steerAngle = 0; this.engineRPM = 0;
     this.wheelRot = [0, 0, 0, 0];
 
@@ -148,8 +149,9 @@ export class Taxi {
   }
 
   reset() {
-    const q = Quaternion.RotationAxis(new Vector3(0, 1, 0), Math.PI);
-    this.body.setTranslation({ x: -8, y: 1.2, z: 70 }, true);
+    const sp = this.spawn || { x: -8, z: 70, yaw: Math.PI };
+    const q = Quaternion.RotationAxis(new Vector3(0, 1, 0), sp.yaw);
+    this.body.setTranslation({ x: sp.x, y: 1.2, z: sp.z }, true);
     this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
