@@ -62,19 +62,54 @@ const fail = (e) => {
 };
 window.addEventListener("error", (e) => fail(e.error || e.message));
 
-let RAPIER;
-try {
-  // vendored copy first: the deployed game must not depend on a CDN
-  RAPIER = (await import("../../vendor/rapier.mjs")).default;
-} catch (e) {
-  RAPIER = (
-    await import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/rapier.mjs")
-  ).default;
-}
+// This page is served from /cairo-taxi/cairo-taxi-4-lab/physics/ and lives next
+// to the module at cairo-taxi-4/. Resolve everything relative to the page first
+// (that is the deployed layout, and it needs no network), then fall back to the
+// same files on the branch, then to the npm build. Nothing here is hardcoded to
+// a machine: the first candidate that loads wins.
+const BRANCH = "team-6";
+const GH = `https://cdn.jsdelivr.net/gh/zayroclips/cairo-taxi@${BRANCH}`;
+
+const CANDIDATES = {
+  rapier: [
+    "../../cairo-taxi-4/vendor/rapier.mjs",
+    `${GH}/cairo-taxi-4/vendor/rapier.mjs`,
+    "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
+  ],
+  vehicle: [
+    "../../cairo-taxi-4/src/vehicle/vehicle.js",
+    `${GH}/cairo-taxi-4/src/vehicle/vehicle.js`,
+  ],
+  measure: [
+    "../../cairo-taxi-4/src/vehicle/measure.js",
+    `${GH}/cairo-taxi-4/src/vehicle/measure.js`,
+  ],
+};
+
+const overrides = window.__labOverrides || {};
+const load = async (kind) => {
+  const list = [overrides[kind], ...CANDIDATES[kind]].filter(Boolean);
+  const errors = [];
+  for (const url of list) {
+    try {
+      return { module: await import(url), url };
+    } catch (e) {
+      errors.push(url + " → " + e.message);
+    }
+  }
+  throw new Error(`could not load ${kind}:\n` + errors.join("\n"));
+};
+
+const rapierMod = await load("rapier");
+const RAPIER = rapierMod.module.default || rapierMod.module;
+window.__rapierFrom = rapierMod.url;
 await RAPIER.init();
 
-const { createVehicle, PROFILES } = await import("../../src/vehicle/vehicle.js");
-const { runBench, formatBench } = await import("../../src/vehicle/measure.js");
+const vehicleMod = await load("vehicle");
+const measureMod = await load("measure");
+const { createVehicle, PROFILES } = vehicleMod.module;
+const { runBench, formatBench } = measureMod.module;
+window.__modulesFrom = { vehicle: vehicleMod.url, measure: measureMod.url };
 
 /* ---------------- world ---------------- */
 const DT = 1 / 60;
