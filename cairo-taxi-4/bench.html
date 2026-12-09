@@ -447,14 +447,18 @@
         phys_bodies: last.phys_bodies
       };
       /* أعلى قيمة اتشافت في الجولة */
-      var maxDc = null, maxTri = null;
+      var maxDc = null, maxTri = null, sumDc = 0, nDc = 0;
       for (var i = 0; i < S.samples.length; i++) {
         var s2 = S.samples[i];
-        if (num(s2.draw_calls) != null && (maxDc == null || s2.draw_calls > maxDc)) maxDc = s2.draw_calls;
+        if (num(s2.draw_calls) != null) {
+          if (maxDc == null || s2.draw_calls > maxDc) maxDc = s2.draw_calls;
+          sumDc += s2.draw_calls; nDc++;
+        }
         if (num(s2.triangles) != null && (maxTri == null || s2.triangles > maxTri)) maxTri = s2.triangles;
       }
       sum.max_draw_calls = maxDc;
       sum.max_triangles = maxTri;
+      sum.avg_draw_calls = nDc ? round(sumDc / nDc, 0) : null;
     }
     return sum;
   };
@@ -544,6 +548,7 @@
   'use strict';
   var params = new URLSearchParams(location.search);
   var V = params.get('v') || '';
+  var K = params.get('k') || '';
   var Q = params.get('q') || '';           // جودة اختيارية: mobile|medium|high|ultra
   var RUN_SECONDS = Number(params.get('t') || 30);
 
@@ -695,7 +700,10 @@
   });
 
   /* ------- التحميل ------- */
-  frame.src = 'index.html' + (V ? '?v=' + encodeURIComponent(V) : '');
+  var qs = [];
+  if (V) qs.push('v=' + encodeURIComponent(V));
+  if (K) qs.push('k=' + encodeURIComponent(K));
+  frame.src = 'index.html' + (qs.length ? '?' + qs.join('&') : '');
 
   frame.addEventListener('load', function () {
     try {
@@ -721,6 +729,18 @@
     var tries = 0;
     var wait = setInterval(function () {
       tries++;
+      if (tries === 40) {
+        try {
+          var gate = W.document.getElementById('gate');
+          if (gate && !gate.hidden) {
+            clearInterval(wait);
+            boot.style.display = 'none';
+            errBox.style.display = 'flex';
+            document.getElementById('errUrl').textContent = 'اللعبة واقفة على بوابة «قيد التطوير» — محتاجة مفتاح k في اللينك.';
+            return;
+          }
+        } catch (e) {}
+      }
       var ready = W.__diag && W.__diag.ready && W.__diag.ready();
       if (ready || tries > 120) {
         clearInterval(wait);
