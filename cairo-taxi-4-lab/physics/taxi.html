@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تاكسي القاهرة 4.0 — شكل العربية</title>
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#0d1418; color:#e8f1f4;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  #c { width:100%; height:100%; display:block; touch-action:none; outline:none; }
+  #hud { position:fixed; inset-inline-start:12px; top:12px; background:#08161bcc; border:1px solid #1d333b;
+    border-radius:10px; padding:10px 12px; font-size:13px; line-height:1.7; min-width:210px; }
+  #hud b { color:#4fd1a5; font-variant-numeric: tabular-nums; }
+  #hud .k { color:#7c9aa4; }
+  #bar { position:fixed; inset-inline-start:12px; bottom:12px; display:flex; gap:8px; flex-wrap:wrap; }
+  button { background:#12262e; color:#e8f1f4; border:1px solid #1d333b; border-radius:9px;
+    padding:8px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  button:hover { border-color:#4fd1a5; }
+  #err { position:fixed; inset-inline:12px; top:50%; transform:translateY(-50%); background:#2a1010;
+    border:1px solid #6b2a2a; border-radius:10px; padding:14px; display:none; white-space:pre-wrap; }
+  #bench { position:fixed; inset-inline-end:12px; bottom:12px; width:290px; background:#08161bdd;
+    border:1px solid #1d333b; border-radius:10px; padding:10px 12px; font-size:12.5px; line-height:1.65; display:none; }
+  #benchHead { color:#4fd1a5; font-weight:600; margin-bottom:4px; }
+  #benchBody { white-space:pre-wrap; font-variant-numeric: tabular-nums; }
+  #bench pre { margin:0; white-space:pre-wrap; font:inherit; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div><span class="k">سرعة</span> <b id="hSpeed">0</b> كم/س</div>
+  <div><span class="k">عجلات</span> <b id="hGround">4</b>/4 · <span class="k">ميل</span> <b id="hRoll">0</b>°</div>
+  <div><span class="k">مثلثات</span> <b id="hTris">0</b> · <span class="k">draw calls</span> <b id="hCalls">0</b></div>
+  <div><span class="k">FPS</span> <b id="hFps">0</b> · <span class="k">خطوة فيزياء</span> <b id="hStep">0</b> مللي</div>
+</div>
+<div id="bar">
+  <button data-view="front">أمامي ٣/٤</button>
+  <button data-view="side">جانبي</button>
+  <button data-view="rear">خلفي ٣/٤</button>
+  <button data-view="top">من فوق</button>
+  <button id="drive">حرّك (W)</button>
+</div>
+<div id="err"></div>
+<div id="bench">
+  <div id="benchHead">قياس الأداء</div>
+  <div id="benchBody">دوس «قياس ١٠ ثواني» وسيب العربية واقفة. الرقم ده هو اللي بنحتاجه من جهازك.</div>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <button id="benchGo">قياس ١٠ ثواني</button>
+    <button id="benchCopy" style="display:none">انسخ النتيجة</button>
+  </div>
+</div>
+
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script type="module">
+const errBox = document.getElementById("err");
+const fail = (e) => {
+  errBox.style.display = "block";
+  errBox.textContent = "خطأ:\n" + (e && e.stack ? e.stack : e);
+  console.error(e);
+};
+window.addEventListener("error", (e) => fail(e.error || e.message));
+
+const BRANCH = "team-6";
+const GH = `https://cdn.jsdelivr.net/gh/zayroclips/cairo-taxi@${BRANCH}`;
+const CANDIDATES = {
+  rapier: [
+    "../../cairo-taxi-4/vendor/rapier.mjs",
+    `${GH}/cairo-taxi-4/vendor/rapier.mjs`,
+    "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
+  ],
+  vehicle: [
+    "../../cairo-taxi-4/src/vehicle/vehicle.js",
+    `${GH}/cairo-taxi-4/src/vehicle/vehicle.js`,
+  ],
+  model: [
+    "../../cairo-taxi-4/src/vehicle/taxi-model.js",
+    `${GH}/cairo-taxi-4/src/vehicle/taxi-model.js`,
+  ],
+};
+const overrides = window.__labOverrides || {};
+async function load(kind) {
+  const list = [overrides[kind], ...CANDIDATES[kind]].filter(Boolean);
+  const errors = [];
+  for (const url of list) {
+    try {
+      return { module: await import(url), url };
+    } catch (e) {
+      errors.push(url + " → " + e.message);
+    }
+  }
+  throw new Error(`could not load ${kind}:\n` + errors.join("\n"));
+}
+
+const rapierMod = await load("rapier");
+const RAPIER = rapierMod.module.default || rapierMod.module;
+await RAPIER.init();
+const { createVehicle, PROFILES } = (await load("vehicle")).module;
+const { buildTaxi, applyWheelTransforms, TAXI_DIMS } = (await load("model")).module;
+
+/* ---------------- scene ---------------- */
+const canvas = document.getElementById("c");
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+const scene = new BABYLON.Scene(engine);
+// the vehicle module is right-handed (+z forward, +x = the car's left)
+scene.useRightHandedSystem = true;
+scene.clearColor = new BABYLON.Color4(0.05, 0.08, 0.1, 1);
+
+const camera = new BABYLON.ArcRotateCamera("cam", -1.9, 1.12, 9.5, new BABYLON.Vector3(0, 0.7, 0), scene);
+camera.attachControl(canvas, true);
+camera.lowerRadiusLimit = 4;
+camera.upperRadiusLimit = 24;
+
+const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
+hemi.intensity = 0.75;
+hemi.groundColor = new BABYLON.Color3(0.18, 0.2, 0.22);
+
+const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.45, -1, 0.5), scene);
+sun.position = new BABYLON.Vector3(9, 15, -9);
+sun.intensity = 2.35;
+sun.diffuse = new BABYLON.Color3(1, 0.965, 0.9);
+
+// a cool fill from the opposite side so the shaded flank is not a flat grey
+const fill = new BABYLON.DirectionalLight("fill", new BABYLON.Vector3(0.8, -0.45, -0.6), scene);
+fill.position = new BABYLON.Vector3(-10, 8, 10);
+fill.intensity = 0.75;
+fill.diffuse = new BABYLON.Color3(0.78, 0.86, 1);
+
+const shadow = new BABYLON.ShadowGenerator(1024, sun);
+shadow.useBlurExponentialShadowMap = true;
+shadow.blurKernel = 24;
+
+/* ground: asphalt with a painted line */
+const ground = BABYLON.MeshBuilder.CreateGround("ground", { width: 400, height: 400 }, scene);
+const gmat = new BABYLON.StandardMaterial("asphalt", scene);
+gmat.diffuseColor = new BABYLON.Color3(0.16, 0.17, 0.18);
+gmat.specularColor = new BABYLON.Color3(0.02, 0.02, 0.02);
+ground.material = gmat;
+ground.receiveShadows = true;
+
+const line = BABYLON.MeshBuilder.CreateBox("line", { width: 0.14, height: 0.01, depth: 400 }, scene);
+line.position.y = 0.005;
+const lmat = new BABYLON.StandardMaterial("paint", scene);
+lmat.diffuseColor = new BABYLON.Color3(0.85, 0.82, 0.6);
+line.material = lmat;
+
+/* ---------------- physics + model ---------------- */
+const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+world.timestep = 1 / 60;
+world.createCollider(
+  RAPIER.ColliderDesc.cuboid(200, 0.5, 200).setTranslation(0, -0.5, 0).setFriction(0.9)
+);
+const car = createVehicle(RAPIER, world, {
+  profile: PROFILES.taxi,
+  position: { x: 0, y: 0.8, z: 0 },
+});
+for (let i = 0; i < 60; i++) {
+  car.setInput({});
+  car.step(1 / 60);
+  world.step();
+}
+
+const taxi = buildTaxi(BABYLON, scene, { plate: "٧٣٤٥", rideHeight: car.state.rideHeight || undefined });
+for (const m of taxi.meshes) shadow.addShadowCaster(m);
+car.syncVisual(taxi.body);
+applyWheelTransforms(BABYLON, car, taxi.wheels);
+
+/* ---------------- views ---------------- */
+// alpha = 0 puts the camera on the car's left, alpha = +pi/2 in front of it,
+// so a front three-quarter view is a small positive alpha.
+const VIEWS = {
+  front: { alpha: 0.92, beta: 1.14, radius: 8.6 },
+  side: { alpha: 0.0, beta: 1.36, radius: 9.6 },
+  rear: { alpha: 0.92 + Math.PI, beta: 1.16, radius: 8.6 },
+  top: { alpha: 0.92, beta: 0.38, radius: 9.2 },
+};
+function setView(name) {
+  const v = VIEWS[name] || VIEWS.front;
+  // setTarget first: it rebuilds alpha/beta/radius from the current position,
+  // so assigning the angles before it would be overwritten
+  camera.setTarget(new BABYLON.Vector3(0, 0.7, 0));
+  camera.alpha = v.alpha;
+  camera.beta = v.beta;
+  camera.radius = v.radius;
+}
+setView("front");
+for (const b of document.querySelectorAll("#bar button[data-view]")) {
+  b.addEventListener("click", () => setView(b.dataset.view));
+}
+window.__view = setView;
+
+/* ---------------- input ---------------- */
+let driving = false;
+document.getElementById("drive").addEventListener("click", () => {
+  driving = !driving;
+  document.getElementById("drive").textContent = driving ? "وقّف" : "حرّك (W)";
+});
+addEventListener("keydown", (e) => {
+  if (e.code === "KeyW") driving = true;
+  if (e.code === "KeyS") driving = false;
+});
+
+/* ---------------- loop ---------------- */
+let last = performance.now();
+let acc = 0;
+let frames = 0;
+let fpsAt = last;
+let stepMs = 0;
+let lastFrameAt = performance.now();
+
+engine.runRenderLoop(() => {
+  const now = performance.now();
+  const dtReal = Math.min((now - last) / 1000, 0.25);
+  last = now;
+  acc += dtReal;
+  let steps = 0;
+  const t0 = performance.now();
+  while (acc >= 1 / 60 && steps < 5) {
+    car.setInput({ throttle: driving ? 1 : 0, brake: driving ? 0 : 0.2, steer: 0 });
+    car.step(1 / 60);
+    world.step();
+    acc -= 1 / 60;
+    steps++;
+  }
+  if (steps) stepMs = (performance.now() - t0) / steps;
+
+  car.syncVisual(taxi.body);
+  applyWheelTransforms(BABYLON, car, taxi.wheels);
+
+  // keep the camera pointed at the car while it drives away
+  const p = car.body.translation();
+  camera.setTarget(new BABYLON.Vector3(p.x, 0.7, p.z));
+
+  scene.render();
+
+  const s = car.state;
+  document.getElementById("hSpeed").textContent = s.speedKmh.toFixed(0);
+  document.getElementById("hGround").textContent = s.groundedWheels;
+  document.getElementById("hRoll").textContent = ((s.roll * 180) / Math.PI).toFixed(1);
+  document.getElementById("hStep").textContent = stepMs.toFixed(2);
+  document.getElementById("hTris").textContent = Math.round(scene.getActiveIndices() / 3);
+
+  if (bench.on) {
+    bench.frames.push(now - lastFrameAt);
+    const cur = scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : 0;
+    if (bench.lastDraws) bench.draws.push(cur - bench.lastDraws);
+    bench.lastDraws = cur;
+    if (now >= bench.until) finishBench();
+  }
+  lastFrameAt = now;
+
+  frames++;
+  if (now - fpsAt > 500) {
+    document.getElementById("hFps").textContent = Math.round((frames * 1000) / (now - fpsAt));
+    frames = 0;
+    fpsAt = now;
+  }
+});
+
+addEventListener("resize", () => engine.resize());
+
+/* ---------------- device benchmark ---------------- */
+// The physics cost is already known (0.02-0.12 ms/step, measured in Node and
+// Chrome). What cannot be known from here is the GPU and compositor of the
+// machine the game runs on, so the page measures it itself and prints one
+// copyable line. Nothing is uploaded: the number is shown, the user sends it.
+const bench = { on: false, frames: [], draws: [], until: 0, done: null, lastDraws: 0 };
+function startBench(seconds = 10) {
+  bench.on = true;
+  bench.frames = [];
+  bench.draws = [];
+  bench.lastDraws = 0;
+  bench.done = null;
+  bench.until = performance.now() + seconds * 1000;
+  document.getElementById("bench").style.display = "block";
+  document.getElementById("benchHead").textContent = "قياس الأداء — جاري…";
+  document.getElementById("benchBody").textContent = "سيب العربية واقفة لحد ما القياس يخلص.";
+}
+function finishBench() {
+  bench.on = false;
+  const f = bench.frames.slice().sort((a, b) => a - b);
+  const n = f.length;
+  const sum = f.reduce((a, b) => a + b, 0);
+  const avg = sum / n;
+  const p = (q) => f[Math.min(n - 1, Math.floor(q * n))];
+  const gl = engine._gl;
+  let gpu = "unknown";
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (ext) gpu = gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+  } catch (e) {}
+  const r = {
+    seconds: +(sum / 1000).toFixed(1),
+    frames: n,
+    fpsAvg: +(1000 / avg).toFixed(1),
+    fps1pctLow: +(1000 / p(0.99)).toFixed(1),
+    frameMsP50: +p(0.5).toFixed(2),
+    frameMsP95: +p(0.95).toFixed(2),
+    frameMsMax: +f[n - 1].toFixed(2),
+    drawCalls: bench.draws.length
+      ? Math.round(bench.draws.reduce((a, b) => a + b, 0) / bench.draws.length)
+      : null,
+    triangles: Math.round(scene.getActiveIndices() / 3),
+    meshes: scene.getActiveMeshes().length,
+    physicsStepMs: +stepMs.toFixed(3),
+    pixelRatio: +(engine.getHardwareScalingLevel() ? 1 / engine.getHardwareScalingLevel() : 1).toFixed(2),
+    screen: `${innerWidth}x${innerHeight}`,
+    gpu,
+  };
+  bench.done = r;
+  window.__benchResult = r;
+  const line = `${r.fpsAvg} FPS avg · ${r.fps1pctLow} 1% low · ${r.frameMsP95} ms p95 · ${r.drawCalls} draws · ${r.triangles} tris · فيزياء ${r.physicsStepMs} ms · ${r.screen} @${r.pixelRatio}x · ${r.gpu}`;
+  document.getElementById("benchHead").textContent = "قياس الأداء — النتيجة";
+  document.getElementById("benchBody").innerHTML = `<pre id="benchText"></pre>`;
+  document.getElementById("benchText").textContent = line;
+  document.getElementById("benchCopy").style.display = "inline-block";
+}
+document.getElementById("benchGo").addEventListener("click", () => startBench(10));
+document.getElementById("benchCopy").addEventListener("click", async () => {
+  if (!bench.done) return;
+  const txt = document.getElementById("benchText").textContent;
+  try {
+    await navigator.clipboard.writeText(txt);
+    document.getElementById("benchCopy").textContent = "اتنسخت";
+  } catch (e) {
+    const r = document.createRange();
+    r.selectNodeContents(document.getElementById("benchText"));
+    const sel = getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+});
+
+if (new URLSearchParams(location.search).get("bench") === "1") setTimeout(() => startBench(10), 1500);
+
+window.__taxiDemo = {
+  scene, engine, car, taxi, RAPIER, setView,
+  ready: true,
+  startBench,
+  bench: () => bench.done,
+  stats: () => ({
+    fps: engine.getFps(),
+    activeMeshes: scene.getActiveMeshes().length,
+    indices: scene.getActiveIndices(),
+    vertices: scene.getTotalVertices(),
+    drawCalls: bench.draws.length
+      ? Math.round(bench.draws.reduce((a, b) => a + b, 0) / bench.draws.length)
+      : null,
+    speedKmh: +car.state.speedKmh.toFixed(2),
+    stepMs: +stepMs.toFixed(3),
+  }),
+};
+</script>
+</body>
+</html>

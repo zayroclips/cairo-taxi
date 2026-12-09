@@ -39,6 +39,7 @@ export class StreetKit {
     this.seed = seed;
     this.root = new TransformNode('street-kit', scene);
     this.pools = new Map();      // name -> {mesh, mats:[], tier}
+    this._m = null;              // مصفوفة المبنى الحالي (للنسخ المكررة)
     this.materials = {};
     this._initMaterials();
     this.stats = { buildings: 0, shops: 0, signs: 0, instances: 0 };
@@ -70,7 +71,7 @@ export class StreetKit {
     this.materials.wood = pbr(s, 'm-wood', { color: '#4a3423', rough: 0.8 });
     this.materials.paint = pbr(s, 'm-paint', { color: '#f2f0e6', rough: 0.55, emissive: '#2a2a26' });
     this.materials.paintYellow = pbr(s, 'm-paint-y', { color: '#d8b03a', rough: 0.6 });
-    this.materials.lamp = pbr(s, 'm-lamp', { color: '#3a3f45', rough: 0.5, metal: 0.6 });
+    this.materials.lamp = pbr(s, 'm-lamp', { color: '#9aa3a8', rough: 0.42, metal: 0.55 });
     this.materials.bulb = pbr(s, 'm-bulb', { color: '#fff3d0', rough: 0.3, emissive: '#8a7a4a' });
     this.materials.green = pbr(s, 'm-green', { color: '#3f6440', rough: 0.92 });
     this.materials.trunk = pbr(s, 'm-trunk', { color: '#4b3a2a', rough: 0.95 });
@@ -119,12 +120,15 @@ export class StreetKit {
   }
 
   add(pool, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1] }) {
+    if (!pool.owners) pool.owners = [];
     const m = Matrix.Compose(
       new Vector3(scale[0], scale[1], scale[2]),
       Quaternion.FromEulerAngles(rot[0], rot[1], rot[2]),
       new Vector3(pos[0], pos[1], pos[2]),
     );
-    pool.mats.push(m);
+    // multiplyInPlace في Babylon 8 بتطلع مصفوفة غلط هنا — لازم multiply
+    pool.mats.push(this._m ? m.multiply(this._m) : m);
+    pool.owners.push(this._owner || 0);
     this.stats.instances++;
   }
 
@@ -236,6 +240,10 @@ export class StreetKit {
     plate = null, houseNumber = null, lod = true, sideWindows = true,
   }) {
     const s = this.scene, r = rng(seed);
+    this._owner = seed;      // لوسم كل نسخة مكررة بالمبنى صاحبها
+    // مصفوفة المبنى: النسخ المكررة بتترسم في بول مشترك عند جذر المشهد،
+    // فلازم نضرب مصفوفتها المحلية في مصفوفة المبنى، وإلا كل الشبابيك تتكدس عند نقطة الصفر.
+    this._m = Matrix.Compose(Vector3.One(), Quaternion.FromEulerAngles(0, rotY, 0), new Vector3(pos[0], 0, pos[1]));
     const H = SCALE.groundH + (floors - 1) * SCALE.floorH;
     const node = new TransformNode('bld-' + seed, s);
     node.position.set(pos[0], 0, pos[1]);
@@ -414,13 +422,61 @@ export class StreetKit {
 
       // مظلة
       if (r() > 0.55) {
-        const aw = MeshBuilder.CreatePlane('awn-' + seed + '-' + i, { width: gw, height: 1.1 }, s);
+        const aw = MeshBuilder.CreatePlane('awn-' + seed + '-' + i, { width: gw, height: 1.05 }, s);
         const awm = pbr(s, 'm-awn-' + seed + '-' + i, { albedo: awningTexture(s, { color: def.bg }), rough: 0.85 });
         awm.backFaceCulling = false;
         aw.material = awm;
-        aw.position.set(0, SCALE.groundH - 1.15, 0.62);
-        aw.rotation.x = -Math.PI / 2 + 0.35;
+        aw.position.set(0, SCALE.groundH - 1.12, 0.50);
+        aw.rotation.x = -Math.PI / 2 + 0.42;
         aw.parent = shopNode;
+        // ذراعين سند للمظلة على الحيطة
+        for (const ax of [-gw / 2 + 0.25, gw / 2 - 0.25]) {
+          const arm = MeshBuilder.CreateBox('awa-' + seed + '-' + i, { width: 0.05, height: 0.05, depth: 1.0 }, s);
+          arm.material = this.materials.metal;
+          arm.position.set(ax, SCALE.groundH - 1.34, 0.45);
+          arm.rotation.x = -0.42;
+          arm.parent = shopNode;
+        }
+      }
+    }
+
+    // الواجهات التلاتة الباقية (جنبين + ضهر): شبابيك وعتب وتكييف وبلكونة بسيطة
+    if (sideWindows) {
+      const nAxis = along === 'x' ? 'z' : 'x';   // محور عمودي على الواجهة الأمامية
+      const fAxis = along === 'x' ? 'x' : 'z';   // محور الواجهة الأمامية
+      const faces = [
+        { axis: nAxis, fixed: -dir * (frontOff + 0.03), span: halfW * 2, out: -dir },   // الضهر
+        { axis: fAxis, fixed: halfW + 0.03, span: frontOff * 2, out: 1 },               // جنب +
+        { axis: fAxis, fixed: -(halfW + 0.03), span: frontOff * 2, out: -1 },           // جنب -
+      ];
+      for (const fc of faces) {
+        const cols2 = Math.max(2, Math.floor((fc.span - 1.6) / 2.9));
+        const gap2 = (fc.span - 1.2) / cols2;
+        const putF = (u, y, w, h, d, poolRef) => {
+          if (fc.axis === 'z') this.add(poolRef, { pos: [u, y, fc.fixed], scale: [w, h, d] });
+          else this.add(poolRef, { pos: [fc.fixed, y, u], scale: [d, h, w] });
+        };
+        const putOut = (u, y, w, h, d, poolRef, dist) => {
+          const f2 = fc.fixed + fc.out * dist;
+          if (fc.axis === 'z') this.add(poolRef, { pos: [u, y, f2], scale: [w, h, d] });
+          else this.add(poolRef, { pos: [f2, y, u], scale: [d, h, w] });
+        };
+        for (let f = 1; f < floors; f++) {
+          const y = SCALE.groundH + (f - 1) * SCALE.floorH + SCALE.floorH * 0.55;
+          for (let c = 0; c < cols2; c++) {
+            const u = -fc.span / 2 + 0.6 + gap2 * (c + 0.5);
+            const g = r() > 0.5 ? glassPools[1] : glassPools[0];
+            putF(u, y, winW + 0.18, winH + 0.18, 0.10, frame);
+            putOut(u, y, winW, winH, 0.06, g, 0.03);
+            putOut(u, y - winH / 2 - 0.12, winW + 0.30, 0.10, 0.22, sill, 0.04);
+            if (r() > 0.55) putOut(u + 0.95, y - 0.55, 0.85, 0.60, 0.45, ac, 0.26);
+            if (hasBalconies && r() > 0.68) {
+              const by = y - winH / 2 - 0.22;
+              putOut(u, by, winW + 1.5, 0.16, SCALE.balconyDepth, balconySlab, SCALE.balconyDepth / 2);
+              putOut(u, by + SCALE.balconyRailH + 0.08, winW + 1.4, 0.05, 0.06, balconyBar, SCALE.balconyDepth);
+            }
+          }
+        }
       }
     }
 
@@ -454,40 +510,6 @@ export class StreetKit {
       if (r() > 0.5) this.add(d2, { pos: [halfW - 1.2, H + 0.7, -frontOff + 1.2], rot: [Math.PI / 2 - 0.6, 0, 0], scale: [0.9, 0.1, 0.9] });
     }
 
-    // واجهات جانبية: شبابيك على الحيطة الجانبية بدل حيطة فاضية
-    if (sideWindows) {
-      const along2 = along === 'x' ? 'z' : 'x';
-      const halfW2 = depth / 2, frontOff2 = width / 2;
-      const cols2 = Math.max(2, Math.floor((halfW2 * 2 - 1.4) / 2.9));
-      const gap2 = (halfW2 * 2 - 1.2) / cols2;
-      for (const dir2 of [-1, 1]) {
-        const fz = dir2 * (frontOff2 + 0.02);
-        const put2 = (px, py, pz, sx, sy, sz, poolRef) => {
-          if (along2 === 'x') this.add(poolRef, { pos: [px, py, pz], scale: [sx, sy, sz] });
-          else this.add(poolRef, { pos: [pz, py, px], rot: [0, Math.PI / 2, 0], scale: [sx, sy, sz] });
-        };
-        for (let f = 1; f < floors; f++) {
-          const y = SCALE.groundH + (f - 1) * SCALE.floorH + SCALE.floorH * 0.55;
-          for (let c = 0; c < cols2; c++) {
-            const x = -halfW2 + 0.6 + gap2 * (c + 0.5);
-            put2(x, y, fz + dir2 * 0.02, winW + 0.18, winH + 0.18, 0.10, frame);
-            put2(x, y, fz + dir2 * 0.05, winW, winH, 0.06, r() > 0.84 ? glassPools[2] : glassPools[0]);
-            put2(x, y - winH / 2 - 0.12, fz + dir2 * 0.07, winW + 0.30, 0.10, 0.22, sill);
-            if (r() > 0.72) put2(x, y - winH / 2 - 0.35, fz + dir2 * 0.24, 0.78, 0.52, 0.34, ac);
-          }
-        }
-        // شبك على الجانب كمان
-        for (let f = 1; f < floors; f++) {
-          const y = SCALE.groundH + (f - 1) * SCALE.floorH + SCALE.floorH * 0.55;
-          for (let c = 0; c < cols2; c++) {
-            const x = -halfW2 + 0.6 + gap2 * (c + 0.5);
-            put2(x, y, fz + dir2 * 0.08, winW, 0.05, 0.05, grille);
-            put2(x, y + winH * 0.30, fz + dir2 * 0.08, winW, 0.045, 0.045, grille);
-          }
-        }
-      }
-    }
-
     // لوحة اسم شارع على ركن المبنى
     if (plate) {
       const pt = streetPlateTexture(s, { ar: plate.ar, en: plate.en, zone: plate.zone });
@@ -498,6 +520,8 @@ export class StreetKit {
       pm.parent = node;
     }
 
+    this._owner = 0;
+    this._m = null;
     return { node, mass, height: H };
   }
 

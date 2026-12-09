@@ -80,8 +80,9 @@ export function buildDistrict(scene, opts = {}) {
       const corner = { sx, sz };
       // مبنى الركن: بيواجه الشارع المتقاطع (شرق-غرب)
       const wB = pickInt(16, 20), dB = pickInt(13, 16), fB = pickInt(5, 7);
+      // المبنى ده وشه على الشارع المتقاطع: عرضه على محور x وعمقه على محور z
       buildings.push(kit.building({
-        pos: [sx * (frontNS + dB / 2), sz * (frontEW + wB / 2)],
+        pos: [sx * (frontNS + wB / 2), sz * (frontEW + dB / 2)],
         face: sz < 0 ? 'south' : 'north',
         width: wB, depth: dB, floors: fB,
         seed: seed + sx * 7 + sz * 13,
@@ -132,12 +133,12 @@ export function buildDistrict(scene, opts = {}) {
 
   // ---------- عناصر الشارع ----------
   for (let i = 0; i < 4; i++) {
-    const z = 16 + i * 30;
+    const z = 18 + i * 40;
     kit.lamp({ pos: [-(nsHalf + 1.0), z], rotY: -Math.PI / 2 });
     kit.lamp({ pos: [(nsHalf + 1.0), -z], rotY: Math.PI / 2 });
   }
   for (let i = 0; i < 3; i++) {
-    const x = 20 + i * 30;
+    const x = 24 + i * 40;
     kit.lamp({ pos: [x, -(ewHalf + 1.0)], rotY: 0 });
     kit.lamp({ pos: [-x, (ewHalf + 1.0)], rotY: Math.PI });
   }

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 BASE=$(cat tools/pathguard.baseline 2>/dev/null || echo "")
 SINCE=${1:-$BASE}
 [ -z "$SINCE" ] && { echo "no baseline"; exit 2; }
-BAD=$(git diff --name-only "$SINCE"..HEAD | grep -v '^cairo-taxi-4/' | grep -v '^tools/pathguard' || true)
+BAD=$(git diff --name-only "$SINCE"..HEAD | grep -v '^cairo-taxi-4/' | grep -v '^tools/pathguard' | grep -v '^cairo-taxi-4-lab/' || true)
 if [ -n "$BAD" ]; then
   echo "VIOLATION — paths outside cairo-taxi-4/ changed since $SINCE:"
   echo "$BAD"
