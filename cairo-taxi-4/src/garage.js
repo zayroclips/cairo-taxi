@@ -68,8 +68,8 @@ export function createGarage(taxi, jobs, hud) {
       const locked = (st.rep || 0) < TIERS[c.tier].at;
       h += '<div class="gcar' + (sel ? ' sel' : '') + '">' +
         '<i style="background:' + c.color + '"></i>' +
-        '<b>' + c.name + '</b>' +
-        '<span>' + (owned ? (sel ? 'مختارة' : '') : (locked ? 'محتاجة ' + TIERS[c.tier].name : c.price + ' ج.م')) + '</span>' +
+        '<div class="info"><b>' + c.name + '</b>' +
+        '<span>' + (owned ? (sel ? 'مختارة' : 'جاهزة') : (locked ? 'محتاجة ' + TIERS[c.tier].name : c.price + ' ج.م')) + '</span></div>' +
         (owned ? (sel ? '' : '<button data-car="' + c.id + '">اختار</button>')
                : '<button data-buy="' + c.id + '"' + (locked ? ' disabled' : '') + '>اشتري</button>') +
         '</div>';
@@ -78,12 +78,12 @@ export function createGarage(taxi, jobs, hud) {
     for (const u of UPG) {
       const lvl = (st.upg && st.upg[u.id]) || 0;
       const cost = lvl < 3 ? u.costs[lvl] : null;
-      h += '<div class="gu"><b>' + u.name + '</b><span class="dots">' +
+      h += '<div class="gu"><b class="uname">' + u.name + '</b><span class="dots">' +
         [0, 1, 2].map((i) => '<i class="' + (i < lvl ? 'on' : '') + '"></i>').join('') + '</span>' +
         (cost === null ? '<span class="max">أقصى مستوى</span>'
                        : '<button data-upg="' + u.id + '">' + cost + ' ج.م</button>') + '</div>';
     }
-    h += '</div><button class="gclose" data-close="1">قفل</button>';
+    h += '</div>';
     body.innerHTML = h;
   }
 

@@ -1,0 +1,109 @@
+// السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { STREETS } from './city.js';
+
+const BEST_KEY = 'cairo-taxi4.race.best.v1';
+
+export function createRace(scene, taxi, hud, jobs) {
+  const box = document.getElementById('race');
+  const big = box && box.querySelector('.rbig');
+  const sub = box && box.querySelector('.rsub');
+  let gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, best = readBest();
+
+  function readBest() { try { return parseFloat(localStorage.getItem(BEST_KEY) || '0') || 0; } catch (e) { return 0; } }
+  function writeBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+
+  function gateAt(i) {
+    // بوابات على شبكة الشوارع، كل واحدة بعيدة عن اللي قبلها
+    const s = STREETS[i % STREETS.length];
+    const t = s.from + ((i * 0.37 + 0.2) % 1) * (s.to - s.from);
+    return s.axis === 'z' ? { x: s.c, z: t } : { x: t, z: s.c };
+  }
+
+  function build(n) {
+    dispose();
+    gates = [];
+    for (let i = 0; i < n; i++) {
+      const g = gateAt(i + 1);
+      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 11, thickness: 0.6, tessellation: 28 }, scene);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(g.x, 3.2, g.z);
+      const mat = new StandardMaterial('raceGateMat' + i, scene);
+      mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
+      mat.disableLighting = true; ring.material = mat; ring.isPickable = false;
+      meshes.push(ring);
+      gates.push({ x: g.x, z: g.z, ring, mat });
+    }
+  }
+
+  function dispose() {
+    for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
+    meshes = []; gates = [];
+  }
+
+  function highlight() {
+    for (let i = 0; i < gates.length; i++) {
+      const on = i === idx;
+      gates[i].mat.emissiveColor = on ? new Color3(0.25, 1, 0.5) : new Color3(0.18, 0.5, 0.8);
+    }
+  }
+
+  function start(nLaps) {
+    laps = nLaps || 2;
+    build(4);
+    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
+    highlight();
+    if (box) box.hidden = false;
+    if (hud.setJob) hud.setJob('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · 4 بوابات');
+  }
+
+  function stop() {
+    state = 'idle'; dispose();
+    if (box) box.hidden = true;
+    if (hud.setJob) hud.setJob('استنى مشوار جديد…');
+  }
+
+  function finish() {
+    const secs = (performance.now() - t0) / 1000;
+    const prize = 90 + Math.round(Math.max(0, 180 - secs) * 2);
+    jobs.addMoney(prize);
+    const isBest = !best || secs < best;
+    if (isBest) { best = secs; writeBest(best); }
+    state = 'done';
+    if (big) big.textContent = 'خلصت! ' + secs.toFixed(1) + ' ث';
+    if (sub) sub.textContent = '+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث');
+    if (hud.setJob) hud.setJob('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م');
+    setTimeout(stop, 3500);
+  }
+
+  function update(dt) {
+    if (state === 'idle') return;
+    if (state === 'count') {
+      cd -= dt;
+      const n = Math.max(1, Math.ceil(cd));
+      if (big) big.textContent = cd > 0 ? String(n) : 'يلا!';
+      if (sub) sub.textContent = 'سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات');
+      if (cd <= 0) { state = 'run'; t0 = performance.now(); if (box) box.hidden = true; }
+      return;
+    }
+    if (state !== 'run') return;
+    const p = taxi.root.position;
+    const g = gates[idx];
+    const d = Math.hypot(g.x - p.x, g.z - p.z);
+    if (d < 7) {
+      idx++;
+      if (idx >= gates.length) {
+        idx = 0;
+        if (lap >= laps) { finish(); return; }
+        lap++;
+      }
+      highlight();
+    }
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    if (hud.setJob) hud.setJob('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث');
+  }
+
+  return { start, stop, update, state: () => state, best: () => best };
+}

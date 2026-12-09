@@ -30,6 +30,7 @@ import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
 import { createStory } from './story.js';
 import { createGarage } from './garage.js';
+import { createRace } from './race.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -53,7 +54,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -165,7 +166,7 @@ async function boot() {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     if (k === 'reset') taxi.reset();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -180,6 +181,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
+  race = createRace(scene, taxi, hud, jobs);
 
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
@@ -187,7 +189,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b13',
+    build: 'b14',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -207,6 +209,7 @@ async function boot() {
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
+  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
   const dbg = new URLSearchParams(location.search).get('cam');
@@ -327,6 +330,7 @@ function loop() {
   taxi.syncVisual();
   if (jobs) jobs.update(dt);
   if (garage) garage.update();
+  if (race) race.update(dt);
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
   perf.draws = 0;
