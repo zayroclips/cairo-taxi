@@ -123,7 +123,8 @@
       const e2 = M.randomEdgeNear(c.x, c.z, 30, 260, q => q.kind !== 'alley') || M.edges[0];
       p = M.edgePos(e2, U.clamp(e2.len * .5, 5, e2.len), e2.hw + e2.sw * .5);
     }
-    G.spot = { x: p.x, z: p.z }; beaconY.position.set(p.x, 0, p.z); beaconY.visible = true; beaconG.visible = false;
+    const q0 = M.onRoad ? M.onRoad(p.x, p.z) : p;   // نقطة الاستلام على الأسفلت
+    G.spot = { x: q0.x, z: q0.z }; beaconY.position.set(q0.x, 0, q0.z); beaconY.visible = true; beaconG.visible = false;
   };
 
   // ================== زباين اللعب الحر (تختار مين يركب) ==================
@@ -178,12 +179,13 @@
     G.pax.forEach(q => { if (q !== p) { q.got = true; q.o.g.visible = false; } });
     p.got = true; G.paxRide = p;
     G.walkPax(p, c.x - rx * 1.5, c.z - rz * 1.5, .95, () => { p.o.g.visible = false; A.sfx('door'); });
-    const d = p.dest;
-    G.dest = { x: d.x, z: d.z, n: d.n, dist: d.dist, arc: d.dist * 1.35 };
-    G.jobState = 'ride'; G.tLeft = G.dest.plan = d.dist / 12 + 25; G.saidMid = G.saidFast = G.saidNear = 0;
+    const d = p.dest, qd0 = M.onRoad ? M.onRoad(d.x, d.z) : d;
+    const qd = Math.hypot(qd0.x - G.spot.x, qd0.z - G.spot.z) || d.dist;
+    G.dest = { x: qd0.x, z: qd0.z, n: d.n, dist: qd, arc: qd * 1.35 };
+    G.jobState = 'ride'; G.tLeft = G.dest.plan = qd / 12 + 25; G.saidMid = G.saidFast = G.saidNear = 0;
     G.km = 0; G.stopMin = 0; G.hits = 0; G.hitSev = 0; G.viol = 0; G.sty = 0; G.lastTick = 0;
     G.pidx = p.pidx; G.ptype = D.pers[G.pidx];
-    beaconY.visible = false; beaconG.visible = true; beaconG.position.set(d.x, 0, d.z);
+    beaconY.visible = false; beaconG.visible = true; beaconG.position.set(G.dest.x, 0, G.dest.z);
     say(pk(G.ptype.g) + ' — وصّلني ' + d.n, G.ptype.nm);
   };
 
@@ -200,11 +202,12 @@
         d = M.landmarks.slice().sort((a, b) => Math.abs(Math.hypot(a.x - G.spot.x, a.z - G.spot.z) - 550) - Math.abs(Math.hypot(b.x - G.spot.x, b.z - G.spot.z) - 550))[0];
       }
     }
-    const dist = Math.hypot(d.x - G.spot.x, d.z - G.spot.z);
-    G.dest = { x: d.x, z: d.z, n: d.n, dist, arc: dist * 1.35 };
+    const q1 = M.onRoad ? M.onRoad(d.x, d.z) : d;   // نقطة التوصيل على الأسفلت
+    const dist = Math.hypot(q1.x - G.spot.x, q1.z - G.spot.z);
+    G.dest = { x: q1.x, z: q1.z, n: d.n, dist, arc: dist * 1.35 };
     G.jobState = 'ride'; G.tLeft = G.dest.plan = dist / 12 + 25; G.saidMid = G.saidFast = G.saidNear = 0; G.km = 0; G.stopMin = 0; G.hits = 0; G.hitSev = 0; G.viol = 0; G.sty = 0; G.lastTick = 0;
     G.pidx = Math.floor(Math.random() * 5); G.ptype = D.pers[G.pidx];
-    beaconY.visible = false; beaconG.visible = true; beaconG.position.set(d.x, 0, d.z);
+    beaconY.visible = false; beaconG.visible = true; beaconG.position.set(G.dest.x, 0, G.dest.z);
     say(pk(G.ptype.g) + ' — وصّلني ' + d.n, G.ptype.nm); A.sfx('door');
   };
   G.meter = () => Math.max(CFG.fare.min, Math.round(CFG.fare.base + CFG.fare.perKm * G.km / 1000 + CFG.fare.perMinWait * G.stopMin));
@@ -495,9 +498,14 @@
       }
     }
     // محطات البنزين والجراج واللجان
-    W.stations.forEach(s => { if (Math.hypot(s.x - c.x, s.z - c.z) < 16 && Math.abs(c.v) < 10) {
-      if (G.fuel < 100 && p.money > 0) { const a = Math.min(35 * dt, 100 - G.fuel, p.money / CFG.fuel.price); G.fuel += a; p.money -= a * CFG.fuel.price; }
-      if (G.dmg > 0 && p.money > 1) { const r = Math.min(.25 * dt, G.dmg); G.dmg -= r; p.money -= r * 160; } } });
+    // خدمة المحطة: بس لما العربية تكون واقفة فعلاً (قبل كده كانت بتخصم وانت ماشي ٣٦ كم/س)
+    // وكل خصم بيظهر برسالة فيها الرقم — كان بياخد فلوس من غير أي إشعار
+    let svc = 0;
+    W.stations.forEach(s => { if (Math.hypot(s.x - c.x, s.z - c.z) < 16 && Math.abs(c.v) < 1.5) {
+      if (G.fuel < 100 && p.money > 0) { const a = Math.min(35 * dt, 100 - G.fuel, p.money / CFG.fuel.price); G.fuel += a; const cost = a * CFG.fuel.price; p.money = Math.max(0, p.money - cost); svc += cost; }
+      if (G.dmg > 0 && p.money > 1) { const r = Math.min(.25 * dt, G.dmg); G.dmg -= r; const cost = r * 160; p.money = Math.max(0, p.money - cost); svc += cost; } } });
+    G.svcCost = (G.svcCost || 0) + svc; G.svcCd = Math.max(0, (G.svcCd || 0) - dt);
+    if (G.svcCost > 1 && G.svcCd <= 0) { note('warn', 'خدمة المحطة: -' + Math.round(G.svcCost) + ' ج.م', 2400); G.svcCost = 0; G.svcCd = 3; }
     const sd = Math.hypot(W.shop.x - c.x, W.shop.z - c.z); if (sd > 40) G.shopArmed = true;
     if (G.shopArmed && sd < 16 && Math.abs(c.v) < 10 && G.mode !== 'race') { G.shopArmed = false; G.hooks.garage && G.hooks.garage(); }
     G.near = null;

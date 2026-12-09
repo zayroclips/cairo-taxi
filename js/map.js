@@ -173,6 +173,16 @@
     const e = best.e, r = best.r, lat = r.side * (e.hw + e.sw * .5);
     return { x: r.x + e.rx * lat, z: r.z + e.rz * lat, e, s: r.t * e.len, side: r.side };
   };
+  /** نقطة على الأسفلت نفسه (مش على الرصيف) — الاستلام والتوصيل لازم يبقوا في مكان العربية تقدر توصله */
+  M.onRoad = function (x, z, inset) {
+    const zn = M.zone(x, z);
+    if (!zn || zn.road || !zn.e) return { x: x, z: z };
+    const e = zn.e;
+    const lat = (zn.side || 1) * Math.max(.5, e.hw - (inset || 1.5));
+    const s = U.clamp((zn.t || 0) * e.len, 3, Math.max(3, e.len - 3));
+    const p = M.edgePos(e, s, lat);
+    return { x: p.x, z: p.z };
+  };
   /** أقرب وأبعد مسافة من نقطة لشارع */
   function edgeRange(e, x, z) {
     const r = U.seg(x, z, e.x1, e.z1, e.x2, e.z2);
