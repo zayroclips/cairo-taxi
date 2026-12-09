@@ -32,6 +32,7 @@ import { createStory } from './story.js';
 import { createGarage } from './garage.js';
 import { createRace } from './race.js';
 import { createAudio } from './audio.js';
+import { createTraffic } from './traffic.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -55,7 +56,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -155,6 +156,7 @@ async function boot() {
     makeLoop(SQUARE.x0 + 6, SQUARE.z0 + 6, SQUARE.x1 - 6, SQUARE.z1 - 6),
     makeLoop(-12, 88, 92, 146)
   ];
+  traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 18 : 28);
   peds = new Pedestrians(scene, 40, loops);
   peds.setCount(q.peds);
 
@@ -195,7 +197,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b15',
+    build: 'b16',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -326,6 +328,7 @@ function setQuality(k) {
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   const inp = readInput();
+  if (traffic) traffic.update(dt);
   physAcc += dt;
   let steps = 0;
   while (physAcc >= FIXED && steps < 4) {
