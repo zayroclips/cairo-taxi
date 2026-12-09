@@ -24,7 +24,7 @@ import { PRESETS, loadQuality, saveQuality } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
-import { initInput, readInput } from './input.js';
+import { initInput, readInput, input } from './input.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
 
@@ -33,6 +33,7 @@ const bootEl = document.getElementById('boot');
 const barEl = document.getElementById('bar');
 const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
+const perf = { draws: 0, max: 0 };
 
 function fail(e) {
   console.error(e);
@@ -151,9 +152,7 @@ async function boot() {
   peds.setCount(q.peds);
 
   setupPipeline();
-  glowLayer = new GlowLayer('glow', scene, { blurKernelSize: 32 });
-  glowLayer.intensity = TOD[timeKey].glow;
-  for (const m of city.glowMeshes) glowLayer.addIncludedOnlyMesh(m);
+  ensureGlow();
 
   applyTime(timeKey, true);
 
@@ -161,7 +160,17 @@ async function boot() {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     if (k === 'reset') taxi.reset();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k) });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), perf });
+  // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
+  // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
+  if (typeof engine.drawElementsType === 'function') {
+    const _de = engine.drawElementsType.bind(engine);
+    engine.drawElementsType = function (...a) { perf.draws++; return _de(...a); };
+  }
+  if (typeof engine.drawArraysType === 'function') {
+    const _da = engine.drawArraysType.bind(engine);
+    engine.drawArraysType = function (...a) { perf.draws++; return _da(...a); };
+  }
   hud.setQuality(qualityKey); hud.setTime(timeKey);
 
   engine.runRenderLoop(loop);
@@ -170,7 +179,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b5',
+    build: 'b6',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -185,8 +194,10 @@ async function boot() {
       reset: () => taxi.reset()
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
-    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k)
+    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k),
+    perf: () => ({ dc: perf.draws, max: perf.max, active: scene.getActiveMeshes().length })
   };
+  if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   const dbg = new URLSearchParams(location.search).get('cam');
   if (dbg === 'orbit') camMode = 2;
   if (dbg === 'side') { camMode = 3; }
@@ -232,10 +243,22 @@ function applyTime(k) {
   if (glowLayer) glowLayer.intensity = t.glow;
   if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : 0.9;
   if (city) {
-    const s = k === 'night' ? 1.6 : k === 'sunset' ? 0.9 : 0.55;
-    for (const m of city.signMats) m.emissiveColor = new Color3(1, 1, 1).scale(s);
+    // اللافتات بتضيء نفسها (emissive)، فسطعها بيتظبط من emissiveColor
+    const s = k === 'night' ? 1.0 : k === 'sunset' ? 0.92 : 0.82;
+    for (const m of city.signMats) m.emissiveColor = new Color3(s, s, s);
   }
   if (hud) hud.setTime(k);
+}
+
+// طبقة الـglow بتضيف تمريرة رسم كاملة؛ المستويات اللي فيها glow: false مش بتدفعها
+function ensureGlow() {
+  if (q.glow && !glowLayer) {
+    glowLayer = new GlowLayer('glow', scene, { blurKernelSize: 32 });
+    glowLayer.intensity = TOD[timeKey].glow;
+    if (city) for (const m of city.glowMeshes) glowLayer.addIncludedOnlyMesh(m);
+  } else if (!q.glow && glowLayer) {
+    glowLayer.dispose(); glowLayer = null;
+  }
 }
 
 function setQuality(k) {
@@ -252,6 +275,7 @@ function setQuality(k) {
     for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
   }
   setupPipeline();
+  ensureGlow();
   if (hud) hud.setQuality(k);
 }
 
@@ -268,7 +292,9 @@ function loop() {
   taxi.syncVisual();
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
+  perf.draws = 0;
   scene.render();
+  if (perf.draws > perf.max) perf.max = perf.draws;
   hud.update(dt, taxi, engine);
 }
 

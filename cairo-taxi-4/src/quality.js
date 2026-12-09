@@ -22,7 +22,7 @@ export const PRESETS = {
     key:'mobile', label:'موبايل', labelEn:'MOBILE',
     scaling: 1.45, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 2,
     fxaa: false, bloom: false, glow: false, envIntensity: 0.85, texSize: 256,
-    peds: 10, parked: 5, drawDist: 130, aniso: 1, reflections: false, grass: false
+    peds: 10, parked: 5, drawDist: 130, aniso: 4, reflections: false, grass: false
   }
 };
 export function isPhone() {

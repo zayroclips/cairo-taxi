@@ -516,8 +516,14 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   mat.sign.diffuseTexture = textTexture(BABYLON, scene, "sign", opts.signText || "تاكسي", {
     w: 512,
     h: 160,
-    size: 96,
+    size: 112,
   });
+  // لافتة السقف مش متأثرة بالإضاءة: على 390 كانت بتطلع بلوك غامق مش مقروء
+  mat.sign.diffuseTexture.anisotropicFilteringLevel = 8;
+  mat.sign.diffuseColor = new BABYLON.Color3(0, 0, 0);
+  mat.sign.emissiveTexture = mat.sign.diffuseTexture;
+  mat.sign.emissiveColor = new BABYLON.Color3(1, 1, 1);
+  mat.sign.specularColor = new BABYLON.Color3(0, 0, 0);
   mat.plateTex = mk("taxi-plate-tex", "#ffffff");
   mat.plateTex.diffuseTexture = textTexture(BABYLON, scene, "plate", opts.plate || "٧٣٤٥", {
     w: 320,
