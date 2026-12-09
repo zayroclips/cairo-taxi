@@ -507,7 +507,8 @@
     G.svcCost = (G.svcCost || 0) + svc; G.svcCd = Math.max(0, (G.svcCd || 0) - dt);
     if (G.svcCost > 1 && G.svcCd <= 0) { note('warn', 'خدمة المحطة: -' + Math.round(G.svcCost) + ' ج.م', 2400); G.svcCost = 0; G.svcCd = 3; }
     const sd = Math.hypot(W.shop.x - c.x, W.shop.z - c.z); if (sd > 40) G.shopArmed = true;
-    if (G.shopArmed && sd < 16 && Math.abs(c.v) < 10 && G.mode !== 'race') { G.shopArmed = false; G.hooks.garage && G.hooks.garage(); }
+    // الجراج بيفتح لوحده في اللعب الحر بس — مش في السباق ولا الوردية ولا المهام (المطاردة كانت بتفتحه في نص المهمة)
+    if (G.shopArmed && sd < 16 && Math.abs(c.v) < 10 && G.mode === 'free') { G.shopArmed = false; G.hooks.garage && G.hooks.garage(); }
     G.near = null;
     W.cps.forEach(cp => {
       const d = Math.hypot(cp.x - c.x, cp.z - c.z);
