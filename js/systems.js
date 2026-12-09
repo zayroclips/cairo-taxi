@@ -72,7 +72,9 @@
       spotNear: (pos, o) => {
         o = o || {};
         const p = M.randomSpotNear(pos.x, pos.z, o.min || 60, o.max || 160, o.filter);
-        return p ? { x: p.x, z: p.z, name: 'نقطة تجمع' } : null;
+        if (!p) return null;
+        const q = M.onRoad ? M.onRoad(p.x, p.z) : p;   // على الأسفلت مش الرصيف
+        return { x: q.x, z: q.z, name: 'نقطة تجمع' };
       },
       landmark: (name) => {
         const list = M.landmarks || [];
@@ -80,7 +82,8 @@
         let l = null;
         if (name) l = list.find(x => x.n === name || x.name === name) || null;
         if (!l) l = list[Math.floor(Math.random() * list.length)];
-        return { x: l.x, z: l.z, name: l.n || l.name || '' };
+        const q = M.onRoad ? M.onRoad(l.x, l.z) : l;   // على الأسفلت مش الرصيف
+        return { x: q.x, z: q.z, name: l.n || l.name || '' };
       },
       distance: (a, b) => Math.hypot((a.x || 0) - (b.x || 0), (a.z || 0) - (b.z || 0)),
       snap: (x, z) => { const p = M.snap(x, z); return p ? { x: p.x, z: p.z } : { x: x, z: z }; }
