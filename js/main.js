@@ -28,7 +28,13 @@
     document.body.insertAdjacentHTML('beforeend', '<div class="fatal"><h2>' + t + '</h2><p>جرّب تحدّث الصفحة أو تفتحها في متصفح حديث (Chrome أو Safari أو Edge) وتتأكد إن WebGL شغّال.</p><button class="btn primary" onclick="location.reload()">إعادة المحاولة</button></div>');
   };
   const tick = () => new Promise(r => setTimeout(r, 40));
-  const prog = (p, t) => { $('bootBar').style.width = Math.round(p * 100) + '%'; if (t) $('bootMsg').textContent = t; };
+  // قياس وقت البوت: كل مرحلة بتتسجل بوقتها عشان نعرف البطء فين بالظبط
+  const bootT0 = (typeof performance !== 'undefined' ? performance.now() : 0);
+  CT.bootTimes = [];
+  const prog = (p, t) => {
+    $('bootBar').style.width = Math.round(p * 100) + '%'; if (t) $('bootMsg').textContent = t;
+    try { CT.bootTimes.push([Math.round(performance.now() - bootT0), Math.round(p * 100), t || '']); } catch (e) {}
+  };
 
   // أول لمسة بتفتح الصوت، ولو لسه مقفول بنقول للاعب دوس على الشاشة.
   // على الآيفون WebAudio بيتكتم بسويتش السايلنت؛ نوع الجلسة playback بيتجاهله.
@@ -87,6 +93,8 @@
       A.setStation(SV.settings.station || 0); CT.applyQuality(); W.setTod(SV.settings.tod, true);
       G.applyCarLook(); prog(1, 'جاهز'); await tick();
       $('boot').classList.add('hidden'); UI.show(SV.settings.seen ? 'main' : 'welcome'); requestAnimationFrame(frame);
+      CT.bootReadyMs = Math.round(performance.now() - bootT0);
+      try { CT.bootTimes.push([CT.bootReadyMs, 100, 'ready']); console.log('[boot]', CT.bootReadyMs + 'ms', JSON.stringify(CT.bootTimes)); } catch (e) {}
     } catch (e) { console.error(e); CT.fatal('حصلت مشكلة أثناء التحميل: ' + (e.message || e)); }
   };
 
