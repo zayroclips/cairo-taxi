@@ -54,7 +54,7 @@ export class Taxi {
       materials: { body: paint, glass, trim: dark, chrome, tyre: rubber, lamp: headMat, tail: tailMat }
     });
     this.meshes = this.taxi.meshes;
-    this.headMat = headMat; this.tailMat = tailMat;
+    this.headMat = headMat; this.tailMat = tailMat; this.paintMat = paint;
     this.wheels = this.taxi.wheels.map((node) => ({ node }));
 
     // ---------- الفيزياء ----------
@@ -84,7 +84,9 @@ export class Taxi {
       this.vc.setWheelFrictionSlip(i, 2.4);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
-    this.maxSpeed = 33; // م/ث ~ 120 كم/س
+    this.baseMaxSpeed = 33; // م/ث ~ 120 كم/س
+    this.maxSpeed = 33;
+    this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
   }
 
@@ -93,7 +95,7 @@ export class Taxi {
     this.speed = speed;
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة
-    const engine = 2100 * (1 - forward * 0.78);
+    const engine = 2100 * (1 - forward * 0.78) * this.tuning.power;
     let throttle = inp.throttle, brake = inp.brake;
     if (throttle > 0) {
       vc.setWheelEngineForce(2, -engine); vc.setWheelEngineForce(3, -engine);
@@ -111,7 +113,8 @@ export class Taxi {
       vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
       vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
     } else {
-      vc.setWheelFrictionSlip(2, 2.4); vc.setWheelFrictionSlip(3, 2.4);
+      const slip = 2.4 * this.tuning.grip;
+      vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
     }
     // توجيه حساس للسرعة
     const maxSteer = 0.52 - Math.min(0.3, forward * 0.42);
@@ -122,6 +125,18 @@ export class Taxi {
     vc.updateVehicle(dt);
     // زاوية دوران العجلة البصرية
     for (let i = 0; i < 4; i++) this.wheelRot[i] = vc.wheelRotation(i) || 0;
+  }
+
+  setTuning(t) {
+    const n = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+    this.tuning.power = n(t && t.power, 1);
+    this.tuning.grip = n(t && t.grip, 1);
+    this.tuning.speed = n(t && t.speed, 1);
+    this.maxSpeed = this.baseMaxSpeed * this.tuning.speed;
+  }
+
+  setPaint(hex) {
+    if (this.paintMat && hex) this.paintMat.albedoColor = Color3.FromHexString(hex);
   }
 
   syncVisual() {

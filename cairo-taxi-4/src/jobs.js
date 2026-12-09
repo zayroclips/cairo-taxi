@@ -219,6 +219,10 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
+    spend(n) {
+      if (!(n > 0) || money < n) return false;
+      money -= n; writeMoney(money); if (hud.setCash) hud.setCash(money); return true;
+    },
     addMoney(n) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },
