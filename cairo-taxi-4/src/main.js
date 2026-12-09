@@ -55,7 +55,9 @@ const progress = (p, msg) => { barEl.style.width = Math.round(p * 100) + '%'; if
 
 const TOD = {
   morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0022, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35 },
+  noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0018, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15 },
   sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0028, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7 },
+  dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0030, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85 },
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
@@ -197,7 +199,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b23',
+    build: () => 'b24',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -211,7 +213,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b23',
+    build: 'b24',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -235,6 +237,8 @@ async function boot() {
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
+  const tq = new URLSearchParams(location.search).get('time');
+  if (tq && TOD[tq]) setTimeout(() => applyTime(tq), 500);
   const pz = new URLSearchParams(location.search).get('pause');
   if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
@@ -281,10 +285,10 @@ function applyTime(k) {
   if (ambLight) ambLight.intensity = t.amb;
   if (pipeline && pipeline.imageProcessing) pipeline.imageProcessing.exposure = t.exposure;
   if (glowLayer) glowLayer.intensity = t.glow;
-  if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : 0.9;
+  if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : k === 'dusk' ? 0.45 : 0.9;
   if (city) {
     // اللافتات بتضيء نفسها (emissive)، فسطعها بيتظبط من emissiveColor
-    const s = k === 'night' ? 1.0 : k === 'sunset' ? 0.92 : 0.82;
+    const s = k === 'night' ? 1.0 : k === 'dusk' ? 0.95 : k === 'sunset' ? 0.92 : k === 'noon' ? 0.72 : 0.82;
     for (const m of city.signMats) m.emissiveColor = new Color3(s, s, s);
   }
   if (hud) hud.setTime(k);
