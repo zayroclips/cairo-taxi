@@ -289,7 +289,7 @@
   // واليفط والشرفات بيترسموا كل فريم مهما كانت الكاميرا فين (٢ مليون مثلث). هنا بنقسّمها
   // على خلايا ٣٠٠ م زي خلايا الأسفلت، فقص المسافة والـfrustum يشتغلوا فعلًا.
   function splitInstanced() {
-    const ICS = 300;
+    const ICS = 600;
     const srcs = W.scene.children.filter(o => o.isInstancedMesh && o.count > 24);
     const mtx = new T.Matrix4(), pos = new T.Vector3(), col = new T.Color();
     srcs.forEach(src => {
@@ -309,7 +309,7 @@
           if (src.instanceColor) { src.getColorAt(idx, col); m.setColorAt(j, col); }
         });
         m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow;
-        m.frustumCulled = true;
+        m.frustumCulled = true; m.matrixAutoUpdate = false;
         try { if (m.computeBoundingSphere) m.computeBoundingSphere(); } catch (e) {}
         if (m.instanceMatrix) m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
