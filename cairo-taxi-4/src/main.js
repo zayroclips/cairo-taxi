@@ -33,6 +33,7 @@ import { createGarage } from './garage.js';
 import { createRace } from './race.js';
 import { createAudio } from './audio.js';
 import { createTraffic } from './traffic.js';
+import { createChallenges } from './challenges.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -56,7 +57,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -170,7 +171,7 @@ async function boot() {
     if (k === 'reset') taxi.reset();
     if (k === 'horn' && audio) audio.horn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -186,6 +187,7 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs);
+  chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
   const wakeAudio = () => { if (audio) audio.start(); };
   addEventListener('pointerdown', wakeAudio, { once: true });
@@ -197,7 +199,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b16',
+    build: 'b17',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -217,6 +219,7 @@ async function boot() {
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
+  if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
@@ -341,6 +344,7 @@ function loop() {
   if (garage) garage.update();
   if (race) race.update(dt);
   if (audio) audio.update(taxi, inp);
+  if (chals) chals.update(dt, inp);
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
   perf.draws = 0;
