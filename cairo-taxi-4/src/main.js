@@ -292,7 +292,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b71',
+    build: 'b72',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -648,9 +648,9 @@ function snapCamera() {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
-  camPos = new Vector3(p.x - fwd.x * 8.4, p.y + 3.5, p.z - fwd.z * 8.4);
+  camPos = new Vector3(p.x - fwd.x * 11.8, p.y + 5.0, p.z - fwd.z * 11.8);
   cam.position.copyFrom(camPos);
-  camLook = new Vector3(p.x + fwd.x * 4.5, p.y + 1.15, p.z + fwd.z * 4.5);
+  camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
   cam.setTarget(camLook);
 }
 
@@ -687,13 +687,15 @@ function updateCamera(dt) {
     camPos.copyFrom(cam.position);
     return;
   }
-  const back = camMode === 1 ? 2.4 : 8.4 + speedF * 1.8;
-  const height = camMode === 1 ? 1.65 : 3.5 + speedF * 0.3;
+  // كاميرا المطاردة: أبعد وأعلى شوية عشان العربية تاخد الربع السفلي بس
+  // والطريق قدامها يبان (كانت 8.4/3.5 والعربية كانت بتغطي تلت الشاشة)
+  const back = camMode === 1 ? 2.4 : 11.8 + speedF * 2.2;
+  const height = camMode === 1 ? 1.65 : 5.0 + speedF * 0.4;
   const desired = new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back);
   const lerp = 1 - Math.pow(0.0016, dt);
   camPos = Vector3.Lerp(camPos, desired, lerp);
   cam.position.copyFrom(camPos);
-  _tmpTarget.set(p.x + fwd.x * 4.5, p.y + 1.15, p.z + fwd.z * 4.5);
+  _tmpTarget.set(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.pow(0.0009, dt));
   cam.setTarget(camLook);
 }
