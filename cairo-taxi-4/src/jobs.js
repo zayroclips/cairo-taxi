@@ -67,6 +67,7 @@ export function createJobs(scene, taxi, hud) {
   const headMat = new StandardMaterial('paxHeadMat', scene);
   headMat.diffuseColor = new Color3(0.72, 0.55, 0.42); head.material = headMat; head.isPickable = false;
   const pax = [body, head];
+  let walkAway = null;   // الراكب اللي نزل ومشي (لما الوقت يخلص)
 
   // ---------- عربية الهروب (المطاردة) ----------
   const chaseBody = MeshBuilder.CreateBox('chaseBody', { width: 1.7, height: 0.95, depth: 3.7 }, scene);
@@ -152,6 +153,40 @@ export function createJobs(scene, taxi, hud) {
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
   }
 
+  // الوقت خلص: الراكب بينزل ويمشي، العداد بيقف، ومفيش أجرة — والحياة بتكمل بمشوار جديد
+  function leavePax() {
+    const p = pos(); const f = fwdOf();
+    const sx = p.x - f.z * 2.4, sz = p.z + f.x * 2.4;
+    body.position.set(sx, 0.62, sz); head.position.set(sx, 1.45, sz);
+    body.setEnabled(true); head.setEnabled(true);
+    walkAway = { x: sx, z: sz, dx: -f.z * 1.5, dz: f.x * 1.5, t: 0, dur: 3.4 };
+  }
+
+  function failLate() {
+    if (J.failed) return;
+    J.failed = true;
+    const meters = Math.round(J.meters);
+    const fare = Math.round(J.fare);
+    const secs = Math.round((performance.now() - J.t0) / 1000);
+    if (aud && aud.say) aud.say('لا لا، أنا نازل هنا. اتأخرت عليّا');
+    if (hud && hud.toast) hud.toast('خلص الوقت — ' + J.name + ' نزل ومشي', 5200, 'danger');
+    say('خلص الوقت · ' + J.name + ' نزل · العداد وقف عند ' + fare + ' ج.م');
+    leavePax();
+    const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
+    const viols = hud && hud.takeViols ? hud.takeViols() : 0;
+    if (hud && hud.tripResult) {
+      hud.tripResult({
+        grade: 'F', fare: 0, tip: 0, total: 0, meters, secs, viols, violDetail,
+        reason: 'خلص الوقت — ' + J.name + ' نزل ومشي من غير ما يدفع'
+      });
+    }
+    J.state = 'done'; J.wait = 2.6;
+    ring.setEnabled(false); pin.setEnabled(false);
+    for (const m of chase) m.setEnabled(false);
+    const spec = J.spec; J.spec = null;
+    if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: true, fare: 0, tip: 0, total: 0 });
+  }
+
   function finish(ok) {
     const base = Math.round(6 + J.meters * 0.32);
     const secs = (performance.now() - J.t0) / 1000;
@@ -205,6 +240,16 @@ export function createJobs(scene, taxi, hud) {
   function update(dt) {
     if (!J.pick && J.state !== 'chase') { newJob(true); return; }
     pin.rotation.y += dt * 1.6;
+    if (walkAway) {
+      walkAway.t += dt;
+      walkAway.x += walkAway.dx * dt; walkAway.z += walkAway.dz * dt;
+      body.position.set(walkAway.x, 0.62, walkAway.z);
+      head.position.set(walkAway.x, 1.45, walkAway.z);
+      head.rotation.y += dt * 2.2;
+      if (walkAway.t >= walkAway.dur) {
+        walkAway = null; body.setEnabled(false); head.setEnabled(false);
+      }
+    }
     const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
@@ -233,6 +278,9 @@ export function createJobs(scene, taxi, hud) {
           J.leg++; markAt(J.legs[J.leg], true);
           say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place);
         } else finish(true);
+      } else if (left <= 0) {
+        // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد
+        failLate();
       } else {
         say('ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + leg.place +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
@@ -269,6 +317,15 @@ export function createJobs(scene, taxi, hud) {
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
     },
-    ring, pin
+    ring, pin,
+    // للفحص: يركّب الراكب على طول من غير سواقة
+    forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
+    // للفحص: خلّي وقت المشوار الحالي ثانية واحدة
+    hurry(sec) {
+      if (J.state !== 'drop') return null;
+      J.t0 = performance.now() - (J.limit - (sec == null ? 1 : sec)) * 1000;
+      return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000)) };
+    },
+    debug: () => ({ state: J.state, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000)) })
   };
 }

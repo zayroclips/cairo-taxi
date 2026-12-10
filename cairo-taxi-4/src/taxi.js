@@ -299,5 +299,9 @@ export class Taxi {
     this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    // العجلات بتفضل بتلف من السرعة القديمة لو منعناهاش
+    if (this.wheelRot) for (let i = 0; i < this.wheelRot.length; i++) this.wheelRot[i] = 0;
+    this.speed = 0;
+    if (this.syncVisual) this.syncVisual();
   }
 }

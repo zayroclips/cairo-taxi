@@ -92,7 +92,7 @@ export function createScreens(opts) {
         '<div class="srow"><b>بنزين / فرامل / تربو</b><span>أزرار تحت في ناحية</span></div>' +
         '<div class="srow"><b>توجيه / فرامل يد</b><span>أزرار تحت في الناحية التانية</span></div>' +
         '<div class="srow"><b>كلاكس / خريطة</b><span>أزرار تحت</span></div>' +
-        '<div class="srow"><b>سهم الهدف</b><span>أعلى الشمال بيلف مع العربية</span></div>' +
+        '<div class="srow"><b>سهم الهدف</b><span>على يمين الشاشة بيلف مع العربية</span></div>' +
         '<button class="sbtn" data-act="back">' + (parent ? 'رجوع' : 'قفل') + '</button>';
     } else if (name === 'about') {
       body.innerHTML = '<div class="stitle">تاكسي القاهرة 4.0</div>' +

@@ -2,6 +2,7 @@
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -180,13 +181,19 @@ async function boot() {
   initInput({ onKey: (k) => {
     if (window.__ct4) window.__ct4.lastKey = k;
     if (k === 'cam') camMode = (camMode + 1) % 3;
-    if (k === 'reset') taxi.reset();
+    if (k === 'reset') { taxi.reset(); snapCamera(); }
     if (k === 'horn') doHorn();
     if (k === 'mute') toggleMute();
     if (k === 'radio') toggleRadioKey();
     if (k === 'station') nextStationKey();
     if (k === 'map' && map) map.toggle();
-    if (k === 'pause' && screens) screens.esc();
+    // Esc بيقفل الطبقة اللي فوق بس — مفيش طبقة مفتوحة يبقى يفتح الوقفة
+    if (k === 'pause') {
+      const top = openModals()[0];
+      if (top && top.n === 'screen') { screens.esc(); return; }
+      if (top) { top.close(); return; }
+      if (screens) screens.esc();
+    }
   } });
   hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
@@ -217,7 +224,7 @@ async function boot() {
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world });
-  rescue = createRescue({ taxi, hud, snapCamera });
+  rescue = createRescue({ taxi, hud, snapCamera, blocks: city.BLOCKS, inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: (b) => { paused = !!b; } });
   screens = createScreens({
@@ -225,7 +232,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b68',
+    build: () => 'b69',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
@@ -261,9 +268,10 @@ async function boot() {
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'radiusat', 'turntrace', 'radiushold', 'scrubtest'].some((k) => QP.has(k));
+      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
     if (anyTest) initQA({
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
+      garage, chals, story, race, screens,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
@@ -281,7 +289,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b68',
+    build: 'b69',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -526,6 +534,41 @@ function nextStationKey() {
   return n;
 }
 // فيه لوحة مفتوحة فوق اللعب؟ (جراج/تحديات/كارت نتيجة) — Esc ميفتحش الوقفة فوقها
+// ---------- ستاك الشاشات ----------
+// شاشة واحدة بس في المرة: أي طبقة بتفتح بتقفل اللي قبلها، وEsc بيقفل اللي فوق بس،
+// واللعبة بتتوقف طول ما فيه أي طبقة مفتوحة.
+const elShown = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
+function modalList() {
+  return [
+    { n: 'card', on: () => !!(hud && hud.cardOpen && hud.cardOpen()), close: () => hud && hud.closeCard && hud.closeCard() },
+    { n: 'map', on: () => !!(map && map.isBig && map.isBig()), close: () => map && map.toggle(false) },
+    { n: 'garage', on: () => elShown('garage'), close: () => garage && garage.close() },
+    { n: 'chals', on: () => elShown('chals'), close: () => chals && chals.close() },
+    { n: 'race', on: () => elShown('race'), close: () => race && race.stop(), pauses: false },
+    { n: 'story', on: () => elShown('dlg'), close: () => story && story.close && story.close() },
+    { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close() }
+  ];
+}
+let modalTop = null;
+// المفتوحة دلوقتي — بترتيب: اللي فوق الأول
+function openModals() {
+  const on = modalList().filter((l) => l.on());
+  if (modalTop) on.sort((a, b) => (a.n === modalTop ? -1 : b.n === modalTop ? 1 : 0));
+  return on;
+}
+function modalTick() {
+  const on = modalList().filter((l) => l.on());
+  if (on.length > 1) {
+    // آخر واحدة ظهرت هي اللي تفضل، والباقي يتقفل
+    const keep = on.find((l) => l.n !== modalTop) || on[on.length - 1];
+    for (const l of on) if (l !== keep) { try { l.close(); } catch (e) {} }
+    modalTop = keep.n;
+  } else {
+    modalTop = on.length ? on[0].n : null;
+  }
+  const any = on.some((l) => l.pauses !== false);
+  if (any !== paused) paused = any;
+}
 function anyOverlay() {
   for (const id of ['garage', 'chals', 'ct4card']) {
     const el = document.getElementById(id);
@@ -534,6 +577,7 @@ function anyOverlay() {
   return false;
 }
 function loop() {
+  modalTick();
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (paused) { scene.render(); return; }
   const inp = readInput();

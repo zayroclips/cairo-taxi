@@ -28,6 +28,10 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font
 #street .ar{font-weight:700;font-size:16px;color:#fff;}
 #street .en{font-size:10px;color:#7fc7ff;letter-spacing:.6px;font-family:system-ui,sans-serif;}
 #stats{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));z-index:6;max-width:180px;white-space:normal;font-family:ui-monospace,monospace;font-size:11px;color:#8ea6bd;text-align:left;direction:ltr;background:rgba(8,14,22,.55);border:1px solid rgba(120,190,255,.16);border-radius:10px;padding:5px 8px;line-height:1.45;}
+/* سهم اتجاه الهدف: بيلف مع اتجاه العربية (0° = الهدف قدامك) — على يمين الشاشة بعيد عن الخريطة */
+#ct4arrow{position:fixed;right:10px;top:38%;transform:translateY(-50%);z-index:24;width:46px;height:46px;border-radius:50%;background:rgba(8,14,22,.66);border:1px solid rgba(255,200,0,.5);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .18s;box-shadow:0 4px 14px rgba(0,0,0,.4);backdrop-filter:blur(4px);}
+#ct4arrow.on{opacity:1;}
+#ct4arrow svg{width:30px;height:30px;display:block;transform-origin:50% 50%;will-change:transform;}
 #speedo{align-self:flex-end;display:flex;align-items:flex-end;gap:6px;background:rgba(8,14,22,.6);border:1px solid rgba(120,190,255,.25);border-radius:14px;padding:6px 12px 4px;backdrop-filter:blur(6px);}
 #speedo .num{font-family:ui-monospace,monospace;font-size:34px;font-weight:700;line-height:.95;color:#fff;letter-spacing:-1px;}
 #speedo .u{font-size:11px;color:#7fc7ff;padding-bottom:5px;}
@@ -194,7 +198,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 <script>
 /* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح.
    لينك الديف المقيّد بالكود فضل زي ما هو على /cairo-taxi/cairo-taxi-4/. */
-(function () { document.write('<scr' + 'ipt src="bundle.b68.js"></scr' + 'ipt>'); })();
+(function () { document.write('<scr' + 'ipt src="bundle.b69.js"></scr' + 'ipt>'); })();
 </script>
 
 <script>

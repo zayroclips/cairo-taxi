@@ -201,7 +201,7 @@ export function createHUD(opts) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
         el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + i * 54) + 'px;max-width:84vw;' +
-          'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
+          'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
         document.body.appendChild(el);
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
@@ -217,7 +217,7 @@ export function createHUD(opts) {
     const s = TOASTS[slot];
     s.el.textContent = txt;
     s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;' +
-      'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
+      'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:rtl;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
     s.el.style.opacity = '1';
@@ -260,15 +260,44 @@ export function createHUD(opts) {
 
   function shareCard(r) {
     const cv = buildCardCanvas(r);
-    if (!cv) return;
-    const done = (blob) => {
-      if (!blob) return;
-      const f = new File([blob], 'cairo-taxi.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'نتيجة المشوار' }).catch(() => {}); return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cairo-taxi.png'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const btn = cardEl ? cardEl.querySelector('#ct4cardShare') : null;
+    const note = (txt, col) => {
+      if (!btn) return;
+      btn.textContent = txt;
+      if (col) btn.style.background = col;
     };
-    if (cv.toBlob) cv.toBlob(done, 'image/png');
+    if (!cv) { note('مش قادر أجهّز الصورة', '#E5484D'); return; }
+    note('بجهّز الصورة…', '#E8C24E');
+    const done = (blob) => {
+      if (!blob) { note('مش قادر أجهّز الصورة — جرّب تاني', '#E5484D'); return; }
+      const f = new File([blob], 'cairo-taxi.png', { type: 'image/png' });
+      // موبايل: شيت المشاركة الأصلية
+      if (navigator.canShare && navigator.canShare({ files: [f] })) {
+        note('اختار تطبيق المشاركة…', '#E8C24E');
+        navigator.share({ files: [f], title: 'نتيجة المشوار' })
+          .then(() => note('اتشاركت ✓', '#2ECC71'))
+          .catch(() => note('شارك النتيجة', '#FFC800'));
+        return;
+      }
+      // كمبيوتر: معاينة الصورة في الكارت + تنزيل + رسالة تأكيد
+      const url = URL.createObjectURL(blob);
+      if (cardEl && !cardEl.querySelector('#ct4cardPrev')) {
+        const img = document.createElement('img');
+        img.id = 'ct4cardPrev';
+        img.alt = 'صورة النتيجة';
+        img.src = url;
+        img.style.cssText = 'display:block;width:132px;height:132px;margin:12px auto 0;border-radius:12px;border:1px solid rgba(255,200,0,.35);background:#06141A';
+        const host = btn && btn.parentNode ? btn.parentNode : cardEl;
+        if (host) host.insertBefore(img, btn);
+      }
+      const a = document.createElement('a');
+      a.href = url; a.download = 'cairo-taxi.png';
+      document.body.appendChild(a); a.click(); a.remove();
+      note('اتنزّلت الصورة ✓', '#2ECC71');
+      showToast('صورة النتيجة اتنزّلت — تقدر تبعتها لأصحابك', 4200, 'ok');
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 300000);
+    };
+    if (cv.toBlob) cv.toBlob(done, 'image/png'); else done(null);
   }
 
   // «3 مخالفات» بدل رقم سايب: العربي بيتكلم كده
@@ -288,8 +317,8 @@ export function createHUD(opts) {
     cardEl.innerHTML = '<div style="width:min(340px,90vw);max-height:86vh;overflow-y:auto;background:#0b1a22;border:1px solid rgba(255,200,0,.28);border-radius:18px;padding:18px;text-align:center;color:#eaf2f5;box-shadow:0 18px 50px rgba(0,0,0,.5)">' +
       '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
-      '<div style="font-size:30px;font-weight:800;color:#2ECC71;margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
-      '<div style="font-size:14px;color:#9DB2BA;margin:6px 0 12px">' + (PRAISE[r.grade] || '') + '</div>' +
+      '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
+      '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row('الأجرة', r.fare + ' ج.م') + row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
@@ -314,6 +343,12 @@ export function createHUD(opts) {
     if (qs0.has('card')) {
       setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: 'لجنة 2 · خبطة 1' }), 900);
     }
+    if (qs0.has('cardshare')) {
+      setTimeout(() => {
+        tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 1, violDetail: 'لجنة 1' });
+        setTimeout(() => { const b = document.getElementById('ct4cardShare'); if (b) b.click(); }, 500);
+      }, 900);
+    }
     if (qs0.has('cardimg')) {
       setTimeout(() => {
         const cv = buildCardCanvas({ grade: 'A', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 0 });
@@ -326,6 +361,8 @@ export function createHUD(opts) {
 
   return {
     tripResult, shareCard,
+    cardOpen: () => !!cardEl,
+    closeCard() { if (cardEl) { cardEl.remove(); cardEl = null; } },
     violTick(kind) {
       tripViols++;
       const k = kind || 'مخالفة';

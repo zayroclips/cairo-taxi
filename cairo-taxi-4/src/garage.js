@@ -75,7 +75,14 @@ export function createGarage(taxi, jobs, hud) {
                    (locked ? ' · سمعتك ' + Math.round(st.rep || 0) + '/' + TIERS[c.tier].at : '')) +
         '</span></div>' +
         (owned ? (sel ? '' : '<button data-car="' + c.id + '">اختار</button>')
-               : '<button data-buy="' + c.id + '" class="' + (locked ? 'lockb' : '') + '">اشتري</button>') +
+               : (() => {
+                   // مش ممكن تشتري (سمعة أو فلوس): الزرار يبان مقفول، والضغط بيقول السبب
+                   const afford = c.price <= money;
+                   const dim = locked || !afford;
+                   return '<button data-buy="' + c.id + '" class="' + (dim ? 'lockb' : '') + '"' +
+                     (dim ? ' style="opacity:.42;filter:saturate(.35);cursor:not-allowed" aria-disabled="true"' : '') +
+                     '>اشتري</button>';
+                 })()) +
         '</div>';
     }
     h += '</div><div class="gsec">التعديلات</div><div class="gupg">';
@@ -85,7 +92,7 @@ export function createGarage(taxi, jobs, hud) {
       h += '<div class="gu"><b class="uname">' + u.name + '</b><span class="dots">' +
         [0, 1, 2].map((i) => '<i class="' + (i < lvl ? 'on' : '') + '"></i>').join('') + '</span>' +
         (cost === null ? '<span class="max">أقصى مستوى</span>'
-                       : '<button data-upg="' + u.id + '">' + cost + ' ج.م</button>') + '</div>';
+                       : '<button data-upg="' + u.id + '"' + (cost > money ? ' style="opacity:.42;filter:saturate(.35);cursor:not-allowed" aria-disabled="true"' : '') + '>' + cost + ' ج.م</button>') + '</div>';
     }
     h += '</div>';
     body.innerHTML = h;
