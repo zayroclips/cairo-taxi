@@ -194,17 +194,16 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 <script>
 /* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح.
    لينك الديف المقيّد بالكود فضل زي ما هو على /cairo-taxi/cairo-taxi-4/. */
-(function () { document.write('<scr' + 'ipt src="bundle.b59.js"></scr' + 'ipt>'); })();
+(function () { document.write('<scr' + 'ipt src="bundle.b60.js"></scr' + 'ipt>'); })();
 </script>
 
 <script>
 /* عامل الخدمة: اللينك الثابت لازم يفتح أحدث بيلد من غير تحديث يدوي */
 (function () {
   if (!('serviceWorker' in navigator)) return;
-  var reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', function () {
-    if (reloaded) return; reloaded = true; location.reload();
-  });
+  /* مفيش إعادة تحميل تلقائية: لو الصفحة عملت reload واللاعب في نص مشوار
+     ده بيضيّع المشوار ويبان كأن اللعبة بتقفل لوحدها. network-first كفاية —
+     أول ما يفتح اللينك بياخد أحدث نسخة. */
   addEventListener('load', function () {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none', scope: './' }).then(function (r) {
       try { r.update(); } catch (e) {}
