@@ -40,6 +40,9 @@ import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
+
+// رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
+const BUILD = 'b108';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -236,7 +239,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b107',
+    build: () => BUILD,
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -320,12 +323,14 @@ async function boot() {
   }
   if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
   if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
+  // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
+  try { document.title = 'Cairo Taxi ' + BUILD; } catch (e) {}
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b107',
+    build: BUILD,
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
