@@ -136,6 +136,26 @@ export function initQA(ctx) {
     };
   };
 
+  // فحص اسم الشارع في الـHUD: لازم يتغير مع كل شارع
+  qa.streetTest = () => {
+    const read = () => {
+      const el = document.querySelector('#street .ar');
+      return el ? el.textContent.trim() : null;
+    };
+    const spots = [
+      { name: 'tahrir', x: -8, z: 40, yaw: 0 },
+      { name: 'gomhoreya', x: 40, z: 84, yaw: Math.PI / 2 },
+      { name: 'kasr', x: 96, z: -30, yaw: 0 }
+    ];
+    const out = [];
+    for (const sp of spots) {
+      qa.teleport(sp.x, sp.z, 0, sp.yaw);
+      qa.step(20, 16.7);
+      out.push({ spot: sp.name, hud: read(), guide: ctx.map ? ctx.map.guidance() : null });
+    }
+    return { spots: out, changes: new Set(out.map((o) => o.hud)).size };
+  };
+
   // فحص التربو: عند سرعة عالية (مش من الثبات) التربو لازم يزود التسارع
   qa.turboTest = () => {
     const inp = ctx.input;
@@ -309,6 +329,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           if (new URLSearchParams(location.search).has('turbotest')) out.turbo = qa.turboTest();
+          if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);

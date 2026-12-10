@@ -1,0 +1,223 @@
+// خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
+// بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
+import { STREETS, AREA, SQUARE, streetAt } from './city.js';
+
+export function createMinimap(opts) {
+  const { taxi, jobs, eco } = opts;
+  const cv = document.createElement('canvas');
+  cv.id = 'ct4map';
+  const g = cv.getContext('2d');
+  let big = false, lastDraw = 0, dpr = 1;
+
+  cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;' +
+    'background:rgba(6,14,20,.72);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
+    'pointer-events:none;transition:width .18s,height .18s,top .18s,right .18s';
+  document.body.appendChild(cv);
+
+  // زرار الفتح/القفل
+  const btn = document.createElement('button');
+  btn.id = 'ct4mapbtn';
+  btn.textContent = 'خريطة';
+  btn.style.cssText = 'position:fixed;left:10px;top:382px;z-index:23;padding:7px 10px;border-radius:10px;' +
+    'background:rgba(8,16,24,.9);border:1px solid rgba(120,190,255,.3);color:#cfe6ff;font:700 12px system-ui,Tahoma;direction:rtl';
+  btn.onclick = () => toggle();
+  document.body.appendChild(btn);
+
+  function sizeFor() {
+    const vw = Math.min(window.innerWidth, window.innerHeight);
+    const s = big ? Math.round(vw * 0.82) : (window.innerWidth < 520 ? 116 : 150);
+    return s;
+  }
+
+  function resize() {
+    const s = sizeFor();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = Math.round(s * dpr); cv.height = Math.round(s * dpr);
+    cv.style.width = s + 'px'; cv.style.height = s + 'px';
+    if (big) {
+      const vw = Math.min(window.innerWidth, window.innerHeight);
+      cv.style.top = Math.max(8, Math.round((window.innerHeight - s) / 2)) + 'px';
+      cv.style.left = Math.max(8, Math.round((window.innerWidth - s) / 2)) + 'px';
+      btn.style.top = (Math.max(8, Math.round((window.innerHeight - s) / 2)) + s + 8) + 'px';
+      btn.textContent = 'قفل الخريطة';
+    } else {
+      const mob = window.innerWidth < 520;
+      cv.style.top = (mob ? 258 : 120) + 'px';
+      cv.style.left = '10px';
+      btn.style.top = ((mob ? 258 : 120) + sizeFor() + 6) + 'px';
+      btn.textContent = 'خريطة';
+    }
+  }
+
+  function toggle(v) {
+    big = typeof v === 'boolean' ? v : !big;
+    resize();
+    draw(true);
+    return big;
+  }
+
+  // حدود العالم → إحداثيات الكانفس
+  let sx = 1, sz = 1, ox = 0, oz = 0, W = 0, H = 0;
+  function fit() {
+    W = cv.width; H = cv.height;
+    const pad = big ? 20 * dpr : 3 * dpr;
+    // صغير: نافذة حوالي العربية (~190م) — كبير: البلد كلها
+    const span = big ? Math.max(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) : 190;
+    const k = Math.min((W - pad * 2) / span, (H - pad * 2) / span);
+    const p = taxi.root.position;
+    const cx = big ? (AREA.x0 + AREA.x1) / 2 : p.x;
+    const cz = big ? (AREA.z0 + AREA.z1) / 2 : p.z;
+    sx = k; sz = k;
+    ox = W / 2 - cx * k;
+    oz = H / 2 - cz * k;
+  }
+  const px = (x) => ox + x * sx;
+  const pz = (z) => oz + z * sz;
+
+  function road(s, alpha) {
+    const w = Math.max(2 * dpr, s.w * sx);
+    g.fillStyle = 'rgba(150,175,195,' + alpha + ')';
+    if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
+    else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
+  }
+
+  function draw(force) {
+    const now = performance.now();
+    if (!force && now - lastDraw < 120) return;
+    lastDraw = now;
+    fit();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    // خلفية
+    g.fillStyle = 'rgba(6,14,20,.55)';
+    g.fillRect(0, 0, W, H);
+
+    // ميدان التحرير
+    g.fillStyle = 'rgba(120,160,190,.16)';
+    g.fillRect(px(SQUARE.x0), pz(SQUARE.z0), (SQUARE.x1 - SQUARE.x0) * sx, (SQUARE.z1 - SQUARE.z0) * sz);
+
+    // الشوارع
+    for (const s of STREETS) road(s, 0.34);
+    for (const s of STREETS) {
+      g.fillStyle = 'rgba(190,215,235,.75)';
+      const w = Math.max(1 * dpr, 1.6 * dpr);
+      if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
+      else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
+    }
+
+    // أسماء الشوارع (في الوضع الكبير بس عشان تبقى مقروءة)
+    if (big) {
+      g.font = '700 ' + Math.round(9 * dpr) + 'px system-ui,Tahoma';
+      g.fillStyle = 'rgba(215,232,245,.9)';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      for (const s of STREETS) {
+        if (s.axis === 'z') {
+          g.save();
+          g.translate(px(s.c) + 11 * dpr, pz((s.from + s.to) / 2));
+          g.rotate(-Math.PI / 2);
+          g.fillText(s.ar, 0, 0);
+          g.restore();
+        } else {
+          g.fillText(s.ar, px((s.from + s.to) / 2), pz(s.c) - 9 * dpr);
+        }
+      }
+    }
+
+    // محطات البنزين
+    if (eco && eco.stations) {
+      for (const st of eco.stations) {
+        const x = px(st.x), z = pz(st.z), r = (big ? 5 : 3.4) * dpr;
+        g.fillStyle = '#39d98a';
+        g.beginPath(); g.arc(x, z, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#04140c';
+        g.font = '700 ' + Math.round(r * 1.5) + 'px system-ui';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('ب', x, z + 0.5);
+      }
+    }
+
+    // الهدف
+    const goal = jobs && jobs.goal ? jobs.goal() : null;
+    if (goal) {
+      let x = px(goal.x), z = pz(goal.z);
+      const m = 8 * dpr;
+      if (x < m || x > W - m || z < m || z > H - m) {
+        // برّه الكادر: نرسم سهم على الحرف في اتجاه الهدف
+        const p0 = taxi.root.position;
+        const ang = Math.atan2(goal.x - p0.x, -(goal.z - p0.z));
+        const rx = W / 2 - m, rz = H / 2 - m;
+        const ex = W / 2 + Math.sin(ang) * rx, ez = H / 2 - Math.cos(ang) * rz;
+        g.save(); g.translate(ex, ez); g.rotate(ang);
+        g.fillStyle = '#FFC800';
+        g.beginPath(); g.moveTo(0, -6 * dpr); g.lineTo(5 * dpr, 4 * dpr); g.lineTo(-5 * dpr, 4 * dpr); g.closePath(); g.fill();
+        g.restore();
+        x = null;
+      }
+      if (x === null) { /* اتّرسم سهم الحرف */ } else {
+      g.fillStyle = '#FFC800';
+      g.beginPath();
+      g.moveTo(x, z - 6 * dpr); g.lineTo(x + 5 * dpr, z); g.lineTo(x, z + 6 * dpr); g.lineTo(x - 5 * dpr, z);
+      g.closePath(); g.fill();
+      }
+    }
+
+    // العربية + اتجاهها
+    const p = taxi.root.position;
+    const q = taxi.root.rotationQuaternion;
+    let yaw = taxi.root.rotation.y;
+    if (q) yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+    const cx = px(p.x), cz = pz(p.z), s0 = (big ? 7 : 5) * dpr;
+    g.save();
+    g.translate(cx, cz);
+    g.rotate(-yaw);
+    g.fillStyle = '#ff5a3c';
+    g.beginPath();
+    g.moveTo(0, s0 * 1.2);
+    g.lineTo(s0 * 0.8, -s0 * 0.9);
+    g.lineTo(0, -s0 * 0.4);
+    g.lineTo(-s0 * 0.8, -s0 * 0.9);
+    g.closePath(); g.fill();
+    g.restore();
+
+    // الاسم الحالي في الوضع الكبير
+    if (big) {
+      const s = streetAt(p.x, p.z);
+      g.fillStyle = 'rgba(6,14,20,.85)';
+      g.fillRect(0, H - 20 * dpr, W, 20 * dpr);
+      g.fillStyle = '#cfe6ff';
+      g.font = '700 ' + Math.round(10 * dpr) + 'px system-ui,Tahoma';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText((s && s.ar) || '', W / 2, H - 10 * dpr);
+    }
+  }
+
+  // إرشاد ناحية الهدف: على طول / لف يمين / لف شمال + اسم الشارع
+  function guidance() {
+    const goal = jobs && jobs.goal ? jobs.goal() : null;
+    if (!goal) return '';
+    const p = taxi.root.position;
+    const dx = goal.x - p.x, dz = goal.z - p.z;
+    if (Math.hypot(dx, dz) < 7) return 'وصلت';
+    const q = taxi.root.rotationQuaternion;
+    const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
+    let diff = Math.atan2(dx, dz) - yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const st = streetAt(goal.x, goal.z);
+    const nm = (st && st.ar) ? ' · ' + st.ar : '';
+    if (Math.abs(diff) < 0.3) return 'على طول' + nm;
+    return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
+  }
+
+  addEventListener('keydown', (e) => { if (e.code === 'KeyM') toggle(); });
+  addEventListener('resize', () => { resize(); draw(true); });
+  resize();
+
+  return {
+    update: (dt) => draw(false),
+    draw, toggle, guidance,
+    isBig: () => big,
+    el: cv
+  };
+}
