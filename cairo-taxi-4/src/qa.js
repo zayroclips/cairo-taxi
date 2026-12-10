@@ -853,6 +853,30 @@ export function initQA(ctx) {
   // أقصى سرعة: تسارع متواصل 12 ثانية على شارع طويل، قراءة كل ثانية (نفس اختبار مينا)
   // قياس الـdc الحقيقي: لازم نرسم فعلاً (وضع الفحص بيقفل الرسم)
   // الترافيك: كام عربية فعلًا، وكام شارع منهم مشغول، وكام دراو كول بيكلفوا
+  // فحص حدود المشاوير: بنولّد مشاوير ونشوف كل نقطة جوه AREA وقريبة من شارع
+  qa.missionBounds = (n) => {
+    n = n || 20;
+    const out = { n, bad: [], minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 };
+    const A = ctx.area;
+    for (let i = 0; i < n; i++) {
+      ctx.jobs.startMission({ kind: 'ride' });
+      const g = ctx.jobs.goal();
+      if (!g) { out.bad.push(['no-goal', i]); continue; }
+      out.minX = Math.min(out.minX, g.x); out.maxX = Math.max(out.maxX, g.x);
+      out.minZ = Math.min(out.minZ, g.z); out.maxZ = Math.max(out.maxZ, g.z);
+      if (!A) continue;
+      if (g.x < A.x0 + 8 || g.x > A.x1 - 8 || g.z < A.z0 + 8 || g.z > A.z1 - 8) out.bad.push(['outside', Math.round(g.x), Math.round(g.z)]);
+      let best = 1e9;
+      for (const s of (ctx.streets || [])) {
+        const d = s.axis === 'z' ? Math.abs(g.x - s.c) : Math.abs(g.z - s.c);
+        if (d < best) best = d;
+      }
+      if (best > 14) out.bad.push(['off-street', Math.round(g.x), Math.round(g.z), Math.round(best)]);
+    }
+    out.ok = out.bad.length === 0;
+    return out;
+  };
+
   qa.trafficInfo = () => {
     const t = ctx.traffic;
     if (!t) return null;
@@ -1529,6 +1553,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
+          if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
           if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
           if (new URLSearchParams(location.search).has('scrubtest')) out.scrub = qa.scrubTest();
