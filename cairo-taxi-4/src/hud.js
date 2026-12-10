@@ -15,6 +15,22 @@ export function createHUD(opts) {
   const fuelBar = document.getElementById('fuelbar');
   const dmgBar = document.getElementById('dmgbar');
   const turbBar = document.getElementById('turbbar');
+  // سطر الإرشاد ناحية الهدف (لف يمين في شارع …)
+  let guideEl = null, guideTxt = '';
+  function setGuide(txt) {
+    if (txt === guideTxt) return;
+    guideTxt = txt;
+    if (!guideEl) {
+      guideEl = document.createElement('div');
+      guideEl.id = 'ct4guide';
+      guideEl.style.cssText = 'margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,200,0,.25);' +
+        'color:#FFD24A;font:700 12.5px system-ui,Tahoma;direction:rtl;white-space:nowrap';
+      const host = document.getElementById('job') || document.body;
+      host.appendChild(guideEl);
+    }
+    guideEl.textContent = txt || '';
+    guideEl.style.display = txt ? 'block' : 'none';
+  }
   let turboW = -1;
   const comboChip = document.getElementById('combochip');
   // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
@@ -244,6 +260,7 @@ export function createHUD(opts) {
       showToast(txt, ms); return true;
     },
     toast(txt, ms, type) { showToast(txt, ms, type); },
+    setGuide,
     setTurbo(meter, active) {
       if (!turbBar) return;
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);

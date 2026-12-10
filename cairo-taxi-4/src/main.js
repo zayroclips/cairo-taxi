@@ -40,6 +40,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
+import { createMinimap } from './minimap.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -65,7 +66,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -201,12 +202,13 @@ async function boot() {
   eco = createEconomy(scene, taxi, hud, jobs);
   rescue = createRescue({ taxi, hud, snapCamera });
   turbo = createTurbo({ taxi, hud });
+  map = createMinimap({ taxi, jobs, eco, hud });
   screens = createScreens({
     audio,
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b40',
+    build: () => 'b41',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -227,7 +229,7 @@ async function boot() {
   addEventListener('resize', () => engine.resize());
   if (new URLSearchParams(location.search).has('qa')) {
     initQA({
-      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo,
+      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
@@ -242,7 +244,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b40',
+    build: 'b41',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -263,12 +265,15 @@ async function boot() {
     rescue: () => (rescue ? rescue.rescue('manual') : null),
     rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
     turbo: () => (turbo ? turbo.state() : null),
+    map: () => (map ? { big: map.isBig(), guide: map.guidance() } : null),
+    toggleMap: (v) => (map ? map.toggle(v) : null),
     weather: () => (weather ? weather.state() : null),
     setWeather: (k) => weather && weather.setWx(k),
     setHour: (h) => weather && weather.setHour(h),
     liveClock: (on) => weather && weather.setLive(on)
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
+  if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
@@ -406,6 +411,7 @@ function setQuality(k) {
 
 let paused = false;
 let qaSkipRender = false;
+let guideAcc = 0;
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (paused) { scene.render(); return; }
@@ -421,6 +427,11 @@ function loop() {
   taxi.syncVisual();
   if (rescue) rescue.update(dt, inp);
   if (turbo) turbo.update(dt, inp);
+  if (map) {
+    map.update(dt);
+    guideAcc += dt;
+    if (guideAcc > 0.35) { guideAcc = 0; if (hud.setGuide) hud.setGuide(map.guidance()); }
+  }
   if (jobs) jobs.update(dt);
   if (eco) eco.update(dt);
   if (garage) garage.update();
