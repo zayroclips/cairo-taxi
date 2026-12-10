@@ -259,12 +259,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel <= 0) {
       E.fuel = 0;
       if (v < 1) {
-        if (pay(CFG.towFine)) {
-          E.towed++;
-          if (hud && hud.toast) hud.toast('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)', 4200, 'danger');
-        }
+        // الونش بيحصل في الحالتين، والرسالة لازم تظهر في الحالتين
+        const paid = pay(CFG.towFine);
+        E.towed++;
         E.fuel = CFG.towRefill;
-        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين');
+        if (hud && hud.toast) {
+          hud.toast(paid ? ('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)')
+            : 'معندكش فلوس للونش · الرصيد فضل زي ما هو', 4400, 'danger');
+        }
+        say(paid ? ('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين')
+          : 'خلص البنزين! ونش ببلاش — معندكش فلوس · ٢٠% بنزين');
       }
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }

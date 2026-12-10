@@ -1135,6 +1135,23 @@ export function initQA(ctx) {
       endY: Math.round(ctx.taxi.root.position.y * 100) / 100, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6) };
   };
 
+  // الونش والمحفظة فاضية: لازم رسالة + بنزين ٢٠٪
+  qa.towProbe = () => {
+    const eco = ctx.eco;
+    eco.qaSet({ fuel: 0, money: 0 });
+    qa.teleport(500, -60, 0, 0);
+    qa.step(30, 16.7);
+    let toast = '';
+    for (let i = 0; i < 90; i++) {
+      ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      qa.step(1, 16.7);
+      const t = Array.from(document.querySelectorAll('div')).map((d) => d.textContent || '').find((x) => x.indexOf('ونش') >= 0);
+      if (t) { toast = t.slice(0, 80); break; }
+    }
+    const st = eco.state();
+    return { fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
+  };
+
   // مشوار ١٥٠٠ م: الوجهة متسجّلة كل ٥ ث — وبنحرّك الحلقة عمدًا في النص للتأكد إن العرض مش تابع ليها
   qa.destLog = () => {
     const st = () => ctx.jobs.state().state;
@@ -1961,6 +1978,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
           if (new URLSearchParams(location.search).has('kerbflip')) out.kerbFlip = qa.slowKerbFlip(Number(new URLSearchParams(location.search).get('kerbflip')) || 1);
           if (new URLSearchParams(location.search).has('slowflip')) out.slowFlip = qa.slowFlip(Number(new URLSearchParams(location.search).get('slowflip')) || 1);
+          if (new URLSearchParams(location.search).has('towprobe')) out.tow = qa.towProbe();
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
