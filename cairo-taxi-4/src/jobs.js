@@ -162,6 +162,10 @@ export function createJobs(scene, taxi, hud) {
     J.state = 'drop'; J.leg = 0;
     // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
     J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
+    // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
+    for (const l of J.legs) { try { Object.freeze(l); } catch (e) {} }
+    if (J.legs.length === 1) { try { Object.freeze(J.legs); } catch (e) {} }
+    J.destLocked = { x: J.legs[0].x, z: J.legs[0].z, place: J.legs[0].place };
     J.announceUntil = 0;
     body.setEnabled(false); head.setEnabled(false);
     const d0 = J.legs[0];
@@ -337,7 +341,10 @@ export function createJobs(scene, taxi, hud) {
           if (!a || Math.abs(a.x - b.x) > 0.5 || Math.abs(a.z - b.z) > 0.5 || a.place !== b.place) { bad = true; break; }
         }
         if (bad) {
+          // محاولة تغيير وجهة بعد الركوب: بنرجّعها ونسجّل الحدث
+          try { console.warn('[ct4] destination overwrite blocked', JSON.stringify(J.legs.map((l) => [l.x, l.z, l.place]))); } catch (e) {}
           J.legs = J.legsCopy.map((l) => ({ x: l.x, z: l.z, place: l.place }));
+          for (const l of J.legs) { try { Object.freeze(l); } catch (e) {} }
           J.leg = Math.min(J.leg, J.legs.length - 1);
           markAt(J.legs[J.leg], true);
           if (hud && hud.toast) hud.toast('الوجهة ثابتة لحد آخر المشوار', 2600, 'warn');
@@ -382,9 +389,13 @@ export function createJobs(scene, taxi, hud) {
     money: () => money,
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
     setAudio(a) { aud = a; return true; },
+    // الهدف بيتقرأ من الوقفة المقفولة نفسها، مش من موضع الحلقة —
+    // كده أي حاجة بتلعب في الحلقة ما تقدرش تغيّر وجهة المشوار في عين اللاعب
     goal() {
       if (!ring.isEnabled()) return null;
-      return { x: Math.round(ring.position.x * 10) / 10, z: Math.round(ring.position.z * 10) / 10, kind: J.state };
+      const l = J.legs && J.legs[J.leg];
+      if (!l) return null;
+      return { x: Math.round(l.x * 10) / 10, z: Math.round(l.z * 10) / 10, kind: J.state, place: l.place };
     },
     start() { newJob(true); return true; },
     spend(n) {
