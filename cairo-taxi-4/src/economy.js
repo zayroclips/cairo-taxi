@@ -174,7 +174,19 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
-  let priceSaid = 0, curbT = 0;
+  let priceSaid = 0, curbT = 0, kerbCool = 0;
+  // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
+  // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
+  function onKerb(p) {
+    const B = (opts && opts.blocks) || [];
+    for (let i = 0; i < B.length; i++) {
+      const b = B[i];
+      if (p.x <= b.x0 || p.x >= b.x1 || p.z <= b.z0 || p.z >= b.z1) continue;
+      const d = Math.min(p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z);
+      if (d < 4.4) return true;
+    }
+    return false;
+  }
   // التعبئة والتصليح بزرار وبسعر مكتوب قبل الدفع — مفيش خصم تلقائي
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
@@ -234,10 +246,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
     // الضرر من الخبطات (فرق سرعة كبير في فريم)
     const drop = prevV - v; prevV = v;
+    // احتكاك الرصيف: كاشف هندسي مستقل عن الفيزيك
+    if (kerbCool > 0) kerbCool -= dt;
+    if (kerbCool <= 0 && v > 0.83 && v < 8.4 && onKerb(p)) {
+      kerbCool = 3;
+      if (hud && hud.violTick) hud.violTick('رصيف');
+    }
     if (drop > 6) {
       if (v < 4.17) {
-        // احتكاك رصيف على سرعة أقل من ١٥ كم/س: مخالفة واحدة بس ومفيش ضرر
-        if (now - (curbT || 0) > 2) { curbT = now; if (hud && hud.violTick) hud.violTick('رصيف'); }
+        if (now - (curbT || 0) > 2) { curbT = now; }
       } else {
         E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
         E.combo = 0; violTrip = true;

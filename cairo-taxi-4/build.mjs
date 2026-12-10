@@ -5,7 +5,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife',
-  target: ['es2020'], outfile: `${out}/bundle.b88.js`, legalComments: 'none', logLevel: 'warning'
+  target: ['es2020'], outfile: `${out}/bundle.b89.js`, legalComments: 'none', logLevel: 'warning'
 });
 copyFileSync('public/index.html', `${out}/index.html`);
 for (const f of readdirSync('public/assets/fonts')) copyFileSync('public/assets/fonts/' + f, `${out}/${f}`);
@@ -26,7 +26,7 @@ const gStart = pageSrc.indexOf('<script>', pageSrc.indexOf('حماية مرحل�
 const gEnd = pageSrc.indexOf('</script>', gStart) + '</script>'.length;
 if (gStart < 0 || gEnd <= gStart) throw new Error('gate script not found in public/index.html');
 const openLoader = '<script>\n/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح. */\n' +
-  '(function () { document.write(\'<scr\' + \'ipt src="bundle.b88.js"></scr\' + \'ipt>\'); })();\n</script>';
+  '(function () { document.write(\'<scr\' + \'ipt src="bundle.b89.js"></scr\' + \'ipt>\'); })();\n</script>';
 let rootPage = pageSrc.slice(0, gStart) + openLoader + pageSrc.slice(gEnd);
 rootPage = rootPage.replace(/\.\.\/sw\.js/g, 'sw.js').replace(/scope: '\.\.\/'/g, "scope: './'");
 writeFileSync('../index.html', rootPage);
@@ -35,11 +35,11 @@ writeFileSync('../index.html', rootPage);
 const check = (file) => {
   const h = readFileSync(file, 'utf8');
   if (styleOf(h) !== styleOf(pageSrc)) throw new Error('stylesheet drift: ' + file);
-  if (!h.includes('bundle.b88.js')) throw new Error('bundle ref missing: ' + file);
+  if (!h.includes('bundle.b89.js')) throw new Error('bundle ref missing: ' + file);
   return true;
 };
 check('index.html'); check('../index.html');
-if (!readFileSync('../index.html', 'utf8').includes('bundle.b88.js')) throw new Error('root page bundle ref');
+if (!readFileSync('../index.html', 'utf8').includes('bundle.b89.js')) throw new Error('root page bundle ref');
 if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
 if (!readFileSync('index.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
 console.log('pages ok: dev + public generated from public/index.html');
