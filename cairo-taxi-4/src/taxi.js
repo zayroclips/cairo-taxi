@@ -77,7 +77,7 @@ export class Taxi {
     }
     for (let i = 0; i < 4; i++) {
       // أمامي أصلب من الخلف: بيمنع غطسة المقدمة اللي كانت بتقلب العربية وقت الرجوع من سرعة
-      this.vc.setWheelSuspensionStiffness(i, i < 2 ? 58 : 32);
+      this.vc.setWheelSuspensionStiffness(i, i < 2 ? 74 : 34);
       this.vc.setWheelSuspensionCompression(i, 2.1);
       this.vc.setWheelSuspensionRelaxation(i, 2.9);
       this.vc.setWheelMaxSuspensionTravel(i, 0.22);

@@ -34,6 +34,7 @@ import { createGarage } from './garage.js';
 import { createRace } from './race.js';
 import { createAudio } from './audio.js';
 import { createTraffic } from './traffic.js';
+import { STREETS } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { createEconomy } from './economy.js';
@@ -211,7 +212,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b48',
+    build: () => 'b49',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -232,9 +233,15 @@ async function boot() {
   });
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
-  if (new URLSearchParams(location.search).has('qa')) {
-    initQA({
-      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds,
+  // الفحص بيتفعّل بـ?qa=1 أو بأي فلاج فحص لوحده (?qatest، ?steertest ...) —
+  // قبل كده ?qatest لوحده كان بيرجع فاضي من غير أي رسالة.
+  {
+    const QP = new URLSearchParams(location.search);
+    const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
+      'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
+      'padtest', 'streetlookup', 'findmesh'].some((k) => QP.has(k));
+    if (anyTest) initQA({
+      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
@@ -251,7 +258,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b48',
+    build: 'b49',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -402,15 +409,29 @@ const SPOTS = {
   square: { x: -40, z: 6, yaw: -1.5708,        // جوّه ميدان التحرير
             cam: { x: -28, y: 3.2, z: 6, yaw: -1.5708 } }
 };
+// ?at=x,z — تنقل العربية لنقطة محددة (للمراجعة بالعين والفحص)
+function atPoint() {
+  try {
+    const v = new URLSearchParams(location.search).get('at');
+    if (!v) return null;
+    const p = v.split(',').map(Number);
+    if (p.length < 2 || !isFinite(p[0]) || !isFinite(p[1])) return null;
+    return { x: p[0], z: p[1] };
+  } catch (e) { return null; }
+}
+
 function spotKey() {
   try { return new URLSearchParams(location.search).get('spot') || ''; } catch (e) { return ''; }
 }
 function spawnPose() {
+  const atp = atPoint();
+  if (atp) return { x: atp.x, z: atp.z, yaw: Math.PI };
   const k = spotKey();
   return (k && SPOTS[k]) ? SPOTS[k] : SPOTS.street;
 }
 function applySpotCam() {
-  const sp = SPOTS[spotKey()];
+  const atp = atPoint();
+  const sp = atp || SPOTS[spotKey()];
   if (!sp || !sp.cam) return;
   DBG.x = sp.cam.x; DBG.y = sp.cam.y; DBG.z = sp.cam.z; DBG.yaw = sp.cam.yaw;
   camMode = 5;
