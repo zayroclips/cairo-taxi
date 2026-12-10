@@ -196,6 +196,7 @@ export function createEconomy(scene, taxi, hud, jobs) {
       if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
         c.cool = 12; pay(CFG.violFine); E.viols++; E.combo = 0; violTrip = true;
         if (hud && hud.violTick) hud.violTick();
+        if (hud && hud.warn) hud.warn('viol', 'مخالفة لجنة! -' + CFG.violFine + ' ج.م', 4000, 'danger');
         say('مخالفة لجنة! -١٥٠ ج.م');
       }
       if (c.lamp) c.lamp.rotation.y += dt * 3;

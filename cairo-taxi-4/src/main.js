@@ -202,7 +202,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b35',
+    build: () => 'b36',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -233,10 +233,11 @@ async function boot() {
   progress(1, 'جاهز');
   hud.hint('drive', 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت', 5200);
   if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
+  if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b35',
+    build: 'b36',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -426,8 +427,8 @@ function loop() {
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();
-    if (es.fuel < 22) hud.hint('fuel', 'البنزين بيقل — قرّب من محطة بنزين');
-    if (es.dmg > 0.5) hud.hint('dmg', 'العربية اتضررت — الجراج بيصلّحها');
+    if (es.fuel < 22) hud.warn('fuel', 'البنزين بيقل — قرّب من محطة بنزين', 12000);
+    if (es.dmg > 0.5) hud.warn('dmg', 'العربية اتضررت — الجراج بيصلّحها', 14000);
   }
 }
 

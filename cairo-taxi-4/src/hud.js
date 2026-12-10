@@ -90,20 +90,45 @@ export function createHUD(opts) {
   // تلميحات أول مرة: بتظهر مرة واحدة في عمر اللعبة وبتتخزن في localStorage
   const HKEY = 'ct4.hints';
   let hints = (() => { try { return JSON.parse(localStorage.getItem(HKEY) || '{}') || {}; } catch (e) { return {}; } })();
-  let toastEl = null, toastTimer = 0;
-  function showToast(txt, ms) {
-    if (!toastEl) {
-      toastEl = document.createElement('div');
-      toastEl.id = 'ct4toast';
-      toastEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:186px;max-width:84vw;padding:10px 16px;' +
-        'border-radius:14px;background:rgba(12,18,28,.93);color:#eaf1f8;font:600 14px/1.5 Cairo,system-ui,sans-serif;' +
-        'text-align:center;z-index:40;box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
-      document.body.appendChild(toastEl);
+  // رسائل على شاشتين بنفس فكرة أولويات 3.1.0: خطر > تحذير > معلومة
+  const TOASTS = [];
+  const TPRI = { info: 0, success: 1, warn: 2, danger: 3, combo: 2 };
+  const TSTYLE = {
+    warn: 'background:#2a1f0b;border:1px solid #FFC800;color:#FFD24A',
+    danger: 'background:#2a0d0f;border:1px solid #E5484D;color:#ffc2c4',
+    success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
+  };
+  function showToast(txt, ms, type) {
+    const now = performance.now();
+    if (!TOASTS.length) {
+      for (let i = 0; i < 2; i++) {
+        const el = document.createElement('div');
+        if (i === 0) el.id = 'ct4toast';
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (186 + i * 54) + 'px;max-width:84vw;' +
+          'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
+          'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
+        document.body.appendChild(el);
+        TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
+      }
     }
-    toastEl.textContent = txt;
-    toastEl.style.opacity = '1';
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, ms || 3600);
+    const pri = TPRI[type] || 0;
+    const busy = (s) => s.until > now;
+    let slot = 0;
+    if (busy(TOASTS[0]) && busy(TOASTS[1])) {
+      slot = TOASTS[0].pri <= TOASTS[1].pri ? 0 : 1;
+      if (pri < TOASTS[slot].pri) return;
+    } else if (busy(TOASTS[0])) slot = 1;
+    const s = TOASTS[slot];
+    s.el.textContent = txt;
+    s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (186 + slot * 54) + 'px;max-width:84vw;' +
+      'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
+      'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:rtl;' +
+      (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
+    s.el.style.opacity = '1';
+    s.until = now + (ms || 3600);
+    s.pri = pri;
+    clearTimeout(s.timer);
+    s.timer = setTimeout(() => { s.el.style.opacity = '0'; s.until = 0; s.pri = -1; }, ms || 3600);
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
@@ -216,7 +241,15 @@ export function createHUD(opts) {
       try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
       showToast(txt, ms); return true;
     },
-    toast(txt, ms) { showToast(txt, ms); },
+    toast(txt, ms, type) { showToast(txt, ms, type); },
+    // تحذير متكرر بفترة تهدئة: بيتكرر لو الحالة لسه موجودة، مش مرة واحدة في العمر زي التلميح
+    warn(key, txt, cdMs, type) {
+      const now = performance.now();
+      if (warnAt[key] && now - warnAt[key] < (cdMs || 10000)) return false;
+      warnAt[key] = now;
+      showToast(txt, 3000, type || 'warn');
+      return true;
+    },
     setWeather(w) {
       if (!wxChip || !w) return;
       const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);
