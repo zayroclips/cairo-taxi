@@ -68,7 +68,8 @@ export function initInput(handlers = {}) {
     if (SWALLOW.indexOf(k) >= 0) e.preventDefault();
     // Esc لازم يشتغل مع كل دوسة: قبل كده لو الـkeyup ضاع (شاشة خدت الفوكس)
     // كان بيتقفل على أول دوسة وبعدها ميعملش حاجة
-    if (k === 'pause' || !input.keys[k]) { if (handlers.onKey) handlers.onKey(k, e); }
+    // e.repeat مستثنى: دوسة Esc المتكررة كانت بتقفل وتفتح الوقفة ورا بعض
+    if (!e.repeat && (k === 'pause' || !input.keys[k])) { if (handlers.onKey) handlers.onKey(k, e); }
     input.keys[k] = true;
   }, { passive: false });
   addEventListener('keyup', (e) => {
@@ -84,6 +85,31 @@ export function initInput(handlers = {}) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { input.keys = Object.create(null); input.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 }; }
   });
+
+  // سحب على الكانفاس = توجيه (إصبع واحد، لمس بس). الأزرار شغالة زي ما هي وبتتجمع معاه.
+  // الإزاحة الأفقية من نقطة اللمس: ٥٥ بكسل = توجيه كامل، ومنطقة ميتة ٦ بكسل، والتوجيه بيرجع صفر لما الإصبع يسيب.
+  {
+    const cv = document.getElementById('game');
+    if (cv) {
+      let did = null, x0 = 0;
+      const DEAD = 6, FULL = 55;
+      const setDrag = (x) => {
+        let d = x - x0; const a = Math.abs(d);
+        input.drag = a < DEAD ? 0 : Math.sign(d) * Math.min(1, (a - DEAD) / (FULL - DEAD));
+      };
+      cv.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || did !== null) return;
+        did = e.pointerId; x0 = e.clientX; input.drag = 0;
+        try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      cv.addEventListener('pointermove', (e) => { if (e.pointerId === did) setDrag(e.clientX); });
+      const end = (e) => { if (e.pointerId === did) { did = null; input.drag = 0; } };
+      cv.addEventListener('pointerup', end);
+      cv.addEventListener('pointercancel', end);
+      cv.addEventListener('lostpointercapture', end);
+      addEventListener('blur', () => { did = null; input.drag = 0; });
+    }
+  }
 
   // كل زرار بيقفل على إصبع واحد: لمسة تانية على نفس الزرار مش بتلخبطه،
   // والزرار بيتفك لو الإصبع اتحرك برّه أو اللمسة اتلغت (كان ممكن يفضل عالق).
@@ -125,7 +151,7 @@ export function readInput() {
   }
   // يمين = إشارة موجبة: +X هو يمين العربية لما وشها +Z (نظام Babylon الأيسر)،
   // فموجب steer بيلف العجلات ناحية يمين الشاشة. كان معكوس قبل كده.
-  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left);
+  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left) + (input.drag || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand);
   input.turbo = !!(k.turbo || t.turbo);

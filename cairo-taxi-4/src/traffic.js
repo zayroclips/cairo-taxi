@@ -61,6 +61,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   // ٢) أسطول: كل عربية instance، ولون البودي من instanceColor
   const cars = [];
+  // عدّاد لون لكل موديل: (i*3+1)%6 على بالِت ٦ ألوان بيدي لونين بس (١ و٤)
+  // فكل الفياتات كانت رمادي/بيج والكحلي والنبيتي مبيطلعوش خالص
+  const palN = {};
   for (let i = 0; i < count; i++) {
     const id = PATTERN[i % PATTERN.length];
     const m = models[id];
@@ -73,7 +76,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       trimNode.isPickable = false;
       trimNode.rotationQuaternion = null;
       const pal = PAINT_COLORS[id] || ['#e9e7e0'];
-      root.instancedBuffers.color = Color3.FromHexString(pal[(i * 3 + 1) % pal.length]);
+      palN[id] = (palN[id] || 0) + 1;
+      root.instancedBuffers.color = Color3.FromHexString(pal[(palN[id] - 1) % pal.length]);
     }
     cars.push({ model: id, spec: m.spec, node: root, trimNode, color: 0 });
   }
@@ -137,12 +141,26 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     c.s = s; c.axis = s.axis;
     c.dir = Math.random() < 0.5 ? 1 : -1;
     c.lane = laneOffset(s, c.dir);
+    const rng = tRange(s);
     const along = s.axis === 'z' ? p.z : p.x;
     const across = Math.abs((s.axis === 'z' ? p.x : p.z) - s.c);
     const off = across < 45
       ? (35 + Math.random() * 115) * (Math.random() < 0.5 ? 1 : -1)
-      : (Math.random() - 0.5) * (s.to - s.from);
-    c.t = Math.max(s.from, Math.min(s.to, along + off));
+      : (Math.random() - 0.5) * (rng.to - rng.from);
+    let t = along + off;
+    // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
+    // النقطة بالظبط (فجوة ٠ متر) والفرق بينهم مابيتصلّحش لوحدهم
+    const need = c.spec.collider.hz * 2 + 2.2;
+    for (let k = 0; k < 12; k++) {
+      let clash = false;
+      for (const o of cars) {
+        if (o === c || o.s !== s || o.dir !== c.dir) continue;
+        if (Math.abs(o.t - t) < need) { clash = true; break; }
+      }
+      if (!clash) break;
+      t += (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * need;
+    }
+    c.t = Math.max(rng.from, Math.min(rng.to, t));
     const pos = worldPos(c);
     c.node.position.set(pos.x, 0, pos.z);
     if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
@@ -153,44 +171,40 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return c.t;
   }
 
+  // ضفة النيل = غرب أقصى شارع طول. شوارع العرض بتتقص عليها، وإلا العربية
+  // بتمشي آخر ٨ متر على المية (حد الشارع -٤٧٠ والنهر بيبدأ من -٤٦٢).
+  const NILE_BANK = Math.min(...STREETS.filter((x) => x.axis === 'z').map((x) => x.c - x.w / 2));
+  const T_RANGE = new Map(STREETS.map((x) => [x.id, x.axis === 'x'
+    ? { from: Math.max(x.from, NILE_BANK + 1.5), to: x.to } : { from: x.from, to: x.to }]));
+  const tRange = (x) => T_RANGE.get(x.id);
+
   for (let i = 0; i < count; i++) setupCar(cars[i], i);
 
   // ٤) سواقة: مسافة أمان عن اللي قدامه، أولوية للشوارع الرئيسية عند التقاطعات،
   //    ووقوف ورا التاكسي لو واقف في حارته (بدل ما يخبطه ويقلبه)
-  function respawnT(c) {
-    const p = taxi.root.position;
-    const pc = c.axis === 'z' ? p.z : p.x;
-    let t = pc + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 90);
-    t = Math.max(c.s.from, Math.min(c.s.to, t));
-    // متطلعش فوق عربية تانية في نفس الحارة
-    for (let k = 0; k < 4; k++) {
-      let clash = false;
-      for (const o of cars) {
-        if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
-        if (Math.abs(o.t - t) < 9) { clash = true; break; }
-      }
-      if (!clash) break;
-      t = Math.max(c.s.from, Math.min(c.s.to, t + (c.dir > 0 ? 11 : -11)));
-    }
-    return t;
+  // أقصى سرعة العربية لسه تقدر تقف منها قبل مسافة معيّنة (فرملة a)
+  function vFor(room, a) {
+    return room <= 0 ? 0 : Math.sqrt(2 * a * room);
   }
 
   function targetSpeed(c) {
     let target = c.base;
-    // اللي قدامه في نفس الحارة
+    // اللي قدامه في نفس الحارة. القاعدة القديمة (gap-7)*1.1 كانت بتسمح
+    // لعربية بسرعة ٢٥ كم/س تدخل في اللي قدامها وهو واقف (مابتحسبش مسافة
+    // الفرملة) — بان في الطابور اللي بيقف ورا التاكسي: فجوة ٣٫٢ م بين عربيتين
     for (const o of cars) {
       if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
       const gap = (o.t - c.t) * c.dir;
-      if (gap > 0 && gap < 24) target = Math.min(target, Math.max(0, (gap - 7) * 1.1));
+      if (gap > 0 && gap < 26) target = Math.min(target, vFor(gap - 6.5, 7.5));
     }
     // التاكسي لو واقف/ماشي في الحارة
     const p = taxi.root.position;
     if (c.axis === 'z' && Math.abs(p.x - (c.s.c + c.lane)) < 2.4) {
       const d = (p.z - c.t) * c.dir;
-      if (d > 0 && d < 15) target = Math.min(target, Math.max(0, (d - 6) * 1.2));
+      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
     } else if (c.axis === 'x' && Math.abs(p.z - (c.s.c + c.lane)) < 2.4) {
       const d = (p.x - c.t) * c.dir;
-      if (d > 0 && d < 15) target = Math.min(target, Math.max(0, (d - 6) * 1.2));
+      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
     }
     // التقاطعات: الشوارع الفرعية (محور x) بتدي أولوية للرئيسية (محور z)
     if (c.axis === 'x') {
@@ -202,7 +216,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
             if (o === c || o.s !== zs) continue;
             if (Math.abs(o.t - c.s.c) < 9) { busy = true; break; }
           }
-          if (busy) target = Math.min(target, Math.max(0, (d - 4.5) * 0.9));
+          if (busy) target = Math.min(target, vFor(d - 5, 4.2));
         }
       }
     }
@@ -214,25 +228,34 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   // إشارات المرور: دورة ١٤ ثانية (٧ شمال-جنوب و٧ شرق-غرب)، والعربيات بتحترمها
   let matNS = null, matEW = null;
   const CYCLE = 14, HALF = 7;
+  const LENS_GREEN = new Color3(0.2, 1, 0.3), LENS_RED = new Color3(1, 0.2, 0.15);
   function lightPhase(now) {
     if (!matNS) { matNS = scene.getMaterialByName('tlLensNS'); matEW = scene.getMaterialByName('tlLensEW'); }
     const p = (now / 1000) % CYCLE;
     const nsGreen = p < HALF;
-    if (matNS) matNS.emissiveColor = nsGreen ? new Color3(0.2, 1, 0.3) : new Color3(0.12, 0.1, 0.1);
-    if (matEW) matEW.emissiveColor = nsGreen ? new Color3(0.12, 0.1, 0.1) : new Color3(1, 0.2, 0.15);
+    // عدسة الشارع اللي عليه الدور أخضر والتاني أحمر. قبل كده كان الشرقي بيفضل
+    // أحمر والعربيات بتعدّاه، والطولاني بيفضل مطفي وهو اللي ماشي
+    if (matNS) matNS.emissiveColor = nsGreen ? LENS_GREEN : LENS_RED;
+    if (matEW) matEW.emissiveColor = nsGreen ? LENS_RED : LENS_GREEN;
     return nsGreen;
   }
   // أقرب تقاطع قدام العربية وهي على الأحمر: تقف قبله
   function redAhead(c, nsGreen) {
     const green = c.s.axis === 'z' ? nsGreen : !nsGreen;
     if (green) return false;
+    // خط الوقوف عند حد الشارع نفسه (نص العرض + الرصيف) مش رقم ثابت: ١٠٫٥ م
+    // كانت بتخلي العربية تقف جوّه التقاطع على شوارع ٢٤ م، وكمان كانت بتتأخر
+    // عن الفرملة فبتتزحلق لحد نص التقاطع
+    const stopAt = c.s.w / 2 + 3.5;
+    const brake = (c.speed * c.speed) / 15 + 1.5; // فرملة ٧٫٥ م/ث²
     let bd = 1e9;
     for (let k = 0; k < GRID.n; k++) {
       const ip = GRID.g0 + k * GRID.sp;
       const d = (ip - c.t) * c.dir;
       if (d > 0 && d < bd) bd = d;
     }
-    return bd < 10.5;
+    if (bd < stopAt) return false; // دخل التقاطع خلاص — يخرج بدل ما يقف في نصه
+    return bd < stopAt + brake;
   }
 
   function update(dt) {
@@ -248,7 +271,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       c.speed += Math.max(-rate * dt, Math.min(rate * dt, target - c.speed));
       if (c.speed < 0) c.speed = 0;
       c.t += c.speed * c.dir * dt;
-      if (c.t > c.s.to || c.t < c.s.from) {
+      const rng = tRange(c.s);
+      if (c.t > rng.to || c.t < rng.from) {
         c.t = relocate(c);
         c.speed = c.base * 0.6;
       }
