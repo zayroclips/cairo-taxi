@@ -2,9 +2,12 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 // وضع الفحص (نفس فكرة js/qa.js في 3.1.0): بيتفعّل بـ ?qa=1 وبس.
 // بيسقّف الجرافيك، بيفصل الرسم عن المحاكاة، وبيسمح للفحص يقدّم المحاكاة خطوة بخطوة
 // ويقرا الحالة من غير ما يستنى إطارات حقيقية. من غير الفلاج مفيش أي تغيير في اللعبة.
-export function initQA(ctx) {
+export function initQA(ctx, opts) {
+  // الهوكس بتتحط في كل بيلد (مش بتتفعّل غير بالفلاج) — عشان أي حد يقدر يقيس
+  // من غير ما يحتاج بيلد خاص، وبدون أي تأثير على اللعب العادي
+  const test = !!(opts && opts.test);
   const errors = [];
-  const qa = { active: true };
+  const qa = { active: test };
   window.__qa = qa;
 
   // كل غلط من أول لحظة، عشان الفحص يشوف اللي بيحصل في التحميل كمان
@@ -569,27 +572,60 @@ export function initQA(ctx) {
 
 
   // الاستلام: لازم يشتغل بمرور بطيء (≤10 كم/س) مش وقوف تام، ويفشل بسرعة عالية
+  // عربية اتحشرت: هل النقطة جوه بلوك؟ وبعد الحشر التليبورت بيرجع يشتغل؟
+  qa.stuckProbe = (x0, z0) => {
+    x0 = x0 == null ? 351 : x0; z0 = z0 == null ? 330 : z0;
+    const blocks = qa.blocksAt(x0 - 5, z0 - 5, x0 + 5, z0 + 5);
+    qa.teleport(x0, z0, 0, Math.PI);
+    qa.step(4, 16.7);
+    const p0 = ctx.taxi.root.position;
+    const b0 = { x: r2(p0.x), z: r2(p0.z), y: r2(p0.y) };
+    ctx.input.keys.up = true;
+    for (let i = 0; i < 120; i++) qa.step(1, 16.7);
+    ctx.input.keys.up = false;
+    const p1 = ctx.taxi.root.position;
+    const drove = r2(Math.hypot(p1.x - b0.x, p1.z - b0.z));
+    // بعد الحشر: تليبورت لمكان فاضي — لازم يشتغل فورًا
+    qa.teleport(0, 60, 0, Math.PI);
+    qa.step(4, 16.7);
+    const p2 = ctx.taxi.root.position;
+    const escape = { x: r2(p2.x), z: r2(p2.z), off: r2(Math.hypot(p2.x - 0, p2.z - 60)) };
+    return { point: [x0, z0], blocks, at: b0, drove, escape, st: qa.state() };
+  };
+
   qa.boardTest = () => {
     const inp = ctx.input;
     const clear = () => {
       for (const k in inp.keys) inp.keys[k] = false;
       inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
     };
-    const g = qa.goal();
-    if (!g) return { fail: 'مفيش هدف' };
+    // كل حالة بتبدأ من مهمة جديدة: الحالة القديمة (وصل/اتلغى) كانت بتتورّث
+    // فالحالة التانية كانت بترجّع drop وتخلي الفحص يفشل من غير سبب
     const run = (kmh) => {
       clear();
+      if (ctx.jobs.start) ctx.jobs.start();
+      const g = qa.goal();
+      if (!g) return { state: 'nogoal', kmhIn: kmh, boardKmh: null };
       qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
       qa.step(2, 16.7);
-      qa.step(30, 16.7);
-      return ctx.jobs.state().state;
+      let st = 'pickup', boardKmh = null;
+      for (let i = 0; i < 90; i++) {
+        qa.step(1, 16.7);
+        st = ctx.jobs.state().state;
+        if (st !== 'pickup') { boardKmh = Math.round(Math.abs(ctx.taxi.speed) * 3.6 * 10) / 10; break; }
+      }
+      clear();
+      return { state: st, kmhIn: kmh, boardKmh: boardKmh };
     };
-    const fast = run(40);   // الأول: بسرعة — لازم يفضل pickup
-    const slow = run(8);    // بعده: ببطء — لازم يركّب
-    clear();
-    return { slowState: slow, fastState: fast, pass: slow !== 'pickup' && fast === 'pickup' };
+    const fast = run(40);   // بسرعة — لازم يفضل pickup
+    const slow = run(20);   // على حد الشرط — لازم يركّب
+    const stop = run(0);    // واقف — لازم يركّب فورًا
+    return {
+      fastState: fast.state, slowState: slow.state, stopState: stop.state,
+      fastKmh: fast.boardKmh, slowKmh: slow.boardKmh,
+      pass: fast.state === 'pickup' && slow.state !== 'pickup' && stop.state !== 'pickup'
+    };
   };
-
 
   // وقوف نضيف: فرملة لحد الوقوف، بعدها نسيب كل حاجة 2 ث — ممنوع تتحرك لوحدها
   qa.cleanStopTest = () => {
@@ -2004,6 +2040,10 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedtest')) out.peds = qa.pedTest();
           if (new URLSearchParams(location.search).has('braketest')) out.brake = qa.brakeTest();
           if (new URLSearchParams(location.search).has('boardtest')) out.board = qa.boardTest();
+          if (new URLSearchParams(location.search).has('stuckprobe')) {
+            const v = (new URLSearchParams(location.search).get('stuckprobe') || '').split(',');
+            out.stuck = qa.stuckProbe(v[0] ? Number(v[0]) : null, v[1] ? Number(v[1]) : null);
+          }
           if (new URLSearchParams(location.search).has('cleanstoptest')) out.cleanStop = qa.cleanStopTest();
           if (new URLSearchParams(location.search).has('revtrace')) out.revTrace = qa.reverseTrace();
           if (new URLSearchParams(location.search).has('revlunge')) { out.revLunge = qa.revLunge(); out.revRolling = qa.revLungeRolling(); }
