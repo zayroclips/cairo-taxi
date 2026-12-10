@@ -509,6 +509,32 @@ export function initQA(ctx) {
     return out;
   };
 
+
+  // الفرملة: تسريع ~3 ث → فرملة → لازم تقف تحت 0.5 كم/س في أقل من 3 ث
+  qa.brakeTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, Math.PI);
+    qa.step(8, 16.7);
+    inp.keys.up = true;
+    for (let i = 0; i < 180; i++) qa.step(1, 16.7);
+    const from = Math.abs(ctx.taxi.speed) * 3.6;
+    inp.keys.up = false; inp.keys.down = true;
+    let stopFrames = -1, minKmh = 999;
+    for (let i = 0; i < 200; i++) {
+      qa.step(1, 16.7);
+      const k = Math.abs(ctx.taxi.speed) * 3.6;
+      if (k < minKmh) minKmh = k;
+      if (stopFrames < 0 && k < 0.5) { stopFrames = i; break; }
+    }
+    clear();
+    return { fromKmh: r2(from), stopFrames, minKmh: r2(minKmh), pass: stopFrames >= 0 && stopFrames < 180 };
+  };
+
   qa.speedTest = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -673,7 +699,7 @@ export function initQA(ctx) {
     const QS = new URLSearchParams(location.search);
     const anyTest = ['qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest'].some((k) => QS.has(k));
+      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest'].some((k) => QS.has(k));
     if (anyTest) {
       // بنكتب حالة فورًا: لو أي حاجة علّقت، الاختبار بيبان إنه بدأ مش بيختفي
       qaOut({ status: 'starting', build: (window.__ct4 && window.__ct4.build) || null, at: Date.now() });
@@ -714,6 +740,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('handbraketest')) out.hand = qa.handbrakeTest();
           if (new URLSearchParams(location.search).has('garagetest')) out.garage = qa.garageTest();
           if (new URLSearchParams(location.search).has('pedtest')) out.peds = qa.pedTest();
+          if (new URLSearchParams(location.search).has('braketest')) out.brake = qa.brakeTest();
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');
