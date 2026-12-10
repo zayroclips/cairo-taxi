@@ -520,7 +520,8 @@ export function buildCity(scene, q, opts = {}) {
   shopAtlasMat.diffuseTexture = shopAtlas.tex; shopAtlasMat.diffuseColor = new Color3(0, 0, 0);
   shopAtlasMat.emissiveTexture = shopAtlas.tex; shopAtlasMat.emissiveColor = new Color3(1, 1, 1);
   shopAtlasMat.specularColor = new Color3(0, 0, 0);
-  shopAtlasMat.backFaceCulling = false;
+  // اللافتة من ضهرها كانت بتتعرض معكوسة (نص مقلوب) — قفل الوش الخلفي
+  shopAtlasMat.backFaceCulling = true;
   signMats.push(shopAtlasMat);
   const signQuads = [], glassQuads = [];
   const awnInst = new Map();
