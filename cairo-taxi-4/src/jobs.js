@@ -316,15 +316,14 @@ export function createJobs(scene, taxi, hud) {
     const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
-      // الاستلام بمرور بطيء (≤10 كم/س) مش وقوف تام — الوقوف التام كان بيخلي اللاعب
-      // اللي بيدوس بنزين يعدي الحلقة وميفهمش ليه مفيش حاجة حصلت
-      const slowEnough = Math.abs(taxi.speed) <= 10 / 3.6;
+      // الاستلام بمرور بطيء (≤20 كم/س) مش وقوف تام — النص على الشاشة لازم يطابق الشرط
+      const slowEnough = Math.abs(taxi.speed) <= 20 / 3.6;
       if (d < 4.5 && slowEnough) board();
       else if (d < 4.5) {
         if (!J.ringHint) {
           J.ringHint = true;
-          if (hud && hud.toast) hud.toast('قف جوّه الحلقة (أقل من ١٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
-          say('قف جوّه الحلقة — أقل من ١٠ كم/س — عشان تركّب الراكب');
+          if (hud && hud.toast) hud.toast('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
+          say('قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب');
         }
       } else {
         J.ringHint = false;
