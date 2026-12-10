@@ -35,7 +35,7 @@ import { createGarage } from './garage.js';
 import { createRace } from './race.js';
 import { createAudio } from './audio.js';
 import { createTraffic } from './traffic.js';
-import { STREETS } from './city.js';
+import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { createEconomy } from './economy.js';
@@ -233,7 +233,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b79',
+    build: () => 'b80',
     onReset: () => { if (rescue) rescue.rescue('manual'); else taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
@@ -271,7 +271,7 @@ async function boot() {
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
       'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
     if (anyTest) initQA({
-      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS,
+      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
@@ -290,7 +290,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b79',
+    build: 'b80',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -594,11 +594,14 @@ function loop() {
   taxi.syncVisual();
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
-    const BX = 196, BZ = 166;
+    // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
+    // الأرقام القديمة (196/166) كانت أصغر من شبكة الشوارع (±470) فكانت
+    // بتقفل العربية قبل ما توصل لشوارع زي كورنيش النيل والجمهورية.
+    const BX = AREA.x1 - 6, BX0 = AREA.x0 + 6, BZ = AREA.z1 - 6, BZ0 = AREA.z0 + 6;
     const pp = taxi.root.position;
-    if (!padOn && (Math.abs(pp.x) > BX || Math.abs(pp.z) > BZ)) {
-      const cx = Math.max(-BX, Math.min(BX, pp.x));
-      const cz = Math.max(-BZ, Math.min(BZ, pp.z));
+    if (!padOn && (pp.x > BX || pp.x < BX0 || pp.z > BZ || pp.z < BZ0)) {
+      const cx = Math.max(BX0, Math.min(BX, pp.x));
+      const cz = Math.max(BZ0, Math.min(BZ, pp.z));
       taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);
       taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       taxi.syncVisual();
