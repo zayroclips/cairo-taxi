@@ -1,5 +1,16 @@
 #!/bin/sh
-# Guard: every commit after the baseline may only touch cairo-taxi-4/
+# Guard: every commit after the baseline may only touch these zones.
+#   cairo-taxi-4/            the 4.0 game source (the 4.0 agent owns it)
+#   cairo-taxi-4-lab/        team labs
+#   tools/pathguard*         this guard, its baseline and the live check
+#   v3/                      the preserved 3.1.0 tree
+#   assets/                  shared publish assets (env map, fonts)
+#   root publish files       index.html, sw.js, favicon.ico, apple-touch-icon.png,
+#                            bundle.bNN.js, *.woff2, environmentSpecular.env
+#
+# The publish layout (4.0 at the site root, 3.1.0 under v3/) is authorized by main.
+# Anything else is a violation: report the exact paths, do not bump the baseline.
+#
 # Usage: sh tools/pathguard.sh            (checks baseline..HEAD)
 #        sh tools/pathguard.sh <since>    (checks <since>..HEAD)
 set -e
@@ -7,10 +18,12 @@ cd "$(dirname "$0")/.."
 BASE=$(cat tools/pathguard.baseline 2>/dev/null || echo "")
 SINCE=${1:-$BASE}
 [ -z "$SINCE" ] && { echo "no baseline"; exit 2; }
-BAD=$(git diff --name-only "$SINCE"..HEAD | grep -v '^cairo-taxi-4/' | grep -v '^tools/pathguard' | grep -v '^cairo-taxi-4-lab/' || true)
+ALLOW='^(cairo-taxi-4/|cairo-taxi-4-lab/|tools/pathguard|v3/|assets/)'
+ALLOW_ROOT='^(index\.html|sw\.js|favicon\.ico|apple-touch-icon\.png|bundle\.[A-Za-z0-9._-]*\.js|[A-Za-z0-9._-]*\.woff2|environmentSpecular\.env)$'
+BAD=$(git diff --name-only "$SINCE"..HEAD | grep -Ev "$ALLOW" | grep -Ev "$ALLOW_ROOT" || true)
 if [ -n "$BAD" ]; then
-  echo "VIOLATION — paths outside cairo-taxi-4/ changed since $SINCE:"
+  echo "VIOLATION — paths outside the allowed zones changed since $SINCE:"
   echo "$BAD"
   exit 1
 fi
-echo "OK — only cairo-taxi-4/ changed since $SINCE ($(git rev-list --count "$SINCE"..HEAD) commits)"
+echo "OK — only allowed zones changed since $SINCE ($(git rev-list --count "$SINCE"..HEAD) commits)"
