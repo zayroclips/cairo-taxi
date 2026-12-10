@@ -65,9 +65,10 @@ export class Taxi {
       .setLinearDamping(0.12).setAngularDamping(0.55)
       .setCcdEnabled(true).setCanSleep(false);
     this.body = world.createRigidBody(bodyDesc);
+    // مركز الثقل أوطى: كان 0.16 فوق مركز الجسم فالعربية كانت بتميل وتتقلب في اللف
     const colDesc = RAPIER.ColliderDesc.cuboid(0.86, 0.42, 2.08)
       .setMass(1250).setFriction(0.55).setRestitution(0.05)
-      .setTranslation(0, 0.16, 0);
+      .setTranslation(0, -0.26, 0);
     this.collider = world.createCollider(colDesc, this.body);
 
     this.vc = world.createVehicleController(this.body);
@@ -172,7 +173,7 @@ export class Taxi {
     // توجيه حساس للسرعة
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
-    const maxSteer = Math.min(0.62, Math.max(0.15, 0.62 / (1 + spd * 0.038)));
+    const maxSteer = Math.min(0.62, Math.max(0.12, 0.62 / (1 + spd * 0.085)));
     const target = inp.steer * maxSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
@@ -184,7 +185,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = 24.5;                        // ~2.5 g سقف جانبي (كان 21 وده اللي كان بيحدد نصف القطر عند 80)
+      const aLatMax = 9.2;                         // ~0.95 g سقف جانبي واقعي — 24.5 كان بيقلب العربية في اللف
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
