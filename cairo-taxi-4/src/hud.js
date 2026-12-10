@@ -109,7 +109,89 @@ export function createHUD(opts) {
   let lastStreet = '';
   let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
   const samples = [];
+  // ---------- كارت نتيجة المشوار + مشاركته كصورة ----------
+  let tripViols = 0;
+  const GRADE_COL = { A: '#FFD24A', B: '#C7D1D8', C: '#C98A4B', D: '#7A868C', F: '#E5484D' };
+  const PRAISE = { A: 'عاش يا كابتن!', B: 'تمام، كمل كده', C: 'مقبول، خد بالك', D: 'الراكب مش مبسوط', F: 'خسارة، حاول تاني' };
+  let cardEl = null;
+
+  function buildCardCanvas(r) {
+    const cv = document.createElement('canvas'); cv.width = 720; cv.height = 720;
+    const g = cv.getContext('2d');
+    if (!g) return null;
+    g.direction = 'rtl'; g.textAlign = 'center';
+    g.fillStyle = '#06141A'; g.fillRect(0, 0, 720, 720);
+    g.fillStyle = 'rgba(255,200,0,.10)';
+    for (let i = 0; i < 9; i++) g.fillRect(0, 150 + i * 58, 720, 2);
+    g.fillStyle = '#FFC800'; g.font = '700 38px system-ui,Tahoma'; g.fillText('تاكسي القاهرة', 360, 92);
+    g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('CAIRO TAXI', 360, 128);
+    g.fillStyle = GRADE_COL[r.grade] || '#fff'; g.font = '900 200px system-ui,Tahoma';
+    g.fillText(r.grade, 360, 350);
+    g.fillStyle = '#2ECC71'; g.font = '800 58px system-ui,Tahoma'; g.direction = 'ltr';
+    g.fillText('+' + r.total + ' ج.م', 360, 452); g.direction = 'rtl';
+    g.fillStyle = '#9DB2BA'; g.font = '400 27px system-ui,Tahoma';
+    g.fillText(r.meters + ' متر · ' + r.secs + ' ثانية · ' + r.viols + ' مخالفة', 360, 516);
+    g.fillStyle = '#FFC800'; g.font = '700 26px system-ui,Tahoma'; g.fillText(PRAISE[r.grade] || '', 360, 566);
+    g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('Cairo Taxi 4.0', 360, 654);
+    return cv;
+  }
+
+  function shareCard(r) {
+    const cv = buildCardCanvas(r);
+    if (!cv) return;
+    const done = (blob) => {
+      if (!blob) return;
+      const f = new File([blob], 'cairo-taxi.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: 'نتيجة المشوار' }).catch(() => {}); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cairo-taxi.png'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    if (cv.toBlob) cv.toBlob(done, 'image/png');
+  }
+
+  function tripResult(r) {
+    if (cardEl) { cardEl.remove(); cardEl = null; }
+    const row = (a, b) => '<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px"><span style="color:#9DB2BA">' + a + '</span><b style="color:#eaf2f5">' + b + '</b></div>';
+    cardEl = document.createElement('div');
+    cardEl.id = 'ct4card';
+    cardEl.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(4,12,18,.74);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;direction:rtl';
+    cardEl.innerHTML = '<div style="width:min(340px,90vw);max-height:86vh;overflow-y:auto;background:#0b1a22;border:1px solid rgba(255,200,0,.28);border-radius:18px;padding:18px;text-align:center;color:#eaf2f5;box-shadow:0 18px 50px rgba(0,0,0,.5)">' +
+      '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
+      '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
+      '<div style="font-size:30px;font-weight:800;color:#2ECC71;margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
+      '<div style="font-size:14px;color:#9DB2BA;margin:6px 0 12px">' + (PRAISE[r.grade] || '') + '</div>' +
+      row('الأجرة', r.fare + ' ج.م') + row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
+      row('الوقت', r.secs + ' ثانية') + row('المخالفات', r.viols) +
+      '<button id="ct4cardShare" style="width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;background:#FFC800;color:#06141A;font-weight:800;font-size:16px;font-family:inherit">شارك النتيجة</button>' +
+      '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">تمام</button>' +
+      '</div>';
+    document.body.appendChild(cardEl);
+    const sb = cardEl.querySelector('#ct4cardShare');
+    if (sb) sb.onclick = () => shareCard(r);
+    const cb = cardEl.querySelector('#ct4cardClose');
+    if (cb) cb.onclick = () => { if (cardEl) { cardEl.remove(); cardEl = null; } };
+    return cardEl;
+  }
+
+  try {
+    const qs0 = new URLSearchParams(location.search);
+    if (qs0.has('card')) {
+      setTimeout(() => tripResult({ grade: 'A', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 0 }), 900);
+    }
+    if (qs0.has('cardimg')) {
+      setTimeout(() => {
+        const cv = buildCardCanvas({ grade: 'A', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 0 });
+        if (!cv) return;
+        cv.style.cssText = 'position:fixed;left:8px;top:8px;width:300px;height:300px;z-index:99;border-radius:8px';
+        document.body.appendChild(cv);
+      }, 800);
+    }
+  } catch (e) {}
+
   return {
+    tripResult, shareCard,
+    violTick() { tripViols++; },
+    takeViols() { const v = tripViols; tripViols = 0; return v; },
     setQuality(k) { setActive(qButtons, k); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
