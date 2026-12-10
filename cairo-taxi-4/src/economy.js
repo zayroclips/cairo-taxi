@@ -174,7 +174,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
-  let priceSaid = 0;
+  let priceSaid = 0, curbT = 0;
   // التعبئة والتصليح بزرار وبسعر مكتوب قبل الدفع — مفيش خصم تلقائي
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
@@ -220,6 +220,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   }
 
   function update(dt) {
+    const now = performance.now();
     const v = Math.abs(taxi.speed);
     const p = taxi.root.position;
 
@@ -234,9 +235,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // الضرر من الخبطات (فرق سرعة كبير في فريم)
     const drop = prevV - v; prevV = v;
     if (drop > 6) {
-      E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
-      E.combo = 0; violTrip = true;
-      if (hud && hud.violTick) hud.violTick('خبطة');
+      if (v < 4.17) {
+        // احتكاك رصيف على سرعة أقل من ١٥ كم/س: مخالفة واحدة بس ومفيش ضرر
+        if (now - (curbT || 0) > 2) { curbT = now; if (hud && hud.violTick) hud.violTick('رصيف'); }
+      } else {
+        E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
+        E.combo = 0; violTrip = true;
+        if (hud && hud.violTick) hud.violTick('خبطة');
+      }
     }
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }

@@ -324,7 +324,9 @@ export function createHUD(opts) {
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
-      row('الأجرة', r.fare + ' ج.م') + row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
+      row('الأجرة', (r.base != null ? r.base : r.fare) + ' ج.م') +
+      (r.bonus ? row('مضاعف ×' + r.mult, '+' + r.bonus + ' ج.م') : '') +
+      row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +

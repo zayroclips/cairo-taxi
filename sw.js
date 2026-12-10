@@ -3,7 +3,7 @@
    - ملفات البيلد (bundle.bNN.js) أسماءها متغيّرة، فبتتخزن للأبد في كاش نسخة معيّنة.
    - كل بيلد بيغيّر V، والتفعيل بيمسح أي كاش قديم + clients.claim + skipWaiting. */
 'use strict';
-const V = 'ct4-b84';
+const V = 'ct4-b85';
 const CACHE = V;
 const SHELL = ['./', './index.html'];
 
