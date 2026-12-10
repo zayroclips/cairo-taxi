@@ -971,17 +971,27 @@ export function initQA(ctx) {
       inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
     };
     clear();
-    qa.teleport(-8, 20, 0, 0);
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    qa.teleport(500, -120, 0, 0);
     qa.step(10, 16.7);
-    inp.keys.up = true; qa.step(120, 16.7); inp.keys.up = false;
+    inp.keys.up = true;
+    for (let i = 0; i < 900 && ctx.taxi.speed * 3.6 < 75; i++) qa.step(1, 16.7);
+    inp.keys.up = false;
+    const v0 = ctx.taxi.speed * 3.6;
     const samples = [];
+    let dist = 0, tStop = null;
     inp.keys.down = true;
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 600; i++) {
+      const before = ctx.taxi.root.position.clone();
       qa.step(1, 16.7);
-      if (i % 6 === 0) samples.push([+(i / 60).toFixed(2), r2(ctx.taxi.speed * 3.6), r2(tiltDeg())]);
+      dist += Vector3.Distance(before, ctx.taxi.root.position);
+      const kmh = ctx.taxi.speed * 3.6;
+      if (i % 6 === 0) samples.push([+(i / 60).toFixed(2), r2(kmh), r2(tiltDeg())]);
+      if (tStop === null && kmh < 1) tStop = +((i + 1) / 60).toFixed(2);
+      if (tStop !== null && i > 60) break;
     }
     inp.keys.down = false; clear();
-    return { samples };
+    return { v0: r2(v0), stopSeconds: tStop, stopMetres: r2(dist), samples };
   };
 
   // استقرار الرجوع: ثبات / بعد فرملة من سرعة / في ملف / وهي لسه ماشية
