@@ -734,6 +734,31 @@ export function initQA(ctx) {
     };
   };
 
+  // أقصى سرعة: تسارع متواصل 12 ثانية على شارع طويل، قراءة كل ثانية (نفس اختبار مينا)
+  qa.topSpeed = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, -160, 0, 0);
+    qa.step(10, 16.7);
+    const perSec = [];
+    let maxKmh = 0, maxTilt = 0;
+    inp.keys.up = true;
+    for (let i = 0; i < 720; i++) {
+      qa.step(1, 16.7);
+      const kmh = ctx.taxi.speed * 3.6;
+      if (kmh > maxKmh) maxKmh = kmh;
+      const t = tiltDeg(); if (t > maxTilt) maxTilt = t;
+      if (i % 60 === 59) perSec.push(r2(kmh));
+    }
+    inp.keys.up = false; clear();
+    const p = ctx.taxi.root.position;
+    return { perSec, maxKmh: r2(maxKmh), maxTilt: r2(maxTilt), z: r2(p.z) };
+  };
+
   // تتبّع التسارع: الميل وقت الدوس بنزين من الثبات
   qa.gasTrace = () => {
     const inp = ctx.input;
@@ -973,6 +998,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('revstab')) out.revStab = qa.reverseStability();
           if (new URLSearchParams(location.search).has('braketrace')) out.brakeTrace = qa.brakeTrace();
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
+          if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('signaudit')) { const P = new URLSearchParams(location.search).get('signaudit'); const n = (P || '').split(',').map(Number); out.signs = qa.signAudit(n.length === 2 && n.every((v) => isFinite(v)) ? n[0] : undefined, n[1]); }
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();

@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>تاكسي القاهرة 4.0 — النموذج التقني</title>
+  <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="pragma" content="no-cache">
+  <meta http-equiv="expires" content="0">
+
 <style>
 @font-face{font-family:'Cairo';src:url('cairo-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;}
 @font-face{font-family:'Cairo';src:url('cairo-arabic-700-normal.woff2') format('woff2');font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF;}
@@ -190,7 +194,23 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 <script>
 /* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح.
    لينك الديف المقيّد بالكود فضل زي ما هو على /cairo-taxi/cairo-taxi-4/. */
-(function () { document.write('<scr' + 'ipt src="bundle.b57.js"></scr' + 'ipt>'); })();
+(function () { document.write('<scr' + 'ipt src="bundle.b58.js"></scr' + 'ipt>'); })();
+</script>
+
+<script>
+/* عامل الخدمة: اللينك الثابت لازم يفتح أحدث بيلد من غير تحديث يدوي */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (reloaded) return; reloaded = true; location.reload();
+  });
+  addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none', scope: './' }).then(function (r) {
+      try { r.update(); } catch (e) {}
+    }).catch(function () {});
+  });
+})();
 </script>
 </body>
 </html>
