@@ -203,7 +203,7 @@ async function boot() {
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
-  eco = createEconomy(scene, taxi, hud, jobs);
+  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world });
   rescue = createRescue({ taxi, hud, snapCamera });
   turbo = createTurbo({ taxi, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: (b) => { paused = !!b; } });
@@ -212,7 +212,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b49',
+    build: () => 'b50',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -258,7 +258,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b49',
+    build: 'b50',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -273,6 +273,7 @@ async function boot() {
       return { on: padOn, x: 500, z: 0, size: 260 };
     },
     onPad: () => padOn,
+    garageOpen: () => (garage ? garage.open() : null),
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },

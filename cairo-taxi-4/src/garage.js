@@ -69,9 +69,13 @@ export function createGarage(taxi, jobs, hud) {
       h += '<div class="gcar' + (sel ? ' sel' : '') + '">' +
         '<i style="background:' + c.color + '"></i>' +
         '<div class="info"><b>' + c.name + '</b>' +
-        '<span>' + (owned ? (sel ? 'مختارة' : 'جاهزة') : (locked ? 'محتاجة ' + TIERS[c.tier].name : c.price + ' ج.م')) + '</span></div>' +
+        '<span class="pr' + (locked ? ' lock' : '') + '">' +
+          (owned ? (sel ? 'مختارة' : 'جاهزة')
+                 : '<em>' + (c.price > 0 ? c.price + ' ج.م' : 'مجانًا') + '</em>' +
+                   (locked ? ' · سمعتك ' + Math.round(st.rep || 0) + '/' + TIERS[c.tier].at : '')) +
+        '</span></div>' +
         (owned ? (sel ? '' : '<button data-car="' + c.id + '">اختار</button>')
-               : '<button data-buy="' + c.id + '"' + (locked ? ' disabled' : '') + '>اشتري</button>') +
+               : '<button data-buy="' + c.id + '" class="' + (locked ? 'lockb' : '') + '">اشتري</button>') +
         '</div>';
     }
     h += '</div><div class="gsec">التعديلات</div><div class="gupg">';
@@ -99,14 +103,24 @@ export function createGarage(taxi, jobs, hud) {
     }
     if (el.dataset.buy) {
       const c = CARS.find((x) => x.id === el.dataset.buy);
-      if (c && jobs.spend(c.price)) { st.owned[c.id] = 1; st.car = c.id; write(st); apply(); render(); }
+      if (!c) return;
+      const rep = Math.round(st.rep || 0);
+      const need = TIERS[c.tier].at;
+      if (rep < need) { if (hud && hud.toast) hud.toast('سمعتك مش كفاية: محتاج سمعة ' + need + ' · عندك ' + rep, 2600, 'warn'); return; }
+      if (c.price > jobs.money()) { if (hud && hud.toast) hud.toast('محتاج ' + c.price + ' ج.م · معاك ' + jobs.money() + ' ج.م', 2600, 'warn'); return; }
+      if (jobs.spend(c.price)) {
+        st.owned[c.id] = 1; st.car = c.id; write(st); apply(); render();
+        if (hud && hud.toast) hud.toast('مبروك! ' + c.name + ' بقت بتاعتك', 2200, 'good');
+      } else if (hud && hud.toast) hud.toast('محتاج ' + c.price + ' ج.م', 2600, 'warn');
       return;
     }
     if (el.dataset.upg) {
       const u = UPG.find((x) => x.id === el.dataset.upg);
       const lvl = (st.upg && st.upg[u.id]) || 0;
       if (lvl >= 3) return;
-      if (jobs.spend(u.costs[lvl])) { st.upg[u.id] = lvl + 1; write(st); apply(); render(); }
+      const cost = u.costs[lvl];
+      if (cost > jobs.money()) { if (hud && hud.toast) hud.toast('محتاج ' + cost + ' ج.م · معاك ' + jobs.money() + ' ج.م', 2600, 'warn'); return; }
+      if (jobs.spend(cost)) { st.upg[u.id] = lvl + 1; write(st); apply(); render(); if (hud && hud.toast) hud.toast(u.name + ' اتظبط', 1800, 'good'); }
     }
   });
 

@@ -132,8 +132,15 @@ export class Taxi {
       for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
     }
     if (inp.handbrake) {
-      vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
+      // الهاند بريك بيمنع الانطلاق من الثبات (بنقطع عزم الموتور) وبيسيب الدريفت وهو ماشي
+      const slow = Math.abs(speed) < 3;
+      vc.setWheelBrake(2, slow ? 1500 : 300); vc.setWheelBrake(3, slow ? 1500 : 300);
       vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
+      if (slow) {
+        vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
+        vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
+        vc.setWheelBrake(0, 600); vc.setWheelBrake(1, 600);
+      }
     } else {
       const slip = 2.8 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);

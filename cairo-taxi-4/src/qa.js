@@ -400,6 +400,97 @@ export function initQA(ctx) {
     return { tiltBefore: before, rescued: c1 > c0, tiltAfter: Math.round(tilt), pass: c1 > c0 && tilt < 15 };
   };
 
+
+  // تصادم المحطة: نجرّب ندخل على الطرمبة بالعربية — لازم تقف قبلها ومتعديش
+  qa.colliderTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const st = (ctx.eco && ctx.eco.stations && ctx.eco.stations[0]) || null;
+    if (!st) return { fail: 'مفيش محطة' };
+    clear();
+    qa.teleport(st.x, st.z + 16, 0, Math.PI);
+    qa.step(10, 16.7);
+    inp.keys.up = true;
+    let minD = 999, minZ = 999;
+    const trail = [];
+    for (let i = 0; i < 170; i++) {
+      qa.step(1, 16.7);
+      const p = ctx.taxi.root.position;
+      const d = Math.hypot(p.x - st.x, p.z - st.z);
+      if (d < minD) { minD = d; minZ = p.z; }
+      if (i > 150) trail.push([r2(p.z), r2(Math.abs(ctx.taxi.speed) * 3.6)]);
+    }
+    clear();
+    const p = ctx.taxi.root.position;
+    return { pumpZ: r2(st.z), pumpX: r2(st.x), endX: r2(p.x), endZ: r2(p.z), closest: r2(minD), closestZ: r2(minZ), endKmh: r2(Math.abs(ctx.taxi.speed) * 3.6), trail: trail.slice(-8), solids: (ctx.eco.state && ctx.eco.state().solid), blocked: p.z > st.z + 1.2, pass: p.z > st.z + 1.2 && Math.abs(ctx.taxi.speed) * 3.6 < 12 };
+  };
+
+  // أول تفويلة مجانية: بنزين 20% ورصيد 0 — لازم يتفوّل والفلوس تفضل 0
+  qa.freeFuelTest = () => {
+    const inp = ctx.input;
+    for (const k in inp.keys) inp.keys[k] = false;
+    inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    const st = (ctx.eco && ctx.eco.stations && ctx.eco.stations[0]) || null;
+    if (!st || !ctx.eco.setFuel) return { fail: 'مفيش محطة/سِت' };
+    if (ctx.eco.setFree) ctx.eco.setFree(false);
+    ctx.eco.setFuel(20);
+    qa.teleport(st.x, st.z + 8, 0, Math.PI);
+    qa.step(10, 16.7);
+    const before = ctx.eco.state();
+    const moneyBefore = ctx.jobs ? ctx.jobs.money() : null;
+    qa.step(240, 16.7);
+    const after = ctx.eco.state();
+    const moneyAfter = ctx.jobs ? ctx.jobs.money() : null;
+    return { fuelBefore: before.fuel, fuelAfter: after.fuel, moneyBefore, moneyAfter, spent: after.spent, free: ctx.eco.free(), pass: after.fuel > before.fuel + 5 && moneyAfter === moneyBefore };
+  };
+
+
+  // الهاند بريك: لازم يمسك العربية من الثبات، ويسيبها تلف (دريفت) وهي ماشية
+  qa.handbrakeTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, Math.PI);
+    qa.step(12, 16.7);
+    inp.keys.up = true; inp.keys.hand = true;
+    let maxKmh = 0;
+    for (let i = 0; i < 150; i++) { qa.step(1, 16.7); maxKmh = Math.max(maxKmh, Math.abs(ctx.taxi.speed) * 3.6); }
+    const heldKmh = Math.abs(ctx.taxi.speed) * 3.6;
+    // بنشيل الهاند ونسيب البنزين شغال: لازم تنطلق
+    inp.keys.hand = false;
+    qa.step(90, 16.7);
+    const releaseKmh = Math.abs(ctx.taxi.speed) * 3.6;
+    clear();
+    return { heldMaxKmh: r2(maxKmh), heldKmh: r2(heldKmh), releaseKmh: r2(releaseKmh), pass: maxKmh < 6 && releaseKmh > 15 };
+  };
+
+
+  // الجراج: السعر على كل كارت + زرار «اشتري» بيرد برسالة بدل ما يسكت
+  qa.garageTest = () => {
+    const box = document.getElementById('garage');
+    if (!box) return { fail: 'مفيش جراج' };
+    if (box.hidden && window.__ct4 && window.__ct4.garageOpen) window.__ct4.garageOpen();
+    if (box.hidden) return { fail: 'الجراج مقفول' };
+    const cards = [].slice.call(box.querySelectorAll('.gcar')).map((el) => el.textContent.replace(/\s+/g, ' ').trim());
+    const btns = [].slice.call(box.querySelectorAll('[data-buy]'));
+    const t0 = document.getElementById('ct4toast');
+    const before = t0 ? t0.textContent : '';
+    let clicked = 0, toast = before;
+    for (let i = 0; i < btns.length; i++) {
+      btns[i].click(); clicked++;
+      const t = document.getElementById('ct4toast');
+      if (t && t.textContent && t.textContent !== before) { toast = t.textContent; break; }
+    }
+    const priced = cards.filter((c) => /ج\.م|مجانًا/.test(c)).length >= cards.length - 1;
+    return { cardCount: cards.length, cards: cards.slice(0, 3), buyButtons: btns.length, clicked, toast: toast.slice(0, 80), priced, pass: cards.length >= 8 && priced && !!toast && toast !== before };
+  };
+
   qa.speedTest = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -554,7 +645,7 @@ export function initQA(ctx) {
     let pre = document.getElementById('qaout');
     if (!pre) {
       pre = document.createElement('pre'); pre.id = 'qaout';
-      pre.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99;font-size:9px;max-width:100vw;background:#000;color:#0f0;white-space:pre-wrap';
+      pre.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99;font-size:9px;max-width:100vw;max-height:60vh;overflow:auto;background:#000;color:#0f0;white-space:pre-wrap';
       document.body.appendChild(pre);
     }
     pre.textContent = JSON.stringify(obj);
@@ -564,7 +655,7 @@ export function initQA(ctx) {
     const QS = new URLSearchParams(location.search);
     const anyTest = ['qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh'].some((k) => QS.has(k));
+      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest'].some((k) => QS.has(k));
     if (anyTest) {
       // بنكتب حالة فورًا: لو أي حاجة علّقت، الاختبار بيبان إنه بدأ مش بيختفي
       qaOut({ status: 'starting', build: (window.__ct4 && window.__ct4.build) || null, at: Date.now() });
@@ -593,12 +684,17 @@ export function initQA(ctx) {
           out.s1 = qa.state();
           out.goal = qa.goal();
           out.lum = qa.lum();
-          if (new URLSearchParams(location.search).has('steertest')) { out.steer = qa.steerTest(); out.radius = qa.radiusTest(); }
+          if (QS.has('padtest')) out.pad = (window.__ct4 && window.__ct4.pad) ? window.__ct4.pad(true) : null;
+          if (QS.has('steertest')) { out.steer = qa.steerTest(); out.radius = qa.radiusTest(); }
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
           if (new URLSearchParams(location.search).has('reversetest')) { out.reverse = qa.reverseTest(); out.reverseRoll = qa.reverseRollTest(); }
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           if (new URLSearchParams(location.search).has('boundstest')) out.bounds = qa.boundsTest();
           if (new URLSearchParams(location.search).has('stationtest')) out.stations = qa.stations();
+          if (new URLSearchParams(location.search).has('collidertest')) out.collider = qa.colliderTest();
+          if (new URLSearchParams(location.search).has('freefueltest')) out.freeFuel = qa.freeFuelTest();
+          if (new URLSearchParams(location.search).has('handbraketest')) out.hand = qa.handbrakeTest();
+          if (new URLSearchParams(location.search).has('garagetest')) out.garage = qa.garageTest();
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');
