@@ -150,9 +150,8 @@ async function boot() {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
     world.createCollider(RAPIER.ColliderDesc.cuboid(hw, hh, hd), rb);
   };
-  addBoxCollider(SQUARE.cx, 9, SQUARE.z0 - 32, 54, 9, 29);
-  addBoxCollider(SQUARE.cx, 15, SQUARE.z1 + 24, 52, 15, 20);
-  addBoxCollider(SQUARE.cx, 0.16, SQUARE.cz, 23, 0.18, 14);
+  // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
+  for (const c of (city.colliders || [])) addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd);
 
   progress(0.72, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
@@ -161,13 +160,10 @@ async function boot() {
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
   if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
 
-  const loops = [
-    makeLoop(-12, -100, 92, -16),
-    makeLoop(-12, -8, 92, 80),
-    makeLoop(101, -100, 196, 80),
-    makeLoop(SQUARE.x0 + 6, SQUARE.z0 + 6, SQUARE.x1 - 6, SQUARE.z1 - 6),
-    makeLoop(-12, 88, 92, 146)
-  ];
+  // مسارات المشاة من مولّد المدينة (الشبكة الجديدة) — أي مدينة تدي مساراتها
+  const loops = (city.loops && city.loops.length)
+    ? city.loops.map((l) => makeLoop(l[0], l[1], l[2], l[3]))
+    : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
   traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 18 : 28);
   peds = new Pedestrians(scene, 40, loops);
   peds.setCount(q.peds);
@@ -408,8 +404,8 @@ const SPOTS = {
             cam: { x: -15, y: 3.4, z: 24, yaw: 0.62 } },
   sign:   { x: -6, z: 30, yaw: 1.5708,         // قدام لافتة محل قريبة
             cam: { x: -17, y: 2.9, z: 30, yaw: 1.5708 } },
-  square: { x: -40, z: 6, yaw: -1.5708,        // جوّه ميدان التحرير
-            cam: { x: -28, y: 3.2, z: 6, yaw: -1.5708 } }
+  square: { x: 60, z: 90, yaw: -1.5708,        // جوّه ميدان التحرير
+            cam: { x: 72, y: 3.2, z: 90, yaw: -1.5708 } }
 };
 // ?at=x,z — تنقل العربية لنقطة محددة (للمراجعة بالعين والفحص)
 function atPoint() {
