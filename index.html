@@ -62,6 +62,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   /* عدّاد الأداء أداة تطوير — بيتشال من الموبايل (بيرجع بـ?stats) */
   #stats{display:none;}
   body.showstats #stats{display:block;font-size:9.5px;line-height:1.35;max-width:132px;padding:4px 6px;}
+  /* شاشات الموبايل القصيرة: باد التحكم بيتصغّر شوية عشان العربية تبان كاملة فوقه */
   .sbtn{min-height:46px;}
   .seg button{min-height:40px;padding:6px 11px;}
 }
@@ -150,6 +151,13 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #eco .eb.turbo i{background:linear-gradient(90deg,#ffb03a,#ffe680);}
 #eco .eb.turbo.on i{background:linear-gradient(90deg,#ff7a18,#ffd84a);box-shadow:0 0 10px rgba(255,180,60,.7);}
 #combochip{align-self:flex-start;background:rgba(255,210,80,.16);border:1px solid rgba(255,210,80,.5);color:#ffe08a;font-size:10.5px;font-weight:700;border-radius:9px;padding:3px 7px;}
+
+@media (max-width:560px) and (max-height:900px){
+  #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
+  .pad{gap:6px;}
+  .pad.left,.pad.right{grid-template-columns:repeat(2,50px);}
+  button.k{width:50px;height:50px;border-radius:14px;font-size:19px;}
+}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -213,7 +221,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 </div>
 <script>
 /* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح. */
-(function () { document.write('<scr' + 'ipt src="bundle.b73.js"></scr' + 'ipt>'); })();
+(function () { document.write('<scr' + 'ipt src="bundle.b74.js"></scr' + 'ipt>'); })();
 </script>
 <script>
 /* عامل الخدمة: اللينك الثابت لازم يفتح أحدث بيلد من غير تحديث يدوي */
