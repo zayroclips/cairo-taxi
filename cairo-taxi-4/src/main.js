@@ -181,7 +181,10 @@ async function boot() {
   initInput({ onKey: (k) => {
     if (window.__ct4) window.__ct4.lastKey = k;
     if (k === 'cam') camMode = (camMode + 1) % 3;
-    if (k === 'reset') { taxi.reset(); snapCamera(); }
+    // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
+    if (k === 'reset') {
+      if (rescue) rescue.rescue('manual'); else { taxi.reset(); snapCamera(); }
+    }
     if (k === 'horn') doHorn();
     if (k === 'mute') toggleMute();
     if (k === 'radio') toggleRadioKey();
@@ -232,8 +235,8 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b69',
-    onReset: () => { taxi.reset(); },
+    build: () => 'b71',
+    onReset: () => { if (rescue) rescue.rescue('manual'); else taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
@@ -289,7 +292,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b70',
+    build: 'b71',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
