@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b98',
+    build: () => 'b99',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -324,7 +324,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b98',
+    build: 'b99',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -591,6 +591,9 @@ try {
       '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>' +
       '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>';
     document.body.appendChild(d);
+    // لو الكونتكست رجع (Babylon بيرجّعه لوحده) الشاشة بتتشال — ضياع مؤقت مش موت اللعبة
+    let n = 0;
+    const w = setInterval(() => { n++; if (!ctxLostNow()) { clearInterval(w); const e = document.getElementById('ct4lost'); if (e) e.remove(); } else if (n > 60) clearInterval(w); }, 500);
     const b = d.querySelector('#ct4lostBtn');
     if (b) b.addEventListener('click', () => location.reload());   // الفلاجات بتفضل زي ما هي
   };
@@ -611,6 +614,8 @@ try {
       }, 1500);
     }
   } catch (e) {}
+  addEventListener('webglcontextrestored', () => { const e = document.getElementById('ct4lost'); if (e) e.remove(); }, true);
+  if (cv0) cv0.addEventListener('webglcontextrestored', () => { const e = document.getElementById('ct4lost'); if (e) e.remove(); });
   addEventListener('webglcontextlost', (e) => {
     if (e && e.target && cv0 && e.target !== cv0) return;   // كانفاس تاني مش كانفاس اللعبة
     setTimeout(() => { if (ctxLostNow()) showLost(); }, 900);
