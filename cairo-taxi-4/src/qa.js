@@ -136,6 +136,56 @@ export function initQA(ctx) {
     };
   };
 
+  // فحص السرعة: من الثبات، دوس بنزين وقيس السرعة كل ثانية
+  qa.speedTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(10, 16.7);
+    inp.keys.up = true;
+    const at = [];
+    for (let i = 0; i < 10; i++) { qa.step(60, 16.7); at.push(r2(Math.abs(ctx.taxi.speed) * 3.6)); }
+    clear();
+    return { kmhEachSecond: at };
+  };
+
+  // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس
+  qa.reverseTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, 0);            // وشها +Z
+    qa.step(20, 16.7);
+    const p0 = ctx.taxi.root.position;
+    const x0 = p0.x, z0 = p0.z;
+    inp.keys.down = true;
+    qa.step(90, 16.7);                     // 1.5 ثانية رجوع
+    const p1 = ctx.taxi.root.position;
+    const back = { dz: r2(p1.z - z0), dx: r2(p1.x - x0), speed: r2(ctx.taxi.speed), kmh: r2(Math.abs(ctx.taxi.speed) * 3.6) };
+    inp.keys.down = false;
+    clear();
+    // نفس الحالة بالفرامل من سرعة عالية: لازم تفرمل مش ترجع
+    qa.teleport(-8, 20, 0, 0);
+    inp.keys.up = true; qa.step(120, 16.7);
+    const vBefore = r2(ctx.taxi.speed);
+    inp.keys.up = false; inp.keys.down = true;
+    qa.step(30, 16.7);
+    const vBrake = r2(ctx.taxi.speed);
+    clear();
+    return {
+      back,
+      movesBackward: back.dz < -1,
+      brakeFromSpeed: { before: vBefore, after: vBrake, slowed: vBrake < vBefore }
+    };
+  };
+
   // فحص الاستعادة: (1) يدوي من مكان بره الأسفلت، (2) تلقائي والعربية بتحاول تدخل مبنى
   qa.rescueTest = (x, z) => {
     const X = typeof x === 'number' ? x : -30.7;
@@ -230,6 +280,8 @@ export function initQA(ctx) {
           out.lum = qa.lum();
           if (new URLSearchParams(location.search).has('steertest')) out.steer = qa.steerTest();
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
+          if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
+          if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);
