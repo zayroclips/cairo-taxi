@@ -3,6 +3,7 @@ import { PRESETS, isPhone } from './quality.js';
 import { streetAt } from './city.js';
 
 export function createHUD(opts) {
+  const warnAt = {};   // آخر مرة اتعرض فيها كل تحذير (فترة التهدئة)
   const qgrp = document.getElementById('qgrp');
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
@@ -53,8 +54,19 @@ export function createHUD(opts) {
   if (sgrp && opts.onRadio) {
     const brad = document.createElement('button');
     brad.textContent = 'راديو';
-    brad.onclick = () => { const n = opts.onRadio(); if (n) brad.title = n; };
+    brad.onclick = () => {
+      const on = opts.onRadio();
+      brad.classList.toggle('act', !!on);
+      brad.title = on ? 'الراديو شغال' : 'الراديو مقفول';
+    };
+    brad.classList.toggle('act', true);
     sgrp.appendChild(brad);
+  }
+  if (sgrp && opts.onStation) {
+    const bst = document.createElement('button');
+    bst.textContent = 'محطة';
+    bst.onclick = () => { const n = opts.onStation(); if (n) bst.title = n; };
+    sgrp.appendChild(bst);
   }
   if (sgrp && opts.onPause) {
     const bp = document.createElement('button');

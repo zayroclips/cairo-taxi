@@ -23,7 +23,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font
 #street{max-width:62%;}
 #street .ar{font-weight:700;font-size:16px;color:#fff;}
 #street .en{font-size:10px;color:#7fc7ff;letter-spacing:.6px;font-family:system-ui,sans-serif;}
-#stats{font-family:ui-monospace,monospace;font-size:11px;color:#8ea6bd;text-align:left;direction:ltr;background:rgba(8,14,22,.55);border:1px solid rgba(120,190,255,.16);border-radius:10px;padding:5px 8px;line-height:1.45;}
+#stats{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));z-index:6;max-width:180px;white-space:normal;font-family:ui-monospace,monospace;font-size:11px;color:#8ea6bd;text-align:left;direction:ltr;background:rgba(8,14,22,.55);border:1px solid rgba(120,190,255,.16);border-radius:10px;padding:5px 8px;line-height:1.45;}
 #speedo{align-self:flex-end;display:flex;align-items:flex-end;gap:6px;background:rgba(8,14,22,.6);border:1px solid rgba(120,190,255,.25);border-radius:14px;padding:6px 12px 4px;backdrop-filter:blur(6px);}
 #speedo .num{font-family:ui-monospace,monospace;font-size:34px;font-weight:700;line-height:.95;color:#fff;letter-spacing:-1px;}
 #speedo .u{font-size:11px;color:#7fc7ff;padding-bottom:5px;}
@@ -39,6 +39,11 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #menu button{pointer-events:auto;border-radius:10px;border:1px solid rgba(140,200,255,.25);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:5px 9px;backdrop-filter:blur(4px);}
 #menu button.act{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
 #menu .grp{display:flex;gap:5px;background:rgba(8,14,22,.4);border-radius:12px;padding:3px;}
+@media (max-width:520px){
+  #menu{gap:4px;justify-content:flex-end;}
+  #menu button{font-size:10.5px;padding:4px 7px;}
+  #menu .grp{gap:3px;padding:2px;}
+}
 #boot{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#152235,#070b10 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:50;transition:opacity .5s;}
 #boot h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.5px;}
 #boot h1 small{display:block;font-size:11px;color:#7fc7ff;font-weight:400;letter-spacing:2px;margin-top:4px;direction:ltr;}
@@ -156,6 +161,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
       <button class="k" id="bl" data-control="left">◀</button>
       <button class="k" id="br" data-control="right">▶</button>
       <button class="k wide" id="bh" data-control="handbrake">فرامل يد</button>
+      <button class="k wide" id="bhorn">كلاكس</button>
     </div>
     <div class="pad right">
       <button class="k" id="bg" data-control="forward">▲</button>
@@ -188,7 +194,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b42.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b43.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;

@@ -8,7 +8,10 @@ export function createRescue(opts) {
   const { taxi, hud } = opts;
   const STUCK_SPEED = 0.1;   // م/ث
   const STUCK_TIME = 6;      // ثواني متصلة
+  const STUCK_DIST = 1.5;   // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
+  const STUCK_WIN = 3;
   let stuck = 0, count = 0, last = null;
+  let winT = 0, winD = 0, gasT = 0, lastPos = null;
 
   // أقرب نقطة على الأسفلت (وسط أي شارع) + اتجاه الشارع
   function nearestRoad(x, z) {
@@ -40,7 +43,7 @@ export function createRescue(opts) {
     const yaw = r.axis === 'z' ? 0 : Math.PI / 2;
     place(r.x, r.z, yaw);
     count++;
-    stuck = 0;
+    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null;
     last = { from: { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 }, to: { x: Math.round(r.x * 10) / 10, z: Math.round(r.z * 10) / 10 }, street: r.street, reason };
     if (hud && hud.toast) {
       hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn');
@@ -52,6 +55,18 @@ export function createRescue(opts) {
   function update(dt, inp) {
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
+    // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
+    // (بيغطي الزحف 0.2-0.9 كم/س اللي كان بيصفّر العدّاد القديم)
+    const p = taxi.root.position;
+    if (!lastPos) lastPos = { x: p.x, z: p.z };
+    winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
+    lastPos.x = p.x; lastPos.z = p.z;
+    if (trying) gasT += dt;
+    if (winT >= STUCK_WIN) {
+      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.5) rescue('auto');
+      winT = 0; winD = 0; gasT = 0;
+    }
+    // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
     if (sp < STUCK_SPEED && trying) stuck += dt; else stuck = 0;
     if (stuck >= STUCK_TIME) rescue('auto');
   }
@@ -60,6 +75,7 @@ export function createRescue(opts) {
     update, rescue, nearestRoad,
     count: () => count,
     last: () => last,
-    stuckFor: () => Math.round(stuck * 10) / 10
+    stuckFor: () => Math.round(stuck * 10) / 10,
+    winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 })
   };
 }

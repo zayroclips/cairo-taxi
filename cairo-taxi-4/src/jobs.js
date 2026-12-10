@@ -38,6 +38,7 @@ function spotOnStreet(near, minD, maxD) {
 export function createJobs(scene, taxi, hud) {
   const test = (() => { try { return new URLSearchParams(location.search).has('jobtest'); } catch (e) { return false; } })();
   let money = readMoney();
+  let aud = null;
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
     kind: 'ride',
@@ -115,6 +116,7 @@ export function createJobs(scene, taxi, hud) {
     body.position.set(wp.x, 0.62, wp.z);
     head.position.set(wp.x, 1.45, wp.z);
     markAt(J.pick, false);
+    if (aud && aud.say) aud.say(kind === 'delivery' ? 'الشحنة هنا لو سمحت' : ('على ' + J.pick.s.ar + ' لو سمحت'));
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
     say(label + ' في ' + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');
   }
@@ -167,6 +169,7 @@ export function createJobs(scene, taxi, hud) {
     money += total; writeMoney(money); J.trips++; J.paid = total;
     if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
+    if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + ' = ' + total + ' ج.م');
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
@@ -235,6 +238,7 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
+    setAudio(a) { aud = a; return true; },
     goal() {
       if (!ring.isEnabled()) return null;
       return { x: Math.round(ring.position.x * 10) / 10, z: Math.round(ring.position.z * 10) / 10, kind: J.state };
