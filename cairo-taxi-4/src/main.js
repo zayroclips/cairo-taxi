@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b92',
+    build: () => 'b93',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -296,7 +296,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b92',
+    build: 'b93',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -536,6 +536,18 @@ try {
     if (b) b.addEventListener('click', () => location.reload());
   };
   if (cv0) cv0.addEventListener('webglcontextlost', (e) => { e.preventDefault(); showLost(); });
+  // اختبار: ?losttest=1 بيفقد الـcontext صناعيًا عشان نتأكد إن الرسالة بتظهر
+  try {
+    if (new URLSearchParams(location.search).has('losttest')) {
+      setTimeout(() => {
+        try {
+          const gl = cv0 && (cv0.getContext('webgl2') || cv0.getContext('webgl'));
+          const ext = gl && gl.getExtension('WEBGL_lose_context');
+          if (ext) ext.loseContext();
+        } catch (e) {}
+      }, 1500);
+    }
+  } catch (e) {}
   addEventListener('webglcontextlost', showLost, true);
 } catch (e) {}
 let padOn = false, padMesh = null;
