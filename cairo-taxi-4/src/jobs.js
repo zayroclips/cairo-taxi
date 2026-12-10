@@ -393,6 +393,12 @@ export function createJobs(scene, taxi, hud) {
     // كده أي حاجة بتلعب في الحلقة ما تقدرش تغيّر وجهة المشوار في عين اللاعب
     goal() {
       if (!ring.isEnabled()) return null;
+      // مرحلة الاستلام: الهدف هو الراكب نفسه مش الوجهة
+      if (J.state === 'pickup') {
+        const p = J.pick;
+        if (!p) return null;
+        return { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10, kind: J.state };
+      }
       const l = J.legs && J.legs[J.leg];
       if (!l) return null;
       return { x: Math.round(l.x * 10) / 10, z: Math.round(l.z * 10) / 10, kind: J.state, place: l.place };

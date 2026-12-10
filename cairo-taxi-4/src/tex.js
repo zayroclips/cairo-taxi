@@ -189,11 +189,12 @@ export function facadeTex(scene, opt) {
     }
     // محلات الدور الأرضي
     if (isGround) {
-      x.fillStyle = 'rgba(35,38,42,.92)'; x.fillRect(0, y0 + floorH * 0.22, W, floorH * 0.78);
+      // واجهة المحل الأرضي: كانت بتقرأ كخرم أسود من قريب — فتحناها شوية وحطينا وهج دافي جوه
+      x.fillStyle = 'rgba(58,64,70,.94)'; x.fillRect(0, y0 + floorH * 0.22, W, floorH * 0.78);
       for (let b = 0; b < bays; b++) {
         const x0 = b * bayW;
-        x.fillStyle = 'rgba(120,150,170,.35)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.88, floorH * 0.6);
-        x.fillStyle = 'rgba(255,240,200,.10)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.3, floorH * 0.6);
+        x.fillStyle = 'rgba(140,175,195,.5)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.88, floorH * 0.6);
+        x.fillStyle = 'rgba(255,236,190,.22)'; x.fillRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.3, floorH * 0.6);
         x.strokeStyle = 'rgba(200,205,210,.35)'; x.lineWidth = 2;
         x.strokeRect(x0 + bayW * 0.06, y0 + floorH * 0.3, bayW * 0.88, floorH * 0.6);
       }
