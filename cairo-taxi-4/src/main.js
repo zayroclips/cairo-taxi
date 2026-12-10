@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b95',
+    build: () => 'b97',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -289,10 +289,7 @@ async function boot() {
   }
   progress(1, 'جاهز');
   // بعد ما كل فلاج قُرأ، اللينك بيتنضّف — ريلود يدوي بعد كده بيبدأ من غير وضع الفحص
-  try {
-    const QS2 = new URLSearchParams(location.search);
-    if (!QS2.has('qa') && !QS2.has('qatest') && window.__ct4clean) setTimeout(() => window.__ct4clean(), 0);
-  } catch (e) {}
+  // (مش بنلمس فلاجات اللينك — الريلود بيرجع بنفس الفلاجات زي ما الطالب طلب)
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
   if (new URLSearchParams(location.search).has('acclive')) {
@@ -327,7 +324,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b95',
+    build: 'b97',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -595,7 +592,7 @@ try {
       '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>';
     document.body.appendChild(d);
     const b = d.querySelector('#ct4lostBtn');
-    if (b) b.addEventListener('click', () => { const h = cleanHref(); if (h) location.replace(h); else location.reload(); });
+    if (b) b.addEventListener('click', () => location.reload());   // الفلاجات بتفضل زي ما هي
   };
   if (cv0) cv0.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
