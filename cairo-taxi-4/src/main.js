@@ -177,7 +177,7 @@ async function boot() {
     if (k === 'reset') taxi.reset();
     if (k === 'horn' && audio) audio.horn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -201,7 +201,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b27',
+    build: () => 'b28',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -210,14 +210,20 @@ async function boot() {
   addEventListener('keydown', wakeAudio, { once: true });
 
   weather = makeWeather({ tod: TOD, apply: applyWeather });
-  scene.onBeforeRenderObservable.add(() => weather.update(engine.getDeltaTime() / 1000));
+  let wxHudAcc = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = engine.getDeltaTime() / 1000;
+    weather.update(dt);
+    wxHudAcc += dt;
+    if (wxHudAcc > 0.5) { wxHudAcc = 0; if (hud) hud.setWeather(weather.state()); }
+  });
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
   progress(1, 'جاهز');
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b27',
+    build: 'b28',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
