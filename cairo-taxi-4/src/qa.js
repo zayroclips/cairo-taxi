@@ -1094,6 +1094,16 @@ export function initQA(ctx) {
       cam: [r2(cam.position.x), r2(cam.position.y), r2(cam.position.z)],
       car: [r2(p.x), r2(p.y), r2(p.z)],
       camMode: window.__ct4 && window.__ct4.camMode ? window.__ct4.camMode() : null,
+      inner: [window.innerWidth, window.innerHeight], outer: [window.outerWidth, window.outerHeight],
+      ndc: (() => {
+        try {
+          const V3 = p.constructor;
+          const w = e.getRenderWidth(), h = e.getRenderHeight();
+          const vp = cam.viewport.toGlobal(w, h);
+          const pr = V3.Project(new V3(p.x, p.y + 0.9, p.z), ctx.scene.getTransformMatrix().constructor.Identity(), ctx.scene.getTransformMatrix(), vp);
+          return { screen: [Math.round(pr.x), Math.round(pr.y)], ndc: [Math.round((pr.x / w) * 2 * 100) / 100 - 1, Math.round((1 - (pr.y / h) * 2) * 100) / 100] };
+        } catch (err) { return String(err && err.message); }
+      })(),
       docH: document.documentElement.clientHeight, docW: document.documentElement.clientWidth
     };
   };
