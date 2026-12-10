@@ -15,6 +15,21 @@ const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem
 const writeMoney = (v) => { try { localStorage.setItem(KEY, String(v)); } catch (e) {} };
 
 // نقطة الوقوف على حرف الرصيف (مش نص الشارع) + مكان الزبون على الرصيف نفسه
+// قاعدة التقييم (مكتوبة عشان تبقى مرجع):
+//   كل مخالفة = نقطة، وكل خبطة = نقطتين (الخبطة أخطر).
+//   النقاط: 0 → A · 1 → B · 2-3 → C · 4-5 → D · 6+ → F
+//   البقشيش: 25% ناقص 5% لكل نقطة (5 نقاط = صفر بقشيش).
+//   مشوار فاشل (ok=false) → F وأجرة صفر. تعدية الوقت → C كحد أقصى.
+export function gradeFor(o) {
+  const viols = Math.max(0, o.viols || 0);
+  const bumps = Math.max(0, Math.min(viols, o.bumps || 0));
+  const score = (viols - bumps) + bumps * 2;
+  if (o.ok === false) return { grade: 'F', score, tipRate: 0 };
+  const grade = score >= 6 ? 'F' : score >= 4 ? 'D' : score >= 2 ? 'C' : score === 1 ? 'B' : (o.inTime ? 'A' : 'C');
+  const tipRate = o.inTime ? Math.max(0, 0.25 - score * 0.05) : 0;
+  return { grade, score, tipRate };
+}
+
 function spotOnStreet(near, minD, maxD) {
   for (let i = 0; i < 40; i++) {
     const s = STREETS[(Math.random() * STREETS.length) | 0];
@@ -201,7 +216,9 @@ export function createJobs(scene, taxi, hud) {
     let fare = Math.round(base * mult);
     if (J.spec && typeof J.spec.cash === 'number') fare = J.spec.cash;
     if (ok === false) fare = 0;
-    const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * 0.25) : 0;
+    const bumpsN = hud && hud.bumpCount ? hud.bumpCount() : 0;
+    const gr = gradeFor({ viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : 0), bumps: bumpsN, inTime, ok });
+    const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * gr.tipRate) : 0;
     const total = fare + tip;
     money += total; writeMoney(money); J.trips++; J.paid = total;
     if (hud.setCash) hud.setCash(money);
@@ -212,7 +229,7 @@ export function createJobs(scene, taxi, hud) {
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
       hud.tripResult({
-        grade: ok === false ? 'F' : (!inTime ? 'C' : (viols > 0 ? 'B' : 'A')),
+        grade: gr.grade,
         fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail
       });
     }
@@ -322,6 +339,7 @@ export function createJobs(scene, taxi, hud) {
     ring, pin,
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
+    gradeFor,
     // للفحص: خلّي وقت المشوار الحالي ثانية واحدة
     hurry(sec) {
       if (J.state !== 'drop') return null;

@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b74',
+    build: () => 'b75',
     onReset: () => { if (rescue) rescue.rescue('manual'); else taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
@@ -292,7 +292,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b74',
+    build: 'b75',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {

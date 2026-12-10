@@ -196,6 +196,11 @@ export function createHUD(opts) {
   };
   function showToast(txt, ms, type) {
     const now = performance.now();
+    // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
+    // على «شارك» كان بيطلع توستين متطابقين فوق بعض
+    for (const s of TOASTS) {
+      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; return; }
+    }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {
         const el = document.createElement('div');
@@ -369,6 +374,8 @@ export function createHUD(opts) {
       tripKinds[k] = (tripKinds[k] || 0) + 1;
     },
     takeViols() { const v = tripViols; tripViols = 0; tripKinds = {}; return v; },
+    peekViolsCount: () => tripViols,
+    bumpCount: () => tripKinds['خبطة'] || 0,
     peekViols() {
       const parts = [];
       for (const k in tripKinds) parts.push(k + ' ' + tripKinds[k]);
