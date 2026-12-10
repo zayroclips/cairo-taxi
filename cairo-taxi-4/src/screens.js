@@ -65,11 +65,15 @@ export function createScreens(opts) {
     } else if (name === 'controls') {
       body.innerHTML = '<div class="stitle">التحكم</div>' +
         '<div class="srow"><b>بنزين</b><span>W / ▲</span></div>' +
-        '<div class="srow"><b>فرامل</b><span>S / ▼</span></div>' +
+        '<div class="srow"><b>فرامل ورجوع</b><span>S / ▼</span></div>' +
         '<div class="srow"><b>توجيه</b><span>A D / ◀ ▶</span></div>' +
         '<div class="srow"><b>فرامل يد / دريفت</b><span>Space / فرامل يد</span></div>' +
-        '<div class="srow"><b>بوري</b><span>H</span></div>' +
+        '<div class="srow"><b>تربو</b><span>Shift / T</span></div>' +
+        '<div class="srow"><b>كلاكس</b><span>H</span></div>' +
         '<div class="srow"><b>كاميرا</b><span>C</span></div>' +
+        '<div class="srow"><b>الخريطة</b><span>G</span></div>' +
+        '<div class="srow"><b>كتم الصوت</b><span>M</span></div>' +
+        '<div class="srow"><b>استعادة العربية</b><span>R</span></div>' +
         '<div class="srow"><b>إيقاف</b><span>Esc</span></div>' +
         '<div class="srow"><b>على الموبايل</b><span>أزرار على الشاشة</span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';

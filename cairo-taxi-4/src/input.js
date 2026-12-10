@@ -8,7 +8,8 @@ const KEYMAP = {
   KeyW:'up', ArrowUp:'up', KeyS:'down', ArrowDown:'down',
   KeyA:'left', ArrowLeft:'left', KeyD:'right', ArrowRight:'right',
   Space:'hand', KeyC:'cam', KeyR:'reset', KeyQ:'quality', KeyH:'horn',
-  ShiftLeft:'turbo', ShiftRight:'turbo', KeyT:'turbo'
+  ShiftLeft:'turbo', ShiftRight:'turbo', KeyT:'turbo',
+  KeyM:'mute', KeyG:'map'
 };
 export function initInput(handlers = {}) {
   addEventListener('keydown', (e) => {

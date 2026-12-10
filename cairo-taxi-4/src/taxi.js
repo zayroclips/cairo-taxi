@@ -152,7 +152,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = 21.0;                        // ~2.1 g سقف جانبي
+      const aLatMax = 24.5;                        // ~2.5 g سقف جانبي (كان 21 وده اللي كان بيحدد نصف القطر عند 80)
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
