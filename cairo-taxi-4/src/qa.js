@@ -1,3 +1,4 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 // وضع الفحص (نفس فكرة js/qa.js في 3.1.0): بيتفعّل بـ ?qa=1 وبس.
 // بيسقّف الجرافيك، بيفصل الرسم عن المحاكاة، وبيسمح للفحص يقدّم المحاكاة خطوة بخطوة
 // ويقرا الحالة من غير ما يستنى إطارات حقيقية. من غير الفلاج مفيش أي تغيير في اللعبة.
@@ -641,6 +642,66 @@ export function initQA(ctx) {
     };
   };
 
+  // تصدير تكستشر لافتة كـdataURL — عشان نشوف الكانفس نفسه (مش اللافتة في المشهد)
+  qa.dumpSign = (want) => {
+    const res = [];
+    for (const m of ctx.scene.meshes) {
+      if (m.name !== 'shop' && m.name !== 'shop2') continue;
+      const mat = m.material;
+      const t = mat && mat.diffuseTexture;
+      if (!t || !t.getContext) continue;
+      const cv2 = t.getContext().canvas;
+      let url = '';
+      try { url = cv2.toDataURL('image/png'); } catch (e) { url = 'ERR'; }
+      res.push({ mesh: m.name, size: [cv2.width, cv2.height], url });
+      if (!want || res.length >= 2) break;
+    }
+    return res;
+  };
+
+  // فحص اتجاه اللافتات: هل وش اللافتة (اللي بيتقري) بيبص على الشارع ولا على الحيطة؟
+  qa.signAudit = (x, z) => {
+    const out = { total: 0, outward: 0, inward: 0, byName: {}, samples: [], nearest: null };
+    const B = (ctx.city && ctx.city.BLOCKS) || [];
+    const blocks = B.map((b) => ({ cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }));
+    let bestD = 1e9;
+    for (const m of ctx.scene.meshes) {
+      if (m.name !== 'shop' && m.name !== 'shop2') continue;
+      m.computeWorldMatrix(true);
+      const wm = m.getWorldMatrix();
+      const vn = m.getVerticesData && m.getVerticesData('normal');
+      if (!vn || vn.length < 3) continue;
+      const n = Vector3.TransformNormal(new Vector3(vn[0], vn[1], vn[2]), wm);
+      const horiz = Math.abs(n.x) > Math.abs(n.z) ? { x: Math.sign(n.x), z: 0 } : { x: 0, z: Math.sign(n.z) };
+      const p = m.getAbsolutePosition();
+      // البلوك الأقرب = الحيطة اللي اللافتة راكبة عليها، والشارع في الاتجاه المعاكس لمركزه
+      let blk = null, bd = 1e9;
+      for (const b of blocks) {
+        const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1), dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
+        const d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; blk = b; }
+      }
+      if (!blk) continue;
+      const ox = p.x - blk.cx, oz = p.z - blk.cz;
+      const outward = Math.abs(ox) > Math.abs(oz) ? { x: Math.sign(ox), z: 0 } : { x: 0, z: Math.sign(oz) };
+      const agree = horiz.x === outward.x && horiz.z === outward.z;
+      out.total++;
+      if (agree) out.outward++; else out.inward++;
+      out.byName[m.name] = out.byName[m.name] || { total: 0, outward: 0 };
+      out.byName[m.name].total++;
+      if (agree) out.byName[m.name].outward++;
+      if (typeof x === 'number') {
+        const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
+        if (d < bestD) {
+          bestD = d;
+          out.nearest = { name: m.name, x: r2(p.x), y: r2(p.y), z: r2(p.z), front: horiz, outward, agree, rotY: r2(m.rotation.y) };
+        }
+      }
+      if (out.samples.length < 6) out.samples.push({ name: m.name, x: r2(p.x), z: r2(p.z), front: horiz, outward, agree });
+    }
+    return out;
+  };
+
   // تتبّع الرجوع: بنقيس من لحظة ما السرعة تعدّي الصفر (زي ما سامح بيقيس)
   qa.reverseTrace = () => {
     const inp = ctx.input;
@@ -671,6 +732,85 @@ export function initQA(ctx) {
       endKmh: r2(ctx.taxi.speed * 3.6),
       samples
     };
+  };
+
+  // تتبّع التسارع: الميل وقت الدوس بنزين من الثبات
+  qa.gasTrace = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(10, 16.7);
+    const samples = [];
+    inp.keys.up = true;
+    for (let i = 0; i < 180; i++) {
+      qa.step(1, 16.7);
+      if (i % 6 === 0) {
+        const q = ctx.taxi.root.rotationQuaternion || { x: 0, y: 0, z: 0, w: 1 };
+        samples.push([+(i / 60).toFixed(2), r2(ctx.taxi.speed * 3.6), r2(tiltDeg()), r2(ctx.taxi.root.position.y),
+          r2(q.x), r2(q.y), r2(q.z), r2(q.w)]);
+      }
+    }
+    inp.keys.up = false; clear();
+    return { samples };
+  };
+
+  // تتبّع الفرملة: بنشوف الميل بيطلع امتى (وقت الفرملة من سرعة ولا عند تحوّل الغيار)
+  qa.brakeTrace = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(10, 16.7);
+    inp.keys.up = true; qa.step(120, 16.7); inp.keys.up = false;
+    const samples = [];
+    inp.keys.down = true;
+    for (let i = 0; i < 300; i++) {
+      qa.step(1, 16.7);
+      if (i % 6 === 0) samples.push([+(i / 60).toFixed(2), r2(ctx.taxi.speed * 3.6), r2(tiltDeg())]);
+    }
+    inp.keys.down = false; clear();
+    return { samples };
+  };
+
+  // استقرار الرجوع: ثبات / بعد فرملة من سرعة / في ملف / وهي لسه ماشية
+  qa.reverseStability = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const run = (o) => {
+      clear();
+      qa.teleport(o.x, o.z, o.v, o.yaw || 0);
+      qa.step(10, 16.7);
+      if (o.preGas) { inp.keys.up = true; qa.step(o.preGas, 16.7); inp.keys.up = false; }
+      inp.keys.down = true;
+      if (o.steer) inp.keys[o.steer] = true;
+      let maxTilt = 0, maxRoll = 0, maxY = 0;
+      for (let i = 0; i < o.frames; i++) {
+        qa.step(1, 16.7);
+        const t = tiltDeg(); if (t > maxTilt) maxTilt = t;
+        const rs = rollSlip(); if (rs.roll > maxRoll) maxRoll = rs.roll;
+        const y = ctx.taxi.root.position.y; if (y > maxY) maxY = y;
+      }
+      const p = ctx.taxi.root.position;
+      const out = { maxTilt: r2(maxTilt), maxRoll: r2(maxRoll), maxY: r2(maxY), endKmh: r2(ctx.taxi.speed * 3.6), x: r2(p.x), z: r2(p.z) };
+      clear();
+      return out;
+    };
+    const flat = run({ x: -8, z: 20, v: 0, frames: 240 });
+    const afterBrake = run({ x: -8, z: 20, v: 0, preGas: 120, frames: 240 });
+    const curve = run({ x: -8, z: 20, v: 0, steer: 'right', frames: 240 });
+    const rolling = run({ x: -8, z: 20, v: 8, frames: 240 });
+    const worst = Math.max(flat.maxTilt, afterBrake.maxTilt, curve.maxTilt, rolling.maxTilt);
+    return { flat, afterBrake, curve, rolling, worst: r2(worst), pass: worst < 12 && flat.endKmh < -1 };
   };
 
   // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس
@@ -830,6 +970,11 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('boardtest')) out.board = qa.boardTest();
           if (new URLSearchParams(location.search).has('cleanstoptest')) out.cleanStop = qa.cleanStopTest();
           if (new URLSearchParams(location.search).has('revtrace')) out.revTrace = qa.reverseTrace();
+          if (new URLSearchParams(location.search).has('revstab')) out.revStab = qa.reverseStability();
+          if (new URLSearchParams(location.search).has('braketrace')) out.brakeTrace = qa.brakeTrace();
+          if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
+          if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
+          if (new URLSearchParams(location.search).has('signaudit')) { const P = new URLSearchParams(location.search).get('signaudit'); const n = (P || '').split(',').map(Number); out.signs = qa.signAudit(n.length === 2 && n.every((v) => isFinite(v)) ? n[0] : undefined, n[1]); }
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');

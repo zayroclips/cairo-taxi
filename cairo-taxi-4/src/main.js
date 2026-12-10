@@ -212,7 +212,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b56',
+    build: () => 'b57',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -240,9 +240,9 @@ async function boot() {
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest'].some((k) => QP.has(k));
+      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'signaudit', 'dumpsign'].some((k) => QP.has(k));
     if (anyTest) initQA({
-      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
+      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
@@ -259,7 +259,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b56',
+    build: 'b57',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -431,7 +431,13 @@ function spawnPose() {
   const k = spotKey();
   return (k && SPOTS[k]) ? SPOTS[k] : SPOTS.street;
 }
+let dbgLook = null;
 function applySpotCam() {
+  const lk = new URLSearchParams(location.search).get('look');
+  if (lk) {
+    const n = lk.split(',').map(Number);
+    if (n.length === 6 && n.every((v) => isFinite(v))) { dbgLook = n; camMode = 6; return; }
+  }
   const atp = atPoint();
   const sp = atp || SPOTS[spotKey()];
   if (!sp || !sp.cam) return;
@@ -556,6 +562,11 @@ function updateCamera(dt) {
   if (camMode === 4) {
     cam.position.set(p.x + 0.1, p.y + 34, p.z + 26);
     cam.setTarget(new Vector3(p.x, p.y, p.z - 4));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 6 && dbgLook) {
+    cam.position.set(dbgLook[0], dbgLook[1], dbgLook[2]);
+    cam.setTarget(new Vector3(dbgLook[3], dbgLook[4], dbgLook[5]));
     camPos.copyFrom(cam.position); return;
   }
   if (camMode === 5) {
