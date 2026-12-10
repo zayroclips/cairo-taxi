@@ -42,7 +42,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b111';
+const BUILD = 'b112';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -354,6 +354,7 @@ async function boot() {
       return t ? Object.assign({}, t, { auto: autoOn }) : null;
     },
     autoDrive: (on) => { if (!qaActive()) return null; autoOn = on !== false; return autoOn; },
+    sampleSpots: (n) => ((qaActive() && jobs && jobs.sampleSpots) ? jobs.sampleSpots(n) : null),
     onPad: () => padOn,
     garageOpen: () => (garage ? garage.open() : null),
     engine, scene,
