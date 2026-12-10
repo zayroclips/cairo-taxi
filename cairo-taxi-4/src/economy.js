@@ -177,16 +177,26 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   let priceSaid = 0, curbT = 0, kerbCool = 0, vPeak = 0, vPeakT = 0;
   // شريط الرصيف: ٢٫٢ م من حرف البلوك (مينا: ٣ م = صفر، ١٫٥ م = مخالفة → المنطقة سليمة)
   // العيب كان التكرار: القفل بيفتح أول ما العربية تدخل الشريط وبيقفل لما تخرج منه
-  const KERB_BAND = 2.2, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 4;
+  const KERB_BAND = 2.2, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 6;
   let kerbLatched = false, kerbClearT = 0;
   // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
   // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
   // أقرب مسافة لأي حرف بلوك (٠ = جوّه البلوك). الرصيف ملوش collider، فبنقيس مسافة.
   function kerbDist(p) {
     const B = (opts && opts.blocks) || [];
+    // الجزيرة الوسطى بتتحسب رصيف زي أي بلوك
+    const ISL = (opts && opts.islands) || [];
     let best = 1e9;
     for (let i = 0; i < B.length; i++) {
       const b = B[i];
+      if (p.x < b.x0 - 3 || p.x > b.x1 + 3 || p.z < b.z0 - 3 || p.z > b.z1 + 3) continue;
+      const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1);
+      const dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
+      const d = Math.hypot(dx, dz);
+      if (d < best) best = d;
+    }
+    for (let i = 0; i < ISL.length; i++) {
+      const b = ISL[i];
       if (p.x < b.x0 - 3 || p.x > b.x1 + 3 || p.z < b.z0 - 3 || p.z > b.z1 + 3) continue;
       const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1);
       const dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);

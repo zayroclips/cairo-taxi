@@ -1152,6 +1152,27 @@ export function initQA(ctx) {
     return { fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
   };
 
+  // الجزيرة الوسطى: عربية على ١٠٠ كم/س مش المفروض تطلع فوقها ولا تعديها
+  qa.islandProbe = (dtms, cx, cz, kmh) => {
+    dtms = dtms || 50; cx = cx == null ? 90 : cx; cz = cz == null ? 90 : cz; kmh = kmh || 100;
+    const before = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    qa.teleport(cx - 45, cz, 0, Math.PI / 2);
+    qa.step(4, dtms);
+    ctx.taxi.body.setLinvel({ x: kmh / 3.6, y: 0, z: 0 }, true);
+    let maxY = 0, inside = false;
+    for (let i = 0; i < Math.round(4000 / dtms); i++) {
+      qa.step(1, dtms);
+      const p = ctx.taxi.root.position;
+      if (p.y > maxY) maxY = p.y;
+      if (p.x > cx - 23 && p.x < cx + 23 && p.z > cz - 14 && p.z < cz + 14) inside = true;
+    }
+    const p = ctx.taxi.root.position;
+    const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    return { dtms, kmhIn: kmh, endX: Math.round(p.x * 10) / 10, endY: Math.round(p.y * 100) / 100,
+      maxY: Math.round(maxY * 100) / 100, inside, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6),
+      violsBefore: before, violsAfter: after };
+  };
+
   // مشوار ١٥٠٠ م: الوجهة متسجّلة كل ٥ ث — وبنحرّك الحلقة عمدًا في النص للتأكد إن العرض مش تابع ليها
   qa.destLog = () => {
     const st = () => ctx.jobs.state().state;
@@ -1174,8 +1195,9 @@ export function initQA(ctx) {
       if (i === 6) { ringNudged = true; try { ctx.jobs.ring.position.set(g1.x + 400, 0.06, g1.z + 400); } catch (e) {} }
       qa.step(Math.round(5 * 60), 16.7);
       const g = ctx.jobs.goal();
-      log.push({ at: i * 5 + 's', x: g ? g.x : null, z: g ? g.z : null, place: g ? g.place : null, same: !!(g && g.x === g1.x && g.z === g1.z) });
-      if (st() === 'done') break;
+      const done = st() === 'done';
+      if (!done) log.push({ at: i * 5 + 's', x: g ? g.x : null, z: g ? g.z : null, place: g ? g.place : null, same: !!(g && g.x === g1.x && g.z === g1.z) });
+      if (done) break;
     }
     const allSame = log.every((r) => r.same);
     return { drop: [g1.x, g1.z], place: g1.place, ringNudged, samples: log.length, allSame, log: log.slice(0, 14) };
@@ -1979,6 +2001,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('kerbflip')) out.kerbFlip = qa.slowKerbFlip(Number(new URLSearchParams(location.search).get('kerbflip')) || 1);
           if (new URLSearchParams(location.search).has('slowflip')) out.slowFlip = qa.slowFlip(Number(new URLSearchParams(location.search).get('slowflip')) || 1);
           if (new URLSearchParams(location.search).has('towprobe')) out.tow = qa.towProbe();
+          if (new URLSearchParams(location.search).has('islandprobe')) out.island = qa.islandProbe(Number(new URLSearchParams(location.search).get('islandprobe')) || 50, 90, 90, Number(new URLSearchParams(location.search).get('ikmh')) || 100);
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);

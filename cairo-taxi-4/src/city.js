@@ -532,7 +532,9 @@ export function buildCity(scene, q, opts = {}) {
   flagMat.emissiveColor = new Color3(0.6, 0.6, 0.6); flagMat.diffuseColor = new Color3(1, 1, 1);
   flagMat.backFaceCulling = false; flagMat.twoSidedLighting = true;
   flag.material = flagMat; flag.parent = root;
-  colliders.push({ x: SQUARE.cx, y: 0.17, z: SQUARE.cz, hw: 23, hh: 0.2, hd: 14 });
+  // الجزيرة الوسطى: الرصيف المرئي ٣٠ سم، لكن الحاجز الفيزيائي أعلى (٠٫٩ م)
+  // عشان العربية ما تطلعش فوقها على ١٠٠ كم/س (كانت بتعديها بعد ما قلّلنا الارتداد)
+  colliders.push({ x: SQUARE.cx, y: 0.45, z: SQUARE.cz, hw: 23, hh: 0.45, hd: 14 });
 
   // ---------- النيل ----------
   const waterTex = concreteTex(scene, 128);
