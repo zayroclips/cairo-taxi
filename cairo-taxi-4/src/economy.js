@@ -175,8 +175,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
   let priceSaid = 0, curbT = 0, kerbCool = 0;
-  // شريط الرصيف: ١٫٤ م من حرف البلوك (كان ٢٫٢ م — كان بيعاقب سواقة عادية في الحارة اليمين)
-  const KERB_BAND = 1.4, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 1.2;
+  // شريط الرصيف: ٢٫٢ م من حرف البلوك (مينا: ٣ م = صفر، ١٫٥ م = مخالفة → المنطقة سليمة)
+  // العيب كان التكرار: القفل بيفتح أول ما العربية تدخل الشريط وبيقفل لما تخرج منه
+  const KERB_BAND = 2.2, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 4;
   let kerbLatched = false, kerbClearT = 0;
   // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
   // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
