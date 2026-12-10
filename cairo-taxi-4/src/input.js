@@ -36,7 +36,9 @@ export function readInput() {
   const k = input.keys, t = input.touch;
   input.throttle = (k.up ? 1 : 0) || t.gas;
   input.brake = (k.down ? 1 : 0) || t.brake;
-  input.steer = ((k.left ? 1 : 0) + t.left) - ((k.right ? 1 : 0) + t.right);
+  // يمين = إشارة موجبة: +X هو يمين العربية لما وشها +Z (نظام Babylon الأيسر)،
+  // فموجب steer بيلف العجلات ناحية يمين الشاشة. كان معكوس قبل كده.
+  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand);
   return input;
