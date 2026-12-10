@@ -3,12 +3,12 @@
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Vector3, Vector2 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3, Vector2, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex } from './tex.js';
+import { asphaltTex, pavingTex, concreteTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex } from './tex.js';
 
 // ---------- الشوارع ----------
 export const STREETS = [
@@ -98,10 +98,14 @@ export function buildCity(scene, q, opts = {}) {
 
   const asphalt = asphaltTex(scene, q.texSize >= 512 ? 512 : 256);
   asphalt.uScale = 3; asphalt.vScale = 22;
-  const paving = pavingTex(scene, q.texSize >= 512 ? 512 : 256);
-  paving.uScale = 6; paving.vScale = 6;
+  const paving = concreteTex(scene, q.texSize >= 512 ? 512 : 256);
+  paving.uScale = 1; paving.vScale = 1;
   const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0.0 });
-  const paveMat = mat('paveMat', scene, paving, { roughness: 0.9 });
+  // رصيف أسمنتي مطفي (من غير لمعان البيئة) عشان يبان مختلف عن الأسفلت
+  const paveMat = mat('paveMat', scene, paving, { roughness: 1.0, metallic: 0.0, env: 0.22 });
+  const groundTex = concreteTex(scene, 256);
+  groundTex.uScale = 80; groundTex.vScale = 80;
+  const groundMat = mat('groundMat', scene, groundTex, { roughness: 1.0, metallic: 0.0, env: 0.18 });
   const curbMat = mat('curbMat', scene, null, { color: '#c9c4b8', roughness: 0.8 });
   const lineMat = new StandardMaterial('lineMat', scene);
   lineMat.diffuseColor = new Color3(0.93, 0.93, 0.9); lineMat.emissiveColor = new Color3(0.22, 0.22, 0.2);
@@ -110,7 +114,7 @@ export function buildCity(scene, q, opts = {}) {
   // ---------- أرضية عامة ----------
   const ground = add(MeshBuilder.CreateGround('ground', { width: AREA.x1 - AREA.x0 + 80, height: AREA.z1 - AREA.z0 + 80 }, scene));
   ground.position.set((AREA.x0 + AREA.x1) / 2, -0.35, (AREA.z0 + AREA.z1) / 2);
-  ground.material = paveMat;
+  ground.material = groundMat;
   ground.receiveShadows = true;
   ground.isPickable = false;
 
@@ -151,7 +155,12 @@ export function buildCity(scene, q, opts = {}) {
   // ---------- الأرصفة (مربعات حول البلوكات) ----------
   const sidewalk = (x0, z0, x1, z1) => {
     const w = x1 - x0, d = z1 - z0;
-    const b = MeshBuilder.CreateBox('sw', { width: w, height: 0.16, depth: d }, scene);
+    // بلاط بقياس ثابت (١.٣ م) على الوش العلوي مهما كان طول الرصيف
+    const TILE = 1.3;
+    const fu = [];
+    for (let i = 0; i < 6; i++) fu.push(new Vector4(0, 0, 1, 1));
+    fu[4] = new Vector4(0, 0, Math.max(1, w / TILE), Math.max(1, d / TILE));
+    const b = MeshBuilder.CreateBox('sw', { width: w, height: 0.16, depth: d, faceUV: fu }, scene);
     b.position.set((x0 + x1) / 2, 0.08, (z0 + z1) / 2);
     b.material = paveMat; b.receiveShadows = true; b.isPickable = false;
     add(b);
@@ -622,5 +631,5 @@ export function buildCity(scene, q, opts = {}) {
     const ex = bb.extendSizeWorld || bb.extendSize;
     return Math.max(ex.x, ex.z) >= 8 && ex.y >= 4;
   });
-  return { root, staticMeshes: merged, signMats, glowMeshes, shadowCasters: casters, grassMat, groundMat: paveMat, roadMat, lamps, BLOCKS, sidewalk };
+  return { root, staticMeshes: merged, signMats, glowMeshes, shadowCasters: casters, grassMat, groundMat, paveMat, roadMat, lamps, BLOCKS, sidewalk };
 }

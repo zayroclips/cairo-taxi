@@ -1,6 +1,7 @@
 // المرور: عربيات ماشية على محاور الشوارع بجسم كينماتيكي بيتصادم مع التاكسي (من 3.1.0: traffic.js)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
@@ -16,6 +17,37 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return m;
   });
 
+  const glassMat = new StandardMaterial('trGlass', scene);
+  glassMat.diffuseColor = new Color3(0.13, 0.16, 0.2);
+  glassMat.specularColor = new Color3(0.42, 0.46, 0.52); glassMat.specularPower = 72;
+  const tyreMat = new StandardMaterial('trTyre', scene);
+  tyreMat.diffuseColor = new Color3(0.07, 0.07, 0.08); tyreMat.specularColor = new Color3(0.05, 0.05, 0.05);
+
+  // عربية مرور بسيطة بس مقروءة: هيكل + كابينة بلون، زجاج، وكاوتش
+  function buildCar(i) {
+    const shell = [];
+    const lower = MeshBuilder.CreateBox('trB', { width: 1.72, height: 0.6, depth: 3.66 }, scene);
+    lower.position.y = 0.64; shell.push(lower);
+    const cab = MeshBuilder.CreateBox('trC', { width: 1.56, height: 0.52, depth: 1.96 }, scene);
+    cab.position.set(0, 1.14, -0.18); shell.push(cab);
+    const nose = MeshBuilder.CreateBox('trN', { width: 1.66, height: 0.26, depth: 0.7 }, scene);
+    nose.position.set(0, 0.42, 1.55); shell.push(nose);
+    const body = Mesh.MergeMeshes(shell, true, true, undefined, false, false);
+    body.material = mats[i % mats.length];
+    const glass = MeshBuilder.CreateBox('trG', { width: 1.45, height: 0.34, depth: 1.84 }, scene);
+    glass.position.set(0, 1.18, -0.18); glass.material = glassMat;
+    const ws = [];
+    for (const [wx, wz] of [[-0.84, 1.2], [0.84, 1.2], [-0.84, -1.2], [0.84, -1.2]]) {
+      const w = MeshBuilder.CreateCylinder('trW', { diameter: 0.62, height: 0.22, tessellation: 12 }, scene);
+      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.31, wz); ws.push(w);
+    }
+    const wheels = Mesh.MergeMeshes(ws, true, true, undefined, false, false);
+    wheels.material = tyreMat;
+    const root = new TransformNode('trafficCar' + i, scene);
+    for (const m of [body, glass, wheels]) { m.parent = root; m.isPickable = false; }
+    return root;
+  }
+
   function makeCar(i) {
     const s = STREETS[i % STREETS.length];
     const dir = i % 2 ? 1 : -1;
@@ -26,14 +58,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const x = s.axis === 'z' ? s.c + lane : t;
     const z = s.axis === 'z' ? t : s.c + lane;
 
-    const body = MeshBuilder.CreateBox('trBody' + i, { width: 1.7, height: 0.9, depth: 3.6 }, scene);
-    const roof = MeshBuilder.CreateBox('trRoof' + i, { width: 1.5, height: 0.62, depth: 1.8 }, scene);
-    roof.position.y = 0.72; roof.position.z = -0.15;
-    const root = Mesh.MergeMeshes([body, roof], true, true, undefined, false, false) || body;
-    root.name = 'trafficCar' + i;
-    root.material = mats[i % mats.length];
-    root.isPickable = false;
-    root.position.set(x, 0.75, z);
+    const root = buildCar(i);
+    root.position.set(x, 0, z);
     root.rotation.y = s.axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 
     const rb = world.createRigidBody(
@@ -65,7 +91,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       if (c.t > c.s.to || c.t < c.s.from) c.t = respawnT(c);
       const x = c.axis === 'z' ? c.s.c + c.lane : c.t;
       const z = c.axis === 'z' ? c.t : c.s.c + c.lane;
-      c.mesh.position.set(x, 0.75, z);
+      c.mesh.position.set(x, 0, z);
       if (c.rb) c.rb.setNextKinematicTranslation({ x, y: 0.75, z });
     }
   }

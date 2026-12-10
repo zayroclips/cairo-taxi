@@ -73,6 +73,29 @@ export function pavingTex(scene, px = 512) {
   return t;
 }
 
+// ---------- رصيف أسمنتي هادي بخطوط بلاط ----------
+export function concreteTex(scene, px = 512) {
+  const c = cv(px, px), x = c.getContext('2d'), rand = rng(23);
+  x.fillStyle = '#7f7c76'; x.fillRect(0, 0, px, px);          // لون الفواصل
+  const n = 4, s = px / n, g = 3;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const v = 146 + (rand() * 16 - 8) | 0;
+    x.fillStyle = `rgb(${v},${v - 3},${v - 10})`;
+    x.fillRect(i * s + g, j * s + g, s - 2 * g, s - 2 * g);
+    x.fillStyle = 'rgba(255,255,255,.035)';
+    x.fillRect(i * s + g, j * s + g, s - 2 * g, 2);
+  }
+  // بقع أسمنتية واتساخ خفيف
+  for (let i = 0; i < 26; i++) {
+    x.fillStyle = `rgba(${70 + rand() * 40 | 0},${68 + rand() * 40 | 0},${64 + rand() * 40 | 0},${.04 + rand() * .08})`;
+    x.beginPath(); x.ellipse(rand() * px, rand() * px, 8 + rand() * 40, 6 + rand() * 30, rand() * 3, 0, 6.284); x.fill();
+  }
+  noise(x, px, px, px * 10, 0.14, rand, false);
+  const t = new DynamicTexture('concrete', { width: px, height: px }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  return t;
+}
+
 // ---------- واجهة مبنى ----------
 const PALETTE = [
   { wall: '#d8c9a8', trim: '#efe4cb', shut: '#4a5b4f' }, // كريمي قديم
