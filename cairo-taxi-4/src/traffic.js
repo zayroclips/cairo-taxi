@@ -9,7 +9,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS } from './vehicle/traffic-models.js';
-import { STREETS } from './city.js';
+import { STREETS, GRID } from './city.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
 const PATTERN = ['fiat', 'taxi', 'lada', 'micro', 'fiat', 'taxi', 'truck', 'lada', 'taxi', 'fiat'];
@@ -211,13 +211,38 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   let first = true;
 
+  // إشارات المرور: دورة ١٤ ثانية (٧ شمال-جنوب و٧ شرق-غرب)، والعربيات بتحترمها
+  let matNS = null, matEW = null;
+  const CYCLE = 14, HALF = 7;
+  function lightPhase(now) {
+    if (!matNS) { matNS = scene.getMaterialByName('tlLensNS'); matEW = scene.getMaterialByName('tlLensEW'); }
+    const p = (now / 1000) % CYCLE;
+    const nsGreen = p < HALF;
+    if (matNS) matNS.emissiveColor = nsGreen ? new Color3(0.2, 1, 0.3) : new Color3(0.12, 0.1, 0.1);
+    if (matEW) matEW.emissiveColor = nsGreen ? new Color3(0.12, 0.1, 0.1) : new Color3(1, 0.2, 0.15);
+    return nsGreen;
+  }
+  // أقرب تقاطع قدام العربية وهي على الأحمر: تقف قبله
+  function redAhead(c, nsGreen) {
+    const green = c.s.axis === 'z' ? nsGreen : !nsGreen;
+    if (green) return false;
+    let bd = 1e9;
+    for (let k = 0; k < GRID.n; k++) {
+      const ip = GRID.g0 + k * GRID.sp;
+      const d = (ip - c.t) * c.dir;
+      if (d > 0 && d < bd) bd = d;
+    }
+    return bd < 10.5;
+  }
+
   function update(dt) {
+    const nsGreen = lightPhase(performance.now());
     if (first) {
       first = false;
       for (const c of cars) relocate(c);
     }
     for (const c of cars) {
-      const target = targetSpeed(c);
+      const target = redAhead(c, nsGreen) ? 0 : targetSpeed(c);
       // تسارع هادي وفرملة أقوى شوية
       const rate = target > c.speed ? 3.4 : 7.5;
       c.speed += Math.max(-rate * dt, Math.min(rate * dt, target - c.speed));
