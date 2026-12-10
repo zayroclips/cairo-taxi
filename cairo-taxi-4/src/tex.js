@@ -395,3 +395,26 @@ export function boothTex(scene, w = 256, h = 256) {
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
 }
+
+// ---------- بلاط الكرنیش/الرصيف الجانبي (حواف الجزيرة) ----------
+export function kerbTex(scene, w = 256, h = 64) {
+  const c = cv(w, h), x = c.getContext('2d'), rand = rng(51);
+  x.fillStyle = '#cfcabd'; x.fillRect(0, 0, w, h);
+  const n = 8, bw = w / n;
+  for (let i = 0; i < n; i++) {
+    const v = 198 + (rand() * 26 | 0);
+    x.fillStyle = 'rgb(' + v + ',' + (v - 4) + ',' + (v - 14) + ')';
+    x.fillRect(i * bw + 1, 2, bw - 2, h - 4);
+  }
+  x.strokeStyle = 'rgba(84,82,74,0.85)'; x.lineWidth = 3;
+  for (let i = 0; i <= n; i++) { x.beginPath(); x.moveTo(i * bw, 0); x.lineTo(i * bw, h); x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,0.45)';
+  x.beginPath(); x.moveTo(0, 3); x.lineTo(w, 3); x.stroke();
+  // فاصل أفقي في النص عشان الوش يبان مبني من بلاط مش شريط سادة
+  x.strokeStyle = 'rgba(96,94,86,0.55)'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  noise(x, w, h, 400, 0.10, rand, false);
+  const t = new DynamicTexture('kerbTex', { width: w, height: h }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  return t;
+}
