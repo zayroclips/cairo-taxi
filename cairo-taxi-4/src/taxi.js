@@ -76,7 +76,8 @@ export class Taxi {
       this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(-1, 0, 0), 0.34, WHEEL_R);
     }
     for (let i = 0; i < 4; i++) {
-      this.vc.setWheelSuspensionStiffness(i, 30);
+      // أمامي أصلب من الخلف: بيمنع غطسة المقدمة اللي كانت بتقلب العربية وقت الرجوع من سرعة
+      this.vc.setWheelSuspensionStiffness(i, i < 2 ? 58 : 32);
       this.vc.setWheelSuspensionCompression(i, 2.1);
       this.vc.setWheelSuspensionRelaxation(i, 2.9);
       this.vc.setWheelMaxSuspensionTravel(i, 0.22);
@@ -111,13 +112,16 @@ export class Taxi {
       vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
     } else if (brake > 0) {
       // لسه بيتحرك لقدام → فرملة. واقف أو بطيء → رجوع حقيقي (عزم سالب والعجل مفتوح)
-      if (speed > 0.8) {
-        for (let i = 0; i < 4; i++) vc.setWheelBrake(i, 900);
+      if (speed > 2.4) {
+        // فرملة متدرجة: الفرملة الكاملة على العجل الأمامي كانت بتخلّي المقدمة تغطس
+        // والعربية تتقلب وانت بتدوس رجوع من سرعة. بنوزّعها على العجل الخلفي أكتر.
+        vc.setWheelBrake(0, 240); vc.setWheelBrake(1, 240);
+        vc.setWheelBrake(2, 760); vc.setWheelBrake(3, 760);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
       } else {
         // الرجوع بقوة مباشرة على الجسم: كبح الفيزيك للعجلات مابيرجعش العربية فعليًا
         const back = Math.min(1, Math.abs(Math.min(0, speed)) / 6);
-        const rev = 11000 * (1 - back * 0.8) * this.tuning.power;   // نيوتن
+        const rev = 9000 * (1 - back * 0.8) * this.tuning.power;   // نيوتن
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
         const imp = rev * dt;                                       // دفعة = قوة × زمن
         this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);

@@ -61,6 +61,13 @@ export function initQA(ctx) {
   };
 
   const r2 = (v) => Math.round(v * 100) / 100;
+  // ميل الجسم الكلي: الزاوية بين محور العربية العمودي والعمودي الحقيقي
+  const tiltDeg = () => {
+    const q = ctx.taxi.root.rotationQuaternion;
+    if (!q) return 0;
+    const uy = 1 - 2 * (q.x * q.x + q.z * q.z);
+    return (Math.acos(Math.max(-1, Math.min(1, uy))) * 180) / Math.PI;
+  };
   // ميل العربية (roll) وزاوية الانزلاق (بين اتجاه الجسم واتجاه السرعة) بالدرجات
   const rollSlip = () => {
     const t = ctx.taxi;
@@ -355,6 +362,40 @@ export function initQA(ctx) {
     return { kmhEachSecond: at };
   };
 
+  // الرجوع لازم ميقليبش العربية: بنقيس أقصى ميل أثناء الرجوع من الثبات ومن سرعة عالية
+  qa.reverseRollTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const run = (startKmh, frames) => {
+      clear();
+      qa.teleport(-8, 20, startKmh / 3.6, 0);
+      qa.step(8, 16.7);
+      inp.keys.down = true;
+      let maxTilt = 0, maxRoll = 0, maxPitch = 0;
+      for (let i = 0; i < frames; i++) {
+        qa.step(1, 16.7);
+        const t = tiltDeg();
+        if (t > maxTilt) maxTilt = t;
+        const rs = rollSlip();
+        if (rs.roll > maxRoll) maxRoll = rs.roll;
+      }
+      inp.keys.down = false;
+      const out = { maxTilt: r2(maxTilt), maxRoll: r2(maxRoll), endSpeed: r2(ctx.taxi.speed) };
+      clear();
+      return out;
+    };
+    const still = run(0, 150);      // رجوع من الثبات
+    const moving = run(45, 150);    // رجوع بعد سرعة
+    return {
+      fromStandstill: still,
+      fromSpeed: moving,
+      pass: still.maxTilt < 10 && moving.maxTilt < 10
+    };
+  };
+
   // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس
   qa.reverseTest = () => {
     const inp = ctx.input;
@@ -482,7 +523,7 @@ export function initQA(ctx) {
           out.lum = qa.lum();
           if (new URLSearchParams(location.search).has('steertest')) { out.steer = qa.steerTest(); out.radius = qa.radiusTest(); }
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
-          if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
+          if (new URLSearchParams(location.search).has('reversetest')) { out.reverse = qa.reverseTest(); out.reverseRoll = qa.reverseRollTest(); }
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           if (new URLSearchParams(location.search).has('boundstest')) out.bounds = qa.boundsTest();
           if (new URLSearchParams(location.search).has('stationtest')) out.stations = qa.stations();
