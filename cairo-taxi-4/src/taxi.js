@@ -67,7 +67,7 @@ export class Taxi {
     this.body = world.createRigidBody(bodyDesc);
     // مركز الثقل أوطى: كان 0.16 فوق مركز الجسم فالعربية كانت بتميل وتتقلب في اللف
     const colDesc = RAPIER.ColliderDesc.cuboid(0.86, 0.42, 2.08)
-      .setMass(1250).setFriction(0.55).setRestitution(0.05)
+      .setMass(1250).setFriction(0.55).setRestitution(0.0)
       .setTranslation(0, -0.26, 0);
     this.collider = world.createCollider(colDesc, this.body);
 

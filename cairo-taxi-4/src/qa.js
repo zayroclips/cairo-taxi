@@ -1104,13 +1104,13 @@ export function initQA(ctx) {
     for (const k in inp.keys) inp.keys[k] = false;
     inp.keys.up = true;
     const frames = Math.round(fps * 4);                        // ٤ ثواني
-    const mid = [];
-    for (let i = 0; i < frames; i++) { qa.step(1, 1000 / fps); if (i % Math.max(1, Math.round(fps / 2)) === 0) mid.push(Math.round(ctx.taxi.root.position.x * 10) / 10); }
+    const mid = []; let maxY = 0;
+    for (let i = 0; i < frames; i++) { qa.step(1, 1000 / fps); const yy = ctx.taxi.root.position.y; if (yy > maxY) maxY = yy; if (i % Math.max(1, Math.round(fps / 2)) === 0) mid.push(Math.round(ctx.taxi.root.position.x * 10) / 10); }
     inp.keys.up = false;
     const p = ctx.taxi.root.position;
     return { fps, blockEdgeX: Math.round(b.x0), startX: Math.round(startX), endX: Math.round(p.x * 10) / 10,
       crossedIntoBlock: p.x > b.x0 + 0.5, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6), path: mid,
-      dmg: ctx.eco.state().dmg };
+      dmg: ctx.eco.state().dmg, maxY: Math.round(maxY * 100) / 100 };
   };
 
   // ١٠٠٠ م في الحارة اليمين على أطول شارع: لازم صفر مخالفات رصيف
