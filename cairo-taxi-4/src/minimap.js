@@ -282,7 +282,11 @@ export function createMinimap(opts) {
     if (!goal) return '';
     const p = taxi.root.position;
     const dx = goal.x - p.x, dz = goal.z - p.z;
-    if (Math.hypot(dx, dz) < 7) return 'وصلت';
+    // «وصلت» لازم تطابق شرط إتمام المشوار بالظبط: 4.5 م + وقوف.
+    // قبل كده كانت بتقول وصلت على 7 م واللاعب لسه لازم يزحف جوه الحلقة
+    const dd = Math.hypot(dx, dz);
+    if (dd < 4.5) return Math.abs(taxi.speed) < 1.4 ? 'وصلت' : 'قف هنا';
+    if (dd < 9) return 'قرّب جوّه الحلقة';
     const q = taxi.root.rotationQuaternion;
     const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
     let diff = Math.atan2(dx, dz) - yaw;
