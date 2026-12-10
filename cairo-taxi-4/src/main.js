@@ -130,7 +130,7 @@ async function boot() {
 
   // المستويات اللي مفيهاش ظلال (متوسط) مكانش لازم تدفع خرائط ظل من الأول
   if (q.shadow > 0) {
-    shadowGen = new ShadowGenerator(q.shadow, sun);
+    shadowGen = FXP.has('noshadow') ? null : new ShadowGenerator(q.shadow, sun);
     shadowGen.usePercentageCloserFiltering = true;
     shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
@@ -169,9 +169,9 @@ async function boot() {
     : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
   // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
-  traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 48 : 112);
+  traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
   peds = new Pedestrians(scene, 64, loops);
-  peds.setCount(q.peds);
+  peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
 
   setupPipeline();
   ensureGlow();
@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b91',
+    build: () => 'b92',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -296,7 +296,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b91',
+    build: 'b92',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -400,20 +400,22 @@ function applyWeather(p, W) {
 
 const TOD_HOURS = { morning: 7.5, noon: 13, sunset: 17.6, dusk: 19.3, night: 22.5 };
 
+// مفاتيح لتحديد سبب بطء الرسم: ?nobloom=1 ?nofxaa=1 ?novignette=1 ?notonemap=1
+const FXP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return { has: () => false }; } })();
 function setupPipeline() {
   if (pipeline) { pipeline.dispose(); pipeline = null; }
   pipeline = new DefaultRenderingPipeline('pipe', q.fxaa, scene, [scene.activeCamera]);
-  pipeline.fxaaEnabled = !!q.fxaa;
-  pipeline.bloomEnabled = !!q.bloom;
+  pipeline.fxaaEnabled = !!q.fxaa && !FXP.has('nofxaa');
+  pipeline.bloomEnabled = !!q.bloom && !FXP.has('nobloom');
   pipeline.bloomThreshold = 0.75;
   pipeline.bloomWeight = 0.32;
   pipeline.bloomKernel = 32;
   pipeline.imageProcessingEnabled = true;
-  pipeline.imageProcessing.toneMappingEnabled = true;
+  pipeline.imageProcessing.toneMappingEnabled = !FXP.has('notonemap');
   pipeline.imageProcessing.toneMappingType = 1;
   pipeline.imageProcessing.exposure = TOD[timeKey].exposure;
   pipeline.imageProcessing.contrast = 1.1;
-  pipeline.imageProcessing.vignetteEnabled = q.key !== 'mobile';
+  pipeline.imageProcessing.vignetteEnabled = q.key !== 'mobile' && !FXP.has('novignette');
   pipeline.imageProcessing.vignetteWeight = 2.0;
 }
 
