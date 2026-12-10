@@ -304,8 +304,10 @@ export function buildCity(scene, q, opts = {}) {
       const awm = mat('awnm', scene, null, { color: i % 2 ? '#b23b32' : '#2f6b46', roughness: 0.85 });
       const awW = Math.min(sw * 0.92, 4.4);
       const aw = MeshBuilder.CreateBox('awn', { width: awW, height: 0.06, depth: 1.35 }, scene);
-      const dirx = facing === 's' ? 0 : (facing === 'e' ? 1 : -1);
-      const dirz = facing === 's' ? 1 : 0;
+      // الاتجاه اللي المظلة بتطلع فيه: لازم يطابق جهة الواجهة بالظبط.
+      // قبل كده الواجهة الشمالية كانت بتاخد اتجاه الغرب فالمظلة تطلع في الشارع بالعرض.
+      const dirx = facing === 'e' ? 1 : (facing === 'w' ? -1 : 0);
+      const dirz = facing === 's' ? 1 : (facing === 'n' ? -1 : 0);
       aw.position.set(sgn.position.x + dirx * 0.62, 2.62, sgn.position.z + dirz * 0.62);
       aw.rotation.y = sgn.rotation.y;
       aw.rotation.x = dirz !== 0 ? dirz * 0.16 : 0;
