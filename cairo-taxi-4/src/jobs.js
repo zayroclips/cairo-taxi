@@ -50,7 +50,7 @@ export function createJobs(scene, taxi, hud) {
   };
 
   // ---------- ماركر ----------
-  const ring = MeshBuilder.CreateTorus('jobRing', { diameter: 5.2, thickness: 0.42, tessellation: 24 }, scene);
+  const ring = MeshBuilder.CreateTorus('jobRing', { diameter: 9, thickness: 0.5, tessellation: 24 }, scene);
   const ringMat = new StandardMaterial('jobRingMat', scene);
   ringMat.emissiveColor = new Color3(1, 0.78, 0.15); ringMat.diffuseColor = new Color3(0, 0, 0);
   ringMat.disableLighting = true; ring.material = ringMat; ring.isPickable = false;
@@ -207,7 +207,7 @@ export function createJobs(scene, taxi, hud) {
     const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
-      if (d < 4.6 && stopped) board();
+      if (d < 4.5 && stopped) board();
       else say((J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
@@ -215,7 +215,7 @@ export function createJobs(scene, taxi, hud) {
       const leg = J.legs[J.leg];
       const d = dist(leg);
       const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
-      if (d < 4.6 && stopped) {
+      if (d < 4.5 && stopped) {
         if (J.leg < J.legs.length - 1) {
           J.leg++; markAt(J.legs[J.leg], true);
           say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place);

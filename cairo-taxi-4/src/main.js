@@ -181,7 +181,7 @@ async function boot() {
     if (k === 'reset') taxi.reset();
     if (k === 'horn') doHorn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -209,7 +209,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b43',
+    build: () => 'b44',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -247,7 +247,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b43',
+    build: 'b44',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },

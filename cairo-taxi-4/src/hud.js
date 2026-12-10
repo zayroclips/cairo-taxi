@@ -51,22 +51,34 @@ export function createHUD(opts) {
     muteBtn.onclick = () => { opts.onMute(); muteBtn.classList.toggle('act'); };
     sgrp.appendChild(muteBtn);
   }
+  let radioBtn = null, stationBtn = null;
+  function paintRadio(name, on) {
+    if (radioBtn) {
+      radioBtn.textContent = on ? 'راديو · ' + (name || '') : 'راديو مقفول';
+      radioBtn.classList.toggle('act', !!on);
+      radioBtn.title = on ? 'الراديو شغال — ' + (name || '') : 'الراديو مقفول';
+    }
+    if (stationBtn) stationBtn.title = name || '';
+  }
   if (sgrp && opts.onRadio) {
-    const brad = document.createElement('button');
-    brad.textContent = 'راديو';
-    brad.onclick = () => {
+    radioBtn = document.createElement('button');
+    radioBtn.textContent = 'راديو';
+    radioBtn.onclick = () => {
       const on = opts.onRadio();
-      brad.classList.toggle('act', !!on);
-      brad.title = on ? 'الراديو شغال' : 'الراديو مقفول';
+      const nm = opts.stationName ? opts.stationName() : '';
+      paintRadio(nm, !!on);
     };
-    brad.classList.toggle('act', true);
-    sgrp.appendChild(brad);
+    radioBtn.classList.toggle('act', true);
+    sgrp.appendChild(radioBtn);
   }
   if (sgrp && opts.onStation) {
-    const bst = document.createElement('button');
-    bst.textContent = 'محطة';
-    bst.onclick = () => { const n = opts.onStation(); if (n) bst.title = n; };
-    sgrp.appendChild(bst);
+    stationBtn = document.createElement('button');
+    stationBtn.textContent = 'محطة';
+    stationBtn.onclick = () => {
+      const n = opts.onStation();
+      if (n) { stationBtn.title = n; if (radioBtn) paintRadio(n, true); }
+    };
+    sgrp.appendChild(stationBtn);
   }
   if (sgrp && opts.onPause) {
     const bp = document.createElement('button');
@@ -288,6 +300,7 @@ export function createHUD(opts) {
       showToast(txt, 3000, type || 'warn');
       return true;
     },
+    setRadio(name, on) { paintRadio(name, on); },
     setWeather(w) {
       if (!wxChip || !w) return;
       const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);
