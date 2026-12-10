@@ -114,7 +114,17 @@ export class Taxi {
     const fade = speed >= this.maxSpeed ? 0 : Math.max(0, 1 - forward * 0.60) * Math.max(0, Math.min(1, (1 - forward) / 0.10));
     const baseF = 8200 * fade * this.tuning.power;
     // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
-    const engine = baseF * (this.boost || 1);
+    let engine = baseF * (this.boost || 1);
+    // فرك الدركسيون: على الآخر العربية لازم تخسر سرعة مش تكسبها.
+    // بنقلل قوة الموتور وبنضيف مقاومة دوران بتزيد مع زاوية الدركسيون والسرعة.
+    const lockFrac = Math.min(1, Math.abs(this.steerAngle || 0) / 0.62);
+    if (lockFrac > 0.3 && Math.abs(speed) > 4) {
+      const k = (lockFrac - 0.3) / 0.7;
+      engine *= (1 - 0.8 * k);
+      const scrub = 2.4 * k * Math.min(1, Math.abs(speed) / 8);
+      const imp = scrub * 1250 * dt;
+      this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+    }
     let throttle = inp.throttle, brake = inp.brake;
     if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
     if (throttle > 0) {
@@ -127,8 +137,9 @@ export class Taxi {
         // (١) لسه بتتحرك لقدام: فرملة خفيفة في الأول وبتزيد — مفيش أي دفع عكسي
         // قبل ما السرعة تبقى صفر. الدفع العكسي وهو ماشي هو اللي كان بيقلبها.
         const f = Math.min(1, speed / 8);
-        vc.setWheelBrake(0, 110 + 130 * f); vc.setWheelBrake(1, 110 + 130 * f);
-        vc.setWheelBrake(2, 300 + 460 * f); vc.setWheelBrake(3, 300 + 460 * f);
+        // فرامل كانت 2.6 g (8.3 م من 75) — جرجرناها لحوالي 1 g
+        vc.setWheelBrake(0, 20 + 24 * f); vc.setWheelBrake(1, 20 + 24 * f);
+        vc.setWheelBrake(2, 55 + 85 * f); vc.setWheelBrake(3, 55 + 85 * f);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
         this.revHold = 0;
       } else if (back < 0.35 && (this.revHold || 0) < 0.4) {
@@ -166,10 +177,13 @@ export class Taxi {
         vc.setWheelBrake(0, 600); vc.setWheelBrake(1, 600);
       }
     } else {
-      const slip = 3.1 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
+      // وقت الفرملة الجريب هو اللي بيحدد مسافة الوقوف (مش قوة الفرامل)،
+      // فبننزّله لحوالي 1 g بدل 1.7 g — 75 كم/س بتقف في ~22 م مش 13.
+      const braking = inp.brake > 0 && Math.abs(this.speed) > 0.5;
+      const slip = (braking ? 1.05 : 3.1) * this.tuning.grip;
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
       // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
-      const slipF = 4.1 * this.tuning.grip;
+      const slipF = (braking ? 1.45 : 4.1) * this.tuning.grip;
       vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
     }
     // توجيه حساس للسرعة
