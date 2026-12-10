@@ -1041,6 +1041,24 @@ export function initQA(ctx) {
     return { before, after, kept };
   };
 
+  // احتكاك الرصيف: نحط العربية على شريط الرصيف بسرعة ١١ كم/س ونشوف المخالفة
+  qa.kerbProbe = () => {
+    const B = (ctx.city && ctx.city.BLOCKS) || [];
+    if (!B.length) return { error: 'no blocks' };
+    const b = B[0];
+    const x = b.x0 + 1.6, z = (b.z0 + b.z1) / 2;   // جوّه شريط الرصيف
+    const before = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    qa.teleport(x, z);
+    ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 3.05 }, true);   // ~١١ كم/س
+    qa.step(30, 16.7);
+    const mid = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 8.6 }, true);    // ~٣١ كم/س
+    qa.step(30, 16.7);
+    const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    const st = ctx.eco.state();
+    return { at: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, before, at11: mid, at31: after, dmg: st.dmg };
+  };
+
   // المحطة: مفيش خصم تلقائي — فلوس وبنزين ثابتين لحد ما الزرار يتداس
   qa.stationProbe = () => {
     const E = ctx.eco; const st = (E.stations || [])[0];
@@ -1733,6 +1751,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
+          if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);

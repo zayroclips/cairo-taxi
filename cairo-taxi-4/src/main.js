@@ -224,7 +224,7 @@ async function boot() {
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
-  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world });
+  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, blocks: city.BLOCKS });
   rescue = createRescue({ taxi, hud, snapCamera, blocks: city.BLOCKS, inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: (b) => { paused = !!b; } });
@@ -233,7 +233,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b88',
+    build: () => 'b89',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -294,7 +294,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b88',
+    build: 'b89',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
