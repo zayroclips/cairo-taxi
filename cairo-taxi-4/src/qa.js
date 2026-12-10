@@ -766,6 +766,155 @@ export function initQA(ctx) {
   };
 
   // أقصى سرعة: تسارع متواصل 12 ثانية على شارع طويل، قراءة كل ثانية (نفس اختبار مينا)
+  // قياس الـdc الحقيقي: لازم نرسم فعلاً (وضع الفحص بيقفل الرسم)
+  qa.dcProbe = (frames) => {
+    frames = frames || 45;
+    const was = ctx.isSkipRender();
+    ctx.setSkipRender(false);
+    let max = 0, sum = 0, n = 0;
+    try {
+      qa.step(6, 16.7);
+      for (let i = 0; i < frames; i++) {
+        qa.step(1, 16.7);
+        const d = ctx.perf.draws;
+        if (d > max) max = d;
+        sum += d; n++;
+      }
+    } catch (e) { errors.push('dcProbe: ' + String((e && e.message) || e).slice(0, 120)); }
+    ctx.setSkipRender(was);
+    let tris = 0;
+    try {
+      const am = ctx.scene.getActiveMeshes();
+      for (let i = 0; i < am.length; i++) {
+        const mm = ctx.scene.meshes[am.data[i]];
+        if (mm && mm.getTotalIndices) tris += Math.round(mm.getTotalIndices() / 3) * ((mm.instances && mm.instances.length) || 1);
+      }
+    } catch (e) {}
+    return { max, avg: Math.round(sum / Math.max(1, n)), frames: n,
+      active: ctx.scene.getActiveMeshes().length, meshes: ctx.scene.meshes.length, tris };
+  };
+
+  // نصف قطر اللف عند سرعة محددة بالظبط: بنحط السرعة في الفيزيا وبنسيب الدركسيون
+  // على الآخر، وبعدين R = v / omega من سرعة الدوران الحقيقية للجسم.
+  qa.radiusAt = (speeds) => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const out = {};
+    speeds = speeds || [30, 50, 80];
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    for (const kmh of speeds) {
+      clear();
+      const v = kmh / 3.6;
+      qa.teleport(500, -120, 0, 0);
+      qa.step(4, 16.7);
+      const rq = ctx.taxi.body.rotation();
+      const fx = 2 * (rq.x * rq.z + rq.w * rq.y);
+      const fz = 1 - 2 * (rq.x * rq.x + rq.y * rq.y);
+      ctx.taxi.body.setLinvel({ x: fx * v, y: 0, z: fz * v }, true);
+      inp.keys.up = true; inp.keys.right = true;
+      let sumW = 0, n = 0, maxRoll = 0, maxTilt = 0, minV = 999, maxV = 0;
+      for (let i = 0; i < 150; i++) {
+        qa.step(1, 16.7);
+        const lv = ctx.taxi.body.linvel();
+        const sp = Math.hypot(lv.x, lv.z);
+        if (sp < minV) minV = sp;
+        if (sp > maxV) maxV = sp;
+        const w = Math.abs(ctx.taxi.body.angvel().y);
+        if (i >= 90 && w > 0.01) { sumW += w; n++; }
+        const t = tiltDeg(); if (t > maxTilt) maxTilt = t;
+        const rr = rollSlip(); if (rr.roll > maxRoll) maxRoll = rr.roll;
+      }
+      clear();
+      const w = n ? sumW / n : 0;
+      const vAvg = (minV + maxV) / 2;
+      out[kmh] = { radius: w > 0 ? r2(vAvg / w) : null, vKmh: r2(vAvg * 3.6),
+        maxRoll: r2(maxRoll), maxTilt: r2(maxTilt) };
+    }
+    return out;
+  };
+
+  // تتبّع لفة كاملة القفل عند سرعة ثابتة: الدركسيون والسرعة ومعدل الدوران مع الزمن
+  // عشان الفرق بين «خبطة دركسيون» و«لفة مستمرة» يبان بالرقم.
+  qa.turnTrace = (kmh) => {
+    kmh = kmh || 80;
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const samples = [];
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    clear();
+    const v = kmh / 3.6;
+    qa.teleport(500, -120, 0, 0);
+    qa.step(4, 16.7);
+    const rq = ctx.taxi.body.rotation();
+    const fx = 2 * (rq.x * rq.z + rq.w * rq.y);
+    const fz = 1 - 2 * (rq.x * rq.x + rq.y * rq.y);
+    ctx.taxi.body.setLinvel({ x: fx * v, y: 0, z: fz * v }, true);
+    inp.keys.up = true; inp.keys.right = true;
+    let sumW = 0, nW = 0;
+    for (let i = 0; i < 180; i++) {
+      qa.step(1, 16.7);
+      const lv = ctx.taxi.body.linvel();
+      const sp = Math.hypot(lv.x, lv.z);
+      const w = Math.abs(ctx.taxi.body.angvel().y);
+      if (i >= 90 && w > 0.01) { sumW += w; nW++; }
+      if (i % 10 === 0) samples.push({ t: r2((i + 1) * 0.0167), steerDeg: r2((ctx.taxi.steerAngle || 0) * 180 / Math.PI),
+        kmh: r2(sp * 3.6), yawDegS: r2(w * 180 / Math.PI), radius: w > 0.01 ? r2(sp / w) : null,
+        roll: r2(rollSlip().roll), tilt: r2(tiltDeg()) });
+    }
+    clear();
+    const w = nW ? sumW / nW : 0;
+    return { target: kmh, samples, settledRadius: w > 0 ? r2((v) / w) : null, settledYawDegS: r2(w * 180 / Math.PI) };
+  };
+
+  // لفة مستمرة بسرعة مثبتة (زي هارنس الاختبار): بنثبّت مقدار السرعة كل فريم
+  // على القيمة المطلوبة وبنسيب الدركسيون على الآخر، فبعد ما تستقر R = v / omega.
+  qa.radiusHold = (speeds) => {
+    speeds = speeds || [30, 50, 80];
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const out = {};
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    for (const kmh of speeds) {
+      clear();
+      const v = kmh / 3.6;
+      qa.teleport(500, -120, 0, 0);
+      qa.step(4, 16.7);
+      const rq0 = ctx.taxi.body.rotation();
+      const fx = 2 * (rq0.x * rq0.z + rq0.w * rq0.y);
+      const fz = 1 - 2 * (rq0.x * rq0.x + rq0.y * rq0.y);
+      ctx.taxi.body.setLinvel({ x: fx * v, y: 0, z: fz * v }, true);
+      inp.keys.up = true; inp.keys.right = true;
+      let sumW = 0, n = 0, maxRoll = 0, maxTilt = 0;
+      for (let i = 0; i < 210; i++) {
+        qa.step(1, 16.7);
+        const lv = ctx.taxi.body.linvel();
+        const sp = Math.hypot(lv.x, lv.z);
+        if (sp > 0.5) {
+          const k = v / sp;
+          ctx.taxi.body.setLinvel({ x: lv.x * k, y: lv.y, z: lv.z * k }, true);
+        }
+        const w = Math.abs(ctx.taxi.body.angvel().y);
+        if (i >= 120 && w > 0.01) { sumW += w; n++; }
+        const tt = tiltDeg(); if (tt > maxTilt) maxTilt = tt;
+        const rr = rollSlip(); if (rr.roll > maxRoll) maxRoll = rr.roll;
+      }
+      clear();
+      const w = n ? sumW / n : 0;
+      out[kmh] = { radius: w > 0 ? r2(v / w) : null, vKmh: r2(v * 3.6),
+        yawDegS: r2(w * 180 / Math.PI), maxRoll: r2(maxRoll), maxTilt: r2(maxTilt) };
+    }
+    return out;
+  };
+
   qa.topSpeed = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -773,12 +922,13 @@ export function initQA(ctx) {
       inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
     };
     clear();
-    qa.teleport(-8, -160, 0, 0);
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    qa.teleport(500, -60, 0, 0);
     qa.step(10, 16.7);
     const perSec = [];
     let maxKmh = 0, maxTilt = 0;
     inp.keys.up = true;
-    for (let i = 0; i < 720; i++) {
+    for (let i = 0; i < 1200; i++) {
       qa.step(1, 16.7);
       const kmh = ctx.taxi.speed * 3.6;
       if (kmh > maxKmh) maxKmh = kmh;
@@ -787,7 +937,8 @@ export function initQA(ctx) {
     }
     inp.keys.up = false; clear();
     const p = ctx.taxi.root.position;
-    return { perSec, maxKmh: r2(maxKmh), maxTilt: r2(maxTilt), z: r2(p.z) };
+    return { perSec, maxKmh: r2(maxKmh), maxTilt: r2(maxTilt), z: r2(p.z),
+      capKmh: r2(ctx.taxi.maxSpeed * 3.6), tuning: ctx.taxi.tuning };
   };
 
   // تتبّع التسارع: الميل وقت الدوس بنزين من الثبات
@@ -1030,11 +1181,16 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('braketrace')) out.brakeTrace = qa.brakeTrace();
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
+          if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
+          if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
+          if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
+          if (new URLSearchParams(location.search).has('turntrace')) out.turnTrace = qa.turnTrace(Number(new URLSearchParams(location.search).get('turntrace')) || 80);
           if (new URLSearchParams(location.search).has('turnroll')) out.turnRoll = qa.turnRoll();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('signaudit')) { const P = new URLSearchParams(location.search).get('signaudit'); const n = (P || '').split(',').map(Number); out.signs = qa.signAudit(n.length === 2 && n.every((v) => isFinite(v)) ? n[0] : undefined, n[1]); }
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
+          try { out.dcNow = ctx.perf.draws; out.dcMax = ctx.perf.max; out.dcActive = ctx.scene.getActiveMeshes().length; } catch (e) {}
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');
           if (new URLSearchParams(location.search).has('findmesh')) out.mesh = qa.findMeshes('st');
           if (new URLSearchParams(location.search).has('turbotest')) { out.turbo = qa.turboTest(); out.turboStand = qa.turboStandstill(); }
