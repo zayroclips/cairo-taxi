@@ -132,7 +132,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   function relocate(c) {
     const p = taxi.root.position;
-    const pool = Math.random() < 0.72 ? streetsNear(p) : STREETS;
+    const pool = Math.random() < 0.50 ? streetsNear(p) : STREETS;
     const s = pool[(Math.random() * pool.length) | 0];
     c.s = s; c.axis = s.axis;
     c.dir = Math.random() < 0.5 ? 1 : -1;
