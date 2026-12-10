@@ -1066,6 +1066,53 @@ export function initQA(ctx) {
     return { at: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, before, at11: mid, at31: after, dmg: st.dmg };
   };
 
+  // دورة حياة المشوار: إشعار ركوب + عدّاد وقت + سيبان المشوار في النص
+  qa.tripLife = () => {
+    const st = () => ctx.jobs.state().state;
+    ctx.jobs.startMission({ kind: 'ride' });
+    qa.step(4, 16.7);
+    const g0 = ctx.jobs.goal();
+    if (!g0) return { error: 'no pickup' };
+    qa.teleport(g0.x, g0.z, 0, 0);
+    qa.step(6, 16.7);
+    let k = 0; while (st() !== 'drop' && k < 120) { qa.step(1, 16.7); k++; }
+    const tm = document.getElementById('ct4timer');
+    const boarded = { state: st(), timerShown: !!(tm && tm.style.display !== 'none'), timerText: tm ? tm.textContent : null,
+      toasts: Array.from(document.querySelectorAll('div')).map((d) => d.textContent || '').filter((t) => t.indexOf('ركب معاك') >= 0).length };
+    const g1 = ctx.jobs.goal();
+    if (!g1) return { boarded, error: 'no drop' };
+    // بعيد عن الوجهة ٩٠ م وواقف
+    qa.teleport(g1.x + 90, g1.z, 0, 0);
+    for (let i = 0; i < 240; i++) { ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); qa.step(1, 100); if (st() === 'done') break; }
+    const card = document.getElementById('ct4card');
+    return { boarded, afterIdle: { state: st(), timerHidden: !(tm && tm.style.display !== 'none'),
+      cardText: card ? card.textContent.slice(0, 120) : null } };
+  };
+
+  // فريمات بطيئة صناعيًا (١٠ إطار/ث) + ١٠٠ كم/س ناحية حاجز الرصيف: مفيش tunnelling
+  qa.slowKerb = (fps) => {
+    fps = fps || 10;
+    const B = (ctx.city && ctx.city.BLOCKS) || [];
+    if (!B.length) return { error: 'no blocks' };
+    const b = B[0];
+    const z = (b.z0 + b.z1) / 2;
+    const startX = b.x0 - 30;
+    qa.teleport(startX, z, 0, Math.PI / 2);
+    qa.step(4, 1000 / fps);
+    ctx.taxi.body.setLinvel({ x: 27.8, y: 0, z: 0 }, true);   // ١٠٠ كم/س
+    const inp = ctx.input;
+    for (const k in inp.keys) inp.keys[k] = false;
+    inp.keys.up = true;
+    const frames = Math.round(fps * 4);                        // ٤ ثواني
+    const mid = [];
+    for (let i = 0; i < frames; i++) { qa.step(1, 1000 / fps); if (i % Math.max(1, Math.round(fps / 2)) === 0) mid.push(Math.round(ctx.taxi.root.position.x * 10) / 10); }
+    inp.keys.up = false;
+    const p = ctx.taxi.root.position;
+    return { fps, blockEdgeX: Math.round(b.x0), startX: Math.round(startX), endX: Math.round(p.x * 10) / 10,
+      crossedIntoBlock: p.x > b.x0 + 0.5, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6), path: mid,
+      dmg: ctx.eco.state().dmg };
+  };
+
   // ١٠٠٠ م في الحارة اليمين على أطول شارع: لازم صفر مخالفات رصيف
   qa.kerbLaneProbe = (meters) => {
     meters = meters || 1000;
@@ -1809,6 +1856,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
+          if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
+          if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
           if (new URLSearchParams(location.search).has('kerblane')) out.kerbLane = qa.kerbLaneProbe(Number(new URLSearchParams(location.search).get('kerblane')) || 1000);
           if (new URLSearchParams(location.search).has('fpsprobe')) out.fps = qa.fpsProbe(Number(new URLSearchParams(location.search).get('fpsprobe')) || 90);
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
