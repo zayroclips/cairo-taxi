@@ -195,6 +195,15 @@ async function boot() {
     const _da = engine.drawArraysType.bind(engine);
     engine.drawArraysType = function (...a) { perf.draws++; return _da(...a); };
   }
+  // نداءات الرسم المتكررة (عربيات المرور والمشاة) بتمر من هنا ومكانتش بتتحسب
+  if (typeof engine.drawElementsInstancedType === 'function') {
+    const _di = engine.drawElementsInstancedType.bind(engine);
+    engine.drawElementsInstancedType = function (...a) { perf.draws++; return _di(...a); };
+  }
+  if (typeof engine.drawArraysInstancedType === 'function') {
+    const _dai = engine.drawArraysInstancedType.bind(engine);
+    engine.drawArraysInstancedType = function (...a) { perf.draws++; return _dai(...a); };
+  }
   hud.setQuality(qualityKey); hud.setTime(timeKey);
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
@@ -212,7 +221,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b63',
+    build: () => 'b64',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -240,12 +249,13 @@ async function boot() {
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign'].some((k) => QP.has(k));
+      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'radiusat', 'turntrace', 'radiushold'].some((k) => QP.has(k));
     if (anyTest) initQA({
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
+      perf,
       setSkipRender: (v) => { qaSkipRender = !!v; },
       isSkipRender: () => qaSkipRender
     });
@@ -259,7 +269,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b63',
+    build: 'b64',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {

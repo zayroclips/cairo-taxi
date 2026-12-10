@@ -93,8 +93,8 @@ export class Taxi {
       this.vc.setWheelFrictionSlip(i, 2.4);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
-    this.baseMaxSpeed = 39; // م/ث ~ 140 كم/س
-    this.maxSpeed = 33;
+    this.baseMaxSpeed = 33.3333; // م/ث = 120 كم/س بالظبط (كان 39 = 140 فالعربية كانت تعدي السقف)
+    this.maxSpeed = 33.3333;
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
   }
@@ -186,7 +186,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L2 = 2.30;
       const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
-      const cap2 = Math.min(Math.abs(want), 20.5 / Math.abs(spd)) * Math.sign(want || 1);
+      const cap2 = Math.min(Math.abs(want), 24.0 / Math.abs(spd)) * Math.sign(want || 1);
       const cur2 = this.body.angvel();
       const k2 = Math.min(1, dt * 22);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
@@ -207,7 +207,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = 20.5;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
+      const aLatMax = 24.0;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
