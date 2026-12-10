@@ -44,8 +44,9 @@ function pickSpot(st, t, side) {
   return sideSpot(st, t, side);
 }
 
-export function createEconomy(scene, taxi, hud, jobs) {
-  const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0 };
+export function createEconomy(scene, taxi, hud, jobs, opts) {
+  let solidN = 0;
+  const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false };
   let lastTrips = jobs ? jobs.state().trips : 0;
   let violTrip = false, prevV = 0, deadT = 0, hudAcc = 0;
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
@@ -109,6 +110,21 @@ export function createEconomy(scene, taxi, hud, jobs) {
     }
     const ring = MeshBuilder.CreateTorus('stRing' + i, { diameter: 9, thickness: 0.3, tessellation: 22 }, scene);
     ring.position.set(p.x, 0.2, p.z); ring.material = matGlow('#38e08a'); ring.isPickable = false;
+    // تصادم حقيقي: الطرمبات والأعمدة والمظلة بوقفوا العربية
+    if (opts && opts.RAPIER && opts.world) {
+      const R = opts.RAPIER, w = opts.world;
+      const solid = (cx, cy, cz, hx, hy, hz) => {
+        const rb = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
+        w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), rb);
+        solidN++;
+      };
+      for (let c = 0; c < 4; c++) {
+        solid(p.x + (c % 2 ? 4.4 : -4.4), 2.5, p.z + (c < 2 ? 6.0 : -6.0), 0.2, 2.5, 0.2);
+      }
+      // الطرمبة: صندوق أوسع من الشكل شوية عشان العربية تقف قبلها بمسافة واضحة
+      for (let k = 0; k < 3; k++) solid(p.x + (k - 1) * 3.2, 0.95, p.z, 0.75, 0.95, 0.85);
+      solid(p.x, 5.0, p.z, 5.2, 0.3, 7.0);   // المظلة
+    }
     stations.push({ x: p.x, z: p.z, ring });
   }
 
@@ -155,14 +171,22 @@ export function createEconomy(scene, taxi, hud, jobs) {
       const d = Math.hypot(p.x - s.x, p.z - s.z);
       if (d > 11 || v > 1.4) continue;
       let did = '';
-      if (E.fuel < 100 && jobs.money() > 1) {
-        const a = Math.min(CFG.refuelRate * dt, 100 - E.fuel);
-        E.fuel += a; E.svc += a * CFG.fuel.price; E.refuels++; did = 'بنزين';
+      // أول تفويلة مجانية: اللاعب الجديد برصيد 0 لازم يقدر يفول ويتحرك
+      const money = jobs.money();
+      const freeFirst = !E.freeDone && money <= 1;
+      const broke = money <= 1;
+      // رصيد 0: أول تفويلة كاملة مجانية، وبعدها تفويلة نجدة لحد 25% عشان اللاعب مايتزنقش
+      const capFuel = freeFirst ? 100 : (broke ? Math.min(100, Math.max(E.fuel, 25)) : 100);
+      if (E.fuel < capFuel) {
+        const a = Math.min(CFG.refuelRate * dt, capFuel - E.fuel);
+        E.fuel += a; E.refuels++; did = 'بنزين';
+        if (!broke) E.svc += a * CFG.fuel.price;
       }
       if (E.dmg > 0.01 && jobs.money() > 1) {
         const r = Math.min(CFG.repairRate * dt, E.dmg);
         E.dmg -= r; E.svc += r * CFG.repairPrice; E.repairs++; did = did ? 'بنزين + تصليح' : 'تصليح';
       }
+      if (freeFirst && E.fuel >= 99.5) { E.freeDone = true; E.svc = 0; }
       if (E.svc >= 1) {
         const w = Math.floor(E.svc);
         if (pay(w)) { E.spent += w; E.svc -= w; } else { E.svc = 0; }
@@ -249,7 +273,10 @@ export function createEconomy(scene, taxi, hud, jobs) {
 
   return {
     update,
-    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: E.viols, spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length }),
+    setFuel: (v) => { E.fuel = Math.max(0, Math.min(100, Number(v) || 0)); },
+    setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
+    free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
+    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: E.viols, spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees
   };
 }
