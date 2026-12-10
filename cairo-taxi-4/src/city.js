@@ -750,8 +750,11 @@ export function buildCity(scene, q, opts = {}) {
   const leafUnit = Mesh.MergeMeshes(leafParts, true, true, undefined, false, false);
   leafUnit.material = leafMat; leafUnit.isPickable = false; leafUnit.parent = root;
   const palmInst = new Map();
+  const crownInst = new Map();
   const addPalm = (x, z, h) => {
     addInst(palmInst, 'palm', Matrix.Compose(new Vector3(1, h / 7, 1), Quaternion.Identity(), new Vector3(x, (h / 7) * 3.5, z)));
+    // القمة بتترسم فوق جذعها بالظبط: أوراق الميش الأصلي على ارتفاع ٧٫٠٥ فبنظبط المقياس على ارتفاع النخلة
+    addInst(crownInst, 'crown', Matrix.Compose(new Vector3(1, h / 7.05, 1), Quaternion.Identity(), new Vector3(x, 0, z)));
   };
   for (const s of STREETS) {
     if (!s.major) continue;
@@ -770,7 +773,8 @@ export function buildCity(scene, q, opts = {}) {
   // نخيل كورنيش النيل
   for (let z = -420; z < 420; z += 22) addPalm(NILE_X + 4, z, 7);
   flushInst(palmInst, new Map([['palm', trunkUnit]]));
-  trunkUnit.freezeWorldMatrix();
+  flushInst(crownInst, new Map([['crown', leafUnit]]));
+  trunkUnit.freezeWorldMatrix(); leafUnit.freezeWorldMatrix();
 
   // ---------- لوحات أسماء الشوارع ----------
   const plateAtlas = streetPlateAtlasTex(scene, STREETS);
