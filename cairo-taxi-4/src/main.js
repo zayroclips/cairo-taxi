@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b94',
+    build: () => 'b95',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -275,7 +275,7 @@ async function boot() {
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'shopdetail', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
+      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'shopdetail', 'kerblane', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
     if (anyTest) initQA({
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
@@ -294,6 +294,32 @@ async function boot() {
     if (!QS2.has('qa') && !QS2.has('qatest') && window.__ct4clean) setTimeout(() => window.__ct4clean(), 0);
   } catch (e) {}
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
+  // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
+  if (new URLSearchParams(location.search).has('acclive')) {
+    const N = Number(new URLSearchParams(location.search).get('acclive')) || 100;
+    setTimeout(() => {
+      const t0 = performance.now(); let done = false; let n = 0; let lastT = t0;
+      const tick = () => {
+        n++;
+        const kmh = Math.abs(taxi.speed) * 3.6;
+        const nowT = performance.now();
+        if (!done && kmh >= N) {
+          done = true;
+          const wall = (nowT - t0) / 1000;
+          document.title = 'ACC ' + N + 'kmh ' + wall.toFixed(2) + 's frames ' + n + ' avgdt ' + Math.round((nowT - t0) / n);
+          return;
+        }
+        if (!done && nowT - t0 < 90000) requestAnimationFrame(tick);
+      };
+      const g = setInterval(() => { try { input.keys.up = true; } catch (e) {} }, 60);
+      setTimeout(() => clearInterval(g), 95000);
+      tick();
+    }, 2500);
+  }
+  // اختبار سالب: حدث ضياع كونتكست وهمي — المفروض الشاشة متظهرش لأن isContextLost=false
+  if (new URLSearchParams(location.search).has('lostfake')) {
+    setTimeout(() => { try { dispatchEvent(new Event('webglcontextlost')); } catch (e) {} }, 2200);
+  }
   if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
   if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
@@ -301,7 +327,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b94',
+    build: 'b95',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -535,7 +561,7 @@ try {
     'diveprobe', 'boardtest', 'cleanstoptest', 'steertest', 'reversetest', 'speedtest', 'turbotest',
     'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest',
     'dcbreak', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-    'garagetest', 'pedtest', 'braketest', 'place', 'at'];
+    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'lostfake', 'place', 'at'];
   const cleanHref = () => {
     try {
       const u = new URL(location.href); let ch = false;
@@ -548,8 +574,17 @@ try {
     if (h) { try { history.replaceState(null, '', h); } catch (e) {} }
     try { document.documentElement.dataset.ct4url = location.search; } catch (e) {}
   };
+  // الكونتكست بيتأكد الأول: شاشة الفريمات البطيئة مش ضياع كونتكست
+  const ctxLostNow = () => {
+    try {
+      const gl = (engine && engine._gl) || (cv0 && (cv0.getContext('webgl2') || cv0.getContext('webgl')));
+      if (gl && typeof gl.isContextLost === 'function') return gl.isContextLost();
+    } catch (e) {}
+    return false;
+  };
   const showLost = () => {
     if (document.getElementById('ct4lost')) return;
+    if (!ctxLostNow()) return;
     const d = document.createElement('div');
     d.id = 'ct4lost';
     d.style.cssText = 'position:fixed;inset:0;z-index:200;background:#06141a;color:#eaf2f5;display:flex;' +
@@ -562,7 +597,11 @@ try {
     const b = d.querySelector('#ct4lostBtn');
     if (b) b.addEventListener('click', () => { const h = cleanHref(); if (h) location.replace(h); else location.reload(); });
   };
-  if (cv0) cv0.addEventListener('webglcontextlost', (e) => { e.preventDefault(); showLost(); });
+  if (cv0) cv0.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (ctxLostNow()) showLost();
+    else setTimeout(() => { if (ctxLostNow()) showLost(); }, 900);   // مش ضياع حقيقي: منعرضش
+  });
   // اختبار: ?losttest=1 بيفقد الـcontext صناعيًا عشان نتأكد إن الرسالة بتظهر
   try {
     if (new URLSearchParams(location.search).has('losttest')) {
@@ -575,7 +614,10 @@ try {
       }, 1500);
     }
   } catch (e) {}
-  addEventListener('webglcontextlost', showLost, true);
+  addEventListener('webglcontextlost', (e) => {
+    if (e && e.target && cv0 && e.target !== cv0) return;   // كانفاس تاني مش كانفاس اللعبة
+    setTimeout(() => { if (ctxLostNow()) showLost(); }, 900);
+  }, true);
 } catch (e) {}
 let padOn = false, padMesh = null;
 let qaSkipRender = false;
@@ -654,18 +696,23 @@ function anyOverlay() {
 }
 function loop() {
   modalTick();
-  const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+  // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
+  // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).
+  // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
+  const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   if (paused) { if (map && map.update) { try { map.update(dt); } catch (e) {} } scene.render(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
   physAcc += dt;
   let steps = 0;
-  while (physAcc >= FIXED && steps < 4) {
+  while (physAcc >= FIXED && steps < 15) {
     taxi.update(FIXED, inp);
     world.step();
     physAcc -= FIXED; steps++;
   }
+  // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
+  if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
   taxi.syncVisual();
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
