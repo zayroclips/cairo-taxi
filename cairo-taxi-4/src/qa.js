@@ -1082,6 +1082,22 @@ export function initQA(ctx) {
     return out;
   };
 
+  // قياس الكاميرا والإسقاط: بيوضح لو الـprojection قديم أو الأسبكت اتغيّر
+  qa.camProbe = () => {
+    const e = ctx.engine, cam = ctx.scene.activeCamera, c = e.getRenderingCanvas();
+    const p = ctx.taxi.root.position;
+    return {
+      canvas: [c.clientWidth, c.clientHeight, c.width, c.height],
+      render: [e.getRenderWidth(), e.getRenderHeight()], hw: e.getHardwareScalingLevel(),
+      fov: Math.round(cam.fov * 1000) / 1000, aspect: Math.round(e.getAspectRatio(cam) * 1000) / 1000,
+      minZ: cam.minZ, maxZ: cam.maxZ,
+      cam: [r2(cam.position.x), r2(cam.position.y), r2(cam.position.z)],
+      car: [r2(p.x), r2(p.y), r2(p.z)],
+      camMode: window.__ct4 && window.__ct4.camMode ? window.__ct4.camMode() : null,
+      docH: document.documentElement.clientHeight, docW: document.documentElement.clientWidth
+    };
+  };
+
   qa.topSpeed = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -1366,6 +1382,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('turnroll')) out.turnRoll = qa.turnRoll();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('blocksat')) { const P = (new URLSearchParams(location.search).get('blocksat') || '').split(',').map(Number); if (P.length === 4) out.blocks = qa.blocksAt(P[0], P[1], P[2], P[3]); }
+          if (new URLSearchParams(location.search).has('camprobe')) out.cam = qa.camProbe();
           if (new URLSearchParams(location.search).has('stackprobe')) out.stack = qa.stackProbe();
           if (new URLSearchParams(location.search).has('escprobe')) out.esc = qa.escProbe();
           if (new URLSearchParams(location.search).has('pocketprobe')) out.pocket = qa.pocketProbe();
