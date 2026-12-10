@@ -91,7 +91,7 @@ export function createMinimap(opts) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     // خلفية
-    g.fillStyle = 'rgba(6,14,20,.55)';
+    g.fillStyle = 'rgba(6,14,20,.9)';
     g.fillRect(0, 0, W, H);
 
     // ميدان التحرير
@@ -113,15 +113,19 @@ export function createMinimap(opts) {
       g.fillStyle = 'rgba(215,232,245,.9)';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      g.lineWidth = 3.4 * dpr;
+      g.strokeStyle = 'rgba(4,11,17,.92)';
       for (const s of STREETS) {
         if (s.axis === 'z') {
           g.save();
           g.translate(px(s.c) + 11 * dpr, pz((s.from + s.to) / 2));
           g.rotate(-Math.PI / 2);
-          g.fillText(s.ar, 0, 0);
+          g.strokeText(s.ar, 0, 0); g.fillText(s.ar, 0, 0);
           g.restore();
         } else {
-          g.fillText(s.ar, px((s.from + s.to) / 2), pz(s.c) - 9 * dpr);
+          const tx = px((s.from + s.to) / 2), tz = pz(s.c) - 9 * dpr;
+          g.strokeText(s.ar, tx, tz); g.fillText(s.ar, tx, tz);
         }
       }
     }
@@ -161,10 +165,13 @@ export function createMinimap(opts) {
         g.font = '900 ' + Math.round(r * 1.5) + 'px system-ui,Tahoma';
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText('ب', x, z + 0.5 * dpr);
-        if (big) {
-          g.font = '700 ' + Math.round(10 * dpr) + 'px system-ui,Tahoma';
-          g.fillStyle = 'rgba(220,240,230,.92)';
-          g.fillText('محطة بنزين', x, z + r + 9 * dpr);
+        if (big && i === nearI) {
+          g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
+          g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
+          const ly = z + r + 11 * dpr;
+          g.strokeText('محطة بنزين', x, ly);
+          g.fillStyle = 'rgba(57,217,138,.98)';
+          g.fillText('محطة بنزين', x, ly);
         }
       }
       // المسافة لأقرب محطة على الخريطة الكبيرة
