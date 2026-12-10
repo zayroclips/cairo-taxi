@@ -738,6 +738,31 @@ export function initQA(ctx) {
   // نفس سيناريو اللاعب: بنجرى ثانيتين، بنسيب البنزين لحد ما تقف تمامًا،
   // وبعدين بنمسك الفرامل/الرجوع ونشوف العربية بتتحرك فين أول.
   // جدول التقييم: بنتأكد بالرقم إن المخالفات والخبطات بتغيّر الدرجة والبقشيش
+  // الغطسة: بنقيس أقصى ميل بصري أثناء فرملة قوية، وبنسيب العربية في أقصى غطسة
+  // عشان الصورة تبان (القياس على بودي الفيزيا مش بيشوفها لأنها بصرية بس)
+  qa.diveProbe = (hold) => {
+    const inp = ctx.input;
+    const clear = () => { for (const k in inp.keys) inp.keys[k] = false; inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 }; };
+    clear();
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(12, 16.7);
+    inp.keys.up = true; qa.step(150, 16.7); inp.keys.up = false;
+    const kmh = r2(ctx.taxi.speed * 3.6);
+    inp.keys.down = true;
+    let maxDive = 0, atFrame = 0;
+    for (let k = 0; k < 60; k++) {
+      qa.step(1, 16.7);
+      if (ctx.taxi.dive > maxDive) { maxDive = ctx.taxi.dive; atFrame = k; }
+    }
+    const shotUrl = (new URLSearchParams(location.search).has('diveshot')) ? qa.shot() : null;
+    inp.keys.down = false; clear();
+    if (shotUrl) {
+      const sp = document.createElement('pre'); sp.id = 'shot'; sp.style.display = 'none';
+      sp.textContent = shotUrl; document.body.appendChild(sp);
+    }
+    return { kmh, maxDiveRad: Math.round(maxDive * 10000) / 10000, maxDiveDeg: Math.round((maxDive * 180 / Math.PI) * 100) / 100, atFrame };
+  };
+
   qa.gradeTable = () => {
     const g = ctx.jobs.gradeFor;
     const rows = [];
@@ -827,6 +852,25 @@ export function initQA(ctx) {
 
   // أقصى سرعة: تسارع متواصل 12 ثانية على شارع طويل، قراءة كل ثانية (نفس اختبار مينا)
   // قياس الـdc الحقيقي: لازم نرسم فعلاً (وضع الفحص بيقفل الرسم)
+  // الترافيك: كام عربية فعلًا، وكام شارع منهم مشغول، وكام دراو كول بيكلفوا
+  qa.trafficInfo = () => {
+    const t = ctx.traffic;
+    if (!t) return null;
+    const byStreet = {};
+    const st = ctx.streets || [];
+    for (const c of (t.cars || [])) {
+      const p = c.node.position;
+      let best = null, bd = 1e9;
+      for (const s of st) {
+        const d = s.axis === 'z' ? Math.abs(p.x - s.c) : Math.abs(p.z - s.c);
+        if (d < bd) { bd = d; best = s; }
+      }
+      if (best) byStreet[best.id] = (byStreet[best.id] || 0) + 1;
+    }
+    const used = Object.keys(byStreet).length;
+    return { cars: t.count, meshes: t.meshCount, models: t.models, streetsUsed: used, streetsTotal: st.length, perStreet: byStreet };
+  };
+
   qa.dcProbe = (frames) => {
     frames = frames || 45;
     const was = ctx.isSkipRender();
@@ -1478,11 +1522,13 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('revtrace')) out.revTrace = qa.reverseTrace();
           if (new URLSearchParams(location.search).has('revlunge')) { out.revLunge = qa.revLunge(); out.revRolling = qa.revLungeRolling(); }
           if (new URLSearchParams(location.search).has('gradetable')) out.gradeTable = qa.gradeTable();
+          if (new URLSearchParams(location.search).has('diveprobe')) out.dive = qa.diveProbe();
           if (new URLSearchParams(location.search).has('revstab')) out.revStab = qa.reverseStability();
           if (new URLSearchParams(location.search).has('braketrace')) out.brakeTrace = qa.brakeTrace();
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
+          if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
           if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
           if (new URLSearchParams(location.search).has('scrubtest')) out.scrub = qa.scrubTest();

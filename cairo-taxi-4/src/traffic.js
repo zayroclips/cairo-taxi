@@ -1,82 +1,180 @@
-// المرور: عربيات ماشية على محاور الشوارع بجسم كينماتيكي بيتصادم مع التاكسي (من 3.1.0: traffic.js)
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+// المرور: عربيات ماشية على محاور الشوارع بجسم كينماتيكي بيتصادم مع التاكسي.
+//
+// كل موديل بيتبني مرة واحدة (traffic-models.js) وبعدها بيتكرر بالـinstancing:
+// عربيات المرور كلها بتترسم في ٨ دراو كولس (٥ موديلات: ٣ منهم بميش بودي + ميش
+// تفاصيل، و٢ بلونهم المصري الثابت على ميش واحد) مهما كان عدد العربيات.
+// لون العربية بيتغير من instanceColor مش من نسخة جديدة من الموديل.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS } from './vehicle/traffic-models.js';
 import { STREETS } from './city.js';
 
-const COLORS = ['#c9ccd2', '#2b2f36', '#8e2b2b', '#25406b', '#6f6a5e', '#e6e6e6'];
+// توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
+const PATTERN = ['fiat', 'taxi', 'lada', 'micro', 'fiat', 'taxi', 'truck', 'lada', 'taxi', 'fiat'];
 
 export function createTraffic(scene, world, RAPIER, taxi, count) {
   const near = (() => { try { return new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
-  const cars = [];
-  // عربية المرور كلها ميش واحد بألوان في الڤيرتكس = دراو كول واحد للعربية
+
+  // مادة واحدة لكل عربيات المرور: اللون بييجي من الڤيرتكس (التفاصيل) ومن
+  // instanceColor (البودي)، فالمادة نفسها مش بتتغير ومفيش نسخ.
   const carMat = new StandardMaterial('trCarMat', scene);
   carMat.diffuseColor = new Color3(1, 1, 1);
-  carMat.specularColor = new Color3(0.22, 0.22, 0.26);
-  carMat.specularPower = 48;
+  carMat.specularColor = new Color3(0.26, 0.26, 0.30);
+  carMat.specularPower = 56;
+  // من غير culling: العربية جسم مقفول فمفيش وش جوّه بيتشاف، والقشرة بتفضل
+  // مرسومة من أي زاوية (الإزاز والجنوط كمان)
+  carMat.backFaceCulling = false;
 
-  function paint(mesh, hex) {
-    const c = Color3.FromHexString(hex);
-    const n = mesh.getTotalVertices();
-    const arr = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { arr[i * 4] = c.r; arr[i * 4 + 1] = c.g; arr[i * 4 + 2] = c.b; arr[i * 4 + 3] = 1; }
-    mesh.setVerticesData('color', arr, false, 4);
-    return mesh;
+  function makeMesh(name, buf) {
+    const m = new Mesh(name, scene);
+    const vd = new VertexData();
+    vd.positions = buf.positions;
+    vd.indices = buf.indices;
+    vd.colors = buf.colors;
+    vd.normals = buf.normals;
+    vd.applyToMesh(m, false);
+    m.material = carMat;
+    m.isPickable = false;
+    m.hasVertexAlpha = false;
+    // الميش الأصلي مخفي: كل العربيات instances منه
+    m.isVisible = false;
+    m.alwaysSelectAsActiveMesh = true;
+    return m;
   }
 
-  function buildCar(i) {
-    const col = COLORS[i % COLORS.length];
-    const parts = [];
-    const lower = MeshBuilder.CreateBox('trB', { width: 1.72, height: 0.6, depth: 3.66 }, scene);
-    lower.position.y = 0.64; parts.push(paint(lower, col));
-    const cab = MeshBuilder.CreateBox('trC', { width: 1.56, height: 0.52, depth: 1.96 }, scene);
-    cab.position.set(0, 1.14, -0.18); parts.push(paint(cab, col));
-    const nose = MeshBuilder.CreateBox('trN', { width: 1.66, height: 0.26, depth: 0.7 }, scene);
-    nose.position.set(0, 0.42, 1.55); parts.push(paint(nose, col));
-    const glass = MeshBuilder.CreateBox('trG', { width: 1.60, height: 0.30, depth: 2.00 }, scene);
-    glass.position.set(0, 1.16, -0.18); parts.push(paint(glass, '#1b232c'));
-    for (const [wx, wz] of [[-0.84, 1.2], [0.84, 1.2], [-0.84, -1.2], [0.84, -1.2]]) {
-      const w = MeshBuilder.CreateCylinder('trW', { diameter: 0.62, height: 0.22, tessellation: 8 }, scene);
-      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.31, wz); parts.push(paint(w, '#131315'));
+  // ١) الموديلات مرة واحدة
+  const models = {};
+  const modelList = TRAFFIC_BUILDERS.map((build) => {
+    const geo = modelGeometry(build);
+    const id = geo.spec.id;
+    const m = { id, spec: geo.spec, paint: null, trim: null };
+    if (geo.paint) {
+      m.paint = makeMesh('trM_' + id + '_paint', geo.paint);
+      m.paint.registerInstancedBuffer('color', 4);
     }
-    const car = Mesh.MergeMeshes(parts, true, true, undefined, false, false);
-    car.material = carMat;
-    car.isPickable = false;
-    return car;
+    m.trim = makeMesh('trM_' + id + '_trim', geo.trim);
+    models[id] = m;
+    return m;
+  });
+
+  // ٢) أسطول: كل عربية instance، ولون البودي من instanceColor
+  const cars = [];
+  for (let i = 0; i < count; i++) {
+    const id = PATTERN[i % PATTERN.length];
+    const m = models[id];
+    const root = (m.paint || m.trim).createInstance('trafficCar' + i);
+    root.isPickable = false;
+    root.rotationQuaternion = null;
+    let trimNode = null;
+    if (m.paint) {
+      trimNode = m.trim.createInstance('trafficCar' + i + '_t');
+      trimNode.isPickable = false;
+      trimNode.rotationQuaternion = null;
+      const pal = PAINT_COLORS[id] || ['#e9e7e0'];
+      root.instancedBuffers.color = Color3.FromHexString(pal[(i * 3 + 1) % pal.length]);
+    }
+    cars.push({ model: id, spec: m.spec, node: root, trimNode, color: 0 });
   }
 
-  function makeCar(i) {
+  // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
+  const crossStreets = STREETS.filter((s) => s.axis === 'x');
+  const mainStreets = STREETS.filter((s) => s.axis === 'z');
+
+  function laneOffset(s, dir) {
+    // العربية بتمشي على يمينها: على شارع محور z، الاتجاه +z يمينه -x
+    return s.axis === 'z' ? -dir * (s.w / 4) : dir * (s.w / 4);
+  }
+
+  function setupCar(c, i) {
     const s = STREETS[i % STREETS.length];
     const dir = i % 2 ? 1 : -1;
-    const lane = (s.w / 4) * (dir > 0 ? 1 : -1);
+    c.s = s;
+    c.axis = s.axis;
+    c.dir = dir;
+    c.lane = laneOffset(s, dir);
+    c.base = 7.4 + (i % 5) * 1.35;
+    c.speed = c.base;
+    c.t = s.from + ((i * 0.137 + 0.1) % 1) * (s.to - s.from);
+    c.hy = c.spec.collider.hy;
     const p0 = taxi.root.position;
     const base = s.axis === 'z' ? p0.z : p0.x;
-    const t = near ? Math.max(s.from, Math.min(s.to, base + (i - count / 2) * 7)) : s.from + ((i * 0.137 + 0.1) % 1) * (s.to - s.from);
-    const x = s.axis === 'z' ? s.c + lane : t;
-    const z = s.axis === 'z' ? t : s.c + lane;
-
-    const root = buildCar(i);
-    root.name = 'trafficCar' + i;
-    root.position.set(x, 0, z);
-    root.rotation.y = s.axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
-
-    const rb = world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, 0.75, z)
-    );
-    world.createCollider(RAPIER.ColliderDesc.cuboid(0.85, 0.45, 1.8).setFriction(0.6), rb);
-
-    return { mesh: root, rb, s, dir, lane, t, speed: 8 + (i % 5) * 1.6, axis: s.axis };
+    if (near) c.t = Math.max(s.from, Math.min(s.to, base + (i - count / 2) * 7));
+    const pos = worldPos(c);
+    c.node.position.set(pos.x, 0, pos.z);
+    if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+    const ry = heading(c);
+    c.node.rotation.y = ry;
+    if (c.trimNode) c.trimNode.rotation.y = ry;
+    c.rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, c.hy, pos.z));
+    const col = c.spec.collider;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(col.hx, col.hy, col.hz).setFriction(0.6), c.rb);
   }
 
-  for (let i = 0; i < count; i++) cars.push(makeCar(i));
+  function heading(c) {
+    if (c.axis === 'z') return c.dir > 0 ? 0 : Math.PI;
+    return c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
 
+  function worldPos(c) {
+    return c.axis === 'z' ? { x: c.s.c + c.lane, z: c.t } : { x: c.t, z: c.s.c + c.lane };
+  }
+
+  for (let i = 0; i < count; i++) setupCar(cars[i], i);
+
+  // ٤) سواقة: مسافة أمان عن اللي قدامه، أولوية للشوارع الرئيسية عند التقاطعات،
+  //    ووقوف ورا التاكسي لو واقف في حارته (بدل ما يخبطه ويقلبه)
   function respawnT(c) {
     const p = taxi.root.position;
     const pc = c.axis === 'z' ? p.z : p.x;
-    const t = pc + (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 90);
-    return Math.max(c.s.from, Math.min(c.s.to, t));
+    let t = pc + (Math.random() < 0.5 ? -1 : 1) * (34 + Math.random() * 90);
+    t = Math.max(c.s.from, Math.min(c.s.to, t));
+    // متطلعش فوق عربية تانية في نفس الحارة
+    for (let k = 0; k < 4; k++) {
+      let clash = false;
+      for (const o of cars) {
+        if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
+        if (Math.abs(o.t - t) < 9) { clash = true; break; }
+      }
+      if (!clash) break;
+      t = Math.max(c.s.from, Math.min(c.s.to, t + (c.dir > 0 ? 11 : -11)));
+    }
+    return t;
+  }
+
+  function targetSpeed(c) {
+    let target = c.base;
+    // اللي قدامه في نفس الحارة
+    for (const o of cars) {
+      if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
+      const gap = (o.t - c.t) * c.dir;
+      if (gap > 0 && gap < 24) target = Math.min(target, Math.max(0, (gap - 7) * 1.1));
+    }
+    // التاكسي لو واقف/ماشي في الحارة
+    const p = taxi.root.position;
+    if (c.axis === 'z' && Math.abs(p.x - (c.s.c + c.lane)) < 2.4) {
+      const d = (p.z - c.t) * c.dir;
+      if (d > 0 && d < 15) target = Math.min(target, Math.max(0, (d - 6) * 1.2));
+    } else if (c.axis === 'x' && Math.abs(p.z - (c.s.c + c.lane)) < 2.4) {
+      const d = (p.x - c.t) * c.dir;
+      if (d > 0 && d < 15) target = Math.min(target, Math.max(0, (d - 6) * 1.2));
+    }
+    // التقاطعات: الشوارع الفرعية (محور x) بتدي أولوية للرئيسية (محور z)
+    if (c.axis === 'x') {
+      for (const zs of mainStreets) {
+        const d = (zs.c - c.t) * c.dir;
+        if (d > 0 && d < 13) {
+          let busy = false;
+          for (const o of cars) {
+            if (o === c || o.s !== zs) continue;
+            if (Math.abs(o.t - c.s.c) < 9) { busy = true; break; }
+          }
+          if (busy) target = Math.min(target, Math.max(0, (d - 4.5) * 0.9));
+        }
+      }
+    }
+    return target;
   }
 
   let first = true;
@@ -87,17 +185,30 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       for (const c of cars) c.t = respawnT(c);
     }
     for (const c of cars) {
+      const target = targetSpeed(c);
+      // تسارع هادي وفرملة أقوى شوية
+      const rate = target > c.speed ? 3.4 : 7.5;
+      c.speed += Math.max(-rate * dt, Math.min(rate * dt, target - c.speed));
+      if (c.speed < 0) c.speed = 0;
       c.t += c.speed * c.dir * dt;
-      if (c.t > c.s.to || c.t < c.s.from) c.t = respawnT(c);
-      const x = c.axis === 'z' ? c.s.c + c.lane : c.t;
-      const z = c.axis === 'z' ? c.t : c.s.c + c.lane;
-      c.mesh.position.set(x, 0, z);
-      if (c.rb) c.rb.setNextKinematicTranslation({ x, y: 0.75, z });
+      if (c.t > c.s.to || c.t < c.s.from) {
+        c.t = respawnT(c);
+        c.speed = c.base * 0.6;
+      }
+      const pos = worldPos(c);
+      c.node.position.set(pos.x, 0, pos.z);
+      if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+      if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
     }
   }
 
   return {
-    update, count: cars.length, cars,
-    debug: () => cars.slice(0, 4).map((c) => c.mesh.name + ':' + c.mesh.position.x.toFixed(0) + ',' + c.mesh.position.z.toFixed(0) + ':' + 'on').join(' | ')
+    update,
+    count: cars.length,
+    cars,
+    models: modelList.map((m) => m.id),
+    // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)
+    meshCount: modelList.reduce((a, m) => a + (m.paint ? 2 : 1), 0),
+    debug: () => cars.slice(0, 4).map((c) => c.model + ':' + c.node.position.x.toFixed(0) + ',' + c.node.position.z.toFixed(0) + ':' + c.speed.toFixed(1)).join(' | ')
   };
 }
