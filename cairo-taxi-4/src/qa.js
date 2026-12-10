@@ -1104,7 +1104,32 @@ export function initQA(ctx) {
           return { screen: [Math.round(pr.x), Math.round(pr.y)], ndc: [Math.round((pr.x / w) * 2 * 100) / 100 - 1, Math.round((1 - (pr.y / h) * 2) * 100) / 100] };
         } catch (err) { return String(err && err.message); }
       })(),
-      docH: document.documentElement.clientHeight, docW: document.documentElement.clientWidth
+      docH: document.documentElement.clientHeight, docW: document.documentElement.clientWidth,
+      carRect: (() => {
+        try {
+          const V3 = p.constructor;
+          const w = e.getRenderWidth(), h = e.getRenderHeight();
+          const vp = cam.viewport.toGlobal(w, h);
+          const tm = ctx.scene.getTransformMatrix();
+          const min = { x: 1e9, y: 1e9 }, max = { x: -1e9, y: -1e9 };
+          let any = false;
+          for (const m of (ctx.taxi.meshes || [])) {
+            if (!m.getBoundingInfo) continue;
+            const bb = m.getBoundingInfo().boundingBox;
+            for (const v of bb.vectorsWorld) {
+              const pr = V3.Project(v, tm.constructor.Identity(), tm, vp);
+              const x = pr.x / w, y = 1 - pr.y / h;
+              if (!isFinite(x) || !isFinite(y)) continue;
+              any = true;
+              if (x < min.x) min.x = x; if (x > max.x) max.x = x;
+              if (y < min.y) min.y = y; if (y > max.y) max.y = y;
+            }
+          }
+          if (!any) return null;
+          const r4 = (v) => Math.round(v * 1000) / 1000;
+          return { x: [r4(min.x), r4(max.x)], y: [r4(min.y), r4(max.y)], hFrac: r4(max.y - min.y), wFrac: r4(max.x - min.x) };
+        } catch (err) { return String(err && err.message); }
+      })()
     };
   };
 
@@ -1320,6 +1345,18 @@ export function initQA(ctx) {
     return { lum: Math.round(sum / cnt), black: r2(black / cnt), w, h };
   };
 
+  // صورة الكانفس نفسه: render صريح وبعدها toDataURL في نفس التاسك
+  // (سكرين شوت الهيدلس بيسيب طبقة WebGL سودا أحيانًا)
+  qa.shot = () => {
+    const was = ctx.isSkipRender();
+    ctx.setSkipRender(false);
+    try { ctx.scene.render(); } catch (e) { errors.push('shot: ' + String((e && e.message) || e).slice(0, 120)); }
+    let url = '';
+    try { url = ctx.engine.getRenderingCanvas().toDataURL('image/png'); } catch (e) { url = 'ERR ' + String(e && e.message); }
+    ctx.setSkipRender(was);
+    return url;
+  };
+
   // تشغيل ذاتي: ?qa=1&qatest=1 — بيكتب النتيجة في <pre id="qaout"> وفي عنوان الصفحة
   function qaOut(obj) {
     let pre = document.getElementById('qaout');
@@ -1393,6 +1430,12 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('blocksat')) { const P = (new URLSearchParams(location.search).get('blocksat') || '').split(',').map(Number); if (P.length === 4) out.blocks = qa.blocksAt(P[0], P[1], P[2], P[3]); }
           if (new URLSearchParams(location.search).has('camprobe')) out.cam = qa.camProbe();
+          if (new URLSearchParams(location.search).has('shot')) {
+            const u = qa.shot();
+            const sp = document.createElement('pre'); sp.id = 'shot'; sp.style.display = 'none';
+            sp.textContent = u; document.body.appendChild(sp);
+            out.shotLen = u.length;
+          }
           if (new URLSearchParams(location.search).has('stackprobe')) out.stack = qa.stackProbe();
           if (new URLSearchParams(location.search).has('escprobe')) out.esc = qa.escProbe();
           if (new URLSearchParams(location.search).has('pocketprobe')) out.pocket = qa.pocketProbe();
