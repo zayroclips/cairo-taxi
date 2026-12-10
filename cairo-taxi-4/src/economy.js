@@ -108,6 +108,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const post = MeshBuilder.CreateBox('stPost' + i + sgn, { width: 0.2, height: 6.4, depth: 0.2 }, scene);
       post.position.set(p.x + sgn * 3.2, 3.2, p.z); post.material = matLit('#8d99a8'); post.isPickable = false;
     }
+    // لوحة السعر: اللاعب لازم يعرف التمن قبل ما يفول
+    const priceTex = shopSignTex(scene, { ar: '١٫٢ ج.م / وحدة', en: '1.2 EGP / UNIT', bg: '#0f2233', fg: '#ffffff', accent: '#39d98a' });
+    const priceMat = new StandardMaterial('stPriceMat' + i, scene);
+    priceMat.diffuseTexture = priceTex; priceMat.emissiveTexture = priceTex;
+    priceMat.emissiveColor = new Color3(0.45, 0.45, 0.45); priceMat.backFaceCulling = false;
+    const price = MeshBuilder.CreatePlane('stPrice' + i, { width: 5.4, height: 1.45 }, scene);
+    price.position.set(p.x, 4.35, p.z);
+    price.rotation.y = st.axis === 'z' ? 0 : Math.PI / 2;
+    price.material = priceMat; price.isPickable = false;
     const ring = MeshBuilder.CreateTorus('stRing' + i, { diameter: 9, thickness: 0.3, tessellation: 22 }, scene);
     ring.position.set(p.x, 0.2, p.z); ring.material = matGlow('#38e08a'); ring.isPickable = false;
     // تصادم حقيقي: الطرمبات والأعمدة والمظلة بوقفوا العربية
@@ -165,6 +174,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
+  let priceSaid = 0;
   function service(dt) {
     const p = taxi.root.position, v = Math.abs(taxi.speed);
     for (const s of stations) {
@@ -192,6 +202,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         if (pay(w)) { E.spent += w; E.svc -= w; } else { E.svc = 0; }
       }
       if (did) say('محطة · ' + did + ' · بنزين ' + Math.round(E.fuel) + '% · ضرر ' + Math.round(E.dmg * 100) + '%');
+      // السعر قبل التفويلة (مرة كل 10 ثواني وهي واقفة عند المحطة)
+      else if (Date.now() - priceSaid > 10000) {
+        priceSaid = Date.now();
+        if (hud && hud.toast) hud.toast('بنزين ١٫٢ ج.م/وحدة · تفويلة كاملة ≈ ١٢٠ ج.م', 4200, 'good');
+        else say('بنزين ١٫٢ ج.م/وحدة · تفويلة كاملة ≈ ١٢٠ ج.م');
+      }
       break;
     }
   }
