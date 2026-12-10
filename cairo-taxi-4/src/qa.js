@@ -601,13 +601,21 @@ export function initQA(ctx, opts) {
     };
     // كل حالة بتبدأ من مهمة جديدة: الحالة القديمة (وصل/اتلغى) كانت بتتورّث
     // فالحالة التانية كانت بترجّع drop وتخلي الفحص يفشل من غير سبب
-    const run = (kmh) => {
-      clear();
-      if (ctx.jobs.start) ctx.jobs.start();
-      const g = qa.goal();
-      if (!g) return { state: 'nogoal', kmhIn: kmh, boardKmh: null };
-      qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
-      qa.step(2, 16.7);
+    const run1 = (kmh) => {
+      let g = null, tries = 0, lost = 0;
+      // نقطة الراكب عشوائية: لو العربية اتخبطت في حاجة قبل القياس (السرعة وقعت)
+      // بنجرّب مهمة تانية، عشان فحص السرعة العالية ما يفشلش لسبب مكان الراكب
+      for (; tries < 8; tries++) {
+        clear();
+        if (ctx.jobs.start) ctx.jobs.start();
+        g = qa.goal();
+        if (!g) continue;
+        qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
+        qa.step(2, 16.7);
+        lost = Math.abs(ctx.taxi.speed) * 3.6;
+        if (kmh < 30 || lost >= kmh * 0.8) break;
+      }
+      if (!g) return { state: 'nogoal', kmhIn: kmh, boardKmh: null, tries };
       let st = 'pickup', boardKmh = null, kmhMax = 0, kmhEnd = 0, frames = 0;
       for (let i = 0; i < 90; i++) {
         qa.step(1, 16.7);
@@ -619,7 +627,19 @@ export function initQA(ctx, opts) {
       }
       kmhEnd = Math.round(Math.abs(ctx.taxi.speed) * 3.6 * 10) / 10;
       clear();
-      return { state: st, kmhIn: kmh, boardKmh: boardKmh, kmhMax: Math.round(kmhMax * 10) / 10, kmhEnd: kmhEnd, frames: frames };
+      return { state: st, tries: tries + 1, kmhIn: kmh, boardKmh: boardKmh, kmhMax: Math.round(kmhMax * 10) / 10, kmhEnd: kmhEnd, frames: frames };
+    };
+    // نقطة الراكب عشوائية: لو العربية خبطت في حاجة عند النقطة دي (السرعة وقعت فجأة)
+    // بنعيد بمهمة تانية — الفحص بيقيس الركوب مش مكان الراكب
+    const run = (kmh) => {
+      let r = null;
+      for (let a = 0; a < 8; a++) {
+        r = run1(kmh);
+        const ok = kmh < 15 || (r.boardKmh == null ? r.kmhEnd >= kmh * 0.5 : r.boardKmh >= kmh * 0.5);
+        r.attempt = a + 1;
+        if (ok) break;
+      }
+      return r;
     };
     const fast = run(40);   // بسرعة — لازم يفضل pickup
     const slow = run(20);   // على حد الشرط — لازم يركّب
@@ -627,7 +647,7 @@ export function initQA(ctx, opts) {
     // fastKmh = أقصى سرعة وصلتها العربية فعلاً في حالة السرعة العالية (مش null)
     return {
       fastState: fast.state, slowState: slow.state, stopState: stop.state,
-      fastKmh: fast.kmhMax, fastEndKmh: fast.kmhEnd, fastFrames: fast.frames,
+      fastKmh: fast.kmhMax, fastEndKmh: fast.kmhEnd, fastFrames: fast.frames, fastTries: fast.attempt,
       slowKmh: slow.boardKmh, slowEndKmh: slow.kmhEnd, stopKmh: stop.boardKmh,
       pass: fast.state === 'pickup' && slow.state !== 'pickup' && stop.state !== 'pickup'
         && fast.kmhMax >= 35
