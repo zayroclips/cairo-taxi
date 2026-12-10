@@ -1,7 +1,11 @@
 /* الجو والوقت: دورة نهار وليل حقيقية على الساعة + حالات جو (صافي/غبار/مطر/عاصفة)
    بتنتقل بنعومة وبتأثر على التماسك (grip) والمدى البصري (visibility).
    كل حاجة بتتحسب من الساعة — مش صور ثابتة. */
-import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
+import '@babylonjs/core/Particles/particleSystemComponent';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -44,7 +48,57 @@ export function makeWeather(opts) {
     grip: 1, visibility: 1,
     t: 0
   };
-  let wxLeft = 190, acc = 0, lastSkyHour = -99;
+  let wxLeft = 190, acc = 0, lastSkyHour = -99, rain = null;
+
+  // حبيبات المطر/الغبار: نظام واحد بيتبع الكاميرا، الكثافة واللون من حالة الجو
+  function ensureRain() {
+    if (rain || !opts.scene) return;
+    const scene = opts.scene;
+    const tex = new DynamicTexture('wxDrop', 16, 64, scene, false);
+    const cx = tex.getContext();
+    cx.clearRect(0, 0, 16, 64);
+    const gr = cx.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.45, 'rgba(226,236,248,0.9)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    cx.fillStyle = gr; cx.fillRect(6, 0, 4, 64);
+    tex.update();
+    const ps = new ParticleSystem('wxRain', opts.count || 500, scene);
+    ps.particleTexture = tex;
+    ps.emitter = new Vector3(0, 0, 0);
+    ps.minEmitBox = new Vector3(-20, -1, -20);
+    ps.maxEmitBox = new Vector3(20, 16, 20);
+    ps.color1 = new Color4(0.82, 0.88, 0.97, 0.7);
+    ps.color2 = new Color4(0.7, 0.78, 0.9, 0.4);
+    ps.colorDead = new Color4(0, 0, 0, 0);
+    ps.minSize = 0.09; ps.maxSize = 0.2;
+    ps.minLifeTime = 0.5; ps.maxLifeTime = 0.95;
+    ps.emitRate = 0;
+    ps.gravity = new Vector3(0, -42, 0);
+    ps.direction1 = new Vector3(-0.6, -13, -0.6);
+    ps.direction2 = new Vector3(0.6, -13, 0.6);
+    ps.minEmitPower = 0.8; ps.maxEmitPower = 1.5;
+    ps.updateSpeed = 0.016;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
+    ps.start();
+    rain = ps;
+  }
+
+  function updateParticles() {
+    const f = W.f;
+    if (!rain) { if (f.rain > 0.05 || f.storm > 0.08) ensureRain(); if (!rain) return; }
+    const dustK = Math.min(1, f.storm);
+    rain.emitRate = Math.round(1500 * (f.rain * 0.85 + f.storm * 0.55));
+    rain.color1.set(0.82 + 0.04 * dustK, 0.88 - 0.18 * dustK, 0.97 - 0.5 * dustK, 0.7);
+    rain.color2.set(0.74 + 0.1 * dustK, 0.8 - 0.12 * dustK, 0.92 - 0.46 * dustK, 0.5);
+    rain.minSize = 0.09 + 0.06 * dustK; rain.maxSize = 0.2 + 0.12 * dustK;
+    const c = opts.camera && opts.camera();
+    if (c && c.position) rain.emitter.copyFrom(c.position);
+    if (opts.road) {
+      const rm = opts.road();
+      if (rm) { rm.roughness = 0.92 - 0.55 * f.wet; rm.metallic = 0.18 * f.wet; }
+    }
+  }
 
   function sample(hour) {
     const h = ((hour % 24) + 24) % 24;
@@ -111,6 +165,7 @@ export function makeWeather(opts) {
     W.t += dt;
     if (W.mode === 'live') W.hour = (W.hour + (dt * 24 / W.daySeconds) * W.speed) % 24;
     blendWeather(dt);
+    updateParticles();
     acc += dt;
     if (acc >= 1.1) { acc = 0; push(false); }
   };

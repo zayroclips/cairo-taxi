@@ -201,7 +201,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b28',
+    build: () => 'b29',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -209,7 +209,7 @@ async function boot() {
   addEventListener('pointerdown', wakeAudio, { once: true });
   addEventListener('keydown', wakeAudio, { once: true });
 
-  weather = makeWeather({ tod: TOD, apply: applyWeather });
+  weather = makeWeather({ tod: TOD, apply: applyWeather, scene, camera: () => scene.activeCamera, count: q.key === 'mobile' ? 420 : 1300, road: () => (city && city.roadMat) });
   let wxHudAcc = 0;
   scene.onBeforeRenderObservable.add(() => {
     const dt = engine.getDeltaTime() / 1000;
@@ -223,7 +223,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b28',
+    build: 'b29',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
