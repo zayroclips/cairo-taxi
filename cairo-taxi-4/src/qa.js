@@ -325,6 +325,20 @@ export function initQA(ctx) {
     return { to60WithTurbo: withT, to60Without: without, turboFaster: withT !== null && without !== null && withT < without };
   };
 
+  // حدود المدينة: لو العربية خرجت برّه، لازم ترجع جوّه في أول فريم
+  qa.boundsTest = () => {
+    qa.teleport(400, 400, 0, 0);
+    qa.step(12, 16.7);
+    const p = ctx.taxi.root.position;
+    const px = r2(p.x), pz = r2(p.z);
+    const inside = Math.abs(px) <= 197 && Math.abs(pz) <= 167;
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(4, 16.7);
+    return { x: px, z: pz, inside };
+  };
+
+  qa.stations = () => (ctx.eco && ctx.eco.stations ? ctx.eco.stations.map((s) => ({ x: r2(s.x), z: r2(s.z) })) : []);
+
   qa.speedTest = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -470,6 +484,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
           if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
+          if (new URLSearchParams(location.search).has('boundstest')) out.bounds = qa.boundsTest();
+          if (new URLSearchParams(location.search).has('stationtest')) out.stations = qa.stations();
           if (new URLSearchParams(location.search).has('turbotest')) { out.turbo = qa.turboTest(); out.turboStand = qa.turboStandstill(); }
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();

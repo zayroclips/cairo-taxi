@@ -112,7 +112,7 @@ export function buildCity(scene, q, opts = {}) {
   lineMat.specularColor = new Color3(0, 0, 0);
 
   // ---------- أرضية عامة ----------
-  const ground = add(MeshBuilder.CreateGround('ground', { width: AREA.x1 - AREA.x0 + 80, height: AREA.z1 - AREA.z0 + 80 }, scene));
+  const ground = add(MeshBuilder.CreateGround('ground', { width: AREA.x1 - AREA.x0 + 600, height: AREA.z1 - AREA.z0 + 600 }, scene));
   ground.position.set((AREA.x0 + AREA.x1) / 2, -0.35, (AREA.z0 + AREA.z1) / 2);
   ground.material = groundMat;
   ground.receiveShadows = true;

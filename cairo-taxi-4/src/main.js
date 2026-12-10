@@ -205,13 +205,13 @@ async function boot() {
   eco = createEconomy(scene, taxi, hud, jobs);
   rescue = createRescue({ taxi, hud, snapCamera });
   turbo = createTurbo({ taxi, hud });
-  map = createMinimap({ taxi, jobs, eco, hud });
+  map = createMinimap({ taxi, jobs, eco, hud, onOpen: (b) => { paused = !!b; } });
   screens = createScreens({
     audio,
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b45',
+    build: () => 'b46',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -249,7 +249,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b45',
+    build: 'b46',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -443,6 +443,19 @@ function loop() {
     physAcc -= FIXED; steps++;
   }
   taxi.syncVisual();
+  // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
+  {
+    const BX = 196, BZ = 166;
+    const pp = taxi.root.position;
+    if (Math.abs(pp.x) > BX || Math.abs(pp.z) > BZ) {
+      const cx = Math.max(-BX, Math.min(BX, pp.x));
+      const cz = Math.max(-BZ, Math.min(BZ, pp.z));
+      taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.syncVisual();
+      hud.warn('bounds', 'خارج حدود المدينة — رجّعتك جوّه', 6000, 'warn');
+    }
+  }
   // صوت الخبط: هبوط مفاجئ في السرعة = تصادم، وبقوة حسب الفرق
   {
     const spd = Math.abs(taxi.speed || 0);

@@ -102,8 +102,8 @@ export class Taxi {
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة
     const baseF = 8200 * (1 - forward * 0.60) * this.tuning.power;
-    // سقف جر: التربو ميزودش القوة عند الثبات أكتر من اللي الكاوتش يقدر ينقله (كان بيسبب wheelspin وتباطؤ)
-    const engine = Math.min(baseF * (this.boost || 1), Math.max(baseF, 8700 * this.tuning.power));
+    // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
+    const engine = baseF * (this.boost || 1);
     let throttle = inp.throttle, brake = inp.brake;
     if (throttle > 0) {
       vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
@@ -131,7 +131,7 @@ export class Taxi {
       vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
       vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
     } else {
-      const slip = 2.4 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
+      const slip = 2.8 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
       // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
       const slipF = 3.4 * this.tuning.grip;
@@ -146,6 +146,13 @@ export class Taxi {
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     vc.updateVehicle(dt);
+    // التربو من الثبات: قوة الموتور لوحدها بتضيع في wheelspin عند السرعات الصغيرة،
+    // فبنضيف دفعة مباشرة على الجسم بقوة التربو — بتشتغل من أول متر.
+    if ((this.boost || 1) > 1.001 && Math.abs(speed) > 0.05) {
+      const mm = this.body.mass ? this.body.mass() : 1400;
+      const extra = (this.boost - 1) * mm * 6.0 * dt;
+      this.body.applyImpulse({ x: fx0 * extra, y: 0, z: fz0 * extra }, true);
+    }
     // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
     // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
     // عشان مفيش تقليب ولا انزلاق غريب.
