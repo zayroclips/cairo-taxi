@@ -37,6 +37,7 @@ import { createTraffic } from './traffic.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { createEconomy } from './economy.js';
+import { initQA } from './qa.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -201,7 +202,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b34',
+    build: () => 'b35',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -219,13 +220,23 @@ async function boot() {
   });
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
+  if (new URLSearchParams(location.search).has('qa')) {
+    initQA({
+      engine, scene, taxi, jobs, eco, hud, loop,
+      setQuality: (k) => setQuality(k),
+      isPaused: () => paused,
+      setPaused: (v) => { paused = v; },
+      setSkipRender: (v) => { qaSkipRender = !!v; },
+      isSkipRender: () => qaSkipRender
+    });
+  }
   progress(1, 'جاهز');
   hud.hint('drive', 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت', 5200);
   if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b34',
+    build: 'b35',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -385,6 +396,7 @@ function setQuality(k) {
 }
 
 let paused = false;
+let qaSkipRender = false;
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (paused) { scene.render(); return; }
@@ -406,9 +418,11 @@ function loop() {
   if (chals) chals.update(dt, inp);
   peds.update(dt, performance.now() / 1000);
   updateCamera(dt);
-  perf.draws = 0;
-  scene.render();
-  if (perf.draws > perf.max) perf.max = perf.draws;
+  if (!qaSkipRender) {
+    perf.draws = 0;
+    scene.render();
+    if (perf.draws > perf.max) perf.max = perf.draws;
+  }
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();

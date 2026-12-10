@@ -226,6 +226,11 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
+    goal() {
+      if (!ring.isEnabled()) return null;
+      return { x: Math.round(ring.position.x * 10) / 10, z: Math.round(ring.position.z * 10) / 10, kind: J.state };
+    },
+    start() { newJob(true); return true; },
     spend(n) {
       if (!(n > 0) || money < n) return false;
       money -= n; writeMoney(money); if (hud.setCash) hud.setCash(money); return true;
