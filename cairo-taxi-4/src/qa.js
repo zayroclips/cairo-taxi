@@ -608,22 +608,29 @@ export function initQA(ctx, opts) {
       if (!g) return { state: 'nogoal', kmhIn: kmh, boardKmh: null };
       qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
       qa.step(2, 16.7);
-      let st = 'pickup', boardKmh = null;
+      let st = 'pickup', boardKmh = null, kmhMax = 0, kmhEnd = 0, frames = 0;
       for (let i = 0; i < 90; i++) {
         qa.step(1, 16.7);
+        frames = i + 1;
+        const now = Math.abs(ctx.taxi.speed) * 3.6;
+        if (now > kmhMax) kmhMax = now;
         st = ctx.jobs.state().state;
-        if (st !== 'pickup') { boardKmh = Math.round(Math.abs(ctx.taxi.speed) * 3.6 * 10) / 10; break; }
+        if (st !== 'pickup') { boardKmh = Math.round(now * 10) / 10; break; }
       }
+      kmhEnd = Math.round(Math.abs(ctx.taxi.speed) * 3.6 * 10) / 10;
       clear();
-      return { state: st, kmhIn: kmh, boardKmh: boardKmh };
+      return { state: st, kmhIn: kmh, boardKmh: boardKmh, kmhMax: Math.round(kmhMax * 10) / 10, kmhEnd: kmhEnd, frames: frames };
     };
     const fast = run(40);   // بسرعة — لازم يفضل pickup
     const slow = run(20);   // على حد الشرط — لازم يركّب
     const stop = run(0);    // واقف — لازم يركّب فورًا
+    // fastKmh = أقصى سرعة وصلتها العربية فعلاً في حالة السرعة العالية (مش null)
     return {
       fastState: fast.state, slowState: slow.state, stopState: stop.state,
-      fastKmh: fast.boardKmh, slowKmh: slow.boardKmh,
+      fastKmh: fast.kmhMax, fastEndKmh: fast.kmhEnd, fastFrames: fast.frames,
+      slowKmh: slow.boardKmh, slowEndKmh: slow.kmhEnd, stopKmh: stop.boardKmh,
       pass: fast.state === 'pickup' && slow.state !== 'pickup' && stop.state !== 'pickup'
+        && fast.kmhMax >= 35
     };
   };
 

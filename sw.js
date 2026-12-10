@@ -3,7 +3,7 @@
    - ملفات البيلد (bundle.bNN.js) أسماءها متغيّرة، فبتتخزن للأبد في كاش نسخة معيّنة.
    - كل بيلد بيغيّر V، والتفعيل بيمسح أي كاش قديم + clients.claim + skipWaiting. */
 'use strict';
-const V = 'ct4-b107';
+const V = 'ct4-b108';
 const CACHE = V;
 const SHELL = ['./', './index.html'];
 
@@ -29,6 +29,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // version.json عمره ما يتخزن: هو اللي بيقول للصفحة إن فيه بيلد أحدث
+  if (url.pathname.endsWith('version.json')) {
+    e.respondWith(fetch(req, { cache: 'no-store' }).catch(() => new Response('{}', { headers: { 'Content-Type': 'application/json' } })));
+    return;
+  }
   // التنقل (فتح الصفحة): الشبكة الأول، وكاش كخطة بديلة لو مفيش نت
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
     e.respondWith((async () => {

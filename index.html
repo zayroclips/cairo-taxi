@@ -220,8 +220,63 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <p>نسخة جديدة من تاكسي القاهرة لسه تحت التطوير ومش متاحة للاستخدام دلوقتي.</p>
 </div>
 <script>
-/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح. */
-(function () { document.write('<scr' + 'ipt src="bundle.b107.js"></scr' + 'ipt>'); })();
+/* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
+   الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
+   بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
+function ct4Load() {
+  var B = 'b108';
+  var started = false;
+  function start() {
+    if (started) return;
+    started = true;
+    var s = document.createElement('script');
+    s.src = 'bundle.' + B + '.js';
+    s.async = false;
+    (document.body || document.documentElement).appendChild(s);
+  }
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      if (j && j.build && j.build !== B) {
+        try {
+          var u = new URL(location.href);
+          if (u.searchParams.get('v') !== j.build) { u.searchParams.set('v', j.build); location.replace(u.toString()); return; }
+        } catch (e) {}
+      }
+      start();
+    }).catch(start);
+  } catch (e) { start(); }
+  setTimeout(start, 1200);   // مفيش نت أو الفيتش اتعلق: منستناش أكتر من كده
+}
+</script>
+<script>
+/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح (والحارس بيسبق التحميل). */
+ct4Load();
+</script>
+<script>
+/* حارس النسخة: لو الصفحة اللي اتقدّمت أقدم من آخر بيلد منشور (كاش/تاب قديم)،
+   بنعمل تحديث واحد تلقائي — عشان مفيش حد يقيس على بناء قديم من غير ما ياخد باله. */
+(function () {
+  function check() {
+    try {
+      var b = window.__ct4 && window.__ct4.build;
+      if (!b) return;
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (j) {
+        if (!j || !j.build || j.build === b) return;
+        try {
+          if (sessionStorage.getItem('ct4v') === j.build) return;
+          sessionStorage.setItem('ct4v', j.build);
+        } catch (e) {}
+        location.reload();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  setTimeout(check, 1800);
+  addEventListener('load', function () { setTimeout(check, 3000); });
+})();
 </script>
 <script>
 /* عامل الخدمة: اللينك الثابت لازم يفتح أحدث بيلد من غير تحديث يدوي */

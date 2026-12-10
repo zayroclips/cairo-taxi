@@ -5,7 +5,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife',
-  target: ['es2020'], outfile: `${out}/bundle.b107.js`, legalComments: 'none', logLevel: 'warning'
+  target: ['es2020'], outfile: `${out}/bundle.b108.js`, legalComments: 'none', logLevel: 'warning'
 });
 copyFileSync('public/index.html', `${out}/index.html`);
 for (const f of readdirSync('public/assets/fonts')) copyFileSync('public/assets/fonts/' + f, `${out}/${f}`);
@@ -22,11 +22,10 @@ const styleOf = (html) => {
 // صفحة الديف المقيّدة = المصدر زي ما هو
 writeFileSync('index.html', pageSrc);
 // الصفحة العامة: من غير مفتاح، وعامل الخدمة من جذر الموقع
-const gStart = pageSrc.indexOf('<script>', pageSrc.indexOf('حماية مرحلة التطوير') - 200);
-const gEnd = pageSrc.indexOf('</script>', gStart) + '</script>'.length;
-if (gStart < 0 || gEnd <= gStart) throw new Error('gate script not found in public/index.html');
-const openLoader = '<script>\n/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح. */\n' +
-  '(function () { document.write(\'<scr\' + \'ipt src="bundle.b107.js"></scr\' + \'ipt>\'); })();\n</script>';
+const gStart = pageSrc.indexOf('<!--GATE:START-->');
+const gEnd = pageSrc.indexOf('<!--GATE:END-->') + '<!--GATE:END-->'.length;
+if (gStart < 0 || gEnd <= gStart) throw new Error('gate markers not found in public/index.html');
+const openLoader = '<script>\n/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح (والحارس بيسبق التحميل). */\nct4Load();\n</script>';
 let rootPage = pageSrc.slice(0, gStart) + openLoader + pageSrc.slice(gEnd);
 rootPage = rootPage.replace(/\.\.\/sw\.js/g, 'sw.js').replace(/scope: '\.\.\/'/g, "scope: './'");
 writeFileSync('../index.html', rootPage);
@@ -35,15 +34,29 @@ writeFileSync('../index.html', rootPage);
 const check = (file) => {
   const h = readFileSync(file, 'utf8');
   if (styleOf(h) !== styleOf(pageSrc)) throw new Error('stylesheet drift: ' + file);
-  if (!h.includes('bundle.b107.js')) throw new Error('bundle ref missing: ' + file);
+  if (!h.includes("var B = 'b108'")) throw new Error('bundle ref missing: ' + file);
   return true;
 };
 check('index.html'); check('../index.html');
-if (!readFileSync('../index.html', 'utf8').includes('bundle.b107.js')) throw new Error('root page bundle ref');
+if (!readFileSync('../index.html', 'utf8').includes("var B = 'b108'")) throw new Error('root page bundle ref');
 if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
 if (!readFileSync('index.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
 console.log('pages ok: dev + public generated from public/index.html');
 // 4) تحقق: الهوكس موجودة في البيلد نفسه — مفيش بيلد يطلع من غيرها
-const btxt = readFileSync(`${out}/bundle.b107.js`, 'utf8');
+const btxt = readFileSync(`${out}/bundle.b108.js`, 'utf8');
 for (const hk of ['__qa', '__ct4', 'boardTest']) if (!btxt.includes(hk)) throw new Error('QA hook missing in bundle: ' + hk);
 console.log('hooks ok: __qa + __ct4 + boardTest in bundle');
+// 5) رقم البيلد المنشور: الصفحة بتقارن نفسها بيه وبتحدّث لو كانت قديمة
+const ver = JSON.stringify({ build: 'b108', at: new Date().toISOString() });
+for (const f of [`${out}/version.json`, 'version.json', '../version.json']) writeFileSync(f, ver);
+console.log('version.json ok: ' + ver);
+// 6) رقم البيلد لازم يكون واحد في كل مكان
+{
+  const tag = 'b108';
+  const mainJs = readFileSync('src/main.js', 'utf8');
+  if (!mainJs.includes("const BUILD = '" + tag + "'")) throw new Error('BUILD tag mismatch in src/main.js');
+  const sw = readFileSync('../sw.js', 'utf8');
+  if (!sw.includes('ct4-' + tag)) throw new Error('sw.js tag mismatch');
+  if (!readFileSync('index.html', 'utf8').includes("var B = '" + tag + "'")) throw new Error('index.html tag mismatch');
+  console.log('tag ok: ' + tag + ' in main.js + index.html + sw.js + version.json');
+}
