@@ -87,6 +87,24 @@ export function createHUD(opts) {
   }
   const WXAR = { clear: 'صافي', haze: 'غبار', rain: 'مطر', storm: 'عاصفة' };
   let lastWx = '';
+  // تلميحات أول مرة: بتظهر مرة واحدة في عمر اللعبة وبتتخزن في localStorage
+  const HKEY = 'ct4.hints';
+  let hints = (() => { try { return JSON.parse(localStorage.getItem(HKEY) || '{}') || {}; } catch (e) { return {}; } })();
+  let toastEl = null, toastTimer = 0;
+  function showToast(txt, ms) {
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.id = 'ct4toast';
+      toastEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:186px;max-width:84vw;padding:10px 16px;' +
+        'border-radius:14px;background:rgba(12,18,28,.93);color:#eaf1f8;font:600 14px/1.5 Cairo,system-ui,sans-serif;' +
+        'text-align:center;z-index:40;box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
+      document.body.appendChild(toastEl);
+    }
+    toastEl.textContent = txt;
+    toastEl.style.opacity = '1';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, ms || 3600);
+  }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
   let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
@@ -110,6 +128,13 @@ export function createHUD(opts) {
       }
     },
     setTime(k) { setActive(tButtons, k); if (wxChip) wxChip.classList.remove('act'); },
+    hint(key, txt, ms) {
+      if (hints[key]) return false;
+      hints[key] = 1;
+      try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
+      showToast(txt, ms); return true;
+    },
+    toast(txt, ms) { showToast(txt, ms); },
     setWeather(w) {
       if (!wxChip || !w) return;
       const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);
