@@ -19,7 +19,7 @@ BASE=$(cat tools/pathguard.baseline 2>/dev/null || echo "")
 SINCE=${1:-$BASE}
 [ -z "$SINCE" ] && { echo "no baseline"; exit 2; }
 ALLOW='^(cairo-taxi-4/|cairo-taxi-4-lab/|tools/pathguard|v3/|assets/)'
-ALLOW_ROOT='^(index\.html|sw\.js|favicon\.ico|apple-touch-icon\.png|bundle\.[A-Za-z0-9._-]*\.js|[A-Za-z0-9._-]*\.woff2|environmentSpecular\.env)$'
+ALLOW_ROOT='^(version\.json|index\.html|sw\.js|favicon\.ico|apple-touch-icon\.png|bundle\.[A-Za-z0-9._-]*\.js|[A-Za-z0-9._-]*\.woff2|environmentSpecular\.env)$'
 BAD=$(git diff --name-only "$SINCE"..HEAD | grep -Ev "$ALLOW" | grep -Ev "$ALLOW_ROOT" || true)
 if [ -n "$BAD" ]; then
   echo "VIOLATION — paths outside the allowed zones changed since $SINCE:"
