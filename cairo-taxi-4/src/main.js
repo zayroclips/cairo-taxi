@@ -42,7 +42,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b110';
+const BUILD = 'b111';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -78,7 +78,7 @@ let timeKey = 'morning';
 let weather = null;
 let world;
 let camPos = new Vector3(-8, 4.6, 74);
-let camLook = new Vector3(-8, 1.5, 62);
+let camLook = new Vector3(-10, 1.5, 62);
 let camMode = 0;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0, perchedT = 0;
@@ -345,6 +345,15 @@ async function boot() {
       return { on: padOn, x: 500, z: 0, size: 260 };
     },
     engine, scene, streets: STREETS,
+    // للفحص (?qa=1 بس): مشوار بطول m من مكان العربية. auto (الافتراضي true) بيشغّل سواقة أوتوماتيك
+    // ناحية الهدف — بنفس الفيزيا، فالمتر اللي بيتحسب في العداد متر حقيقي مش تحريك.
+    setTrip: (m, auto) => {
+      if (!qaActive() || !jobs || !jobs.setTrip) return null;
+      const t = jobs.setTrip(m);
+      autoOn = auto !== false;
+      return t ? Object.assign({}, t, { auto: autoOn }) : null;
+    },
+    autoDrive: (on) => { if (!qaActive()) return null; autoOn = on !== false; return autoOn; },
     onPad: () => padOn,
     garageOpen: () => (garage ? garage.open() : null),
     engine, scene,
@@ -492,7 +501,8 @@ function ensureGlow() {
 
 // نقاط بداية للمراجعة بالعين: ?spot=shops | sign | square | street
 const SPOTS = {
-  street: { x: -8, z: 62, yaw: Math.PI },      // البداية العادية
+  // البداية عند الرصيف مش في نص الحارة: الوقوف في الحارة كان بيعمل طابور ورا التاكسي
+  street: { x: -10, z: 62, yaw: Math.PI },
   shops:  { x: -6, z: 30, yaw: 1.5708,         // قدام صف محلات شارع التحرير
             cam: { x: -15, y: 3.4, z: 24, yaw: 0.62 } },
   sign:   { x: -6, z: 30, yaw: 1.5708,         // قدام لافتة محل قريبة
@@ -554,12 +564,34 @@ function setQuality(k) {
 }
 
 let paused = false;
+// سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
+let autoOn = false;
+function qaActive() { try { return !!(window.__qa && window.__qa.active); } catch (e) { return false; } }
+function autoPilot(inp) {
+  // خلص المشوار؟ السواقة الأوتوماتيك بتقف لوحدها — مش هتلعب بدل اللاعب بعد الكارت
+  const jst = jobs && jobs.state ? jobs.state().state : null;
+  if (jst !== 'pickup' && jst !== 'drop') { autoOn = false; inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
+  const g = jobs && jobs.goal ? jobs.goal() : null;
+  if (!g) { inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
+  const p = taxi.root.position;
+  const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
+  const q = taxi.root.rotationQuaternion;
+  const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
+  const e = ((Math.atan2(dx, dz) - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  inp.steer = Math.max(-1, Math.min(1, e * 1.8));
+  const spd = Math.abs(taxi.speed || 0);
+  // سرعة الاقتراب من الفرملة: بتقف على بعد ~٢ م من الهدف مش ١٥ م
+  const target = Math.min(9, Math.sqrt(2 * 2.6 * Math.max(0, d - 2)));
+  inp.throttle = spd < target - 0.4 ? 1 : 0;
+  inp.brake = (spd > target + 0.8 || (d < 4 && spd > 1.0)) ? 1 : 0;
+  inp.handbrake = false; inp.turbo = false;
+}
 // لو الـWebGL context ضاع: رسالة عربية وزرار إعادة تحميل بدل شاشة فاضية وأخطاء خام
 try {
   const cv0 = document.querySelector('canvas');
   // فلاجات الفحص بتتشال من اللينك بعد ما تخدم غرضها — الريلود ميرجّعش وضع الاختبار
   const QA_FLAGS = ['losttest', 'qa', 'qatest', 'dctest', 'shopdetail', 'pedprobe', 'kerbprobe', 'stationprobe',
-    'destguard', 'fares', 'faretest', 'missionbounds', 'resetmission', 'pedshot', 'fpsprobe', 'shot',
+    'destguard', 'fares', 'faretest', 'triprun', 'missionbounds', 'resetmission', 'pedshot', 'fpsprobe', 'shot',
     'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest', 'near', 'pickat',
     'blocksat', 'camprobe', 'radiusat', 'radiushold', 'scrubtest', 'turntrace', 'turnroll', 'dumpsign',
     'signaudit', 'topspeed', 'gastrace', 'braketrace', 'revtrace', 'revstab', 'revlunge', 'gradetable',
@@ -713,6 +745,7 @@ function loop() {
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   if (paused) { if (map && map.update) { try { map.update(dt); } catch (e) {} } scene.render(); return; }
   const inp = readInput();
+  if (autoOn && qaActive()) autoPilot(inp);
   if (traffic) traffic.update(dt);
   physAcc += dt;
   let steps = 0;
