@@ -121,6 +121,38 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return c.axis === 'z' ? { x: c.s.c + c.lane, z: c.t } : { x: c.t, z: c.s.c + c.lane };
   }
 
+  // توزيع مرجّح: أغلب العربيات على الشوارع القريبة من اللاعب (٢ عمودي + ٢ أفقي
+  // حواليه) بنطاق 30-150 م قدامه، والباقي موزّع على الـ22 شارع بكثافة أقل.
+  // العدد الكلي ثابت — الترجيح في المكان بس.
+  function streetsNear(p) {
+    const ns = STREETS.filter((s) => s.axis === 'z').sort((a, b) => Math.abs(a.c - p.x) - Math.abs(b.c - p.x)).slice(0, 2);
+    const ew = STREETS.filter((s) => s.axis === 'x').sort((a, b) => Math.abs(a.c - p.z) - Math.abs(b.c - p.z)).slice(0, 2);
+    return ns.concat(ew);
+  }
+
+  function relocate(c) {
+    const p = taxi.root.position;
+    const pool = Math.random() < 0.72 ? streetsNear(p) : STREETS;
+    const s = pool[(Math.random() * pool.length) | 0];
+    c.s = s; c.axis = s.axis;
+    c.dir = Math.random() < 0.5 ? 1 : -1;
+    c.lane = laneOffset(s, c.dir);
+    const along = s.axis === 'z' ? p.z : p.x;
+    const across = Math.abs((s.axis === 'z' ? p.x : p.z) - s.c);
+    const off = across < 45
+      ? (35 + Math.random() * 115) * (Math.random() < 0.5 ? 1 : -1)
+      : (Math.random() - 0.5) * (s.to - s.from);
+    c.t = Math.max(s.from, Math.min(s.to, along + off));
+    const pos = worldPos(c);
+    c.node.position.set(pos.x, 0, pos.z);
+    if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+    const ry = heading(c);
+    c.node.rotation.y = ry;
+    if (c.trimNode) c.trimNode.rotation.y = ry;
+    if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
+    return c.t;
+  }
+
   for (let i = 0; i < count; i++) setupCar(cars[i], i);
 
   // ٤) سواقة: مسافة أمان عن اللي قدامه، أولوية للشوارع الرئيسية عند التقاطعات،
@@ -182,7 +214,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   function update(dt) {
     if (first) {
       first = false;
-      for (const c of cars) c.t = respawnT(c);
+      for (const c of cars) relocate(c);
     }
     for (const c of cars) {
       const target = targetSpeed(c);
@@ -192,7 +224,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       if (c.speed < 0) c.speed = 0;
       c.t += c.speed * c.dir * dt;
       if (c.t > c.s.to || c.t < c.s.from) {
-        c.t = respawnT(c);
+        c.t = relocate(c);
         c.speed = c.base * 0.6;
       }
       const pos = worldPos(c);
