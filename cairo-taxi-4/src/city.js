@@ -392,6 +392,33 @@ export function buildCity(scene, q, opts = {}) {
       dashes.push({ x: 0, z: z + sgn * (w / 2 - 0.7), w: GRID.edge * 2 - 8, d: 0.18, y: 0.05 });
     }
   }
+  // ---------- خطوط عرض وخط وقوف عند كل تقاطع (نفس mesh الخطوط = صفر dc زيادة) ----------
+  {
+    const CN = 6, CD = 0.6, CG = 0.35, band = CN * CD + (CN - 1) * CG;
+    for (let i = 0; i < 11; i++) {
+      for (let j = 0; j < 11; j++) {
+        const cx = gx(i), cz = gz(j), wns = wNS(i), wew = wEW(j);
+        for (const sgn of [-1, 1]) {
+          // معبر عبر شارع شمال-جنوب (شرايط بالعرض)
+          const ez = cz + sgn * (wew / 2 + 0.8);
+          if (Math.abs(ez + sgn * band) < GRID.edge - 2) {
+            for (let k = 0; k < CN; k++) {
+              dashes.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.052 });
+            }
+            dashes.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.052 });
+          }
+          // معبر عبر شارع شرق-غرب (شرايط بالطول)
+          const ex = cx + sgn * (wns / 2 + 0.8);
+          if (Math.abs(ex + sgn * band) < GRID.edge - 2) {
+            for (let k = 0; k < CN; k++) {
+              dashes.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.052 });
+            }
+            dashes.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.052 });
+          }
+        }
+      }
+    }
+  }
   const marks = floorMesh('marks', dashes, lineMat, scene, root);
   marks.receiveShadows = false;
 

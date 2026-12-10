@@ -1749,7 +1749,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('blocksat')) { const P = (new URLSearchParams(location.search).get('blocksat') || '').split(',').map(Number); if (P.length === 4) out.blocks = qa.blocksAt(P[0], P[1], P[2], P[3]); }
           if (new URLSearchParams(location.search).has('camprobe')) out.cam = qa.camProbe();
           if (new URLSearchParams(location.search).has('pedshot')) out.pedShot = qa.pedShot();
-          if (new URLSearchParams(location.search).has('place')) { const P = (new URLSearchParams(location.search).get('place') || '').split(',').map(Number); if (P.length >= 2) qa.teleport(P[0], P[1]); }
+          if (new URLSearchParams(location.search).has('place')) { const P = (new URLSearchParams(location.search).get('place') || '').split(',').map(Number); if (P.length >= 2) { qa.teleport(P[0], P[1]); qa.step(35, 16.7); } }
           if (new URLSearchParams(location.search).has('shot')) {
             const u = qa.shot();
             const sp = document.createElement('pre'); sp.id = 'shot'; sp.style.display = 'none';
