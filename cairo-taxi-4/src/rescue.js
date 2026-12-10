@@ -11,7 +11,7 @@ export function createRescue(opts) {
   const STUCK_DIST = 1.5;   // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
   const STUCK_WIN = 3;
   let stuck = 0, count = 0, last = null;
-  let winT = 0, winD = 0, gasT = 0, lastPos = null;
+  let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0;
 
   // أقرب نقطة على الأسفلت (وسط أي شارع) + اتجاه الشارع
   function nearestRoad(x, z) {
@@ -52,7 +52,18 @@ export function createRescue(opts) {
   }
 
   // لازم اللاعب يكون بيحاول يتحرك، عشان اللي واقف بنفسه ميتنقلش
+  // العربية المقلوبة: الزاوية بين محورها العمودي والعمودي الحقيقي
+  function tiltDeg() {
+    const q = taxi.root.rotationQuaternion;
+    if (!q) return 0;
+    const uy = 1 - 2 * (q.x * q.x + q.z * q.z);
+    return (Math.acos(Math.max(-1, Math.min(1, uy))) * 180) / Math.PI;
+  }
+
   function update(dt, inp) {
+    // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 1.5 ث → استعادة
+    if (tiltDeg() > 55) flipT += dt; else flipT = 0;
+    if (flipT > 1.5) { flipT = 0; rescue('auto'); return; }
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
@@ -76,6 +87,7 @@ export function createRescue(opts) {
     count: () => count,
     last: () => last,
     stuckFor: () => Math.round(stuck * 10) / 10,
-    winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 })
+    winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
+    flipFor: () => Math.round(flipT * 10) / 10
   };
 }

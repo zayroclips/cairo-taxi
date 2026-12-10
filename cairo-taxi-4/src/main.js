@@ -211,7 +211,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b47',
+    build: () => 'b48',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -248,8 +248,24 @@ async function boot() {
   if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
+  // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
+  // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b47',
+    build: 'b48',
+    pad: (on) => {
+      padOn = on !== false;
+      if (padOn && !padMesh) {
+        padMesh = MeshBuilder.CreateGround('qaPad', { width: 260, height: 260 }, scene);
+        const pm = new StandardMaterial('qaPadMat', scene);
+        pm.diffuseColor = new Color3(0.24, 0.26, 0.28);
+        pm.specularColor = new Color3(0, 0, 0);
+        padMesh.material = pm; padMesh.isPickable = false;
+        padMesh.position.set(500, 0.012, 0);
+      }
+      if (padMesh) padMesh.setEnabled(padOn);
+      return { on: padOn, x: 500, z: 0, size: 260 };
+    },
+    onPad: () => padOn,
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -419,6 +435,7 @@ function setQuality(k) {
 }
 
 let paused = false;
+let padOn = false, padMesh = null;
 let qaSkipRender = false;
 let guideAcc = 0;
 let prevSpd = 0;
@@ -447,7 +464,7 @@ function loop() {
   {
     const BX = 196, BZ = 166;
     const pp = taxi.root.position;
-    if (Math.abs(pp.x) > BX || Math.abs(pp.z) > BZ) {
+    if (!padOn && (Math.abs(pp.x) > BX || Math.abs(pp.z) > BZ)) {
       const cx = Math.max(-BX, Math.min(BX, pp.x));
       const cz = Math.max(-BZ, Math.min(BZ, pp.z));
       taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);

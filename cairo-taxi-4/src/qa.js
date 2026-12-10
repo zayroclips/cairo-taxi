@@ -146,9 +146,12 @@ export function initQA(ctx) {
     };
     const FR = 45, DT = 0.0167;
     const out = {};
+    const onPad = !!(window.__ct4 && window.__ct4.pad && new URLSearchParams(location.search).has('padtest'));
+    if (onPad) window.__ct4.pad(true);
+    const baseX = onPad ? 500 : -8, baseZ = onPad ? -60 : 20;
     for (const kmh of [30, 50, 80]) {
       clear();
-      qa.teleport(-8, 20, kmh / 3.6, 0);
+      qa.teleport(baseX, baseZ, kmh / 3.6, 0);
       qa.step(6, 16.7);
       inp.keys.right = true;
       // بنمسك السرعة المطلوبة ببنزين متقطع، عشان القياس يبقى عند نفس السرعة بالظبط
@@ -344,7 +347,42 @@ export function initQA(ctx) {
     return { x: px, z: pz, inside };
   };
 
+  // تفصيل الـdraw calls: بنعدّ الميشات الشغالة حسب بادئة الاسم
+  qa.dcBreak = () => {
+    const out = {};
+    try {
+      const am = ctx.scene.getActiveMeshes();
+      for (let i = 0; i < am.length; i++) {
+        const n = (am.data[i] && am.data[i].name) || '?';
+        const k = n.replace(/[0-9_]+$/, '').slice(0, 14);
+        out[k] = (out[k] || 0) + 1;
+      }
+    } catch (e) {}
+    const arr = Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 14);
+    return { total: arr.reduce((a, b) => a + b[1], 0), top: arr };
+  };
+
   qa.stations = () => (ctx.eco && ctx.eco.stations ? ctx.eco.stations.map((s) => ({ x: r2(s.x), z: r2(s.z) })) : []);
+
+  // قلب العربية: نقلبها يدويًا ونشوف الاستعادة التلقائية بترجّعها
+  qa.flipTest = () => {
+    const b = ctx.taxi.body;
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(6, 16.7);
+    // قلب كامل: 180° حوالين المحور الأمامي = العربية على ضهرها
+    b.setRotation({ x: 1, y: 0, z: 0, w: 0 }, true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    qa.step(6, 16.7);
+    const rq0 = ctx.taxi.root.rotationQuaternion;
+    const before = rq0 ? Math.round(Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (rq0.x * rq0.x + rq0.z * rq0.z)))) * 180 / Math.PI) : 0;
+    const c0 = ctx.rescue ? ctx.rescue.count() : 0;
+    for (let i = 0; i < 130; i++) qa.step(1, 16.7);
+    const c1 = ctx.rescue ? ctx.rescue.count() : 0;
+    const rq = ctx.taxi.root.rotationQuaternion;
+    const tilt = rq ? Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (rq.x * rq.x + rq.z * rq.z)))) * 180 / Math.PI : 0;
+    return { tiltBefore: before, rescued: c1 > c0, tiltAfter: Math.round(tilt), pass: c1 > c0 && tilt < 15 };
+  };
 
   qa.speedTest = () => {
     const inp = ctx.input;
@@ -527,6 +565,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           if (new URLSearchParams(location.search).has('boundstest')) out.bounds = qa.boundsTest();
           if (new URLSearchParams(location.search).has('stationtest')) out.stations = qa.stations();
+          if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
+          if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('turbotest')) { out.turbo = qa.turboTest(); out.turboStand = qa.turboStandstill(); }
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();
