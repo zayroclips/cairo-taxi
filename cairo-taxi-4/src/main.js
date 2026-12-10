@@ -78,7 +78,7 @@ let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-8, 1.5, 62);
 let camMode = 0;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0;
+let physAcc = 0, perchedT = 0;
 const FIXED = 1 / 60;
 
 async function boot() {
@@ -235,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b100',
+    build: () => 'b101',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -324,7 +324,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b100',
+    build: 'b101',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -558,7 +558,7 @@ try {
     'diveprobe', 'boardtest', 'cleanstoptest', 'steertest', 'reversetest', 'speedtest', 'turbotest',
     'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest',
     'dcbreak', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'slowkerb', 'triplife', 'lostfake', 'place', 'at'];
+    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'slowkerb', 'slowflip', 'kerbflip', 'triplife', 'lostfake', 'place', 'at'];
   const cleanHref = () => {
     try {
       const u = new URL(location.href); let ch = false;
@@ -715,6 +715,13 @@ function loop() {
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
   if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
+  // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
+  // بعد ١٫٥ ث من الوقوف فعليًا — مش أثناء نزولها من وضع السبون (ده كان بيغيّر التسارع)
+  if (Math.abs(taxi.speed) < 1.0 && taxi.root.position.y > 0.55) perchedT += dt; else perchedT = 0;
+  if (perchedT > 1.5) {
+    const lv = taxi.body.linvel();
+    if (lv.y > -2.5) taxi.body.setLinvel({ x: lv.x, y: -2.5, z: lv.z }, true);
+  }
   taxi.syncVisual();
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
