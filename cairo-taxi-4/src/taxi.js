@@ -109,8 +109,10 @@ export class Taxi {
     const speed = lv.x * fx0 + lv.z * fz0;
     this.speed = speed;
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
-    // محرك: قوة بتقل مع السرعة
-    const baseF = 8200 * (1 - forward * 0.60) * this.tuning.power;
+    // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
+    // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
+    const fade = speed >= this.maxSpeed ? 0 : Math.max(0, 1 - forward * 0.60) * Math.min(1, (1 - forward) * 6);
+    const baseF = 8200 * fade * this.tuning.power;
     // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
     const engine = baseF * (this.boost || 1);
     let throttle = inp.throttle, brake = inp.brake;
@@ -179,6 +181,15 @@ export class Taxi {
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     vc.updateVehicle(dt);
+    // حاكم السرعة: لو عدّى السقف بأي طريقة (منحدر/تربو/دفعة) بنسحبه لتحت السقف
+    {
+      const sp2 = this.body.linvel();
+      const sNow = sp2.x * fx0 + sp2.z * fz0;
+      if (sNow > this.maxSpeed) {
+        const ex = sNow - this.maxSpeed;
+        this.body.setLinvel({ x: sp2.x - fx0 * ex, y: sp2.y, z: sp2.z - fz0 * ex }, true);
+      }
+    }
     // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
     // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
     // عشان مفيش تقليب ولا انزلاق غريب.
