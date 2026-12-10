@@ -174,7 +174,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
-  let priceSaid = 0, curbT = 0, kerbCool = 0;
+  let priceSaid = 0, curbT = 0, kerbCool = 0, vPeak = 0, vPeakT = 0;
   // شريط الرصيف: ٢٫٢ م من حرف البلوك (مينا: ٣ م = صفر، ١٫٥ م = مخالفة → المنطقة سليمة)
   // العيب كان التكرار: القفل بيفتح أول ما العربية تدخل الشريط وبيقفل لما تخرج منه
   const KERB_BAND = 2.2, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 4;
@@ -258,7 +258,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     E.fuel -= (CFG.fuel.idle + (v / 36) * CFG.fuel.perSpeed) * dt;
     if (E.fuel <= 0) {
       E.fuel = 0;
-      if (v < 1) { pay(CFG.towFine); E.fuel = CFG.towRefill; E.towed++; say('خلص البنزين! ونش بـ٥٠ ج.م · ٢٠% بنزين'); }
+      if (v < 1) {
+        if (pay(CFG.towFine)) {
+          E.towed++;
+          if (hud && hud.toast) hud.toast('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)', 4200, 'danger');
+        }
+        E.fuel = CFG.towRefill;
+        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين');
+      }
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }
 
@@ -271,12 +278,18 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (hud && hud.violTick) hud.violTick('رصيف');
       if (hud && hud.toast) hud.toast('رصيف · مخالفة', 1800, 'warn');
     }
-    if (drop > 6) {
-      if (v < 4.17) {
+    // الخبطة بتتقاس على أعلى سرعة في آخر ٠٫٤ ث: الحاجز بيمتص السرعة على كام فريم،
+    // ففرق فريم واحد كان بيطلع ضرر صغير (٠٫٢ على ١٠٠ كم/س)
+    if (v >= (vPeak || 0)) { vPeak = v; vPeakT = now; }
+    else if (now - (vPeakT || 0) > 400) { vPeak = v; vPeakT = now; }
+    const impact = (vPeak || 0) - v;
+    if (impact > 4 && v < vPeak - 4) {
+      if (v < 4.17 && impact < 8) {
         if (now - (curbT || 0) > 2) { curbT = now; }
       } else {
-        E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
+        E.dmg = Math.min(1, E.dmg + Math.min(0.35, impact * 0.014));
         E.combo = 0; violTrip = true;
+        vPeak = v;
         if (hud && hud.violTick) hud.violTick('خبطة');
       }
     }
@@ -315,7 +328,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
       if (d > CFG.radarWarn) c.warn = 0;
       if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
-        c.cool = 12; pay(CFG.violFine); E.viols++; E.combo = 0; violTrip = true;
+        c.cool = 12;
+        if (pay(CFG.violFine) && hud && hud.toast) hud.toast('غرامة ' + CFG.violFine + ' ج.م · مخالفة لجنة', 3800, 'danger');
+        E.viols++; E.combo = 0; violTrip = true;
         if (hud && hud.violTick) hud.violTick('لجنة');
         if (hud && hud.warn) hud.warn('viol', 'مخالفة لجنة! -' + CFG.violFine + ' ج.م', 4000, 'danger');
         say('مخالفة لجنة! -١٥٠ ج.م');
