@@ -165,7 +165,9 @@ async function boot() {
   const loops = (city.loops && city.loops.length)
     ? city.loops.map((l) => makeLoop(l[0], l[1], l[2], l[3]))
     : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
-  traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 18 : 28);
+  // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
+  // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
+  traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 60 : 112);
   peds = new Pedestrians(scene, 64, loops);
   peds.setCount(q.peds);
 
@@ -231,7 +233,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b76',
+    build: () => 'b77',
     onReset: () => { if (rescue) rescue.rescue('manual'); else taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
@@ -269,7 +271,7 @@ async function boot() {
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
       'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
     if (anyTest) initQA({
-      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
+      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS,
       garage, chals, story, race, screens,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
@@ -288,7 +290,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b76',
+    build: 'b77',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
