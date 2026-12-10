@@ -157,6 +157,8 @@ export function createMinimap(opts) {
       g.lineWidth = 3.4 * dpr;
       g.strokeStyle = 'rgba(4,11,17,.92)';
       for (const s of STREETS) {
+        // شبكة كبيرة: الأسماء على الشوارع الرئيسية بس عشان تفضل مقروءة
+        if (STREETS.length > 8 && !s.major) continue;
         if (s.axis === 'z') {
           g.save();
           g.translate(px(s.c) + 11 * dpr, pz((s.from + s.to) / 2));

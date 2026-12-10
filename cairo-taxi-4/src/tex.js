@@ -474,3 +474,28 @@ export function kerbTex(scene, w = 256, h = 64) {
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
 }
+
+// ---------- أطلس لوحات أسماء الشوارع: كل الأسماء في تكستشر واحد ----------
+export function streetPlateAtlasTex(scene, list) {
+  const TW = 256, TH = 80, cols = 4;
+  const rows = Math.max(1, Math.ceil(list.length / cols));
+  const W = TW * cols, H = TH * rows;
+  const c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = '#0b3f8f'; x.fillRect(0, 0, W, H);
+  const uv = new Map();
+  list.forEach((s, i) => {
+    const cx2 = (i % cols) * TW, cy = Math.floor(i / cols) * TH;
+    x.fillStyle = '#0b3f8f'; x.fillRect(cx2, cy, TW, TH);
+    x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.strokeRect(cx2 + 5, cy + 5, TW - 10, TH - 10);
+    x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '700 30px Cairo, sans-serif'; x.direction = 'rtl';
+    x.fillText(s.ar, cx2 + TW / 2, cy + 28, TW - 22);
+    x.font = '700 16px Cairo, sans-serif'; x.direction = 'ltr';
+    x.fillText(s.en, cx2 + TW / 2, cy + 60, TW - 22);
+    uv.set(s.ar, { u0: (cx2 + 3) / W, u1: (cx2 + TW - 3) / W, v0: (cy + 3) / H, v1: (cy + TH - 3) / H });
+  });
+  const t = new DynamicTexture('plateAtlas', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  t.anisotropicFilteringLevel = 4;
+  return { tex: t, uv, cols, rows };
+}
