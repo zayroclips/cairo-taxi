@@ -107,7 +107,9 @@ export class Taxi {
       if (speed < 1.2) { vc.setWheelEngineForce(2, -700); vc.setWheelEngineForce(3, -700); }
       else { vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0); }
     } else {
-      for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 6); }
+      // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
+      const hold = Math.abs(speed) < 2.5 ? 130 : 8;
+      for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
     }
     if (inp.handbrake) {
       vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
