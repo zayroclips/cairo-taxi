@@ -8,7 +8,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex } from './tex.js';
+import { asphaltTex, pavingTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex } from './tex.js';
 
 // ---------- الشوارع ----------
 export const STREETS = [
@@ -177,14 +177,20 @@ export function buildCity(scene, q, opts = {}) {
   const island = MeshBuilder.CreateCylinder('island', { height: 0.3, diameter: 1, tessellation: 48 }, scene);
   island.scaling.set(46, 1, 28);
   island.position.set(SQUARE.cx, 0.15, SQUARE.cz);
-  const islandMat = mat('islandMat', scene, paving, { roughness: 0.9 });
-  islandMat.emissiveColor = new Color3(0.07, 0.07, 0.06);
+  // تكستشر مستقل للجزيرة: الوش الجانبي للأسطوانة بيلف حول المحيط فمحتاج تكرار مختلف
+  const islandPave = kerbTex(scene, 256, 64);
+  islandPave.uScale = 26; islandPave.vScale = 1;
+  const islandMat = mat('islandMat', scene, islandPave, { roughness: 0.9 });
+  // من غير ده الوش الرأسي بيطلع أسود تماماً (مفيش شمس مباشرة على الجنب)
+  islandMat.emissiveTexture = islandPave;
+  islandMat.emissiveColor = new Color3(0.38, 0.38, 0.35);
   island.material = islandMat; island.receiveShadows = true;
   add(island);
   const grass = MeshBuilder.CreateCylinder('grass', { height: 0.34, diameter: 1, tessellation: 48 }, scene);
   grass.scaling.set(42, 1, 25);
   grass.position.set(SQUARE.cx, 0.17, SQUARE.cz);
-  const grassMat = mat('grassMat', scene, null, { color: '#4a6b32', roughness: 0.95 });
+  const grassMat = mat('grassMat', scene, null, { color: '#56743a', roughness: 0.95 });
+  grassMat.emissiveColor = new Color3(0.11, 0.15, 0.08);
   grass.material = grassMat; grass.receiveShadows = true;
   add(grass);
   // سارية العلم
