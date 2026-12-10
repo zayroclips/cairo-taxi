@@ -74,7 +74,7 @@ export function initQA(ctx) {
     const e = ctx.eco ? ctx.eco.state() : null;
     const s = {
       build: (window.__ct4 && window.__ct4.build) || null,
-      x: r2(p.x), z: r2(p.z), speed: r2(Math.abs(t.speed) * 3.6), heading: r2(t.root.rotation.y),
+      x: r2(p.x), z: r2(p.z), speed: r2(Math.abs(t.speed) * 3.6), heading: r2(yawOf()),
       job: j ? j.state : null, kind: j ? j.kind : null, trips: j ? j.trips : 0, money: j ? j.money : 0,
       meters: j ? j.meters : 0, fare: j ? j.fare : 0,
       fuel: e ? e.fuel : null, dmg: e ? e.dmg : null, combo: e ? e.combo : null, viols: e ? e.viols : null,
@@ -133,6 +133,26 @@ export function initQA(ctx) {
       opposite: right.yaw * left.yaw < 0 && right.dx * left.dx < 0,
       rightTurnsRight: right.yaw > 0 && right.dx > 0,
       leftTurnsLeft: left.yaw < 0 && left.dx < 0
+    };
+  };
+
+  // فحص الصوت: تشغيل، بوري، خبط، كلام، راديو — من غير أخطاء
+  qa.audioTest = () => {
+    const a = ctx.audio;
+    if (!a) return { note: 'no audio' };
+    const before = a.state();
+    a.start();
+    a.horn(); a.horn(); a.horn();          // الثالث لازم يتحدد (cooldown)
+    a.crash(0.4); a.crash(1);
+    a.babble('shout'); a.babble('talk'); a.babble('idle');
+    const spoke = a.say('على الجمهورية لو سمحت');
+    const off = a.toggleRadio();
+    const on = a.toggleRadio();
+    const st = a.state();
+    return {
+      started: st.started, speech: spoke, speechAvailable: a.speechAvailable(),
+      radioAfterOff: off, radioAfterOn: on, stationName: st.stationName,
+      mute: st.mute, errs: errors.length
     };
   };
 
@@ -347,6 +367,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('turbotest')) out.turbo = qa.turboTest();
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();
+          if (new URLSearchParams(location.search).has('audiotest')) out.audio = qa.audioTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);

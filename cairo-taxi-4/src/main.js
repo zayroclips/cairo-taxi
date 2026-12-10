@@ -179,9 +179,9 @@ async function boot() {
   initInput({ onKey: (k) => {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     if (k === 'reset') taxi.reset();
-    if (k === 'horn' && audio) audio.horn();
+    if (k === 'horn') doHorn();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.nextStation() : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -199,6 +199,7 @@ async function boot() {
   race = createRace(scene, taxi, hud, jobs);
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
+  if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs);
   rescue = createRescue({ taxi, hud, snapCamera });
   turbo = createTurbo({ taxi, hud });
@@ -208,12 +209,14 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b42',
+    build: () => 'b43',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
   });
   const wakeAudio = () => { if (audio) audio.start(); };
+  const bh = document.getElementById('bhorn');
+  if (bh) bh.onclick = () => doHorn();
   addEventListener('pointerdown', wakeAudio, { once: true });
   addEventListener('keydown', wakeAudio, { once: true });
 
@@ -229,7 +232,7 @@ async function boot() {
   addEventListener('resize', () => engine.resize());
   if (new URLSearchParams(location.search).has('qa')) {
     initQA({
-      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map,
+      engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds,
       setQuality: (k) => setQuality(k),
       isPaused: () => paused,
       setPaused: (v) => { paused = v; },
@@ -244,7 +247,7 @@ async function boot() {
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b42',
+    build: 'b43',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -267,6 +270,10 @@ async function boot() {
     turbo: () => (turbo ? turbo.state() : null),
     map: () => (map ? { big: map.isBig(), guide: map.guidance() } : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
+    audio: () => (audio ? audio.state() : null),
+    horn: () => doHorn(),
+    say: (t) => (audio ? audio.say(t) : null),
+    crash: (p) => (audio ? audio.crash(p) : null),
     weather: () => (weather ? weather.state() : null),
     setWeather: (k) => weather && weather.setWx(k),
     setHour: (h) => weather && weather.setHour(h),
@@ -412,6 +419,15 @@ function setQuality(k) {
 let paused = false;
 let qaSkipRender = false;
 let guideAcc = 0;
+let prevSpd = 0;
+function doHorn() {
+  if (!audio) return;
+  audio.horn();
+  try {
+    const p = taxi.root.position;
+    if (peds && peds.near && peds.near(p.x, p.z, 16) > 0) audio.babble('shout');
+  } catch (e) {}
+}
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (paused) { scene.render(); return; }
@@ -425,6 +441,13 @@ function loop() {
     physAcc -= FIXED; steps++;
   }
   taxi.syncVisual();
+  // صوت الخبط: هبوط مفاجئ في السرعة = تصادم، وبقوة حسب الفرق
+  {
+    const spd = Math.abs(taxi.speed || 0);
+    const drop = prevSpd - spd;
+    if (audio && drop > 6) audio.crash(Math.min(1, drop / 18));
+    prevSpd = spd;
+  }
   if (rescue) rescue.update(dt, inp);
   if (turbo) turbo.update(dt, inp);
   if (map) {

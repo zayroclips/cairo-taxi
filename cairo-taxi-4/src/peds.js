@@ -63,6 +63,17 @@ export class Pedestrians {
     this.max = maxCount;
   }
 
+  // عدد المشاة القريبين من نقطة (لرد الفعل على الكلاكس)
+  near(x, z, r) {
+    let n = 0;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      const q = p.loop.at(p.t);
+      if (Math.hypot(q.x - x, q.z - z) <= (r || 16)) n++;
+    }
+    return n;
+  }
+
   setCount(n) {
     this.count = Math.max(0, Math.min(n, this.max));
     for (let i = 0; i < this.max; i++) {
