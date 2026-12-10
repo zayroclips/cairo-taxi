@@ -424,6 +424,47 @@ export function createJobs(scene, taxi, hud) {
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
     },
     ring, pin,
+    // للفحص (?qa=1 بس من main.js): مشوار راكب جديد وجهته على بعد ~meters من مكان العربية.
+    // لو العربية على شارع: الوجهة على نفس الشارع في خط مستقيم (سواقة من غير لفّ).
+    // الراكب واقف عند العربية فبيركب أول ما تقف. الأجرة بتتحسب بالمتر المتحرك زي أي مشوار.
+    setTrip(meters) {
+      const m = Math.max(60, Math.min(1500, Number(meters) || 400));
+      resetJob('ride', null);
+      const p = pos();
+      // الوجهة في اتجاه وش العربية الأول (من غير لفّة ١٨٠°)، والاتجاه التاني بديل
+      const fw = fwdOf();
+      let drop = null, bd = 1e9, sd = 0;
+      for (const s of STREETS) {
+        const across = s.axis === 'z' ? Math.abs(p.x - s.c) : Math.abs(p.z - s.c);
+        if (across > s.w / 2 - 0.6) continue;              // العربية مش على الشارع ده
+        const along = s.axis === 'z' ? p.z : p.x;
+        const ahead = (s.axis === 'z' ? fw.z : fw.x) >= 0 ? [1, -1] : [-1, 1];
+        for (const sg of ahead) {
+          // لو المسافة المطلوبة أطول من الشارع: بناخد أطول مسافة متاحة على نفس الخط
+          // (سواقة مستقيمة أهم من الرقم بالظبط) — والفرق بيظهر في straight
+          const t = Math.max(s.from + 10, Math.min(s.to - 10, along + sg * m));
+          const d = Math.abs(t - along);
+          if (d < 20) continue;
+          if (Math.abs(d - m) < bd) { bd = Math.abs(d - m); sd = d; drop = s.axis === 'z' ? { x: p.x, z: t } : { x: t, z: p.z }; }
+        }
+      }
+      if (!drop) {
+        // مش على شارع: أقرب نقطة على شبكة الشوارع على بعد ~m
+        let best = null;
+        for (let i = 0; i < 800; i++) {
+          const sp = spotOnStreet(null, 0, 0);
+          const d = Math.hypot(sp.x - p.x, sp.z - p.z);
+          if (Math.abs(d - m) < bd) { bd = Math.abs(d - m); best = sp; }
+          if (bd <= m * 0.05) break;
+        }
+        drop = { x: best.x, z: best.z }; sd = Math.hypot(best.x - p.x, best.z - p.z);
+      }
+      J.pick = { x: p.x, z: p.z, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
+      J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];
+      body.position.set(p.x + 2, 0.62, p.z); head.position.set(p.x + 2, 1.45, p.z);
+      markAt(J.pick, false);
+      return { requested: m, straight: Math.round(sd), drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
+    },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },

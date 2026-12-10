@@ -144,10 +144,18 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const rng = tRange(s);
     const along = s.axis === 'z' ? p.z : p.x;
     const across = Math.abs((s.axis === 'z' ? p.x : p.z) - s.c);
-    const off = across < 45
-      ? (35 + Math.random() * 115) * (Math.random() < 0.5 ? 1 : -1)
-      : (Math.random() - 0.5) * (rng.to - rng.from);
-    let t = along + off;
+    // إعادة الترسب بعيدة عن اللاعب: قبل كده كانت بتحط عربية على ٦٠-٧٠ م منه
+    // (قفزة ١٠٠-١٠٠٠ م في إطار واحد وبتظهر قدامه) — دلوقتي ١٣٠ م على الأقل.
+    const MIN_R = 130;
+    let t = 0;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const off = across < 45
+        ? (MIN_R + Math.random() * 110) * (Math.random() < 0.5 ? 1 : -1)
+        : (Math.random() - 0.5) * (rng.to - rng.from);
+      t = Math.max(rng.from, Math.min(rng.to, along + off));
+      const q = s.axis === 'z' ? { x: s.c + c.lane, z: t } : { x: t, z: s.c + c.lane };
+      if (Math.hypot(q.x - p.x, q.z - p.z) >= MIN_R) break;
+    }
     // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
     // النقطة بالظبط (فجوة ٠ متر) والفرق بينهم مابيتصلّحش لوحدهم
     const need = c.spec.collider.hz * 2 + 2.2;

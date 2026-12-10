@@ -951,6 +951,28 @@ export function initQA(ctx, opts) {
     return { rows };
   };
 
+  // مشوار كامل بسواقة أوتوماتيك: setTrip(meters) → ركوب → العربية بتسوق ناحية الوجهة
+  // بنفس الفيزيا (المتر في العداد متر حقيقي) → كارت النتيجة.
+  qa.runTrip = (meters) => {
+    const J = ctx.jobs, st = () => (J.debug ? J.debug().state : '?');
+    const api = window.__ct4 || {};
+    if (!api.setTrip) return { error: 'no setTrip hook' };
+    const t = api.setTrip(meters, true);
+    qa.step(4, 16.7);
+    const boarded = st() === 'drop';
+    const mBefore = J.state().money;
+    let n = 0;
+    while (st() !== 'done' && n < 6000) { qa.step(5, 16.7); n += 5; }
+    if (api.autoDrive) api.autoDrive(false);
+    const dbg = J.debug ? J.debug() : {};
+    const mAfter = J.state().money;
+    const cardTxt = (document.getElementById('ct4card') || {}).textContent || '';
+    const cardNum = (cardTxt.match(/\+(\d+)\s*ج\.م/) || [])[1];
+    return { trip: t, boarded, state: st(), frames: n, fare: dbg.fare, meters: dbg.meters,
+      moneyDelta: mAfter - mBefore, cardTotal: cardNum == null ? null : Number(cardNum),
+      cardMatch: cardNum != null && Number(cardNum) === (mAfter - mBefore) };
+  };
+
   qa.fareRun = (n) => {
     n = n || 3;
     const out = [];
@@ -2100,6 +2122,7 @@ export function initQA(ctx, opts) {
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
           if (new URLSearchParams(location.search).has('boundsrescue')) out.boundsRescue = qa.boundsRescue();
           if (new URLSearchParams(location.search).has('faretest')) out.fares = qa.fareRun(3);
+          if (new URLSearchParams(location.search).has('triprun')) out.tripRun = [300, 800, 1500].map((m) => { const r = qa.runTrip(m); if (ctx.hud && ctx.hud.closeCard) ctx.hud.closeCard(); qa.step(60, 16.7); return r; });
           if (new URLSearchParams(location.search).has('farediag')) out.fareDiag = qa.fareDiag();
           if (new URLSearchParams(location.search).has('resetmission')) out.resetMission = qa.resetMission();
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
