@@ -95,8 +95,20 @@ export function createMinimap(opts) {
     g.fillRect(0, 0, W, H);
 
     // ميدان التحرير
-    g.fillStyle = 'rgba(120,160,190,.16)';
-    g.fillRect(px(SQUARE.x0), pz(SQUARE.z0), (SQUARE.x1 - SQUARE.x0) * sx, (SQUARE.z1 - SQUARE.z0) * sz);
+    // ميدان التحرير: إطار خفيف + تعبئة خفيفة جدًا (كان تعبئة .16 وبيبان كأنه مستطيل شارد)
+    const sqx = px(SQUARE.x0), sqz = pz(SQUARE.z0);
+    const sqw = (SQUARE.x1 - SQUARE.x0) * sx, sqh = (SQUARE.z1 - SQUARE.z0) * sz;
+    g.strokeStyle = 'rgba(120,160,190,.3)';
+    g.lineWidth = Math.max(1, 1.4 * dpr);
+    g.strokeRect(sqx, sqz, sqw, sqh);
+    if (big) {
+      g.font = '700 ' + Math.round(11 * dpr) + 'px system-ui,Tahoma';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
+      g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
+      g.fillStyle = 'rgba(200,220,235,.85)';
+      g.fillText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
+    }
 
     // الشوارع
     for (const s of STREETS) road(s, 0.34);
