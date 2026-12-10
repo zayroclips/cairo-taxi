@@ -854,6 +854,32 @@ export function initQA(ctx) {
   // قياس الـdc الحقيقي: لازم نرسم فعلاً (وضع الفحص بيقفل الرسم)
   // الترافيك: كام عربية فعلًا، وكام شارع منهم مشغول، وكام دراو كول بيكلفوا
   // فحص حدود المشاوير: بنولّد مشاوير ونشوف كل نقطة جوه AREA وقريبة من شارع
+  // حدود الاستعادة: من نقطة برّه المدينة ومن نقطة على الكورنيش — لازم ترجع جوه AREA
+  qa.boundsRescue = () => {
+    const A = ctx.area;
+    const inside = (x, z) => x >= A.x0 + 6 && x <= A.x1 - 6 && z >= A.z0 + 6 && z <= A.z1 - 6;
+    const out = [];
+    for (const p of [[-600, -600], [-460.5, -226], [439, 384]]) {
+      qa.teleport(p[0], p[1], 0, 0);
+      qa.step(4, 16.7);
+      const r = ctx.rescue.rescue('manual');
+      const now = ctx.taxi.root.position;
+      out.push({ from: p, to: [Math.round(now.x * 10) / 10, Math.round(now.z * 10) / 10], moved: r ? r.moved : null, inside: inside(now.x, now.z) });
+    }
+    return { points: out, ok: out.every((o) => o.inside) };
+  };
+
+  // «رجوع للبداية» لازم يطلّع مشوار جديد مش يعيد نفسه
+  qa.resetMission = () => {
+    const before = ctx.jobs.goal();
+    const api = window.__ct4 && (window.__ct4.resetToStart ? window.__ct4 : (window.__ct4.vehicle || null));
+    if (api && api.resetToStart) api.resetToStart(); else return { error: 'no resetToStart' };
+    qa.step(40, 16.7);
+    const after = ctx.jobs.goal();
+    const same = !!(before && after && Math.abs(before.x - after.x) < 1 && Math.abs(before.z - after.z) < 1);
+    return { before, after, same };
+  };
+
   qa.missionBounds = (n) => {
     n = n || 20;
     const out = { n, bad: [], minX: 1e9, maxX: -1e9, minZ: 1e9, maxZ: -1e9 };
@@ -1554,6 +1580,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
+          if (new URLSearchParams(location.search).has('boundsrescue')) out.boundsRescue = qa.boundsRescue();
+          if (new URLSearchParams(location.search).has('resetmission')) out.resetMission = qa.resetMission();
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
           if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
           if (new URLSearchParams(location.search).has('scrubtest')) out.scrub = qa.scrubTest();

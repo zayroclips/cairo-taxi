@@ -233,8 +233,12 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b80',
-    onReset: () => { if (rescue) rescue.rescue('manual'); else taxi.reset(); },
+    build: () => 'b81',
+    // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
+    onReset: () => {
+      if (rescue) rescue.rescue('manual'); else taxi.reset();
+      if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
+    },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
@@ -290,7 +294,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b80',
+    build: 'b81',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -318,6 +322,10 @@ async function boot() {
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
       reset: () => taxi.reset(),
+      resetToStart: () => {
+        if (rescue) rescue.rescue('manual'); else taxi.reset();
+        if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
+      },
     camMode: () => camMode
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),

@@ -2,7 +2,7 @@
 // - تلقائي: سرعة أقل من 0.1 م/ث لمدة 6 ثواني متصلة واللاعب داس بنزين أو رجوع
 // - يدوي: زرار «استعادة العربية» في قائمة الإيقاف
 // - بتحطّ العربية على أسفلت فاضي (مفيش بلوك حواليه) — مش على نفس النقطة اللي هي واقفة فيها
-import { STREETS } from './city.js';
+import { STREETS, AREA } from './city.js';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 
 export function createRescue(opts) {
@@ -16,6 +16,9 @@ export function createRescue(opts) {
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
+  // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
+  let lastValid = null;
+  const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
 
   // أقرب نقطة على الأسفلت (وسط أي شارع) + اتجاه الشارع
   function nearestRoad(x, z) {
@@ -87,13 +90,17 @@ export function createRescue(opts) {
     // وسط المشوار منبعدش اللاعب: أقصى مسافة 45 م. برّه المشوار 80 م.
     const maxD = fareOn ? 45 : 80;
     let spot = clearSpot(p.x, p.z, maxD, MIN_MOVE);
+    if (spot && !inside(spot.x, spot.z)) spot = null;   // مفيش استعادة برّه حدود المدينة
     if (!spot) spot = clearSpot(p.x, p.z, maxD, 4);
+    if (spot && !inside(spot.x, spot.z)) spot = null;
     if (!spot) {
       // مفيش أسفلت فاضي قريب: نرفع العربية وننزّلها في أقرب نقطة طريق (أحسن من إنها تفضل محبوسة)
       const r = nearestRoad(p.x, p.z);
-      if (!r) return null;
-      spot = { x: r.x, z: r.z, d: r.d, axis: r.axis, street: r.street };
+      if (r) spot = { x: Math.max(AREA.x0 + 6, Math.min(AREA.x1 - 6, r.x)), z: Math.max(AREA.z0 + 6, Math.min(AREA.z1 - 6, r.z)), d: r.d, axis: r.axis, street: r.street };
     }
+    // آخر حل: آخر نقطة صالحة كانت العربية واقفة عليها جوه الحدود
+    if (!spot && lastValid) spot = { x: lastValid.x, z: lastValid.z, d: 0, axis: lastValid.axis, street: lastValid.street };
+    if (!spot) return null;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
     count++;
@@ -132,6 +139,11 @@ export function createRescue(opts) {
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
     const p = taxi.root.position;
+    // نسجّل آخر نقطة صالحة جوه الحدود وعلى أسفلت عشان نرجع لها لو احتجنا
+    if (inside(p.x, p.z)) {
+      const rr0 = nearestRoad(p.x, p.z);
+      if (rr0 && rr0.d < 8) lastValid = { x: p.x, z: p.z, axis: rr0.axis, street: rr0.street };
+    }
     if (!lastPos) lastPos = { x: p.x, z: p.z };
     winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
     lastPos.x = p.x; lastPos.z = p.z;
@@ -149,6 +161,7 @@ export function createRescue(opts) {
     update, rescue, nearestRoad, roadClear, clearSpot,
     count: () => count,
     last: () => last,
+    lastValid: () => lastValid,
     log: () => log.slice(),
     stuckFor: () => Math.round(stuck * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
