@@ -178,6 +178,7 @@ export function createHUD(opts) {
   const samples = [];
   // ---------- كارت نتيجة المشوار + مشاركته كصورة ----------
   let tripViols = 0;
+  let tripKinds = {};
   const GRADE_COL = { A: '#FFD24A', B: '#C7D1D8', C: '#C98A4B', D: '#7A868C', F: '#E5484D' };
   const PRAISE = { A: 'عاش يا كابتن!', B: 'تمام، كمل كده', C: 'مقبول، خد بالك', D: 'الراكب مش مبسوط', F: 'خسارة، حاول تاني' };
   let cardEl = null;
@@ -197,7 +198,7 @@ export function createHUD(opts) {
     g.fillStyle = '#2ECC71'; g.font = '800 58px system-ui,Tahoma'; g.direction = 'ltr';
     g.fillText('+' + r.total + ' ج.م', 360, 452); g.direction = 'rtl';
     g.fillStyle = '#9DB2BA'; g.font = '400 27px system-ui,Tahoma';
-    g.fillText(r.meters + ' متر · ' + r.secs + ' ثانية · ' + r.viols + ' مخالفة', 360, 516);
+    g.fillText(r.meters + ' متر · ' + r.secs + ' ثانية · ' + (r.viols ? violWord(r.viols) : 'من غير مخالفات'), 360, 516);
     g.fillStyle = '#FFC800'; g.font = '700 26px system-ui,Tahoma'; g.fillText(PRAISE[r.grade] || '', 360, 566);
     g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('Cairo Taxi 4.0', 360, 654);
     return cv;
@@ -216,6 +217,14 @@ export function createHUD(opts) {
     if (cv.toBlob) cv.toBlob(done, 'image/png');
   }
 
+  // «3 مخالفات» بدل رقم سايب: العربي بيتكلم كده
+  function violWord(n) {
+    if (n === 1) return 'مخالفة واحدة';
+    if (n === 2) return 'مخالفتين';
+    if (n >= 3 && n <= 10) return n + ' مخالفات';
+    return n + ' مخالفة';
+  }
+
   function tripResult(r) {
     if (cardEl) { cardEl.remove(); cardEl = null; }
     const row = (a, b) => '<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px"><span style="color:#9DB2BA">' + a + '</span><b style="color:#eaf2f5">' + b + '</b></div>';
@@ -228,7 +237,13 @@ export function createHUD(opts) {
       '<div style="font-size:30px;font-weight:800;color:#2ECC71;margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
       '<div style="font-size:14px;color:#9DB2BA;margin:6px 0 12px">' + (PRAISE[r.grade] || '') + '</div>' +
       row('الأجرة', r.fare + ' ج.م') + row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
-      row('الوقت', r.secs + ' ثانية') + row('المخالفات', r.viols) +
+      row('الوقت', r.secs + ' ثانية') +
+      '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
+        '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
+          '<span style="color:#9DB2BA">المخالفات</span><b style="color:#eaf2f5">' + (r.viols ? violWord(r.viols) : 'ولا حاجة') + '</b>' +
+        '</div>' +
+        (r.violDetail ? '<div style="font-size:12.5px;color:#8aa0a8;margin-top:3px;text-align:right">' + r.violDetail + '</div>' : '') +
+      '</div>' +
       '<button id="ct4cardShare" style="width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;background:#FFC800;color:#06141A;font-weight:800;font-size:16px;font-family:inherit">شارك النتيجة</button>' +
       '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">تمام</button>' +
       '</div>';
@@ -243,7 +258,7 @@ export function createHUD(opts) {
   try {
     const qs0 = new URLSearchParams(location.search);
     if (qs0.has('card')) {
-      setTimeout(() => tripResult({ grade: 'A', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 0 }), 900);
+      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: 'لجنة 2 · خبطة 1' }), 900);
     }
     if (qs0.has('cardimg')) {
       setTimeout(() => {
@@ -257,8 +272,17 @@ export function createHUD(opts) {
 
   return {
     tripResult, shareCard,
-    violTick() { tripViols++; },
-    takeViols() { const v = tripViols; tripViols = 0; return v; },
+    violTick(kind) {
+      tripViols++;
+      const k = kind || 'مخالفة';
+      tripKinds[k] = (tripKinds[k] || 0) + 1;
+    },
+    takeViols() { const v = tripViols; tripViols = 0; tripKinds = {}; return v; },
+    peekViols() {
+      const parts = [];
+      for (const k in tripKinds) parts.push(k + ' ' + tripKinds[k]);
+      return parts.join(' · ');
+    },
     setQuality(k) { setActive(qButtons, k); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
