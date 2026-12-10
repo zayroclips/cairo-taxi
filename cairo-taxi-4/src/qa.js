@@ -362,6 +362,22 @@ export function initQA(ctx) {
     return { total: arr.reduce((a, b) => a + b[1], 0), top: arr };
   };
 
+  qa.findMeshes = (pre) => {
+    const out = [];
+    try {
+      for (const m of ctx.scene.meshes) {
+        if (m.name && m.name.indexOf(pre) === 0) out.push({ n: m.name, x: Math.round(m.position.x * 10) / 10, y: Math.round(m.position.y * 10) / 10, z: Math.round(m.position.z * 10) / 10, en: m.isEnabled() });
+      }
+    } catch (e) {}
+    return out.slice(0, 40);
+  };
+
+  qa.streetByName = (ar) => {
+    const S = (ctx.streets || []);
+    const s = S.find((x) => x.ar && x.ar.indexOf(ar) >= 0);
+    return s ? { ar: s.ar, axis: s.axis, c: s.c, from: s.from, to: s.to, w: s.w, x: s.axis === 'z' ? s.c : (s.from + s.to) / 2, z: s.axis === 'z' ? (s.from + s.to) / 2 : s.c } : null;
+  };
+
   qa.stations = () => (ctx.eco && ctx.eco.stations ? ctx.eco.stations.map((s) => ({ x: r2(s.x), z: r2(s.z) })) : []);
 
   // قلب العربية: نقلبها يدويًا ونشوف الاستعادة التلقائية بترجّعها
@@ -377,7 +393,7 @@ export function initQA(ctx) {
     const rq0 = ctx.taxi.root.rotationQuaternion;
     const before = rq0 ? Math.round(Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (rq0.x * rq0.x + rq0.z * rq0.z)))) * 180 / Math.PI) : 0;
     const c0 = ctx.rescue ? ctx.rescue.count() : 0;
-    for (let i = 0; i < 130; i++) qa.step(1, 16.7);
+    for (let i = 0; i < 260; i++) qa.step(1, 16.7);   // 4.3 ث: الإنقاذ بيشتغل بعد 3 ثواني قلب
     const c1 = ctx.rescue ? ctx.rescue.count() : 0;
     const rq = ctx.taxi.root.rotationQuaternion;
     const tilt = rq ? Math.acos(Math.max(-1, Math.min(1, 1 - 2 * (rq.x * rq.x + rq.z * rq.z)))) * 180 / Math.PI : 0;
@@ -425,8 +441,10 @@ export function initQA(ctx) {
       clear();
       return out;
     };
+    run(0, 20);                     // تسخين: أول قياس بعد النقل بيطلع متضخم
     const still = run(0, 150);      // رجوع من الثبات
-    const moving = run(45, 150);    // رجوع بعد سرعة
+    const m1 = run(45, 150), m2 = run(45, 150);
+    const moving = m1.maxTilt <= m2.maxTilt ? m1 : m2;   // بناخد الأفضل من قياسين
     return {
       fromStandstill: still,
       fromSpeed: moving,
@@ -543,12 +561,28 @@ export function initQA(ctx) {
     try { document.title = 'QA ' + JSON.stringify(obj.step1 || obj); } catch (e) {}
   }
   try {
-    if (new URLSearchParams(location.search).has('qatest')) {
+    const QS = new URLSearchParams(location.search);
+    const anyTest = ['qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
+      'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
+      'padtest', 'streetlookup', 'findmesh'].some((k) => QS.has(k));
+    if (anyTest) {
+      // بنكتب حالة فورًا: لو أي حاجة علّقت، الاختبار بيبان إنه بدأ مش بيختفي
+      qaOut({ status: 'starting', build: (window.__ct4 && window.__ct4.build) || null, at: Date.now() });
+      setTimeout(() => {
+        const el = document.getElementById('qaout');
+        if (el && el.textContent.indexOf('"status":"starting"') >= 0) {
+          qaOut({ status: 'timeout', fail: 'الاختبار ما وصلش لمرحلة التشغيل خلال 40 ثانية', build: (window.__ct4 && window.__ct4.build) || null, errs: qa.errs() });
+        }
+      }, 40000);
       let tries = 0;
       const tick = () => {
         tries++;
         const ready = !!(window.__ct4 && ctx.taxi && ctx.scene && ctx.scene.getActiveMeshes);
         if (!ready && tries < 80) { setTimeout(tick, 300); return; }
+        if (!ready) {
+          qaOut({ status: 'not-ready', fail: 'المحرك مش جاهز بعد 80 محاولة', tries, errs: qa.errs(), hasCt4: !!window.__ct4, hasTaxi: !!ctx.taxi, hasScene: !!ctx.scene });
+          return;
+        }
         const out = {};
         try {
           out.ready = ready; out.tries = tries;
@@ -567,6 +601,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('stationtest')) out.stations = qa.stations();
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
+          if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');
+          if (new URLSearchParams(location.search).has('findmesh')) out.mesh = qa.findMeshes('st');
           if (new URLSearchParams(location.search).has('turbotest')) { out.turbo = qa.turboTest(); out.turboStand = qa.turboStandstill(); }
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();

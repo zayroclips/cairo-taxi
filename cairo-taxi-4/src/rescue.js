@@ -11,7 +11,7 @@ export function createRescue(opts) {
   const STUCK_DIST = 1.5;   // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
   const STUCK_WIN = 3;
   let stuck = 0, count = 0, last = null;
-  let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0;
+  let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
 
   // أقرب نقطة على الأسفلت (وسط أي شارع) + اتجاه الشارع
   function nearestRoad(x, z) {
@@ -43,7 +43,7 @@ export function createRescue(opts) {
     const yaw = r.axis === 'z' ? 0 : Math.PI / 2;
     place(r.x, r.z, yaw);
     count++;
-    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null;
+    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0;
     last = { from: { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 }, to: { x: Math.round(r.x * 10) / 10, z: Math.round(r.z * 10) / 10 }, street: r.street, reason };
     if (hud && hud.toast) {
       hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn');
@@ -63,7 +63,15 @@ export function createRescue(opts) {
   function update(dt, inp) {
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 1.5 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
-    if (flipT > 1.5) { flipT = 0; rescue('auto'); return; }
+    if (flipT > 3) { flipT = 0; rescue('auto'); return; }   // مقلوبة 3 ثواني = إنقاذ، من غير أي إدخال
+    // برّه الطريق وواقفة 5 ثواني = إنقاذ برضه، حتى لو اللاعب سايب الموبايل
+    {
+      const pp = taxi.root.position;
+      const rr = nearestRoad(pp.x, pp.z);
+      const far = rr && rr.d > 13;
+      if (far && Math.abs(taxi.speed || 0) < 0.6) offT += dt; else offT = 0;
+      if (offT > 5) { offT = 0; rescue('auto'); return; }
+    }
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
@@ -88,6 +96,7 @@ export function createRescue(opts) {
     last: () => last,
     stuckFor: () => Math.round(stuck * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
-    flipFor: () => Math.round(flipT * 10) / 10
+    flipFor: () => Math.round(flipT * 10) / 10,
+    offFor: () => Math.round(offT * 10) / 10
   };
 }
