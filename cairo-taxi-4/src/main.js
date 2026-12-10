@@ -42,7 +42,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b108';
+const BUILD = 'b109';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -173,7 +173,7 @@ async function boot() {
   // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
-  peds = new Pedestrians(scene, 64, loops);
+  peds = new Pedestrians(scene, 80, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
 
   setupPipeline();

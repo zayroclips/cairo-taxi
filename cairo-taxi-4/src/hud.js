@@ -240,6 +240,7 @@ export function createHUD(opts) {
     s.timer = setTimeout(() => { s.el.style.opacity = '0'; s.until = 0; s.pri = -1; }, ms || 3600);
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
+  let lastKmh = -1, statsAcc = 0;
   let lastStreet = '';
   let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
   const samples = [];
@@ -514,12 +515,16 @@ export function createHUD(opts) {
         frames = 0; acc = 0;
       }
       const fpsTxt = fps >= 10 ? String(Math.round(fps)) : (fps > 0 ? fps.toFixed(1) : '--');
-      kmh.textContent = Math.round(Math.abs(taxi.speed) * 3.6);
+      const kv = Math.round(Math.abs(taxi.speed) * 3.6);
+      if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
         lastStreet = s.id;
         streetAr.textContent = s.ar; streetEn.textContent = s.en;
       }
+      statsAcc += dt;
+      if (statsAcc < 0.5) return;
+      statsAcc = 0;
       const c = engine.getRenderingCanvas();
       const am = taxi.scene.getActiveMeshes();
       let tri = 0;
