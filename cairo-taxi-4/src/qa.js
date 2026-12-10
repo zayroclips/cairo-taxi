@@ -1066,6 +1066,75 @@ export function initQA(ctx) {
     return { at: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, before, at11: mid, at31: after, dmg: st.dmg };
   };
 
+  // خبطة الرصيف على ١٠٠ كم/س بفريمات بطيئة والـrescue مقفول: قلبة/قفزة؟
+  qa.slowKerbFlip = (fps) => {
+    fps = fps || 1;
+    const rUpd = ctx.rescue && ctx.rescue.update;
+    if (ctx.rescue) ctx.rescue.update = () => {};
+    const B = (ctx.city && ctx.city.BLOCKS) || [];
+    if (!B.length) return { error: 'no blocks' };
+    const b = B[0], z = (b.z0 + b.z1) / 2, startX = b.x0 - 30;
+    qa.teleport(startX, z, 0, Math.PI / 2);
+    qa.step(4, 1000 / fps);
+    ctx.taxi.body.setLinvel({ x: 27.8, y: 0, z: 0 }, true);
+    const inp = ctx.input;
+    for (const k in inp.keys) inp.keys[k] = false;
+    inp.keys.up = true;
+    let maxY = 0, minKmh = 1e9, maxRoll = 0, flips = 0, prevUp = 1;
+    const ys = [];
+    for (let i = 0; i < Math.round(fps * 6); i++) {
+      qa.step(1, 1000 / fps);
+      const y = ctx.taxi.root.position.y; if (y > maxY) maxY = y;
+      if (i % Math.max(1, Math.round(fps)) === 0) ys.push(Math.round(y * 100) / 100);
+      const sp = ctx.taxi.speed * 3.6; if (sp < minKmh) minKmh = sp;
+      const qq = ctx.taxi.root.rotationQuaternion || { x: 0, y: 0, z: 0, w: 1 };
+      const upy = 1 - 2 * (qq.x * qq.x + qq.z * qq.z);
+      const roll = Math.acos(Math.max(-1, Math.min(1, upy))) * 180 / Math.PI;
+      if (roll > maxRoll) maxRoll = roll;
+      if (prevUp > 0.3 && upy <= 0.3) flips++;
+      prevUp = upy;
+    }
+    inp.keys.up = false; for (const k in inp.keys) inp.keys[k] = false;
+    if (ctx.rescue && rUpd) ctx.rescue.update = rUpd;
+    const p = ctx.taxi.root.position;
+    return { fps, maxY: Math.round(maxY * 100) / 100, ys, minKmh: Math.round(minKmh), maxRollDeg: Math.round(maxRoll),
+      flips, endX: Math.round(p.x * 10) / 10, blockEdgeX: Math.round(b.x0), crossed: p.x > b.x0 + 0.5,
+      endY: Math.round(p.y * 100) / 100, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6) };
+  };
+
+  // فريمات بطيئة جدًا (١ إطار/ث) والـrescue مقفول: هل العربية بتقلب؟
+  qa.slowFlip = (fps) => {
+    fps = fps || 1;
+    const rUpd = ctx.rescue && ctx.rescue.update;
+    if (ctx.rescue) ctx.rescue.update = () => {};
+    const inp = ctx.input;
+    for (const k in inp.keys) inp.keys[k] = false;
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    qa.teleport(500, -60, 0, 0);
+    qa.step(4, 1000 / fps);
+    inp.keys.up = true;
+    let maxY = 0, minSpd = 1e9, maxRoll = 0, flips = 0, prevUp = 1;
+    const q = ctx.taxi.root.rotationQuaternion || { x: 0, y: 0, z: 0, w: 1 };
+    for (let i = 0; i < Math.round(fps * 20); i++) {
+      qa.step(1, 1000 / fps);
+      const y = ctx.taxi.root.position.y; if (y > maxY) maxY = y;
+      const sp = ctx.taxi.speed * 3.6; if (sp < minSpd) minSpd = sp;
+      const qq = ctx.taxi.root.rotationQuaternion || q;
+      // المحور الرأسي للعربية بعد الدوران: (0,1,0) مدوّر بالكواترنيون
+      const upy = 1 - 2 * (qq.x * qq.x + qq.z * qq.z);
+      const roll = Math.acos(Math.max(-1, Math.min(1, upy))) * 180 / Math.PI;
+      if (roll > maxRoll) maxRoll = roll;
+      if (prevUp > 0.3 && upy <= 0.3) flips++;
+      prevUp = upy;
+    }
+    inp.keys.up = false;
+    for (const k in inp.keys) inp.keys[k] = false;
+    if (ctx.rescue && rUpd) ctx.rescue.update = rUpd;
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(false); } catch (e) {}
+    return { fps, maxY: Math.round(maxY * 100) / 100, minKmh: Math.round(minSpd), maxRollDeg: Math.round(maxRoll), flips,
+      endY: Math.round(ctx.taxi.root.position.y * 100) / 100, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6) };
+  };
+
   // دورة حياة المشوار: إشعار ركوب + عدّاد وقت + سيبان المشوار في النص
   qa.tripLife = () => {
     const st = () => ctx.jobs.state().state;
@@ -1861,6 +1930,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
+          if (new URLSearchParams(location.search).has('kerbflip')) out.kerbFlip = qa.slowKerbFlip(Number(new URLSearchParams(location.search).get('kerbflip')) || 1);
+          if (new URLSearchParams(location.search).has('slowflip')) out.slowFlip = qa.slowFlip(Number(new URLSearchParams(location.search).get('slowflip')) || 1);
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
           if (new URLSearchParams(location.search).has('kerblane')) out.kerbLane = qa.kerbLaneProbe(Number(new URLSearchParams(location.search).get('kerblane')) || 1000);
