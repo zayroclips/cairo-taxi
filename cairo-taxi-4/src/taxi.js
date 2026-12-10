@@ -84,28 +84,42 @@ export class Taxi {
       this.vc.setWheelFrictionSlip(i, 2.4);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
-    this.baseMaxSpeed = 33; // م/ث ~ 120 كم/س
+    this.baseMaxSpeed = 39; // م/ث ~ 140 كم/س
     this.maxSpeed = 33;
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
   }
 
   update(dt, inp) {
-    const vc = this.vc, speed = vc.currentVehicleSpeed();
+    const vc = this.vc;
+    // السرعة من سرعة الجسم نفسها مسقطة على وش العربية (موجب = لقدام)
+    const lv = this.body.linvel();
+    const rq = this.body.rotation();
+    const fx0 = 2 * (rq.x * rq.z + rq.w * rq.y);
+    const fz0 = 1 - 2 * (rq.x * rq.x + rq.y * rq.y);
+    const speed = lv.x * fx0 + lv.z * fz0;
     this.speed = speed;
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة
-    const engine = 2100 * (1 - forward * 0.78) * this.tuning.power;
+    const engine = 8200 * (1 - forward * 0.60) * this.tuning.power * (this.boost || 1);
     let throttle = inp.throttle, brake = inp.brake;
     if (throttle > 0) {
       vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
       vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
       vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
     } else if (brake > 0) {
-      const b = speed > 1 ? 160 : 90; // فرملة أو رجوع
-      for (let i = 0; i < 4; i++) vc.setWheelBrake(i, b);
-      if (speed < 1.2) { vc.setWheelEngineForce(2, -700); vc.setWheelEngineForce(3, -700); }
-      else { vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0); }
+      // لسه بيتحرك لقدام → فرملة. واقف أو بطيء → رجوع حقيقي (عزم سالب والعجل مفتوح)
+      if (speed > 0.8) {
+        for (let i = 0; i < 4; i++) vc.setWheelBrake(i, 900);
+        vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
+      } else {
+        // الرجوع بقوة مباشرة على الجسم: كبح الفيزيك للعجلات مابيرجعش العربية فعليًا
+        const back = Math.min(1, Math.abs(Math.min(0, speed)) / 6);
+        const rev = 11000 * (1 - back * 0.8) * this.tuning.power;   // نيوتن
+        for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
+        const imp = rev * dt;                                       // دفعة = قوة × زمن
+        this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+      }
     } else {
       // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
       const hold = Math.abs(speed) < 2.5 ? 130 : 8;
