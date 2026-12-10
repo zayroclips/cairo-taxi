@@ -129,7 +129,7 @@ export class Taxi {
       vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
       vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
     } else {
-      const slip = 2.4 * this.tuning.grip;
+      const slip = 2.4 * this.tuning.grip * (this.boost > 1 ? 1.2 : 1);
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
     }
     // توجيه حساس للسرعة
