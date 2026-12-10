@@ -14,6 +14,8 @@ export function createHUD(opts) {
   const cashEl = document.getElementById('cash');
   const fuelBar = document.getElementById('fuelbar');
   const dmgBar = document.getElementById('dmgbar');
+  const turbBar = document.getElementById('turbbar');
+  let turboW = -1;
   const comboChip = document.getElementById('combochip');
   // على التليفون «موبايل» هو المستوى المتاح؛ «متوسط» بيتشال عشان ميزانية الـdraws
   const order = isPhone() ? ['mobile'] : ['ultra', 'high', 'medium', 'mobile'];
@@ -242,6 +244,13 @@ export function createHUD(opts) {
       showToast(txt, ms); return true;
     },
     toast(txt, ms, type) { showToast(txt, ms, type); },
+    setTurbo(meter, active) {
+      if (!turbBar) return;
+      const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);
+      if (w !== turboW) { turbBar.style.width = w + '%'; turboW = w; }
+      const box = turbBar.parentNode;
+      if (box && box.classList.contains('on') !== !!active) box.classList.toggle('on', !!active);
+    },
     // تحذير متكرر بفترة تهدئة: بيتكرر لو الحالة لسه موجودة، مش مرة واحدة في العمر زي التلميح
     warn(key, txt, cdMs, type) {
       const now = performance.now();

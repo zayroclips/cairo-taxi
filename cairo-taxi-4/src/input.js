@@ -1,13 +1,14 @@
 // لوحة المفاتيح + اللمس
 export const input = {
-  throttle: 0, brake: 0, steer: 0, handbrake: false,
+  throttle: 0, brake: 0, steer: 0, handbrake: false, turbo: false,
   keys: Object.create(null),
-  touch: { gas:0, brake:0, left:0, right:0, hand:0 }
+  touch: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }
 };
 const KEYMAP = {
   KeyW:'up', ArrowUp:'up', KeyS:'down', ArrowDown:'down',
   KeyA:'left', ArrowLeft:'left', KeyD:'right', ArrowRight:'right',
-  Space:'hand', KeyC:'cam', KeyR:'reset', KeyQ:'quality', KeyH:'horn'
+  Space:'hand', KeyC:'cam', KeyR:'reset', KeyQ:'quality', KeyH:'horn',
+  ShiftLeft:'turbo', ShiftRight:'turbo', KeyT:'turbo'
 };
 export function initInput(handlers = {}) {
   addEventListener('keydown', (e) => {
@@ -18,7 +19,7 @@ export function initInput(handlers = {}) {
     input.keys[k] = true;
   }, { passive:false });
   addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) input.keys[k] = false; });
-  addEventListener('blur', () => { input.keys = Object.create(null); input.touch = { gas:0, brake:0, left:0, right:0, hand:0 }; });
+  addEventListener('blur', () => { input.keys = Object.create(null); input.touch = { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }; });
 
   const bind = (id, prop) => {
     const el = document.getElementById(id);
@@ -30,7 +31,7 @@ export function initInput(handlers = {}) {
     el.addEventListener('pointercancel', off);
     el.addEventListener('pointerleave', off);
   };
-  bind('bg','gas'); bind('bb','brake'); bind('bl','left'); bind('br','right'); bind('bh','hand');
+  bind('bg','gas'); bind('bb','brake'); bind('bl','left'); bind('br','right'); bind('bh','hand'); bind('bt','turbo');
 }
 export function readInput() {
   const k = input.keys, t = input.touch;
@@ -41,5 +42,6 @@ export function readInput() {
   input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand);
+  input.turbo = !!(k.turbo || t.turbo);
   return input;
 }

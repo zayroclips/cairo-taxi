@@ -119,6 +119,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #eco .eb i{position:absolute;left:0;top:0;bottom:0;width:100%;display:block;background:linear-gradient(90deg,#38e08a,#8fe3ff);}
 #eco .eb b{position:relative;font-size:8.5px;color:#eaf4ff;display:block;text-align:center;line-height:13px;font-weight:700;}
 #eco .eb.low i{background:linear-gradient(90deg,#ff5a5a,#ffb15a);}
+#eco .eb.turbo i{background:linear-gradient(90deg,#ffb03a,#ffe680);}
+#eco .eb.turbo.on i{background:linear-gradient(90deg,#ff7a18,#ffd84a);box-shadow:0 0 10px rgba(255,180,60,.7);}
 #combochip{align-self:flex-start;background:rgba(255,210,80,.16);border:1px solid rgba(255,210,80,.5);color:#ffe08a;font-size:10.5px;font-weight:700;border-radius:9px;padding:3px 7px;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -140,6 +142,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
     <div id="eco">
       <div class="eb"><i id="fuelbar"></i><b>بنزين</b></div>
       <div class="eb"><i id="dmgbar" style="width:0%"></i><b>ضرر</b></div>
+      <div class="eb turbo"><i id="turbbar" style="width:100%"></i><b>تربو</b></div>
       <div id="combochip" hidden>كومبو ×2</div>
     </div>
     <div id="stats">--</div>
@@ -157,6 +160,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
     <div class="pad right">
       <button class="k" id="bg" data-control="forward">▲</button>
       <button class="k" id="bb" data-control="brake">▼</button>
+      <button class="k wide" id="bt" data-control="turbo">تربو</button>
     </div>
   </div>
 </div>
@@ -184,7 +188,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   var ok = false;
   try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
   if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b39.js"></scr' + 'ipt>');
+    document.write('<scr' + 'ipt src="bundle.b40.js"></scr' + 'ipt>');
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;

@@ -136,6 +136,32 @@ export function initQA(ctx) {
     };
   };
 
+  // فحص التربو: عند سرعة عالية (مش من الثبات) التربو لازم يزود التسارع
+  qa.turboTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 };
+    };
+    const settle = () => { clear(); qa.teleport(-8, 20, 0, 0); qa.step(40, 16.7); };
+    const kmh = () => r2(Math.abs(ctx.taxi.speed) * 3.6);
+    // أ: 4 ثواني بنزين، بعدين 2 ثانية تربو
+    settle();
+    inp.keys.up = true; qa.step(240, 16.7);
+    const v1 = kmh();
+    inp.keys.turbo = true; qa.step(120, 16.7);
+    const v2 = kmh();
+    const meter = ctx.turbo ? ctx.turbo.state().meter : null;
+    // ب: 4 ثواني بنزين، بعدين 2 ثانية بنزين عادي (المرجع)
+    clear(); settle();
+    inp.keys.up = true; qa.step(240, 16.7);
+    const v3 = kmh();
+    qa.step(120, 16.7);
+    const v4 = kmh();
+    clear();
+    return { withTurbo: { v1, v2, gain: r2(v2 - v1), meter }, control: { v3, v4, gain: r2(v4 - v3) }, boostHelps: (v2 - v1) > (v4 - v3) + 2 };
+  };
+
   // فحص السرعة: من الثبات، دوس بنزين وقيس السرعة كل ثانية
   qa.speedTest = () => {
     const inp = ctx.input;
@@ -282,6 +308,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
           if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
+          if (new URLSearchParams(location.search).has('turbotest')) out.turbo = qa.turboTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);
