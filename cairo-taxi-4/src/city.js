@@ -603,7 +603,7 @@ export function buildCity(scene, q, opts = {}) {
   // اللافتة من ضهرها كانت بتتعرض معكوسة (نص مقلوب) — قفل الوش الخلفي
   shopAtlasMat.backFaceCulling = true;
   signMats.push(shopAtlasMat);
-  const signQuads = [], glassQuads = [], doorQuads = [];
+  const signQuads = [], glassQuads = [], doorQuads = [], cartSpots = [];
   const awnInst = new Map();
   const acInst = new Map();
   const acMat = mat('acMat', scene, null, { color: '#d6d8d2', roughness: 0.7, metallic: 0.15 });
@@ -644,6 +644,23 @@ export function buildCity(scene, q, opts = {}) {
         new Vector3(x + nx * 0.34 + dx * (seg * 0.26), 6.05, z + nz * 0.34 + dz * (seg * 0.26))));
       // باب المحل: قايمة غامقة جنب الشباك
       doorQuads.push({ x: x + nx * 0.09 + dx * (Math.min(seg - 1.4, 5.6) * 0.5), y: 1.2, z: z + nz * 0.09 + dz * (Math.min(seg - 1.4, 5.6) * 0.5), w: 1.05, h: 2.4, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
+      // ---- تفاصيل إسكندرية بصفر draw call: كلها instances على ميشات موجودة ----
+      const r1 = rand(), r2 = rand(), r3 = rand();
+      // كراسي وترابيزات قهوة على الرصيف (نفس ميش التكييف بمقاسات مختلفة)
+      if (r1 < 0.18) {
+        const fx = x + nx * 1.9, fz = z + nz * 1.9;
+        addInst(acInst, 'ac', Matrix.Compose(new Vector3(1.5, 1.6, 1.5), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(fx, 0.42, fz)));
+        addInst(acInst, 'ac', Matrix.Compose(new Vector3(0.9, 2.2, 0.9), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(fx + dx * 1.1, 0.34, fz + dz * 1.1)));
+        addInst(acInst, 'ac', Matrix.Compose(new Vector3(0.9, 2.2, 0.9), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(fx - dx * 1.1, 0.34, fz - dz * 1.1)));
+      }
+      // غسيل معلّق على البلكونات (نفس ميش المظلة بقماشه)
+      if (r2 < 0.28) {
+        const ly = 7.4 + r3 * 4.2;
+        addInst(awnInst, 'awn' + (shopN % 3), Matrix.Compose(new Vector3(1.25, 0.7, 0.45),
+          Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(x + nx * 0.3, ly, z + nz * 0.3)));
+      }
+      // عربية فاكهة/كشك صغير على الرصيف (نفس ميش الكشك)
+      if (r3 < 0.10) cartSpots.push({ x: x + nx * 2.4 + dx * (seg * 0.22), z: z + nz * 2.4 + dz * (seg * 0.22), yaw });
     }
   };
 
@@ -852,6 +869,11 @@ export function buildCity(scene, q, opts = {}) {
       const x = gx(i) + wNS(i) / 2 + 2.2, z = gz(j) + wEW(j) / 2 + 2.2;
       addInst(kioskInst, 'k', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(0.2, 0, 0), new Vector3(x, 1.25, z)));
     }
+  }
+  // عربيات فاكهة على الرصيف — instances على ميش الكشك (صفر dc)
+  try { if (typeof window !== 'undefined') window.__ct4carts = cartSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 })); } catch (e) {}
+  for (const c of cartSpots) {
+    addInst(kioskInst, 'k', Matrix.Compose(new Vector3(0.62, 0.5, 0.72), Quaternion.RotationYawPitchRoll(c.yaw, 0, 0), new Vector3(c.x, 0.6, c.z)));
   }
   flushInst(kioskInst, new Map([['k', kioskUnit]]));
   kioskUnit.freezeWorldMatrix();
