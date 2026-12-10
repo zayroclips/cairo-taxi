@@ -165,7 +165,7 @@ async function boot() {
     ? city.loops.map((l) => makeLoop(l[0], l[1], l[2], l[3]))
     : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
   traffic = createTraffic(scene, world, RAPIER, taxi, q.key === 'mobile' ? 18 : 28);
-  peds = new Pedestrians(scene, 40, loops);
+  peds = new Pedestrians(scene, 64, loops);
   peds.setCount(q.peds);
 
   setupPipeline();
