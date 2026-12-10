@@ -175,41 +175,48 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
   let priceSaid = 0;
-  function service(dt) {
-    const p = taxi.root.position, v = Math.abs(taxi.speed);
-    for (const s of stations) {
-      const d = Math.hypot(p.x - s.x, p.z - s.z);
-      if (d > 11 || v > 1.4) continue;
-      let did = '';
-      // أول تفويلة مجانية: اللاعب الجديد برصيد 0 لازم يقدر يفول ويتحرك
-      const money = jobs.money();
-      const freeFirst = !E.freeDone && money <= 1;
-      const broke = money <= 1;
-      // رصيد 0: أول تفويلة كاملة مجانية، وبعدها تفويلة نجدة لحد 25% عشان اللاعب مايتزنقش
-      const capFuel = freeFirst ? 100 : (broke ? Math.min(100, Math.max(E.fuel, 25)) : 100);
-      if (E.fuel < capFuel) {
-        const a = Math.min(CFG.refuelRate * dt, capFuel - E.fuel);
-        E.fuel += a; E.refuels++; did = 'بنزين';
-        if (!broke) E.svc += a * CFG.fuel.price;
-      }
-      if (E.dmg > 0.01 && jobs.money() > 1) {
-        const r = Math.min(CFG.repairRate * dt, E.dmg);
-        E.dmg -= r; E.svc += r * CFG.repairPrice; E.repairs++; did = did ? 'بنزين + تصليح' : 'تصليح';
-      }
-      if (freeFirst && E.fuel >= 99.5) { E.freeDone = true; E.svc = 0; }
-      if (E.svc >= 1) {
-        const w = Math.floor(E.svc);
-        if (pay(w)) { E.spent += w; E.svc -= w; } else { E.svc = 0; }
-      }
-      if (did) say('محطة · ' + did + ' · بنزين ' + Math.round(E.fuel) + '% · ضرر ' + Math.round(E.dmg * 100) + '%');
-      // السعر قبل التفويلة (مرة كل 10 ثواني وهي واقفة عند المحطة)
-      else if (Date.now() - priceSaid > 10000) {
-        priceSaid = Date.now();
-        if (hud && hud.toast) hud.toast('بنزين ١٫٢ ج.م/وحدة · تفويلة كاملة ≈ ١٢٠ ج.م', 4200, 'good');
-        else say('بنزين ١٫٢ ج.م/وحدة · تفويلة كاملة ≈ ١٢٠ ج.م');
-      }
-      break;
+  // التعبئة والتصليح بزرار وبسعر مكتوب قبل الدفع — مفيش خصم تلقائي
+  function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
+  function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
+
+  function refuelNow() {
+    const money = jobs.money();
+    if (money <= 1 && !E.freeDone) {          // أول تفويلة للاعب الجديد ببلاش
+      E.fuel = 100; E.freeDone = true; E.refuels++;
+      say('محطة · تعبئة أولى مجانية · بنزين 100%');
+      return { ok: true, paid: 0 };
     }
+    const cost = fuelCost();
+    if (cost <= 0) return { ok: false, why: 'ممتلئ' };
+    if (!pay(cost)) { say('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
+    E.spent += cost; E.fuel = 100; E.refuels++;
+    say('محطة · تعبئة · ' + cost + ' ج.م · بنزين 100%');
+    return { ok: true, paid: cost };
+  }
+  function repairNow() {
+    const cost = repairCost();
+    if (cost <= 0) return { ok: false, why: 'سليمة' };
+    if (!pay(cost)) { say('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
+    E.spent += cost; E.dmg = 0; E.repairs++;
+    say('محطة · تصليح · ' + cost + ' ج.م');
+    return { ok: true, paid: cost };
+  }
+
+  function service() {
+    const p = taxi.root.position, v = Math.abs(taxi.speed);
+    let at = null;
+    for (const s of stations) { if (Math.hypot(p.x - s.x, p.z - s.z) <= 11 && v <= 1.4) { at = s; break; } }
+    if (!at) { if (hud && hud.station) hud.station(null); return null; }
+    const info = { fuel: E.fuel, dmg: E.dmg, fuelCost: fuelCost(), repairCost: repairCost(), refuel: refuelNow, repair: repairNow };
+    // الزرار بيعرض السعر قبل الدفع؛ واللاعب اللي مش معاه فلوس بيفوّل مجانًا أول مرة
+    if (jobs.money() <= 1 && !E.freeDone) info.fuelCost = 0;
+    if (hud && hud.station) hud.station(info);
+    if (Date.now() - priceSaid > 12000) {
+      priceSaid = Date.now();
+      const c = info.fuelCost;
+      say(c > 0 ? ('محطة · التفويلة ' + c + ' ج.م · دوس «تعبئة»') : 'محطة · التفويلة مجانية · دوس «تعبئة»');
+    }
+    return info;
   }
 
   function update(dt) {
@@ -293,6 +300,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
     state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: E.viols, spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
-    stations, committees
+    stations, committees,
+    stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
+    refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
+    qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

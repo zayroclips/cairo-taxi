@@ -4,25 +4,25 @@ export const PRESETS = {
     key:'ultra', label:'خرافي', labelEn:'ULTRA',
     scaling: 1.0, shadow: 1024, shadowBlur: 24, ssao: true, ssaoSamples: 16,
     fxaa: true, bloom: true, glow: true, envIntensity: 1.0, texSize: 1024,
-    peds: 56, parked: 2, drawDist: 360, aniso: 8, reflections: true, grass: true
+    peds: 80, parked: 2, drawDist: 360, aniso: 8, reflections: true, grass: true
   },
   high: {
     key:'high', label:'عالي', labelEn:'HIGH',
     scaling: 1.0, shadow: 1024, shadowBlur: 20, ssao: false, ssaoSamples: 8,
     fxaa: true, bloom: true, glow: true, envIntensity: 0.95, texSize: 512,
-    peds: 44, parked: 2, drawDist: 320, aniso: 4, reflections: true, grass: true
+    peds: 64, parked: 2, drawDist: 320, aniso: 4, reflections: true, grass: true
   },
   medium: {
     key:'medium', label:'متوسط', labelEn:'MEDIUM',
     scaling: 1.15, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 4,
     fxaa: true, bloom: false, glow: true, envIntensity: 0.9, texSize: 512,
-    peds: 32, parked: 2, drawDist: 280, aniso: 2, reflections: false, grass: true
+    peds: 48, parked: 2, drawDist: 280, aniso: 2, reflections: false, grass: true
   },
   mobile: {
     key:'mobile', label:'موبايل', labelEn:'MOBILE',
     scaling: 1.45, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 2,
     fxaa: false, bloom: false, glow: false, envIntensity: 0.85, texSize: 256,
-    peds: 24, parked: 3, drawDist: 240, aniso: 4, reflections: false, grass: false
+    peds: 40, parked: 3, drawDist: 240, aniso: 4, reflections: false, grass: false
   }
 };
 export function isPhone() {

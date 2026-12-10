@@ -773,6 +773,20 @@ export function buildCity(scene, q, opts = {}) {
     return [x0, gz(j0) - oz0, gx(i1) + ox1, gz(j1) + oz1];
   }
 
+  // معبر: مستطيل رفيع عبر الشارع (من الرصيف للرصيف) — المشاة بيمشوا عليه ذهابًا وإيابًا
+  // axis = اتجاه الشارع اللي بيتقطع: 'z' يعني بيقطع شارع شمال-جنوب
+  function crossRect(i, j, axis) {
+    const BAND = 2.6; // عرض المعبر على طول الشارع
+    if (axis === 'z') {
+      const x = gx(i), half = wNS(i) / 2 + SW / 2;
+      const zc = gz(j) + wEW(j) / 2 + 6; // على خط الرصيف الشمالي للتقاطع
+      return [x - half, zc - BAND / 2, x + half, zc + BAND / 2];
+    }
+    const z = gz(j), half = wEW(j) / 2 + SW / 2;
+    const xc = gx(i) + wNS(i) / 2 + 6;
+    return [xc - BAND / 2, z - half, xc + BAND / 2, z + half];
+  }
+
   // لوحات إعلانات على واجهات مبانٍ حقيقية (مش طايرة في الهوا)
   addBillboard(MX - 31.4, 9, MZ + 6, 11, 5.5, -Math.PI / 2, BILLBOARDS[0]);
   addBillboard(MGX + 31.4, 16, MGZ - 4, 12, 6, Math.PI / 2, BILLBOARDS[1]);
@@ -787,7 +801,9 @@ export function buildCity(scene, q, opts = {}) {
       walkRect(2, 6, 4, 8),
       walkRect(6, 5, 9, 8),
       walkRect(1, 3, 3, 9),
-      walkRect(7, 1, 9, 4)
+      walkRect(7, 1, 9, 4),
+      // معابر: مشاة بيعدّوا الشارع من رصيف لرصيف عند التقاطعات
+      crossRect(2, 2, 'z'), crossRect(4, 4, 'x'), crossRect(6, 3, 'z'), crossRect(3, 7, 'x')
     ],
     stats: { blocks: BLOCKS.length, buildings: bCount, shops: shopN, archetypes: ARCH.length }
   };
