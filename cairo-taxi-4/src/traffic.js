@@ -11,41 +11,40 @@ const COLORS = ['#c9ccd2', '#2b2f36', '#8e2b2b', '#25406b', '#6f6a5e', '#e6e6e6'
 export function createTraffic(scene, world, RAPIER, taxi, count) {
   const near = (() => { try { return new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
   const cars = [];
-  const mats = COLORS.map((c) => {
-    const m = new StandardMaterial('trMat' + c, scene);
-    m.diffuseColor = Color3.FromHexString(c); m.specularColor = new Color3(0.15, 0.15, 0.15);
-    return m;
-  });
+  // عربية المرور كلها ميش واحد بألوان في الڤيرتكس = دراو كول واحد للعربية
+  const carMat = new StandardMaterial('trCarMat', scene);
+  carMat.diffuseColor = new Color3(1, 1, 1);
+  carMat.specularColor = new Color3(0.22, 0.22, 0.26);
+  carMat.specularPower = 48;
 
-  const glassMat = new StandardMaterial('trGlass', scene);
-  glassMat.diffuseColor = new Color3(0.13, 0.16, 0.2);
-  glassMat.specularColor = new Color3(0.42, 0.46, 0.52); glassMat.specularPower = 72;
-  const tyreMat = new StandardMaterial('trTyre', scene);
-  tyreMat.diffuseColor = new Color3(0.07, 0.07, 0.08); tyreMat.specularColor = new Color3(0.05, 0.05, 0.05);
+  function paint(mesh, hex) {
+    const c = Color3.FromHexString(hex);
+    const n = mesh.getTotalVertices();
+    const arr = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { arr[i * 4] = c.r; arr[i * 4 + 1] = c.g; arr[i * 4 + 2] = c.b; arr[i * 4 + 3] = 1; }
+    mesh.setVerticesData('color', arr, false, 4);
+    return mesh;
+  }
 
-  // عربية مرور بسيطة بس مقروءة: هيكل + كابينة بلون، زجاج، وكاوتش
   function buildCar(i) {
-    const shell = [];
+    const col = COLORS[i % COLORS.length];
+    const parts = [];
     const lower = MeshBuilder.CreateBox('trB', { width: 1.72, height: 0.6, depth: 3.66 }, scene);
-    lower.position.y = 0.64; shell.push(lower);
+    lower.position.y = 0.64; parts.push(paint(lower, col));
     const cab = MeshBuilder.CreateBox('trC', { width: 1.56, height: 0.52, depth: 1.96 }, scene);
-    cab.position.set(0, 1.14, -0.18); shell.push(cab);
+    cab.position.set(0, 1.14, -0.18); parts.push(paint(cab, col));
     const nose = MeshBuilder.CreateBox('trN', { width: 1.66, height: 0.26, depth: 0.7 }, scene);
-    nose.position.set(0, 0.42, 1.55); shell.push(nose);
-    const body = Mesh.MergeMeshes(shell, true, true, undefined, false, false);
-    body.material = mats[i % mats.length];
-    const glass = MeshBuilder.CreateBox('trG', { width: 1.45, height: 0.34, depth: 1.84 }, scene);
-    glass.position.set(0, 1.18, -0.18); glass.material = glassMat;
-    const ws = [];
+    nose.position.set(0, 0.42, 1.55); parts.push(paint(nose, col));
+    const glass = MeshBuilder.CreateBox('trG', { width: 1.60, height: 0.30, depth: 2.00 }, scene);
+    glass.position.set(0, 1.16, -0.18); parts.push(paint(glass, '#1b232c'));
     for (const [wx, wz] of [[-0.84, 1.2], [0.84, 1.2], [-0.84, -1.2], [0.84, -1.2]]) {
-      const w = MeshBuilder.CreateCylinder('trW', { diameter: 0.62, height: 0.22, tessellation: 12 }, scene);
-      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.31, wz); ws.push(w);
+      const w = MeshBuilder.CreateCylinder('trW', { diameter: 0.62, height: 0.22, tessellation: 8 }, scene);
+      w.rotation.z = Math.PI / 2; w.position.set(wx, 0.31, wz); parts.push(paint(w, '#131315'));
     }
-    const wheels = Mesh.MergeMeshes(ws, true, true, undefined, false, false);
-    wheels.material = tyreMat;
-    const root = new TransformNode('trafficCar' + i, scene);
-    for (const m of [body, glass, wheels]) { m.parent = root; m.isPickable = false; }
-    return root;
+    const car = Mesh.MergeMeshes(parts, true, true, undefined, false, false);
+    car.material = carMat;
+    car.isPickable = false;
+    return car;
   }
 
   function makeCar(i) {
@@ -59,6 +58,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const z = s.axis === 'z' ? t : s.c + lane;
 
     const root = buildCar(i);
+    root.name = 'trafficCar' + i;
     root.position.set(x, 0, z);
     root.rotation.y = s.axis === 'z' ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 
