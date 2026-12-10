@@ -76,6 +76,17 @@ export function createHUD(opts) {
     b.onclick = () => opts.onTime(k);
     tgrp.appendChild(b); tButtons[k] = b;
   }
+  // شريحة الساعة والجو: بتتحوّل لزر «حي» يرجّع دورة الوقت الطبيعية
+  let wxChip = null;
+  if (tgrp) {
+    wxChip = document.createElement('button');
+    wxChip.id = 'wxchip';
+    wxChip.textContent = 'حي';
+    wxChip.onclick = () => { if (opts.onLive) opts.onLive(); };
+    tgrp.appendChild(wxChip);
+  }
+  const WXAR = { clear: 'صافي', haze: 'غبار', rain: 'مطر', storm: 'عاصفة' };
+  let lastWx = '';
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastStreet = '';
   let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
@@ -98,7 +109,14 @@ export function createHUD(opts) {
         else comboChip.hidden = true;
       }
     },
-    setTime(k) { setActive(tButtons, k); },
+    setTime(k) { setActive(tButtons, k); if (wxChip) wxChip.classList.remove('act'); },
+    setWeather(w) {
+      if (!wxChip || !w) return;
+      const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);
+      const txt = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' · ' + (WXAR[w.kind] || 'صافي');
+      if (txt !== lastWx) { wxChip.textContent = txt; lastWx = txt; }
+      wxChip.classList.toggle('act', w.mode === 'live');
+    },
     update(dt, taxi, engine) {
       frames++;
       // بنقيس بالوقت الحقيقي مش بدلتا المحرك، عشان القياس يشتغل في أي وضع تشغيل
