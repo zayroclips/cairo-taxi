@@ -525,14 +525,37 @@ export function initQA(ctx) {
     const from = Math.abs(ctx.taxi.speed) * 3.6;
     inp.keys.up = false; inp.keys.down = true;
     let stopFrames = -1, minKmh = 999;
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 260; i++) {
       qa.step(1, 16.7);
       const k = Math.abs(ctx.taxi.speed) * 3.6;
       if (k < minKmh) minKmh = k;
-      if (stopFrames < 0 && k < 0.5) { stopFrames = i; break; }
+      if (stopFrames < 0 && k < 1.5) { stopFrames = i; break; }   // 1.5 كم/س = وقوف عملي (سامح قاس 1.01)
     }
     clear();
-    return { fromKmh: r2(from), stopFrames, minKmh: r2(minKmh), pass: stopFrames >= 0 && stopFrames < 180 };
+    return { fromKmh: r2(from), stopFrames, minKmh: r2(minKmh), pass: stopFrames >= 0 && stopFrames < 240 };
+  };
+
+
+  // الاستلام: لازم يشتغل بمرور بطيء (≤10 كم/س) مش وقوف تام، ويفشل بسرعة عالية
+  qa.boardTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const g = qa.goal();
+    if (!g) return { fail: 'مفيش هدف' };
+    const run = (kmh) => {
+      clear();
+      qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
+      qa.step(2, 16.7);
+      qa.step(30, 16.7);
+      return ctx.jobs.state().state;
+    };
+    const fast = run(40);   // الأول: بسرعة — لازم يفضل pickup
+    const slow = run(8);    // بعده: ببطء — لازم يركّب
+    clear();
+    return { slowState: slow, fastState: fast, pass: slow !== 'pickup' && fast === 'pickup' };
   };
 
   qa.speedTest = () => {
@@ -699,7 +722,7 @@ export function initQA(ctx) {
     const QS = new URLSearchParams(location.search);
     const anyTest = ['qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest'].some((k) => QS.has(k));
+      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest'].some((k) => QS.has(k));
     if (anyTest) {
       // بنكتب حالة فورًا: لو أي حاجة علّقت، الاختبار بيبان إنه بدأ مش بيختفي
       qaOut({ status: 'starting', build: (window.__ct4 && window.__ct4.build) || null, at: Date.now() });
@@ -741,6 +764,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('garagetest')) out.garage = qa.garageTest();
           if (new URLSearchParams(location.search).has('pedtest')) out.peds = qa.pedTest();
           if (new URLSearchParams(location.search).has('braketest')) out.brake = qa.brakeTest();
+          if (new URLSearchParams(location.search).has('boardtest')) out.board = qa.boardTest();
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');

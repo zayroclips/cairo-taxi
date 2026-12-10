@@ -106,6 +106,7 @@ export class Taxi {
     // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
     const engine = baseF * (this.boost || 1);
     let throttle = inp.throttle, brake = inp.brake;
+    if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
     if (throttle > 0) {
       vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
       vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
@@ -119,12 +120,21 @@ export class Taxi {
         vc.setWheelBrake(2, 760); vc.setWheelBrake(3, 760);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
       } else {
-        // الرجوع بقوة مباشرة على الجسم: كبح الفيزيك للعجلات مابيرجعش العربية فعليًا
-        const back = Math.min(1, Math.abs(Math.min(0, speed)) / 6);
-        const rev = 9000 * (1 - back * 0.8) * this.tuning.power;   // نيوتن
+        // الرجوع: تأخير 0.35 ث من الثبات + تدرّج في القوة
+        // (كان بياخد -15.4 كم/س في 2.5 ث وانت واقف على الفرامل — مفاجئ وممكن يقلب)
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
-        const imp = rev * dt;                                       // دفعة = قوة × زمن
-        this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+        this.revHold = (this.revHold || 0) + dt;
+        const t = (this.revHold || 0) - 0.35;
+        if (t > 0) {
+          const ramp = Math.min(1, t / 2.5);
+          const rev = (500 + 1500 * ramp) * this.tuning.power;      // نيوتن، متدرّجة
+          const imp = rev * dt;
+          this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+        } else {
+          // لسه في فترة التأخير: فرامل خلفي بس (الفرملة على المقدمة كانت بتغطسها وتقلبها)
+          // خلفي بس: فرملة المقدمة في الفترة دي كانت بتغطس المقدمة وترفع الميل لـ25°
+          vc.setWheelBrake(2, 520); vc.setWheelBrake(3, 520);
+        }
       }
     } else {
       // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها

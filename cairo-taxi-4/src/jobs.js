@@ -208,8 +208,20 @@ export function createJobs(scene, taxi, hud) {
     const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
-      if (d < 4.5 && stopped) board();
-      else say((J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
+      // الاستلام بمرور بطيء (≤10 كم/س) مش وقوف تام — الوقوف التام كان بيخلي اللاعب
+      // اللي بيدوس بنزين يعدي الحلقة وميفهمش ليه مفيش حاجة حصلت
+      const slowEnough = Math.abs(taxi.speed) <= 10 / 3.6;
+      if (d < 4.5 && slowEnough) board();
+      else if (d < 4.5) {
+        if (!J.ringHint) {
+          J.ringHint = true;
+          if (hud && hud.toast) hud.toast('قف جوّه الحلقة (أقل من ١٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
+          say('قف جوّه الحلقة — أقل من ١٠ كم/س — عشان تركّب الراكب');
+        }
+      } else {
+        J.ringHint = false;
+        say((J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
+      }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
       J.fare = Math.round(6 + J.meters * 0.32);
