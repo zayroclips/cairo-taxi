@@ -101,7 +101,9 @@ export class Taxi {
     this.speed = speed;
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة
-    const engine = 8200 * (1 - forward * 0.60) * this.tuning.power * (this.boost || 1);
+    const baseF = 8200 * (1 - forward * 0.60) * this.tuning.power;
+    // سقف جر: التربو ميزودش القوة عند الثبات أكتر من اللي الكاوتش يقدر ينقله (كان بيسبب wheelspin وتباطؤ)
+    const engine = Math.min(baseF * (this.boost || 1), Math.max(baseF, 8700 * this.tuning.power));
     let throttle = inp.throttle, brake = inp.brake;
     if (throttle > 0) {
       vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
@@ -129,16 +131,34 @@ export class Taxi {
       vc.setWheelBrake(2, 260); vc.setWheelBrake(3, 260);
       vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
     } else {
-      const slip = 2.4 * this.tuning.grip * (this.boost > 1 ? 1.2 : 1);
+      const slip = 2.4 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
+      // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
+      const slipF = 3.4 * this.tuning.grip;
+      vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
     }
     // توجيه حساس للسرعة
-    const maxSteer = 0.52 - Math.min(0.3, forward * 0.42);
+    // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
+    const spd = Math.abs(this.speed || 0);   // م/ث
+    const maxSteer = Math.min(0.62, Math.max(0.15, 0.62 / (1 + spd * 0.038)));
     const target = inp.steer * maxSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     vc.updateVehicle(dt);
+    // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
+    // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
+    // عشان مفيش تقليب ولا انزلاق غريب.
+    if (Math.abs(spd) > 1 && !this.airborne) {
+      const L = 2.30;
+      const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
+      const aLatMax = 21.0;                        // ~2.1 g سقف جانبي
+      const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
+      const cur = this.body.angvel();
+      const k = Math.min(1, dt * 40);
+      const ny = cur.y + (omegaCap - cur.y) * k;
+      this.body.setAngvel({ x: cur.x, y: ny, z: cur.z }, true);
+    }
     // زاوية دوران العجلة البصرية
     for (let i = 0; i < 4; i++) this.wheelRot[i] = vc.wheelRotation(i) || 0;
   }

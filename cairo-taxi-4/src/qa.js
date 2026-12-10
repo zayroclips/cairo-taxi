@@ -99,6 +99,51 @@ export function initQA(ctx) {
     return { x, z };
   };
 
+  // فحص نصف قطر اللفة على 3 سرعات (30/50/80): لازم يفضل قوي على السرعات العالية
+  // R = v / ω من قوس قصير (0.75 ث) على نفس الشارع الطويل اللي بيستخدمه speedTest
+  qa.radiusTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const limits = { 30: 6, 50: 12, 80: 22 };
+    // الحد بينحسب على السرعة المقيسة فعلاً (خط متقطع بين 30/50/80)
+    const limitAt = (v) => {
+      if (v <= 30) return 6;
+      if (v <= 50) return 6 + ((v - 30) / 20) * 6;
+      if (v <= 80) return 12 + ((v - 50) / 30) * 10;
+      return 22 + ((v - 80) / 20) * 10;
+    };
+    const FR = 45, DT = 0.0167;
+    const out = {};
+    for (const kmh of [30, 50, 80]) {
+      clear();
+      qa.teleport(-8, 20, kmh / 3.6, 0);
+      qa.step(6, 16.7);
+      inp.keys.right = true;   // من غير بنزين: السرعة تفضل عند القيمة المطلوبة
+      const y0 = yawOf();
+      let vsum = 0;
+      for (let i = 0; i < FR; i++) { qa.step(1, 16.7); vsum += Math.abs(ctx.taxi.speed); }
+      const dyaw = Math.abs(yawOf() - y0);
+      const vavg = vsum / FR;
+      const omega = dyaw / (FR * DT);
+      const rad = omega > 0.02 ? vavg / omega : null;
+      out[kmh] = {
+        radius: rad === null ? null : r2(rad),
+        limit: limits[kmh],
+        limitAtSpeed: r2(limitAt(vavg * 3.6)),
+        ok: rad !== null && rad <= limitAt(vavg * 3.6),
+        vKmh: r2(vavg * 3.6),
+        yawDeg: r2((dyaw * 180) / Math.PI),
+        steerCmd: r2(ctx.taxi.steerAngle || 0)
+      };
+      clear();
+    }
+    out.pass = out[30].ok && out[50].ok && out[80].ok;
+    return out;
+  };
+
   // فحص التوجيه الحتمي: يمين لازم يلف لليمين (yaw موجب و+x)، وشمال العكس بالظبط
   qa.steerTest = () => {
     const inp = ctx.input;
@@ -219,6 +264,35 @@ export function initQA(ctx) {
   };
 
   // فحص السرعة: من الثبات، دوس بنزين وقيس السرعة كل ثانية
+  // التربو من الثبات: لازم يوصل 60 كم/س أسرع من غير تربو (مش أبطأ)
+  qa.turboStandstill = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const run = (useTurbo) => {
+      clear();
+      if (ctx.turbo && ctx.turbo.set) ctx.turbo.set(1);
+      qa.teleport(-8, 20, 0, 0);
+      qa.step(6, 16.7);
+      inp.keys.up = true;
+      if (useTurbo) inp.keys.turbo = true;
+      let t = 0, hit = null;
+      for (let i = 0; i < 400; i++) {
+        qa.step(1, 16.7); t += 0.0167;
+        if (Math.abs(ctx.taxi.speed) * 3.6 >= 60) { hit = Math.round(t * 100) / 100; break; }
+      }
+      clear();
+      return hit;
+    };
+    // كل حالة مرتين ونأخد الأسرع: أول قياس بعد النقل بيكوّن أبطأ دايماً (حالة باردة)
+    const w1 = run(false), t1 = run(true), w2 = run(false), t2 = run(true);
+    const without = Math.min(w1 === null ? 99 : w1, w2 === null ? 99 : w2);
+    const withT = Math.min(t1 === null ? 99 : t1, t2 === null ? 99 : t2);
+    return { to60WithTurbo: withT, to60Without: without, turboFaster: withT !== null && without !== null && withT < without };
+  };
+
   qa.speedTest = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -360,11 +434,11 @@ export function initQA(ctx) {
           out.s1 = qa.state();
           out.goal = qa.goal();
           out.lum = qa.lum();
-          if (new URLSearchParams(location.search).has('steertest')) out.steer = qa.steerTest();
+          if (new URLSearchParams(location.search).has('steertest')) { out.steer = qa.steerTest(); out.radius = qa.radiusTest(); }
           if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
           if (new URLSearchParams(location.search).has('reversetest')) out.reverse = qa.reverseTest();
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
-          if (new URLSearchParams(location.search).has('turbotest')) out.turbo = qa.turboTest();
+          if (new URLSearchParams(location.search).has('turbotest')) { out.turbo = qa.turboTest(); out.turboStand = qa.turboStandstill(); }
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
           if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();
           if (new URLSearchParams(location.search).has('audiotest')) out.audio = qa.audioTest();
