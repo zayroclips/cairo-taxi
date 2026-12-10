@@ -174,6 +174,13 @@ export function createJobs(scene, taxi, hud) {
     J.limit = Math.round(total * 0.23 + 12 + 12 * (J.legs.length - 1));
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
+    // إشعار ركوب واضح (مش سطر صغير بس): توست + صوت + عدّاد الوقت لو المشوار له وقت
+    if (hud && hud.toast) {
+      hud.toast((J.kind === 'delivery' ? 'الشحنة اتحمّلت · ' : J.name + ' ركب معاك · ') + d0.place, 4200, 'good');
+    }
+    if (aud && aud.say && J.kind !== 'delivery') aud.say('يلا بينا على ' + d0.place);
+    J.idleT = 0;
+    if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : J.limit);
   }
 
   // الوقت خلص: الراكب بينزل ويمشي، العداد بيقف، ومفيش أجرة — والحياة بتكمل بمشوار جديد
@@ -185,8 +192,31 @@ export function createJobs(scene, taxi, hud) {
     walkAway = { x: sx, z: sz, dx: -f.z * 1.5, dz: f.x * 1.5, t: 0, dur: 3.4 };
   }
 
+  // اللاعب ساب المشوار في النص: الراكب بينزل بنفسه، المشوار بيتلغى برسالة واضحة، ومفيش أجرة
+  function abandon() {
+    if (J.state !== 'drop') return;
+    const meters = Math.round(J.meters);
+    if (aud && aud.say) aud.say('لا لا، أنا نازل هنا. إنت سايب المشوار');
+    if (hud && hud.setTimer) hud.setTimer(null);
+    if (hud && hud.toast) hud.toast('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)', 5200, 'danger');
+    say('المشوار اتلغى · ' + J.name + ' نزل · ' + meters + ' م');
+    leavePax();
+    const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
+    const viols = hud && hud.takeViols ? hud.takeViols() : 0;
+    if (hud && hud.tripResult) {
+      hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((performance.now() - J.t0) / 1000),
+        viols, violDetail, reason: 'الراكب نزل — المشوار اتلغى' });
+    }
+    J.state = 'done'; J.wait = 2.6; J.idleT = 0;
+    ring.setEnabled(false); pin.setEnabled(false);
+    for (const m of chase) m.setEnabled(false);
+    const spec = J.spec; J.spec = null;
+    if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: false, abandoned: true, fare: 0, tip: 0, total: 0 });
+  }
+
   function failLate() {
     if (J.failed) return;
+    if (hud && hud.setTimer) hud.setTimer(null);
     J.failed = true;
     const meters = Math.round(J.meters);
     const fare = Math.round(J.fare);
@@ -211,6 +241,7 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function finish(ok) {
+    if (hud && hud.setTimer) hud.setTimer(null);
     const base = Math.round(12 + J.meters * 0.045);
     const secs = (performance.now() - J.t0) / 1000;
     const inTime = secs <= J.limit;
@@ -315,6 +346,10 @@ export function createJobs(scene, taxi, hud) {
       const leg = J.legs[J.leg];
       const d = dist(leg);
       const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
+      if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : left);
+      // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
+      if (stopped && d > 60) { J.idleT = (J.idleT || 0) + dt; } else { J.idleT = 0; }
+      if (J.idleT > 20) { abandon(); return; }
       if (d < 4.5 && stopped) {
         if (J.leg < J.legs.length - 1) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت

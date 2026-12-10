@@ -18,6 +18,7 @@ export function createHUD(opts) {
   const turbBar = document.getElementById('turbbar');
   // سطر الإرشاد ناحية الهدف (لف يمين في شارع …)
   let guideEl = null, guideTxt = '';
+  let timerEl = null;
   function setGuide(txt) {
     if (txt === guideTxt) return;
     guideTxt = txt;
@@ -417,6 +418,25 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)
+    setTimer(sec) {
+      try {
+        if (!timerEl) {
+          timerEl = document.createElement('div');
+          timerEl.id = 'ct4timer';
+          timerEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:104px;z-index:45;' +
+            'padding:7px 16px;border-radius:999px;background:rgba(6,20,26,.72);border:1px solid rgba(255,255,255,.16);' +
+            'color:#eaf2f5;font:800 17px system-ui,Tahoma,sans-serif;direction:ltr;letter-spacing:.5px;display:none';
+          document.body.appendChild(timerEl);
+        }
+        if (sec == null) { timerEl.style.display = 'none'; return; }
+        const s = Math.max(0, Math.round(sec));
+        timerEl.style.display = 'block';
+        timerEl.textContent = (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0'));
+        timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
+        timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
+      } catch (e) {}
+    },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
     setEco(o) {
       if (fuelBar) {
