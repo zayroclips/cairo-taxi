@@ -266,7 +266,8 @@ export function shopSignAtlasTex(scene, list, opts = {}) {
     const cx = (i % cols) * TW, cy = Math.floor(i / cols) * TH;
     const tile = signCanvas(s, TW, TH);
     // نفس لفّ 180° بتاع shopSignTex: الضهر بيقلب أفقيًا فبنعوّض
-    x.save(); x.translate(cx + TW, cy + TH); x.rotate(Math.PI); x.drawImage(tile, 0, 0); x.restore();
+    // الوش الأمامي بيقلب الصورة رأسيًا (V مقلوبة في المستوى)، فبنقلبها هنا
+    x.save(); x.translate(cx, cy + TH); x.scale(1, -1); x.drawImage(tile, 0, 0); x.restore();
     uv.set(s.ar, {
       u0: (cx + pad) / W, u1: (cx + TW - pad) / W,
       v0: (cy + pad) / H, v1: (cy + TH - pad) / H

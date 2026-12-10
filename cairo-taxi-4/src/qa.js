@@ -713,9 +713,10 @@ export function initQA(ctx) {
         if (d < bd) { bd = d; blk = b; }
       }
       if (!blk) continue;
-      const ox = p.x - blk.cx, oz = p.z - blk.cz;
-      const outward = Math.abs(ox) > Math.abs(oz) ? { x: Math.sign(ox), z: 0 } : { x: 0, z: Math.sign(oz) };
-      const agree = horiz.x === outward.x && horiz.z === outward.z;
+      // الاتجاه للخارج: الخطوة في اتجاه الوش لازم تطلع بره البلوك، والخطوة العكسية جوّه
+      const inBox = (pt) => pt.x >= blk.x0 - 0.05 && pt.x <= blk.x1 + 0.05 && pt.z >= blk.z0 - 0.05 && pt.z <= blk.z1 + 0.05;
+      const outward = { x: horiz.x, z: horiz.z };
+      const agree = !inBox({ x: p.x + horiz.x * 0.6, z: p.z + horiz.z * 0.6 }) && inBox({ x: p.x - horiz.x * 0.6, z: p.z - horiz.z * 0.6 });
       out.total++;
       if (agree) out.outward++; else out.inward++;
       out.byName[m.name] = out.byName[m.name] || { total: 0, outward: 0 };
@@ -782,16 +783,13 @@ export function initQA(ctx) {
       }
     } catch (e) { errors.push('dcProbe: ' + String((e && e.message) || e).slice(0, 120)); }
     ctx.setSkipRender(was);
-    let tris = 0;
+    let tris = 0, verts = 0;
     try {
-      const am = ctx.scene.getActiveMeshes();
-      for (let i = 0; i < am.length; i++) {
-        const mm = ctx.scene.meshes[am.data[i]];
-        if (mm && mm.getTotalIndices) tris += Math.round(mm.getTotalIndices() / 3) * ((mm.instances && mm.instances.length) || 1);
-      }
+      tris = Math.round((ctx.scene.getActiveIndices() || 0) / 3);
+      verts = ctx.scene.getTotalVertices ? ctx.scene.getTotalVertices() : 0;
     } catch (e) {}
     return { max, avg: Math.round(sum / Math.max(1, n)), frames: n,
-      active: ctx.scene.getActiveMeshes().length, meshes: ctx.scene.meshes.length, tris };
+      active: ctx.scene.getActiveMeshes().length, meshes: ctx.scene.meshes.length, tris, verts };
   };
 
   // نصف قطر اللف عند سرعة محددة بالظبط: بنحط السرعة في الفيزيا وبنسيب الدركسيون

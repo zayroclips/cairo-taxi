@@ -240,7 +240,9 @@ export function buildCity(scene, q, opts = {}) {
   shopAtlasMat.diffuseTexture = shopAtlas.tex; shopAtlasMat.diffuseColor = new Color3(0, 0, 0);
   shopAtlasMat.emissiveTexture = shopAtlas.tex; shopAtlasMat.emissiveColor = new Color3(1, 1, 1);
   shopAtlasMat.specularColor = new Color3(0, 0, 0);
-  shopAtlasMat.backFaceCulling = false;
+  // اللافتة من ضهرها بتتعرض معكوسة، فأي حد يشوفها من ورا كان بيقرا نص مقلوب.
+  // قفل الوش الخلفي: الشارع بيشوف الوش الأمامي بس، ومن ورا مش بتترسم خالص.
+  shopAtlasMat.backFaceCulling = true;
   signMats.push(shopAtlasMat);
   const mapSignUV = (mesh, ar) => {
     const r = shopAtlas.uv.get(ar); if (!r) return;
@@ -293,8 +295,8 @@ export function buildCity(scene, q, opts = {}) {
       const sgn = MeshBuilder.CreatePlane('shop', { width: Math.min(sw, 4.8), height: 1.55 }, scene);
       mapSignUV(sgn, shop.ar);
       const off = -spanLen / 2 + (i + 0.5) * (spanLen / nShops);
-      if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.22 : -0.22)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
-      else { sgn.position.set(faceX + (facing === 'e' ? 0.22 : -0.22), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
+      if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.22 : -0.22)); sgn.rotation.y = facing === 's' ? Math.PI : 0; }
+      else { sgn.position.set(faceX + (facing === 'e' ? 0.22 : -0.22), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? -Math.PI / 2 : Math.PI / 2; }
       sgn.material = smat; sgn.isPickable = false;
       add(sgn);
       signMats.push(smat);
@@ -360,7 +362,7 @@ export function buildCity(scene, q, opts = {}) {
       const sm = shopAtlasMat;
       const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
       mapSignUV(sgn, shop.ar);
-      sgn.position.set(px + nx * 0.24, 3.3, pz + nz * 0.24); sgn.rotation.y = rotY;
+      sgn.position.set(px + nx * 0.24, 3.3, pz + nz * 0.24); sgn.rotation.y = rotY + Math.PI;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
       // مظلة بميل وعمودين
       const awW2 = Math.min(segLen * 0.94, 4.4);
