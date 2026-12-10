@@ -913,6 +913,43 @@ export function initQA(ctx) {
     return out;
   };
 
+  qa.scrubTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 };
+    };
+    const cases = [[30, 1], [50, 1], [70, 1], [80, 1], [70, 0.5]];
+    const out = [];
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    for (const [kmh, lock] of cases) {
+      clear();
+      const v = kmh / 3.6;
+      qa.teleport(500, -120, 0, 0);
+      qa.step(4, 16.7);
+      const rq0 = ctx.taxi.body.rotation();
+      const fx = 2 * (rq0.x * rq0.z + rq0.w * rq0.y);
+      const fz = 1 - 2 * (rq0.x * rq0.x + rq0.y * rq0.y);
+      ctx.taxi.body.setLinvel({ x: fx * v, y: 0, z: fz * v }, true);
+      inp.keys.up = true; inp.touch.right = lock;
+      let sumV = 0, sumW = 0, n = 0;
+      for (let i = 0; i < 300; i++) {
+        qa.step(1, 16.7);
+        if (i >= 180) {
+          const lv = ctx.taxi.body.linvel();
+          sumV += Math.hypot(lv.x, lv.z);
+          const w = Math.abs(ctx.taxi.body.angvel().y);
+          if (w > 0.01) sumW += w;
+          n++;
+        }
+      }
+      clear();
+      const vAvg = n ? sumV / n : 0, wAvg = n ? sumW / n : 0;
+      out.push({ entry: kmh, lock, settledKmh: r2(vAvg * 3.6), radius: wAvg > 0 ? r2(vAvg / wAvg) : null });
+    }
+    return out;
+  };
+
   qa.topSpeed = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -1192,6 +1229,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
           if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
+          if (new URLSearchParams(location.search).has('scrubtest')) out.scrub = qa.scrubTest();
           if (new URLSearchParams(location.search).has('turntrace')) out.turnTrace = qa.turnTrace(Number(new URLSearchParams(location.search).get('turntrace')) || 80);
           if (new URLSearchParams(location.search).has('turnroll')) out.turnRoll = qa.turnRoll();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();

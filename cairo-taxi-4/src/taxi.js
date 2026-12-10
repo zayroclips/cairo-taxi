@@ -97,6 +97,7 @@ export class Taxi {
     this.maxSpeed = 33.3333;
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
+    this.prevSpeed = 0; this.dive = 0;
   }
 
   update(dt, inp) {
@@ -108,6 +109,12 @@ export class Taxi {
     const fz0 = 1 - 2 * (rq.x * rq.x + rq.y * rq.y);
     const speed = lv.x * fx0 + lv.z * fz0;
     this.speed = speed;
+    {
+      const acc = (speed - (this.prevSpeed || 0)) / Math.max(1e-3, dt);
+      this.prevSpeed = speed;
+      const want = Math.max(0, Math.min(0.105, -acc * 0.0125));
+      this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
+    }
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
@@ -117,13 +124,24 @@ export class Taxi {
     let engine = baseF * (this.boost || 1);
     // فرك الدركسيون: على الآخر العربية لازم تخسر سرعة مش تكسبها.
     // بنقلل قوة الموتور وبنضيف مقاومة دوران بتزيد مع زاوية الدركسيون والسرعة.
-    const lockFrac = Math.min(1, Math.abs(this.steerAngle || 0) / 0.62);
-    if (lockFrac > 0.3 && Math.abs(speed) > 4) {
+    // السحب على زاوية الدركسيون اللي السواق بيدخلها (مش على steerAngle اللي بيقل مع السرعة)
+    const lockIn = Math.min(1, Math.abs(inp.steer || 0));
+    const lockFrac = lockIn;
+    if (lockIn > 0.3 && Math.abs(speed) > 4) {
+      // السحب بيتدرج مع مربع الزاوية: نص الدركسيون تقريبًا من غير خسارة،
+      // وعلى الآخر خسارة محسوسة بس مش قفل السرعة على رقم ثابت.
       const k = (lockFrac - 0.3) / 0.7;
-      engine *= (1 - 0.8 * k);
-      const scrub = 2.4 * k * Math.min(1, Math.abs(speed) / 8);
-      const imp = scrub * 1250 * dt;
-      this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+      // سرعة هدف للسحب: على الآخر ~45 كم/س، ونص الدركسيون ~73.
+      // فوقها بنسحب بزيادة كل ما تعدّيها، وتحتها الموتور بيبقى مكتوم فمش بيسرّع بسرعة.
+      const targetV = (110 - 65 * k) / 3.6;
+      const over = Math.abs(speed) - targetV;
+      if (over > 0) {
+        const scrub = Math.min(6.0, over * 1.5);
+        const imp = scrub * 1250 * dt;
+        this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+      } else {
+        engine *= 0.35;
+      }
     }
     let throttle = inp.throttle, brake = inp.brake;
     if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
@@ -249,7 +267,13 @@ export class Taxi {
     const rootY = p.y - 0.58;
     this.root.position.set(p.x, rootY, p.z);
     const quat = new Quaternion(q.x, q.y, q.z, q.w);
-    this.root.rotationQuaternion = quat;
+    // ميل بسيط لقدام وقت الفرملة (غطسة) — بصري بس، مش بيأثر على الفيزيا
+    if (this.dive > 0.0005) {
+      const pitch = Quaternion.RotationAxis(new Vector3(1, 0, 0), this.dive);
+      this.root.rotationQuaternion = quat.multiply(pitch);
+    } else {
+      this.root.rotationQuaternion = quat;
+    }
     const inv = Quaternion.Inverse(quat);
     const downW = new Vector3(0, -1, 0).rotateByQuaternionToRef(quat, new Vector3());
     const locals = [], steer = [], spin = [];
