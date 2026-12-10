@@ -1106,6 +1106,13 @@ export function initQA(ctx) {
     return { peds: P.count, onSidewalk: sw, onRoad: rd, loops: P.loops ? P.loops.length : 0 };
   };
 
+  // عدّ instances تفاصيل إسكندرية (بند ٥) — فحص حتمي إن الحاجات اتحطت فعلًا
+  qa.shopDetail = () => {
+    const inst = (n) => { const m = ctx.scene.getMeshByName(n); if (!m) return -1; return m.thinInstanceCount || (m.instances ? m.instances.length : 0); };
+    const carts = (window.__ct4carts || []).slice().sort((a, b) => (Math.abs(a.x) + Math.abs(a.z)) - (Math.abs(b.x) + Math.abs(b.z)));
+    return { carts: carts.length, near: carts.slice(0, 8), kiosk: inst('kioskUnit'), ac: inst('acUnit') };
+  };
+
   qa.dcProbe = (frames) => {
     frames = frames || 45;
     const was = ctx.isSkipRender();
@@ -1763,6 +1770,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
+          if (new URLSearchParams(location.search).has('shopdetail')) out.shop = qa.shopDetail();
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
