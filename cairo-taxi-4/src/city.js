@@ -507,7 +507,7 @@ export function buildCity(scene, q, opts = {}) {
     arm.position.set(x, 7.4, z); arm.rotation.y = rotY; arm.material = lampMat; add(arm);
     const head = MeshBuilder.CreateBox('lhead', { width: 0.5, height: 0.22, depth: 1.0 }, scene);
     head.position.set(x + Math.sin(rotY) * 1.0, 7.25, z + Math.cos(rotY) * 1.0);
-    head.rotation.y = rotY; head.material = bulbMat; add(head); lamps.push(head); glowMeshes.push(head);
+    head.rotation.y = rotY; head.material = bulbMat; add(head); lamps.push(head);
   };
   for (const s of STREETS) {
     if (s.axis === 'z') {
@@ -624,6 +624,8 @@ export function buildCity(scene, q, opts = {}) {
     } catch (e) { merged.push(...list); }
   }
   for (const m of merged) m.receiveShadows = true;
+  // رؤوس أعمدة النور بتتدمج هي كمان (كانت 23 draw) وبعدين بتتحط في الـglow
+  for (const m of merged) if (m.material === bulbMat) glowMeshes.push(m);
   // الظلال من الكتل الكبيرة بس: العناصر الصغيرة كانت بتضيف draws في خرائط الظل
   // من غير فرق مرئي
   const casters = merged.filter((m) => {

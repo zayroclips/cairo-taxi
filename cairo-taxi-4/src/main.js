@@ -212,7 +212,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b51',
+    build: () => 'b52',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onPauseChange: (v) => { paused = v; }
@@ -239,7 +239,8 @@ async function boot() {
     const QP = new URLSearchParams(location.search);
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh'].some((k) => QP.has(k));
+      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
+      'garagetest', 'pedtest'].some((k) => QP.has(k));
     if (anyTest) initQA({
       engine, scene, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, streets: STREETS,
       setQuality: (k) => setQuality(k),
@@ -258,7 +259,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b51',
+    build: 'b52',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -443,6 +444,7 @@ function setQuality(k) {
   engine.setHardwareScalingLevel(q.scaling);
   if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
+  if (new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
   if (shadowGen) shadowGen.dispose();
   if (q.shadow > 0) {
     shadowGen = new ShadowGenerator(q.shadow, sun);

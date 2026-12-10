@@ -462,7 +462,24 @@ function wheel(BABYLON, scene, mat, name) {
     spoke.material = mat.rim;
   }
 
-  return { root, meshes: parts };
+  // دمج أجزاء العجلة بالماتيريال: 9 رسمات لكل عجلة → 3 (الدمج بيحافظ على دوران العجلة)
+  const mergeByMat = (list, material) => {
+    if (list.length < 2) return list;
+    const mm = BABYLON.Mesh.MergeMeshes(list, true, true, undefined, false, false);
+    if (!mm) return list;
+    mm.parent = root;
+    mm.material = material;
+    mm.isPickable = false;
+    return [mm];
+  };
+  const tyreParts = parts.filter((m) => m.material === mat.tyre);
+  const rimParts = parts.filter((m) => m.material === mat.rim);
+  const chromeParts = parts.filter((m) => m.material === mat.chrome);
+  const mergedParts = [];
+  for (const [list, material] of [[tyreParts, mat.tyre], [rimParts, mat.rim], [chromeParts, mat.chrome]]) {
+    for (const m of mergeByMat(list, material)) mergedParts.push(m);
+  }
+  return { root, meshes: mergedParts.length ? mergedParts : parts };
 }
 
 /* ------------------------------------------------------------------ */
