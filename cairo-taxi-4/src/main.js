@@ -42,7 +42,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b109';
+const BUILD = 'b110';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -344,6 +344,7 @@ async function boot() {
       if (padMesh) padMesh.setEnabled(padOn);
       return { on: padOn, x: 500, z: 0, size: 260 };
     },
+    engine, scene, streets: STREETS,
     onPad: () => padOn,
     garageOpen: () => (garage ? garage.open() : null),
     engine, scene,
@@ -389,7 +390,8 @@ async function boot() {
     setWeather: (k) => weather && weather.setWx(k),
     setHour: (h) => weather && weather.setHour(h),
     liveClock: (on) => weather && weather.setLive(on)
-  };
+  };  window.__ct4traffic = traffic;
+
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('stats')) document.body.classList.add('showstats');
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);

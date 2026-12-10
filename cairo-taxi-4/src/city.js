@@ -345,6 +345,10 @@ export function buildCity(scene, q, opts = {}) {
   for (let i = 0; i <= 10; i++) xe.push([gx(i) - wNS(i) / 2, gx(i) + wNS(i) / 2]);
   for (let j = 0; j <= 10; j++) ze.push([gz(j) - wEW(j) / 2, gz(j) + wEW(j) / 2]);
   const roadRects = [];
+  // غرب المدينة مية: أي أسفلت أو خط طريق لشارع عرض لازم يقف على ضفة النيل
+  // (كان بيدخل ٨ متر في المية لأن حد الشارع -٤٧٠ والنهر بيبدأ من -٤٦٢)
+  const WEST = Math.max(-GRID.edge, NILE_X);
+  const EW_EAST = GRID.edge - 4;
   for (let i = 0; i < 11; i++) {
     const x = gx(i), w = wNS(i);
     let prev = -GRID.edge;
@@ -357,7 +361,7 @@ export function buildCity(scene, q, opts = {}) {
   }
   for (let j = 0; j < 11; j++) {
     const z = gz(j), w = wEW(j);
-    let prev = -GRID.edge;
+    let prev = WEST;
     for (let i = 0; i < 11; i++) {
       const a = prev, b = xe[i][0];
       if (b - a > 1) roadRects.push({ x: (a + b) / 2, z, w: b - a, d: w, y: 0.01, u: (b - a) / TILE, v: w / TILE });
@@ -386,11 +390,11 @@ export function buildCity(scene, q, opts = {}) {
   }
   for (let j = 0; j < 11; j++) {
     const z = gz(j), w = wEW(j);
-    for (let x = -GRID.edge + 6; x < GRID.edge - 6; x += 9) {
+    for (let x = WEST + 6; x < GRID.edge - 6; x += 9) {
       dashes.push({ x: x + 2, z, w: 4.2, d: 0.3, y: 0.05 });
     }
     for (const sgn of [-1, 1]) {
-      dashes.push({ x: 0, z: z + sgn * (w / 2 - 0.7), w: GRID.edge * 2 - 8, d: 0.18, y: 0.05 });
+      dashes.push({ x: (WEST + EW_EAST) / 2, z: z + sgn * (w / 2 - 0.7), w: EW_EAST - WEST, d: 0.18, y: 0.05 });
     }
   }
   // ---------- خطوط عرض وخط وقوف عند كل تقاطع (نفس mesh الخطوط = صفر dc زيادة) ----------
