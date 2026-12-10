@@ -23,6 +23,24 @@ export function createMinimap(opts) {
   btn.onclick = () => toggle();
   document.body.appendChild(btn);
 
+  // خلفية شفافة: أي لمسة برّه لوحة الخريطة بتقفلها (جرجس كان بيتحبس في الخريطة على الموبايل)
+  const back = document.createElement('div');
+  back.id = 'ct4mapback';
+  back.style.cssText = 'position:fixed;inset:0;z-index:21;background:rgba(0,0,0,.35);display:none';
+  back.onclick = () => { if (big) toggle(false); };
+  document.body.appendChild(back);
+
+  // X واضح فوق يمين لوحة الخريطة الكبيرة
+  const closeX = document.createElement('button');
+  closeX.id = 'ct4mapx';
+  closeX.textContent = '✕';
+  closeX.setAttribute('aria-label', 'قفل الخريطة');
+  closeX.style.cssText = 'position:fixed;z-index:24;display:none;width:46px;height:46px;border-radius:50%;' +
+    'background:rgba(20,26,34,.96);border:2px solid rgba(255,255,255,.55);color:#fff;font:700 22px system-ui;' +
+    'line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer';
+  closeX.onclick = () => toggle(false);
+  document.body.appendChild(closeX);
+
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     const s = big ? Math.round(vw * 0.96) : (window.innerWidth < 520 ? 116 : 150);
@@ -36,11 +54,21 @@ export function createMinimap(opts) {
     cv.style.width = s + 'px'; cv.style.height = s + 'px';
     if (big) {
       const vw = Math.min(window.innerWidth, window.innerHeight);
-      cv.style.top = Math.max(8, Math.round((window.innerHeight - s) / 2)) + 'px';
-      cv.style.left = Math.max(8, Math.round((window.innerWidth - s) / 2)) + 'px';
-      btn.style.top = (Math.max(8, Math.round((window.innerHeight - s) / 2)) + s + 8) + 'px';
+      const top = Math.max(8, Math.round((window.innerHeight - s) / 2));
+      const left = Math.max(8, Math.round((window.innerWidth - s) / 2));
+      cv.style.top = top + 'px';
+      cv.style.left = left + 'px';
+      cv.style.pointerEvents = 'auto';       // اللمس على اللوحة نفسها ميقفلش
+      btn.style.top = Math.min(window.innerHeight - 46, top + s + 8) + 'px';
       btn.textContent = 'قفل الخريطة';
+      back.style.display = 'block';
+      closeX.style.display = 'block';
+      closeX.style.top = (top + 8) + 'px';
+      closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
     } else {
+      cv.style.pointerEvents = 'none';
+      back.style.display = 'none';
+      closeX.style.display = 'none';
       const mob = window.innerWidth < 520;
       cv.style.top = (mob ? 258 : 120) + 'px';
       cv.style.left = '10px';

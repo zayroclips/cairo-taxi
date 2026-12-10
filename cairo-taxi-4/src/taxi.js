@@ -75,13 +75,20 @@ export class Taxi {
     for (const [x, z] of pts) {
       this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(-1, 0, 0), 0.34, WHEEL_R);
     }
+    // ضبط التعليق (قابل للتجربة من الـURL: ?susp=front,rear,travel,comp,relax)
+    const _sp = new URLSearchParams(location.search).get('susp');
+    const _c = _sp ? _sp.split(',').map(Number) : [];
+    const _n = (i, d) => (isFinite(_c[i]) ? _c[i] : d);
+    const SUS = { f: _n(0, 120), r: _n(1, 90), trav: _n(2, 0.25), comp: _n(3, 2.8), relax: _n(4, 3.2), maxF: _n(5, 7000) };
     for (let i = 0; i < 4; i++) {
-      // أمامي أصلب من الخلف: بيمنع غطسة المقدمة اللي كانت بتقلب العربية وقت الرجوع من سرعة
-      this.vc.setWheelSuspensionStiffness(i, i < 2 ? 74 : 34);
-      this.vc.setWheelSuspensionCompression(i, 2.1);
-      this.vc.setWheelSuspensionRelaxation(i, 2.9);
-      this.vc.setWheelMaxSuspensionTravel(i, 0.22);
-      this.vc.setWheelMaxSuspensionForce(i, 26000);
+      // تعليق متوازن: maxF كان 26000 لكل عجلة = 26 كيلو نيوتن على المحور الخلفي
+      // لوحده، وده اللي كان بيرفع مقدمة العربية ~34° في التسارع وبيخلي العجل الأمامي
+      // يفقد التماسك. 7000 بيخلي العربية تفضل مستوية (الميل 2-3°) وبتجيب سرعة أعلى.
+      this.vc.setWheelSuspensionStiffness(i, i < 2 ? SUS.f : SUS.r);
+      this.vc.setWheelSuspensionCompression(i, SUS.comp);
+      this.vc.setWheelSuspensionRelaxation(i, SUS.relax);
+      this.vc.setWheelMaxSuspensionTravel(i, SUS.trav);
+      this.vc.setWheelMaxSuspensionForce(i, SUS.maxF);
       this.vc.setWheelFrictionSlip(i, 2.4);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
@@ -112,34 +119,32 @@ export class Taxi {
       vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
       vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
     } else if (brake > 0) {
-      // لسه بيتحرك لقدام → فرملة. واقف أو بطيء → رجوع حقيقي (عزم سالب والعجل مفتوح)
-      if (speed > 2.4) {
-        // فرملة متدرجة: الفرملة الكاملة على العجل الأمامي كانت بتخلّي المقدمة تغطس
-        // والعربية تتقلب وانت بتدوس رجوع من سرعة. بنوزّعها على العجل الخلفي أكتر.
-        vc.setWheelBrake(0, 240); vc.setWheelBrake(1, 240);
-        vc.setWheelBrake(2, 760); vc.setWheelBrake(3, 760);
+      const back = -speed;                    // م/ث، موجب لما بترجع
+      if (speed > 0.5) {
+        // (١) لسه بتتحرك لقدام: فرملة خفيفة في الأول وبتزيد — مفيش أي دفع عكسي
+        // قبل ما السرعة تبقى صفر. الدفع العكسي وهو ماشي هو اللي كان بيقلبها.
+        const f = Math.min(1, speed / 8);
+        vc.setWheelBrake(0, 110 + 130 * f); vc.setWheelBrake(1, 110 + 130 * f);
+        vc.setWheelBrake(2, 300 + 460 * f); vc.setWheelBrake(3, 300 + 460 * f);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
+        this.revHold = 0;
+      } else if (back < 0.35 && (this.revHold || 0) < 0.4) {
+        // (٢) واقفة: أول 0.4 ث فرامل خفيفة على العجل الأربعة بس — زي ما جرجس طلب
+        // («فرامل خفيف ثم الرجوع»). مفيش أي عزم عكسي في الفترة دي.
+        for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 260); }
+        this.revHold = (this.revHold || 0) + dt;
       } else {
-        // الرجوع: تأخير 0.35 ث من الثبات + تدرّج في القوة
-        // (كان بياخد -15.4 كم/س في 2.5 ث وانت واقف على الفرامل — مفاجئ وممكن يقلب)
+        // (٣) بعد ما وقفت تمامًا: رجوع بتدرّج لسرعة مستهدفة ~8 كم/س.
+        // القوة الثابتة كانت بتتأكل من فرك العجل عند قيم صغيرة (مبتتحركش خالص)
+        // وبتوصل -12.7 كم/س عند قيم كبيرة؛ السرعة المستهدفة بتقفل على 8 مهما كان الفرك.
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
         this.revHold = (this.revHold || 0) + dt;
-        const t = (this.revHold || 0) - 0.35;
-        if (t > 0) {
-          // رجوع بسرعة مستهدفة مش بقوة ثابتة: القوة الثابتة كانت بتتأكل من فرك العجل
-          // عند قيم صغيرة (العربية مبتتحركش خالص) وبتوصل -12.7 كم/س عند قيم كبيرة.
-          // كده بنقفل على ~8 كم/س مهما كان الفرك.
-          const back = -speed;                       // موجب لما بترجع
-          const targetRev = 2.25;                    // م/ث ≈ 8.1 كم/س
-          const ramp = Math.min(1, t / 0.8);
-          const accel = Math.min(4.6 * ramp, Math.max(0, targetRev - back) * 6) * this.tuning.power;
-          const imp = accel * 1250 * dt;
-          if (imp > 0) this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
-        } else {
-          // لسه في فترة التأخير: فرامل خلفي بس (الفرملة على المقدمة كانت بتغطسها وتقلبها)
-          // خلفي بس: فرملة المقدمة في الفترة دي كانت بتغطس المقدمة وترفع الميل لـ25°
-          vc.setWheelBrake(2, 520); vc.setWheelBrake(3, 520);
-        }
+        const t = (this.revHold || 0) - 0.4;
+        const targetRev = 2.25;                    // م/ث ≈ 8.1 كم/س
+        const ramp = Math.min(1, t / 0.9);
+        const accel = Math.min(3.6 * ramp, Math.max(0, targetRev - back) * 5) * this.tuning.power;
+        const imp = accel * 1250 * dt;
+        if (imp > 0) this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
       }
     } else {
       // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
@@ -173,13 +178,6 @@ export class Taxi {
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     vc.updateVehicle(dt);
-    // التربو من الثبات: قوة الموتور لوحدها بتضيع في wheelspin عند السرعات الصغيرة،
-    // فبنضيف دفعة مباشرة على الجسم بقوة التربو — بتشتغل من أول متر.
-    if ((this.boost || 1) > 1.001 && Math.abs(speed) > 0.05) {
-      const mm = this.body.mass ? this.body.mass() : 1400;
-      const extra = (this.boost - 1) * mm * 6.0 * dt;
-      this.body.applyImpulse({ x: fx0 * extra, y: 0, z: fz0 * extra }, true);
-    }
     // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
     // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
     // عشان مفيش تقليب ولا انزلاق غريب.

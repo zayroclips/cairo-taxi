@@ -221,28 +221,61 @@ export function streetPlateTex(scene, ar, en) {
 }
 
 // ---------- لوحة محل ----------
-export function shopSignTex(scene, opt) {
-  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b', sub = '', flip = true } = opt;
-  const W = 640, H = 176, c = cv(W, H), x = c.getContext('2d');
+// بنرسم اللافتة في كانفس مستقل بمقاس مرن (عشان الأطلس يستخدم نفس الكود)
+function signCanvas(opt, W, H) {
+  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b' } = opt;
+  const c = cv(W, H), x = c.getContext('2d');
+  const s = W / 640;
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = accent; x.fillRect(0, 0, W, 10); x.fillRect(0, H - 10, W, 10);
+  x.fillStyle = accent; x.fillRect(0, 0, W, 10 * s); x.fillRect(0, H - 10 * s, W, 10 * s);
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  const arY = en ? 66 : 92, enY = 128;
-  x.font = '700 86px Cairo, sans-serif'; x.direction = 'rtl';
-  x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(ar, W / 2, arY, W - 40);
-  x.fillStyle = fg; x.fillText(ar, W / 2, arY, W - 40);
-  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 38px Cairo, sans-serif'; x.direction = 'ltr';
-    x.lineWidth = 5; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50);
-    x.fillText(en, W / 2, enY, W - 50); }
+  const arY = en ? 66 * s : 92 * s, enY = 128 * s;
+  x.font = '700 ' + Math.round(86 * s) + 'px Cairo, sans-serif'; x.direction = 'rtl';
+  x.lineWidth = 8 * s; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(ar, W / 2, arY, W - 40 * s);
+  x.fillStyle = fg; x.fillText(ar, W / 2, arY, W - 40 * s);
+  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 ' + Math.round(38 * s) + 'px Cairo, sans-serif'; x.direction = 'ltr';
+    x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50 * s);
+    x.fillText(en, W / 2, enY, W - 50 * s); }
+  return c;
+}
+
+export function shopSignTex(scene, opt) {
+  const { flip = true } = opt;
+  const W = 640, H = 176;
+  const c = signCanvas(opt, W, H);
   const t = new DynamicTexture('sign', { width: W, height: H }, scene, true);
   const g = t.getContext();
-  // The sign planes are viewed from their back face (backFaceCulling off), which
-  // renders the texture mirrored on both axes. Rotate 180deg so the text reads
-  // correctly from the street.
+  // اللافتات بتتشاف من ضهرها (backFaceCulling مقفول)، والضهر بيعرض الصورة
+  // معكوسة أفقيًا، فبنلف الكانفس 180° عشان النص يتقري صح من الشارع.
   if (flip) { g.save(); g.translate(W, H); g.rotate(Math.PI); g.drawImage(c, 0, 0); g.restore(); }
   else g.drawImage(c, 0, 0);
   t.update(false);
   return t;
+}
+
+// أطلس لكل لافتات المحلات في تكستشر واحد: 20 لافتة = 20 draw call قبل كده
+export function shopSignAtlasTex(scene, list, opts = {}) {
+  const TW = 512, TH = 176, cols = 4;
+  const rows = Math.max(1, Math.ceil(list.length / cols));
+  const W = TW * cols, H = TH * rows;
+  const c = cv(W, H), x = c.getContext('2d');
+  x.fillStyle = '#0e1620'; x.fillRect(0, 0, W, H);
+  const uv = new Map();
+  const pad = 2;
+  list.forEach((s, i) => {
+    const cx = (i % cols) * TW, cy = Math.floor(i / cols) * TH;
+    const tile = signCanvas(s, TW, TH);
+    // نفس لفّ 180° بتاع shopSignTex: الضهر بيقلب أفقيًا فبنعوّض
+    x.save(); x.translate(cx + TW, cy + TH); x.rotate(Math.PI); x.drawImage(tile, 0, 0); x.restore();
+    uv.set(s.ar, {
+      u0: (cx + pad) / W, u1: (cx + TW - pad) / W,
+      v0: (cy + pad) / H, v1: (cy + TH - pad) / H
+    });
+  });
+  const t = new DynamicTexture('signAtlas', { width: W, height: H }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  t.anisotropicFilteringLevel = 8;
+  return { tex: t, uv, cols, rows };
 }
 
 // ---------- إعلان كبير ----------

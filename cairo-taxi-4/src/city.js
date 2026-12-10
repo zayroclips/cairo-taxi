@@ -8,7 +8,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { asphaltTex, pavingTex, concreteTex, facadeTex, streetPlateTex, shopSignTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex } from './tex.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { asphaltTex, pavingTex, concreteTex, facadeTex, streetPlateTex, shopSignTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex } from './tex.js';
 
 // ---------- الشوارع ----------
 export const STREETS = [
@@ -231,26 +232,25 @@ export function buildCity(scene, q, opts = {}) {
     facadeCache.set(key, t);
     return t;
   };
-  const shopCache = new Map();
-  const getShopSign = (s) => {
-    if (shopCache.has(s.ar)) return shopCache.get(s.ar);
-    const t = shopSignTex(scene, { ar: s.ar, en: s.en, bg: s.bg, accent: s.accent });
-    shopCache.set(s.ar, t);
-    return t;
-  };
-
-  const shopMatCache = new Map();
-  const getShopMat = (shop, t) => {
-    if (shopMatCache.has(shop.ar)) return shopMatCache.get(shop.ar);
-    const m = new StandardMaterial('shm', scene);
-    // اللافتات مش متأثرة بالشمس: تكستشر نضيف على طول ومقروء في أي زاوية
-    t.anisotropicFilteringLevel = 8;
-    m.diffuseTexture = t; m.diffuseColor = new Color3(0, 0, 0);
-    m.emissiveTexture = t; m.emissiveColor = new Color3(1, 1, 1);
-    m.specularColor = new Color3(0, 0, 0);
-    m.backFaceCulling = false;
-    shopMatCache.set(shop.ar, m); signMats.push(m);
-    return m;
+  // كل لافتات المحلات على أطلس واحد: قبل كده كل اسم محل كان ليه تكستشر وماتيريال
+  // لوحده = ~20 draw call في أي شارع فيه محلات. دلوقتي ماتيريال واحد والـUVs بتتحوّل
+  // على خانة اللافتة في الأطلس، والدمج بيلمّهم في mesh واحد.
+  const shopAtlas = shopSignAtlasTex(scene, SHOPS);
+  const shopAtlasMat = new StandardMaterial('shmAtlas', scene);
+  shopAtlasMat.diffuseTexture = shopAtlas.tex; shopAtlasMat.diffuseColor = new Color3(0, 0, 0);
+  shopAtlasMat.emissiveTexture = shopAtlas.tex; shopAtlasMat.emissiveColor = new Color3(1, 1, 1);
+  shopAtlasMat.specularColor = new Color3(0, 0, 0);
+  shopAtlasMat.backFaceCulling = false;
+  signMats.push(shopAtlasMat);
+  const mapSignUV = (mesh, ar) => {
+    const r = shopAtlas.uv.get(ar); if (!r) return;
+    const uvs = mesh.getVerticesData(VertexBuffer.UVKind);
+    if (!uvs) return;
+    for (let i = 0; i < uvs.length; i += 2) {
+      uvs[i] = r.u0 + uvs[i] * (r.u1 - r.u0);
+      uvs[i + 1] = r.v0 + uvs[i + 1] * (r.v1 - r.v0);
+    }
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs, false, 2);
   };
 
   const building = (cx, cz, w, d, floors, facing) => {
@@ -288,10 +288,10 @@ export function buildCity(scene, q, opts = {}) {
     const nShops = Math.max(1, Math.floor(spanLen / 12));
     for (let i = 0; i < nShops; i++) {
       const shop = SHOPS[(Math.abs(Math.round(cx * 7 + cz * 3)) + i * 5) % SHOPS.length];
-      const t = getShopSign(shop);
       const sw = spanLen / nShops - 0.5;
-      const smat = getShopMat(shop, t);
+      const smat = shopAtlasMat;
       const sgn = MeshBuilder.CreatePlane('shop', { width: Math.min(sw, 4.8), height: 1.55 }, scene);
+      mapSignUV(sgn, shop.ar);
       const off = -spanLen / 2 + (i + 0.5) * (spanLen / nShops);
       if (isZ) { sgn.position.set(cx + off, 3.25, faceZ + (facing === 's' ? 0.22 : -0.22)); sgn.rotation.y = facing === 's' ? 0 : Math.PI; }
       else { sgn.position.set(faceX + (facing === 'e' ? 0.22 : -0.22), 3.25, cz + off); sgn.rotation.y = facing === 'e' ? Math.PI / 2 : -Math.PI / 2; }
@@ -357,9 +357,9 @@ export function buildCity(scene, q, opts = {}) {
       gf.position.set(px, 1.5, pz); gf.rotation.y = rotY; gf.material = glassFrontMat; gf.isPickable = false;
       add(gf);
       // لافتة المحل
-      const st = getShopSign(shop);
-      const sm = getShopMat(shop, st);
+      const sm = shopAtlasMat;
       const sgn = MeshBuilder.CreatePlane('shop2', { width: Math.min(segLen, 4.8), height: 1.55 }, scene);
+      mapSignUV(sgn, shop.ar);
       sgn.position.set(px + nx * 0.24, 3.3, pz + nz * 0.24); sgn.rotation.y = rotY;
       sgn.material = sm; sgn.isPickable = false; add(sgn); signMats.push(sm);
       // مظلة بميل وعمودين
@@ -421,7 +421,7 @@ export function buildCity(scene, q, opts = {}) {
   const musSign = MeshBuilder.CreatePlane('musSign', { width: 20, height: 2.6 }, scene);
   musSign.position.set(SQUARE.cx, 13.4, SQUARE.z0 - 0.3);
   const musSignMat = new StandardMaterial('msm', scene);
-  const mt = shopSignTex(scene, { ar:'المتحف المصري', en:'THE EGYPTIAN MUSEUM', bg:'#2a2118', fg:'#f0e0c0', accent:'#c9a227', flip: false });
+  const mt = shopSignTex(scene, { ar:'المتحف المصري', en:'THE EGYPTIAN MUSEUM', bg:'#2a2118', fg:'#f0e0c0', accent:'#c9a227', flip: true });
   mt.anisotropicFilteringLevel = 8;
   musSignMat.diffuseTexture = mt; musSignMat.diffuseColor = new Color3(0, 0, 0);
   musSignMat.emissiveTexture = mt; musSignMat.emissiveColor = new Color3(1, 1, 1);
@@ -437,7 +437,7 @@ export function buildCity(scene, q, opts = {}) {
   const mogSign = MeshBuilder.CreatePlane('mogSign', { width: 22, height: 2.4 }, scene);
   mogSign.position.set(SQUARE.cx, 12, SQUARE.z1 + 3.9); mogSign.rotation.y = Math.PI;
   const mogSignMat = new StandardMaterial('mgsm', scene);
-  const mgt = shopSignTex(scene, { ar:'مجمع التحرير', en:'THE MOGAMMA', bg:'#243b26', fg:'#ffffff', accent:'#c9a227', flip: false });
+  const mgt = shopSignTex(scene, { ar:'مجمع التحرير', en:'THE MOGAMMA', bg:'#243b26', fg:'#ffffff', accent:'#c9a227', flip: true });
   mgt.anisotropicFilteringLevel = 8;
   mogSignMat.diffuseTexture = mgt; mogSignMat.diffuseColor = new Color3(0, 0, 0);
   mogSignMat.emissiveTexture = mgt; mogSignMat.emissiveColor = new Color3(1, 1, 1);
