@@ -590,8 +590,15 @@ export function buildCity(scene, q, opts = {}) {
   // اللافتة من ضهرها كانت بتتعرض معكوسة (نص مقلوب) — قفل الوش الخلفي
   shopAtlasMat.backFaceCulling = true;
   signMats.push(shopAtlasMat);
-  const signQuads = [], glassQuads = [];
+  const signQuads = [], glassQuads = [], doorQuads = [];
   const awnInst = new Map();
+  const acInst = new Map();
+  const acMat = mat('acMat', scene, null, { color: '#d6d8d2', roughness: 0.7, metallic: 0.15 });
+  const acUnit = MeshBuilder.CreateBox('acUnit', { width: 0.62, height: 0.44, depth: 0.34 }, scene);
+  acUnit.material = acMat; acUnit.isPickable = false; acUnit.parent = root;
+  const doorMat = new StandardMaterial('doorMat', scene);
+  doorMat.diffuseColor = new Color3(0.16, 0.12, 0.09); doorMat.emissiveColor = new Color3(0.04, 0.03, 0.02);
+  doorMat.specularColor = new Color3(0.05, 0.05, 0.05); doorMat.backFaceCulling = true;
   const AWN_COLORS = ['#b23b32', '#2f6b46', '#2b4a7a'];
   const awnMats = AWN_COLORS.map((c, k) => mat('awnm' + k, scene, null, { color: c, roughness: 0.85 }));
   let shopN = 0;
@@ -617,6 +624,13 @@ export function buildCity(scene, q, opts = {}) {
         Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.72, 2.75, z + nz * 0.72)
       ));
+      // تكييف على الحيطة فوق اللافتة (+ واحد تاني لو المحل عريض)
+      addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+        new Vector3(x + nx * 0.34, 4.62, z + nz * 0.34)));
+      if (seg > 7) addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+        new Vector3(x + nx * 0.34 + dx * (seg * 0.26), 6.05, z + nz * 0.34 + dz * (seg * 0.26))));
+      // باب المحل: قايمة غامقة جنب الشباك
+      doorQuads.push({ x: x + nx * 0.09 + dx * (Math.min(seg - 1.4, 5.6) * 0.5), y: 1.2, z: z + nz * 0.09 + dz * (Math.min(seg - 1.4, 5.6) * 0.5), w: 1.05, h: 2.4, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
     }
   };
 
@@ -705,6 +719,9 @@ export function buildCity(scene, q, opts = {}) {
   awnUnit.setEnabled(false);
   flushInst(awnInst, awnMeshes);
   for (const m of awnMeshes.values()) m.freezeWorldMatrix();
+  flushInst(acInst, new Map([['ac', acUnit]]));
+  acUnit.freezeWorldMatrix();
+  wallMesh('shopDoors', doorQuads, doorMat, scene, root);
 
   // ---------- أعمدة نور ----------
   const lampMat = mat('lampMat', scene, null, { color: '#5a6166', metallic: 0.7, roughness: 0.4 });
@@ -743,8 +760,8 @@ export function buildCity(scene, q, opts = {}) {
   for (let i = 0; i < 6; i++) {
     const leaf = MeshBuilder.CreateBox('leaf', { width: 0.42, height: 0.06, depth: 3.0 }, scene);
     const a = (i / 6) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 1.35, 7.05, Math.sin(a) * 1.35);
-    leaf.rotation.y = -a + Math.PI / 2; leaf.rotation.z = 0.30;
+    leaf.position.set(Math.cos(a) * 1.05, 6.98, Math.sin(a) * 1.05);
+    leaf.rotation.y = -a + Math.PI / 2; leaf.rotation.z = 0.52;
     leafParts.push(leaf);
   }
   const leafUnit = Mesh.MergeMeshes(leafParts, true, true, undefined, false, false);
@@ -754,7 +771,8 @@ export function buildCity(scene, q, opts = {}) {
   const addPalm = (x, z, h) => {
     addInst(palmInst, 'palm', Matrix.Compose(new Vector3(1, h / 7, 1), Quaternion.Identity(), new Vector3(x, (h / 7) * 3.5, z)));
     // القمة بتترسم فوق جذعها بالظبط: أوراق الميش الأصلي على ارتفاع ٧٫٠٥ فبنظبط المقياس على ارتفاع النخلة
-    addInst(crownInst, 'crown', Matrix.Compose(new Vector3(1, h / 7.05, 1), Quaternion.Identity(), new Vector3(x, 0, z)));
+    // القمة ملزوقة في أعلى الجذع بالظبط (من غير فجوة)
+    addInst(crownInst, 'crown', Matrix.Compose(new Vector3(1, (h - 0.15) / 7.05, 1), Quaternion.Identity(), new Vector3(x, -0.15, z)));
   };
   for (const s of STREETS) {
     if (!s.major) continue;
