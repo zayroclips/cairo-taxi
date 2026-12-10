@@ -950,6 +950,138 @@ export function initQA(ctx) {
     return out;
   };
 
+  // إيه اللي حوالين نقطة معينة (لتحديد مجسمات الكاميرا)
+  qa.nearPoint = (x, y, z, r) => {
+    r = r || 4;
+    const out = [];
+    for (const m of ctx.scene.meshes) {
+      if (!m.isEnabled() || m.isVisible === false) continue;
+      const p = m.getAbsolutePosition ? m.getAbsolutePosition() : m.position;
+      const d = Math.hypot(p.x - x, p.y - y, p.z - z);
+      if (d <= r) out.push({ name: m.name, d: r2(d), x: r2(p.x), y: r2(p.y), z: r2(p.z) });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, 25);
+  };
+
+  // إيه المجسم اللي تحت نقطة على الشاشة (لتحديد أي حاجة باينة في الصورة)
+  qa.pickAt = (pts) => {
+    const out = [];
+    for (const [x, y] of pts) {
+      const h = ctx.scene.pick(x, y, (m) => m.isEnabled() && m.isVisible !== false && m.getTotalVertices && m.getTotalVertices() > 0);
+      const m = h && h.pickedMesh;
+      out.push({ at: [x, y], hit: !!(h && h.hit), mesh: m ? m.name : null,
+        pos: m ? [r2(m.getAbsolutePosition().x), r2(m.getAbsolutePosition().y), r2(m.getAbsolutePosition().z)] : null,
+        scale: m ? [r2(m.scaling.x), r2(m.scaling.y), r2(m.scaling.z)] : null,
+        mat: m && m.material ? (m.material.name + '|' + (m.material.albedoColor ? m.material.albedoColor.toHexString() : '') + '|' + (m.material.emissiveColor ? m.material.emissiveColor.toHexString() : '')) : null });
+    }
+    return out;
+  };
+
+  // البلوكات اللي في مستطيل (لتشخيص الأزقّة المسدودة)
+  qa.blocksAt = (x0, z0, x1, z1) => (ctx.city.BLOCKS || [])
+    .filter((b) => b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1)
+    .map((b) => ({ x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }));
+
+  // الاستعادة بتنقل العربية فعلًا؟
+  qa.rescueProbe = () => {
+    const p = ctx.taxi.root.position;
+    const before = { x: r2(p.x), z: r2(p.z) };
+    const info = ctx.rescue.rescue('manual');
+    const a = ctx.taxi.root.position;
+    return { before, after: { x: r2(a.x), z: r2(a.z) }, moved: r2(Math.hypot(a.x - before.x, a.z - before.z)), info };
+  };
+
+  // زرار X (reset) بيعمل تليفون؟
+  qa.resetProbe = () => {
+    const p = ctx.taxi.root.position;
+    const before = { x: r2(p.x), z: r2(p.z) };
+    ctx.taxi.reset();
+    const a = ctx.taxi.root.position;
+    return { before, after: { x: r2(a.x), z: r2(a.z) }, moved: r2(Math.hypot(a.x - before.x, a.z - before.z)), spawn: ctx.taxi.spawn };
+  };
+
+  // الوقت بيخلص: الراكب ينزل، العداد يقف، كارت F يطلع، وبعدها مشوار جديد
+  qa.lateProbe = () => {
+    const J = ctx.jobs, H = ctx.hud;
+    const card0 = H.cardOpen ? H.cardOpen() : null;
+    J.startMission({ kind: 'ride' });
+    const drop = J.forceDrop();
+    J.hurry(0);
+    const before = J.debug();
+    J.update(0.016);
+    const after = J.debug();
+    const card = H.cardOpen ? H.cardOpen() : null;
+    const txt = (document.getElementById('ct4card') || {}).innerText || '';
+    J.update(3.2);
+    const later = J.debug();
+    return { drop, before, after, card0, card, cardText: String(txt).replace(/\n+/g, ' | ').slice(0, 220), later };
+  };
+
+  // Esc بيقفل الطبقة اللي فوق بس
+  qa.escProbe = () => {
+    const out = {};
+    const scr = document.getElementById('screen');
+    if (ctx.map) ctx.map.toggle(true);
+    out.mapBefore = ctx.map && ctx.map.isBig();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    out.mapAfter = ctx.map && ctx.map.isBig();
+    out.screenAfterMap = !!(scr && !scr.hidden);
+    if (ctx.hud && ctx.hud.tripResult) ctx.hud.tripResult({ grade: 'A', fare: 10, tip: 0, total: 10, meters: 100, secs: 10, viols: 0 });
+    out.cardBefore = ctx.hud && ctx.hud.cardOpen ? ctx.hud.cardOpen() : null;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    out.cardAfter = ctx.hud && ctx.hud.cardOpen ? ctx.hud.cardOpen() : null;
+    out.screenAfterCard = !!(scr && !scr.hidden);
+    if (ctx.hud && ctx.hud.closeCard) ctx.hud.closeCard();
+    return out;
+  };
+
+  // الزقاق: العربية تدخل على الحيطة وتشوف تقدر ترجع ولا لأ
+  qa.pocketProbe = () => {
+    const I = ctx.input;
+    const pos = () => { const p = ctx.taxi.root.position; return { x: r2(p.x), z: r2(p.z) }; };
+    const kmh = () => r2(Math.abs(ctx.taxi.speed || 0) * 3.6);
+    const set = (o) => { I.keys.up = !!o.up; I.keys.down = !!o.down; I.keys.left = !!o.left; I.keys.right = !!o.right; };
+    const start = pos();
+    set({ up: true, right: true }); qa.step(220, 16.7);
+    const wedged = pos(); const wedgedKmh = kmh();
+    set({ down: true }); qa.step(200, 16.7);
+    const afterRev = pos(); const revKmh = kmh();
+    set({});
+    const out = { start, wedged, wedgedKmh, afterRev, revKmh,
+      movedIn: r2(Math.hypot(wedged.x - start.x, wedged.z - start.z)),
+      movedOut: r2(Math.hypot(afterRev.x - wedged.x, afterRev.z - wedged.z)) };
+    if (ctx.rescue) { out.rescue = ctx.rescue.rescue('manual'); out.afterRescue = pos(); }
+    return out;
+  };
+
+  // ستاك الشاشات: شاشة واحدة بس، وEsc بيقفل اللي فوق
+  qa.stackProbe = () => {
+    const vis = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
+    const snap = () => ({
+      garage: vis('garage'), chals: vis('chals'), dlg: vis('dlg'), race: vis('race'),
+      screen: vis('screen'), map: !!(ctx.map && ctx.map.isBig()),
+      card: !!(ctx.hud && ctx.hud.cardOpen && ctx.hud.cardOpen()), paused: ctx.isPaused()
+    });
+    const esc = () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Escape' }));
+      qa.step(2, 16.7);
+    };
+    const out = [];
+    ctx.garage.open(); qa.step(2, 16.7); out.push({ step: 'garage', s: snap() });
+    ctx.chals.open(); qa.step(2, 16.7); out.push({ step: 'chals', s: snap() });
+    ctx.story.startNext(); qa.step(2, 16.7); out.push({ step: 'story', s: snap() });
+    ctx.race.start(2); qa.step(2, 16.7); out.push({ step: 'race', s: snap() });
+    esc(); out.push({ step: 'esc1', s: snap() });
+    ctx.map.toggle(true); qa.step(2, 16.7); out.push({ step: 'map', s: snap() });
+    esc(); out.push({ step: 'esc2', s: snap() });
+    ctx.hud.tripResult({ grade: 'A', fare: 10, tip: 0, total: 10, meters: 100, secs: 10, viols: 0 });
+    qa.step(2, 16.7); out.push({ step: 'card', s: snap() });
+    esc(); out.push({ step: 'esc3', s: snap() });
+    esc(); out.push({ step: 'esc4', s: snap() });
+    return out;
+  };
+
   qa.topSpeed = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -1233,6 +1365,15 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('turntrace')) out.turnTrace = qa.turnTrace(Number(new URLSearchParams(location.search).get('turntrace')) || 80);
           if (new URLSearchParams(location.search).has('turnroll')) out.turnRoll = qa.turnRoll();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
+          if (new URLSearchParams(location.search).has('blocksat')) { const P = (new URLSearchParams(location.search).get('blocksat') || '').split(',').map(Number); if (P.length === 4) out.blocks = qa.blocksAt(P[0], P[1], P[2], P[3]); }
+          if (new URLSearchParams(location.search).has('stackprobe')) out.stack = qa.stackProbe();
+          if (new URLSearchParams(location.search).has('escprobe')) out.esc = qa.escProbe();
+          if (new URLSearchParams(location.search).has('pocketprobe')) out.pocket = qa.pocketProbe();
+          if (new URLSearchParams(location.search).has('rescueprobe')) out.rescueProbe = qa.rescueProbe();
+          if (new URLSearchParams(location.search).has('resetprobe')) out.resetProbe = qa.resetProbe();
+          if (new URLSearchParams(location.search).has('latetest')) out.late = qa.lateProbe();
+          if (new URLSearchParams(location.search).has('pickat')) { const P = (new URLSearchParams(location.search).get('pickat') || '').split(';').filter(Boolean).map((s) => s.split(',').map(Number)); out.pick = qa.pickAt(P); }
+          if (new URLSearchParams(location.search).has('near')) { const P = (new URLSearchParams(location.search).get('near') || '').split(',').map(Number); if (P.length >= 3) out.near = qa.nearPoint(P[0], P[1], P[2], P[3] || 4); }
           if (new URLSearchParams(location.search).has('signaudit')) { const P = new URLSearchParams(location.search).get('signaudit'); const n = (P || '').split(',').map(Number); out.signs = qa.signAudit(n.length === 2 && n.every((v) => isFinite(v)) ? n[0] : undefined, n[1]); }
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();

@@ -74,6 +74,7 @@ export function createStory(scene, taxi, hud, jobs) {
 
   return {
     startNext,
+    close() { if (box) box.hidden = true; busy = false; after = null; lines = []; },
     busy: () => busy,
     progress: () => ({ ch: prog.ch, m: prog.m, total: CHAPTERS.length })
   };
