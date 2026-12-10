@@ -409,6 +409,13 @@ export function createJobs(scene, taxi, hud) {
       money -= n; writeMoney(money); if (hud.setCash) hud.setCash(money); return true;
     },
     setBonusHook(f) { bonusHook = typeof f === 'function' ? f : null; return true; },
+    // خصم بالمتاح: مش بيروح سالب، وبيرجّع اللي اتصرف فعلًا
+    spendUpTo(n) {
+      n = Math.max(0, Math.round(n));
+      const paid = Math.min(n, Math.max(0, money));
+      if (paid > 0) { money -= paid; writeMoney(money); if (hud.setCash) hud.setCash(money); }
+      return paid;
+    },
     addMoney(n) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },

@@ -236,7 +236,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b105',
+    build: () => 'b106',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -325,7 +325,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b105',
+    build: 'b106',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -559,7 +559,7 @@ try {
     'diveprobe', 'boardtest', 'cleanstoptest', 'steertest', 'reversetest', 'speedtest', 'turbotest',
     'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest',
     'dcbreak', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'slowkerb', 'slowflip', 'kerbflip', 'destlog', 'towprobe', 'islandprobe', 'triplife', 'lostfake', 'place', 'at'];
+    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'slowkerb', 'slowflip', 'kerbflip', 'destlog', 'towprobe', 'islandprobe', 'fineprobe', 'triplife', 'lostfake', 'place', 'at'];
   const cleanHref = () => {
     try {
       const u = new URL(location.href); let ch = false;
