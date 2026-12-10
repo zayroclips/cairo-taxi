@@ -187,6 +187,37 @@ export function initQA(ctx) {
     return out;
   };
 
+  // ثبات اللف: دركسيون لأقصه على 30/50/70/90 — لازم الميل أقل من 15° ومفيش تقليب
+  qa.turnRoll = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 };
+    };
+    const out = {};
+    // على أرض الاختبار المستوية بعيد عن المباني (لفة في الشارع بتخبط في بلوك)
+    try { if (window.__ct4 && window.__ct4.pad) window.__ct4.pad(true); } catch (e) {}
+    for (const kmh of [30, 50, 70, 90]) {
+      clear();
+      qa.teleport(500, -60, kmh / 3.6, 0);
+      qa.step(6, 16.7);
+      inp.keys.right = true;
+      const target = kmh / 3.6;
+      let maxTilt = 0, maxRoll = 0, flipped = false;
+      for (let i = 0; i < 150; i++) {
+        inp.keys.up = Math.abs(ctx.taxi.speed) < target;
+        qa.step(1, 16.7);
+        const t = tiltDeg(); if (t > maxTilt) maxTilt = t;
+        const st = rollSlip(); if (st.roll > maxRoll) maxRoll = st.roll;
+        if (t > 45) flipped = true;
+      }
+      out[kmh] = { maxTilt: r2(maxTilt), maxRoll: r2(maxRoll), flipped, endKmh: r2(ctx.taxi.speed * 3.6) };
+      clear();
+    }
+    const worst = Math.max(out[30].maxTilt, out[50].maxTilt, out[70].maxTilt, out[90].maxTilt);
+    return { runs: out, worst: r2(worst), pass: worst < 15 && !out[30].flipped && !out[50].flipped && !out[70].flipped && !out[90].flipped };
+  };
+
   // فحص التوجيه الحتمي: يمين لازم يلف لليمين (yaw موجب و+x)، وشمال العكس بالظبط
   qa.steerTest = () => {
     const inp = ctx.input;
@@ -999,6 +1030,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('braketrace')) out.brakeTrace = qa.brakeTrace();
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
+          if (new URLSearchParams(location.search).has('turnroll')) out.turnRoll = qa.turnRoll();
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('signaudit')) { const P = new URLSearchParams(location.search).get('signaudit'); const n = (P || '').split(',').map(Number); out.signs = qa.signAudit(n.length === 2 && n.every((v) => isFinite(v)) ? n[0] : undefined, n[1]); }
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
