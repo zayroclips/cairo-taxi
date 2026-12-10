@@ -1,8 +1,9 @@
 #!/bin/sh
 # pathguard-live.sh — prove the live site serves the newest build after a publish.
 #
-# The old check only proved a bundle URL returned 200, which stays true even when the
-# live index.html still points at an older bundle. This compares names instead.
+# Since b108 the page no longer hardcodes a <script src="bundle.bNN.js">: index.html
+# loads `bundle.<B>.js` from a `var B` and a version.json version guard, so the bundle
+# name is compared through version.json and index.html instead of a script tag.
 #
 # Layout after the authorized publish:
 #   /cairo-taxi/      4.0 at the site root, no ?k= gate
@@ -11,7 +12,7 @@
 # usage: sh tools/pathguard-live.sh [max_attempts]
 #   TOK_FILE=/path/to/token  -> enables POST /pages/builds rebuilds between attempts
 #
-# exit 0 = both live sites match the repo, exit 1 = mismatch, exit 2 = repo/usage problem.
+# exit 0 = live matches origin/main, exit 1 = mismatch, exit 2 = repo/usage problem.
 
 set -u
 
@@ -24,33 +25,33 @@ V3_SITE=https://zayroclips.github.io/cairo-taxi/v3/
 API=https://api.github.com/repos/zayroclips/cairo-taxi/pages/builds
 TOK_FILE=${TOK_FILE:-}
 
-# Compare against origin/main, not the local working tree: a checkout that is a few
-# commits behind would otherwise look like a stale live site.
-want=$(git show origin/main:index.html 2>/dev/null | grep -o 'bundle\.[A-Za-z0-9._-]*\.js' | head -1)
+# What origin/main says the live build should be.
+want=$(git show origin/main:version.json 2>/dev/null | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
 if [ -z "$want" ]; then
-  want=$(grep -o 'bundle\.[A-Za-z0-9._-]*\.js' index.html 2>/dev/null | head -1)
+  want=$(git show origin/main:index.html 2>/dev/null | sed -n "s/.*var B = '\([^']*\)'.*/\1/p" | head -1)
 fi
 if [ -z "$want" ]; then
-  echo "FAIL: no bundle reference found in origin/main:index.html"
+  echo "FAIL: cannot read the build id from origin/main (version.json / index.html)"
   exit 2
 fi
 
 i=0
-got=""
+live_build=""
+live_B=""
 while [ "$i" -lt "$MAX" ]; do
   i=$((i + 1))
-  live_html=$(curl -s "$ROOT_SITE?cb=$$-$i")
-  got=$(printf '%s' "$live_html" | grep -o 'bundle\.[A-Za-z0-9._-]*\.js' | head -1)
+  live_build=$(curl -s "$ROOT_SITE""version.json?t=$$-$i" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
+  live_B=$(curl -s "$ROOT_SITE?cb=$$-$i" | sed -n "s/.*var B = '\([^']*\)'.*/\1/p" | head -1)
 
-  if [ "$got" = "$want" ]; then
-    code=$(curl -s -o /dev/null -w '%{http_code}' "$ROOT_SITE$want")
+  if [ "$live_build" = "$want" ] && [ "$live_B" = "$want" ]; then
+    code=$(curl -s -o /dev/null -w '%{http_code}' "$ROOT_SITE""bundle.$want.js")
     if [ "$code" = "200" ]; then
-      echo "ROOT OK: live index.html -> $want (bundle http $code), attempt $i"
+      echo "ROOT OK: live version.json and index.html both say $want (bundle http $code), attempt $i"
       break
     fi
-    echo "MISMATCH attempt $i: live page points at $want but that bundle returns $code"
+    echo "MISMATCH attempt $i: page says $want but bundle.$want.js returns $code"
   else
-    echo "MISMATCH attempt $i: live=$got repo=$want"
+    echo "MISMATCH attempt $i: live version.json=$live_build index.html B=$live_B repo=$want"
   fi
 
   if [ "$i" -lt "$MAX" ]; then
@@ -66,8 +67,8 @@ while [ "$i" -lt "$MAX" ]; do
   fi
 done
 
-if [ "$got" != "$want" ]; then
-  echo "FAIL: live root bundle did not match repo after $MAX attempts (want $want, live $got)"
+if [ "$live_build" != "$want" ] || [ "$live_B" != "$want" ]; then
+  echo "FAIL: live root did not reach $want after $MAX attempts (version.json=$live_build, index B=$live_B)"
   exit 1
 fi
 
