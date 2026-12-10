@@ -8,7 +8,7 @@ import { STREETS, AREA } from './city.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
-const PLACES = ['وسط البلد', 'ميدان التحرير', 'باب اللوق', 'الموسكي', 'شارع شريف', 'طلعت حرب', 'جاردن سيتي', 'شبرا'];
+const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 const KINDS = ['ride', 'timed', 'delivery', 'multi'];
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(KEY) || '0', 10) || 0); } catch (e) { return 0; } };
@@ -116,13 +116,13 @@ export function createJobs(scene, taxi, hud) {
     J.name = NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
-    J.pick = test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 70, 190);
+    J.pick = test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600);
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
     let from = J.pick;
     for (let i = 0; i < n; i++) {
-      const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, 90, 240);
+      const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, 450, 1500);
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       from = s;
     }
@@ -205,7 +205,7 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function finish(ok) {
-    const base = Math.round(6 + J.meters * 0.32);
+    const base = Math.round(12 + J.meters * 0.045);
     const secs = (performance.now() - J.t0) / 1000;
     const inTime = secs <= J.limit;
     let mult = 1;
@@ -288,7 +288,7 @@ export function createJobs(scene, taxi, hud) {
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
-      J.fare = Math.round(6 + J.meters * 0.32);
+      J.fare = Math.round(12 + J.meters * 0.045);
       const leg = J.legs[J.leg];
       const d = dist(leg);
       const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
