@@ -159,6 +159,13 @@ export function createJobs(scene, taxi, hud) {
     if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + ' = ' + total + ' ج.م');
+    const viols = hud && hud.takeViols ? hud.takeViols() : 0;
+    if (hud && hud.tripResult) {
+      hud.tripResult({
+        grade: ok === false ? 'F' : (!inTime ? 'C' : (viols > 0 ? 'B' : 'A')),
+        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols
+      });
+    }
     J.state = 'done'; J.wait = 2.6;
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);

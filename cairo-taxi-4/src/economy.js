@@ -160,6 +160,7 @@ export function createEconomy(scene, taxi, hud, jobs) {
     if (drop > 6) {
       E.dmg = Math.min(1, E.dmg + Math.min(0.3, (drop - 6) * 0.02));
       E.combo = 0; violTrip = true;
+      if (hud && hud.violTick) hud.violTick();
     }
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
@@ -194,6 +195,7 @@ export function createEconomy(scene, taxi, hud, jobs) {
       if (d > CFG.radarWarn) c.warn = 0;
       if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
         c.cool = 12; pay(CFG.violFine); E.viols++; E.combo = 0; violTrip = true;
+        if (hud && hud.violTick) hud.violTick();
         say('مخالفة لجنة! -١٥٠ ج.م');
       }
       if (c.lamp) c.lamp.rotation.y += dt * 3;
