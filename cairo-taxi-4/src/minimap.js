@@ -10,7 +10,7 @@ export function createMinimap(opts) {
   let big = false, lastDraw = 0, dpr = 1;
 
   cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;' +
-    'background:rgba(6,14,20,.72);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
+    'background:rgba(6,14,20,.97);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
     'pointer-events:none;transition:width .18s,height .18s,top .18s,right .18s';
   document.body.appendChild(cv);
 
@@ -25,7 +25,7 @@ export function createMinimap(opts) {
 
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
-    const s = big ? Math.round(vw * 0.82) : (window.innerWidth < 520 ? 116 : 150);
+    const s = big ? Math.round(vw * 0.96) : (window.innerWidth < 520 ? 116 : 150);
     return s;
   }
 
@@ -53,6 +53,8 @@ export function createMinimap(opts) {
     big = typeof v === 'boolean' ? v : !big;
     resize();
     draw(true);
+    // اللعبة بتوقف وهي مفتوحة، وبتكمل لما تتقفل
+    if (opts.onOpen) opts.onOpen(big);
     return big;
   }
 
@@ -107,7 +109,7 @@ export function createMinimap(opts) {
 
     // أسماء الشوارع (في الوضع الكبير بس عشان تبقى مقروءة)
     if (big) {
-      g.font = '700 ' + Math.round(9 * dpr) + 'px system-ui,Tahoma';
+      g.font = '700 ' + Math.round((big ? 13 : 9) * dpr) + 'px system-ui,Tahoma';
       g.fillStyle = 'rgba(215,232,245,.9)';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
@@ -186,7 +188,7 @@ export function createMinimap(opts) {
       g.fillStyle = 'rgba(6,14,20,.85)';
       g.fillRect(0, H - 20 * dpr, W, 20 * dpr);
       g.fillStyle = '#cfe6ff';
-      g.font = '700 ' + Math.round(10 * dpr) + 'px system-ui,Tahoma';
+      g.font = '700 ' + Math.round((big ? 14 : 10) * dpr) + 'px system-ui,Tahoma';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText((s && s.ar) || '', W / 2, H - 10 * dpr);
     }

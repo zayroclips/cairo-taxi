@@ -4,7 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
-import { boothTex } from './tex.js';
+import { boothTex, shopSignTex } from './tex.js';
 
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
@@ -66,18 +66,47 @@ export function createEconomy(scene, taxi, hud, jobs) {
   const sIdx = [1, 6, 11];
   for (let i = 0; i < sIdx.length; i++) {
     const st = STREETS[sIdx[i] % STREETS.length];
-    const p = pickSpot(st, 0.32 + 0.18 * i, i % 2 ? 1 : -1);
-    const slab = MeshBuilder.CreateBox('stSlab' + i, { width: 10, height: 0.14, depth: 14 }, scene);
-    slab.position.set(p.x, 0.07, p.z); slab.material = matLit('#2b3340'); slab.isPickable = false;
-    const roof = MeshBuilder.CreateBox('stRoof' + i, { width: 8.4, height: 0.32, depth: 11 }, scene);
-    roof.position.set(p.x, 4.1, p.z); roof.material = matGlow('#f2c14e'); roof.isPickable = false;
+    // على حد الأسفلت نفسه (مش جوه البلوك) عشان المحطة تبان من الطريق والعربية تعدي تحتها
+    const side = i % 2 ? 1 : -1;
+    const t = 0.32 + 0.18 * i;
+    const along = st.from + (st.to - st.from) * t;
+    const off = side * (st.w * 0.5 - 2.6);
+    const p = st.axis === 'z' ? { x: st.c + off, z: along } : { x: along, z: st.c + off };
+    // أرضية المحطة
+    const slab = MeshBuilder.CreateBox('stSlab' + i, { width: 12, height: 0.16, depth: 16 }, scene);
+    slab.position.set(p.x, 0.08, p.z); slab.material = matLit('#39424f'); slab.isPickable = false;
+    // مظلة عالية بلون واضح
+    const roof = MeshBuilder.CreateBox('stRoof' + i, { width: 10.5, height: 0.36, depth: 14 }, scene);
+    roof.position.set(p.x, 5.0, p.z); roof.material = matGlow('#f2c14e'); roof.isPickable = false;
+    const roofEdge = MeshBuilder.CreateBox('stRoofEdge' + i, { width: 10.9, height: 0.18, depth: 14.4 }, scene);
+    roofEdge.position.set(p.x, 5.2, p.z); roofEdge.material = matGlow('#e2483a'); roofEdge.isPickable = false;
     for (let c = 0; c < 4; c++) {
-      const col = MeshBuilder.CreateBox('stCol' + i + c, { width: 0.26, height: 4.1, depth: 0.26 }, scene);
-      col.position.set(p.x + (c % 2 ? 3.6 : -3.6), 2.05, p.z + (c < 2 ? 4.6 : -4.6));
-      col.material = matLit('#8d99a8'); col.isPickable = false;
+      const col = MeshBuilder.CreateBox('stCol' + i + c, { width: 0.3, height: 5.0, depth: 0.3 }, scene);
+      col.position.set(p.x + (c % 2 ? 4.4 : -4.4), 2.5, p.z + (c < 2 ? 6.0 : -6.0));
+      col.material = matLit('#c8d2dc'); col.isPickable = false;
     }
-    const pump = MeshBuilder.CreateBox('stPump' + i, { width: 0.7, height: 1.5, depth: 0.5 }, scene);
-    pump.position.set(p.x - 2.6, 0.75, p.z); pump.material = matGlow('#38e08a'); pump.isPickable = false;
+    // 3 طرمبات
+    for (let k = 0; k < 3; k++) {
+      const pump = MeshBuilder.CreateBox('stPump' + i + '_' + k, { width: 0.8, height: 1.7, depth: 0.55 }, scene);
+      pump.position.set(p.x + (k - 1) * 3.2, 0.85, p.z);
+      pump.material = matGlow('#38e08a'); pump.isPickable = false;
+      const hose = MeshBuilder.CreateBox('stHose' + i + '_' + k, { width: 0.12, height: 0.9, depth: 0.12 }, scene);
+      hose.position.set(p.x + (k - 1) * 3.2 + 0.5, 1.2, p.z + 0.35);
+      hose.material = matLit('#20262e'); hose.isPickable = false;
+    }
+    // لافتة «بنزين / FUEL» على عمودين — بتقرا من الطريق
+    const signTex = shopSignTex(scene, { ar: 'بنزين', en: 'FUEL · 24H', bg: '#123c2a', fg: '#ffffff', accent: '#38e08a' });
+    const signMat = new StandardMaterial('stSignMat' + i, scene);
+    signMat.diffuseTexture = signTex; signMat.emissiveColor = new Color3(0.55, 0.55, 0.55); signMat.disableLighting = false;
+    signMat.backFaceCulling = false;
+    const sign = MeshBuilder.CreatePlane('stSign' + i, { width: 7.2, height: 2.0 }, scene);
+    sign.position.set(p.x, 6.6, p.z + (st.axis === 'z' ? 0 : 0));
+    sign.rotation.y = st.axis === 'z' ? 0 : Math.PI / 2;
+    sign.material = signMat; sign.isPickable = false;
+    for (const sgn of [-1, 1]) {
+      const post = MeshBuilder.CreateBox('stPost' + i + sgn, { width: 0.2, height: 6.4, depth: 0.2 }, scene);
+      post.position.set(p.x + sgn * 3.2, 3.2, p.z); post.material = matLit('#8d99a8'); post.isPickable = false;
+    }
     const ring = MeshBuilder.CreateTorus('stRing' + i, { diameter: 9, thickness: 0.3, tessellation: 22 }, scene);
     ring.position.set(p.x, 0.2, p.z); ring.material = matGlow('#38e08a'); ring.isPickable = false;
     stations.push({ x: p.x, z: p.z, ring });
