@@ -47,6 +47,7 @@ export function createScreens(opts) {
       body.innerHTML = '<div class="stitle">وقفة</div>' +
         '<button class="sbtn primary" data-act="resume">كمّل</button>' +
         '<button class="sbtn" data-act="settings">الإعدادات</button>' +
+        '<button class="sbtn" data-act="rescue">استعادة العربية</button>' +
         '<button class="sbtn" data-act="controls">التحكم</button>' +
         '<button class="sbtn" data-act="about">عن اللعبة</button>' +
         '<button class="sbtn" data-act="main">رجوع للبداية</button>';
@@ -97,6 +98,7 @@ export function createScreens(opts) {
       if (b.dataset.q) { opts.onQuality(b.dataset.q); render('settings'); return; }
       if (b.dataset.t) { opts.onTime(b.dataset.t); render('settings'); return; }
       if (act === 'resume' || act === 'back') { if (open === 'settings' || open === 'controls' || open === 'about') { if (act === 'back') render('pause'); } else close(); return; }
+      if (act === 'rescue') { if (opts.onRescue) opts.onRescue(); close(); return; }
       if (act === 'settings') { render('settings'); return; }
       if (act === 'controls') { render('controls'); return; }
       if (act === 'about') { render('about'); return; }

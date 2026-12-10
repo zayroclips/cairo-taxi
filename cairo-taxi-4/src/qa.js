@@ -136,6 +136,48 @@ export function initQA(ctx) {
     };
   };
 
+  // فحص الاستعادة: (1) يدوي من مكان بره الأسفلت، (2) تلقائي والعربية بتحاول تدخل مبنى
+  qa.rescueTest = (x, z) => {
+    const X = typeof x === 'number' ? x : -30.7;
+    const Z = typeof z === 'number' ? z : 92.1;
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const pos = () => { const p = ctx.taxi.root.position; return { x: r2(p.x), z: r2(p.z) }; };
+    clear();
+    // (1) يدوي: نحطها بره الأسفلت ونستدعي الاستعادة
+    qa.teleport(X, Z, 0, 0);
+    qa.step(2, 16.7);
+    const offRoad = pos();
+    const manual = ctx.rescue ? ctx.rescue.rescue('manual') : null;
+    qa.step(2, 16.7);
+    const afterManual = pos();
+    // (2) تلقائي: نفس المكان بوش المبنى + دوس بنزين 7 ثواني
+    clear();
+    const c0 = ctx.rescue ? ctx.rescue.count() : 0;
+    qa.teleport(X, Z, 0, Math.PI / 2);
+    qa.step(2, 16.7);
+    inp.keys.up = true;
+    const stuckSpeed = [];
+    // بنثبّت السرعة على صفر كل خطوة = عربية مسدودة بعائق مش بيتحرك (زي الحالة اللي سامح لقاها)
+    for (let i = 0; i < 7; i++) {
+      for (let k = 0; k < 60; k++) {
+        ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        qa.step(1, 16.7);
+      }
+      stuckSpeed.push([r2(Math.abs(ctx.taxi.speed)), ctx.rescue ? ctx.rescue.stuckFor() : -1, inp.throttle, inp.brake]);
+    }
+    const autoFired = (ctx.rescue ? ctx.rescue.count() : 0) - c0;
+    const afterAuto = pos();
+    clear();
+    return {
+      offRoad, manual, afterManual, autoFired, afterAuto, speeds: stuckSpeed,
+      info: ctx.rescue ? { count: ctx.rescue.count(), last: ctx.rescue.last() } : null
+    };
+  };
+
   qa.resume = () => { ctx.setPaused(false); return true; };
   qa.pause = () => { ctx.setPaused(true); return true; };
 
@@ -187,6 +229,7 @@ export function initQA(ctx) {
           out.goal = qa.goal();
           out.lum = qa.lum();
           if (new URLSearchParams(location.search).has('steertest')) out.steer = qa.steerTest();
+          if (new URLSearchParams(location.search).has('rescuetest')) out.rescue = qa.rescueTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);
