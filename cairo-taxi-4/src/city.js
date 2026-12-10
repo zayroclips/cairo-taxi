@@ -177,7 +177,9 @@ export function buildCity(scene, q, opts = {}) {
   const island = MeshBuilder.CreateCylinder('island', { height: 0.3, diameter: 1, tessellation: 48 }, scene);
   island.scaling.set(46, 1, 28);
   island.position.set(SQUARE.cx, 0.15, SQUARE.cz);
-  island.material = curbMat; island.receiveShadows = true;
+  const islandMat = mat('islandMat', scene, paving, { roughness: 0.9 });
+  islandMat.emissiveColor = new Color3(0.07, 0.07, 0.06);
+  island.material = islandMat; island.receiveShadows = true;
   add(island);
   const grass = MeshBuilder.CreateCylinder('grass', { height: 0.34, diameter: 1, tessellation: 48 }, scene);
   grass.scaling.set(42, 1, 25);
@@ -193,6 +195,8 @@ export function buildCity(scene, q, opts = {}) {
   flag.position.set(SQUARE.cx + 2.6, 19.4, SQUARE.cz); flag.rotation.y = Math.PI / 2;
   const flagMat = new StandardMaterial('flagMat', scene);
   const flagTex = egyptFlagTex(scene, 384, 256);
+  // المستوى بيرندر الصورة مقلوبة رأسياً، فبنقلب الـV هنا عشان الأحمر يبقى فوق والعقاب في النص
+  flagTex.vScale = -1; flagTex.vOffset = 1;
   flagMat.diffuseTexture = flagTex; flagMat.emissiveTexture = flagTex;
   flagMat.emissiveColor = new Color3(0.6, 0.6, 0.6); flagMat.diffuseColor = new Color3(1, 1, 1);
   flagMat.backFaceCulling = false; flagMat.twoSidedLighting = true; flag.material = flagMat;
