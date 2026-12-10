@@ -55,6 +55,7 @@ function spotOnStreet(near, minD, maxD) {
 export function createJobs(scene, taxi, hud) {
   const test = (() => { try { return new URLSearchParams(location.search).has('jobtest'); } catch (e) { return false; } })();
   let money = readMoney();
+  let bonusHook = null;   // economy بيحسب مكافأة الكومبو جوه المشوار عشان الكارت = فرق الرصيد
   let aud = null;
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
@@ -224,18 +225,20 @@ export function createJobs(scene, taxi, hud) {
     const bumpsN = hud && hud.bumpCount ? hud.bumpCount() : 0;
     const gr = gradeFor({ viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : 0), bumps: bumpsN, inTime, ok });
     const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * gr.tipRate) : 0;
-    const total = fare + tip;
+    let combo = 0;
+    try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
+    const total = fare + tip + combo;
     money += total; writeMoney(money); J.trips++; J.paid = total;
     if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
-    say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + ' = ' + total + ' ج.م');
+    say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م');
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
       hud.tripResult({
         grade: gr.grade,
-        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail,
+        fare, tip, combo, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail,
         base, mult, bonus: fare - base
       });
     }
@@ -353,6 +356,7 @@ export function createJobs(scene, taxi, hud) {
       if (!(n > 0) || money < n) return false;
       money -= n; writeMoney(money); if (hud.setCash) hud.setCash(money); return true;
     },
+    setBonusHook(f) { bonusHook = typeof f === 'function' ? f : null; return true; },
     addMoney(n) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },

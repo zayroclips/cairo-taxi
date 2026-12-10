@@ -47,7 +47,7 @@ function pickSpot(st, t, side) {
 export function createEconomy(scene, taxi, hud, jobs, opts) {
   let solidN = 0;
   const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false };
-  let lastTrips = jobs ? jobs.state().trips : 0;
+  let lastTrips = jobs ? jobs.state().trips : 0, comboHook = false;
   let violTrip = false, prevV = 0, deadT = 0, hudAcc = 0;
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
 
@@ -175,6 +175,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
   let priceSaid = 0, curbT = 0, kerbCool = 0;
+  // شريط الرصيف: ١٫٤ م من حرف البلوك (كان ٢٫٢ م — كان بيعاقب سواقة عادية في الحارة اليمين)
+  const KERB_BAND = 1.4, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 1.2;
+  let kerbLatched = false, kerbClearT = 0;
   // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
   // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
   // أقرب مسافة لأي حرف بلوك (٠ = جوّه البلوك). الرصيف ملوش collider، فبنقيس مسافة.
@@ -190,6 +193,17 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (d < best) best = d;
     }
     return best;
+  }
+  // مخالفة واحدة لكل تلامس: بعد المخالفة الكاشف يقفل لحد ما العربية تبعد عن الشريط
+  function kerbStep(p, v, dt) {
+    const d = kerbDist(p);
+    if (kerbLatched) {
+      if (d > KERB_CLEAR) { kerbClearT += dt; if (kerbClearT >= KERB_RESET_T) { kerbLatched = false; kerbClearT = 0; } }
+      else kerbClearT = 0;
+      return false;
+    }
+    if (v > 0.55 && v < 12 && d < KERB_BAND) { kerbLatched = true; kerbClearT = 0; return true; }
+    return false;
   }
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
@@ -251,8 +265,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const drop = prevV - v; prevV = v;
     // احتكاك الرصيف: كاشف هندسي مستقل عن الفيزيك
     if (kerbCool > 0) kerbCool -= dt;
-    if (kerbCool <= 0 && v > 0.55 && v < 12 && kerbDist(p) < 2.2) {
-      kerbCool = 3;
+    if (kerbStep(p, v, dt)) {
+      kerbCool = 0.5;
       if (hud && hud.violTick) hud.violTick('رصيف');
       if (hud && hud.toast) hud.toast('رصيف · مخالفة', 1800, 'warn');
     }
@@ -276,18 +290,21 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       origSet({ power: base.power * K.power, grip: base.grip * K.grip, speed: base.speed * K.speed });
     }
 
-    // الكومبو: مشاوير ورا بعض من غير مخالفة ولا خبطة
+    // الكومبو: مكافأة المشوار بتتحسب جوه كارت النتيجة نفسه عشان
+    // الكارت = الفرق الحقيقي في الرصيد بالظبط (كان الكارت +61 والرصيد +69)
+    if (jobs && jobs.setBonusHook && !comboHook) {
+      comboHook = true;
+      jobs.setBonusHook(() => {
+        if (violTrip) { E.combo = 0; say('الكومبو راح — خبطة أو مخالفة'); return 0; }
+        E.combo = Math.min(CFG.comboMax, E.combo + 1);
+        const b = E.combo * CFG.comboBonus;
+        if (b) say('كومبو ×' + E.combo + ' · +' + b + ' ج.م');
+        return b;
+      });
+    }
     if (jobs) {
       const st = jobs.state();
-      if (st.trips > lastTrips) {
-        lastTrips = st.trips;
-        if (!violTrip) {
-          E.combo = Math.min(CFG.comboMax, E.combo + 1);
-          const bonus = E.combo * CFG.comboBonus;
-          if (bonus) { jobs.addMoney(bonus); say('كومبو ×' + E.combo + ' · +' + bonus + ' ج.م'); }
-        } else { E.combo = 0; say('الكومبو راح — خبطة أو مخالفة'); }
-        violTrip = false;
-      }
+      if (st.trips > lastTrips) { lastTrips = st.trips; violTrip = false; }
     }
 
     // اللجان والرادار
@@ -331,6 +348,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stations, committees,
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
+    kerbStep, kerbDist, resetKerb: () => { kerbLatched = false; kerbClearT = 0; },
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

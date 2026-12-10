@@ -326,7 +326,7 @@ export function createHUD(opts) {
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row('الأجرة', (r.base != null ? r.base : r.fare) + ' ج.م') +
       (r.bonus ? row('مضاعف ×' + r.mult, '+' + r.bonus + ' ج.م') : '') +
-      row('البقشيش', r.tip + ' ج.م') + row('المسافة', r.meters + ' م') +
+      row('البقشيش', r.tip + ' ج.م') + (r.combo ? row('مكافأة كومبو', '+' + r.combo + ' ج.م') : '') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +

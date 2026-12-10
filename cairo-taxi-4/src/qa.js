@@ -906,12 +906,19 @@ export function initQA(ctx) {
       const g1 = ctx.jobs.goal();
       if (!g1) { out.push({ error: 'no drop', boarded }); break; }
       const dist = Math.round(Math.hypot(g1.x - g0.x, g1.z - g0.z));
+      const mBefore = ctx.jobs.state().money;
       qa.teleport(g1.x, g1.z, 0, 0);
       let j = 0;
       while (st() !== 'done' && j < 240) { qa.step(1, 16.7); j++; }
       const dbg = ctx.jobs.debug ? ctx.jobs.debug() : {};
+      const mAfter = ctx.jobs.state().money;
+      const cardTxt = (document.getElementById('ct4card') || {}).textContent || '';
+      const cardNum = (cardTxt.match(/\+(\d+)\s*ج\.م/) || [])[1];
       out.push({ i: i + 1, pickup: [Math.round(g0.x), Math.round(g0.z)], drop: [Math.round(g1.x), Math.round(g1.z)],
-        dist, boarded, state: st(), fare: dbg.fare, meters: dbg.meters });
+        dist, boarded, state: st(), fare: dbg.fare, meters: dbg.meters,
+        moneyBefore: mBefore, moneyAfter: mAfter, moneyDelta: mAfter - mBefore,
+        cardTotal: cardNum == null ? null : Number(cardNum),
+        cardMatch: cardNum != null && Number(cardNum) === (mAfter - mBefore) });
       if (st() !== 'done') break;
       // كارت النتيجة بيفتح بعد كل مشوار وبيوقف اللعبة — لازم نقفله قبل اللي بعده
       if (ctx.hud && ctx.hud.closeCard) ctx.hud.closeCard();
@@ -1057,6 +1064,34 @@ export function initQA(ctx) {
     const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
     const st = ctx.eco.state();
     return { at: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, before, at11: mid, at31: after, dmg: st.dmg };
+  };
+
+  // ١٠٠٠ م في الحارة اليمين على أطول شارع: لازم صفر مخالفات رصيف
+  qa.kerbLaneProbe = (meters) => {
+    meters = meters || 1000;
+    const S = ctx.streets || [], eco = ctx.eco;
+    if (!eco || !eco.kerbStep) return { error: 'no kerbStep' };
+    let best = null;
+    for (const st of S) { const len = Math.abs(st.to - st.from); if (!best || len > best.len) best = { st, len }; }
+    if (!best) return { error: 'no streets' };
+    const st = best.st, run = Math.min(meters, best.len - 20);
+    const out = {};
+    for (const off of [2.4, 1.6]) {
+      for (const side of [-1, 1]) {
+        eco.resetKerb();
+        let viols = 0, minD = 1e9;
+        const v = 8.33;   // ٣٠ كم/س
+        for (let d = 0; d <= run; d += 1) {
+          const t = st.from + 10 + d;
+          const p = st.axis === 'z' ? { x: st.c + side * (st.w / 2 - off), z: t } : { x: t, z: st.c + side * (st.w / 2 - off) };
+          const kd = eco.kerbDist(p);
+          if (kd < minD) minD = kd;
+          if (eco.kerbStep(p, v, 1 / v)) viols++;
+        }
+        out['off' + off + (side < 0 ? 'L' : 'R')] = { viols, minDist: Math.round(minD * 100) / 100 };
+      }
+    }
+    return { street: { axis: st.axis, c: st.c, w: st.w, len: Math.round(best.len) }, run: Math.round(run), ...out };
   };
 
   // قياس FPS حقيقي (رسم شغال) — بيقيس إطارات في مدة محددة
@@ -1774,6 +1809,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
+          if (new URLSearchParams(location.search).has('kerblane')) out.kerbLane = qa.kerbLaneProbe(Number(new URLSearchParams(location.search).get('kerblane')) || 1000);
           if (new URLSearchParams(location.search).has('fpsprobe')) out.fps = qa.fpsProbe(Number(new URLSearchParams(location.search).get('fpsprobe')) || 90);
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
