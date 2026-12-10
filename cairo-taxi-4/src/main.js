@@ -173,7 +173,7 @@ async function boot() {
   // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
-  peds = new Pedestrians(scene, 64, loops);
+  peds = new Pedestrians(scene, 80, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
 
   setupPipeline();
