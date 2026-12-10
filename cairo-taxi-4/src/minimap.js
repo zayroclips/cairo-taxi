@@ -126,16 +126,53 @@ export function createMinimap(opts) {
       }
     }
 
-    // محطات البنزين
-    if (eco && eco.stations) {
-      for (const st of eco.stations) {
-        const x = px(st.x), z = pz(st.z), r = (big ? 5 : 3.4) * dpr;
+    // محطات البنزين: علامة واضحة + سهم على الحرف لأقرب محطة لو بره الكادر
+    if (eco && eco.stations && eco.stations.length) {
+      const p0 = taxi.root.position;
+      let nearI = 0, nearD = Infinity;
+      for (let i = 0; i < eco.stations.length; i++) {
+        const d = Math.hypot(eco.stations[i].x - p0.x, eco.stations[i].z - p0.z);
+        if (d < nearD) { nearD = d; nearI = i; }
+      }
+      for (let i = 0; i < eco.stations.length; i++) {
+        const st = eco.stations[i];
+        const x = px(st.x), z = pz(st.z);
+        const m = 10 * dpr;
+        const off = x < m || x > W - m || z < m || z > H - m;
+        if (off) {
+          if (i !== nearI) continue;
+          const ang = Math.atan2(st.x - p0.x, -(st.z - p0.z));
+          const rx = W / 2 - m, rz = H / 2 - m;
+          const ex = W / 2 + Math.sin(ang) * rx, ez = H / 2 - Math.cos(ang) * rz;
+          g.save(); g.translate(ex, ez); g.rotate(ang);
+          g.fillStyle = '#39d98a';
+          g.beginPath(); g.moveTo(0, -7 * dpr); g.lineTo(6 * dpr, 5 * dpr); g.lineTo(-6 * dpr, 5 * dpr); g.closePath(); g.fill();
+          g.restore();
+          continue;
+        }
+        // شارة مربعة خضرا فيها «ب» + ماسورة بنزين صغيرة
+        const r = (big ? 9 : 6.5) * dpr;
         g.fillStyle = '#39d98a';
-        g.beginPath(); g.arc(x, z, r, 0, Math.PI * 2); g.fill();
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x - r, z - r, r * 2, r * 2, r * 0.42);
+        else g.rect(x - r, z - r, r * 2, r * 2);
+        g.fill();
         g.fillStyle = '#04140c';
-        g.font = '700 ' + Math.round(r * 1.5) + 'px system-ui';
+        g.font = '900 ' + Math.round(r * 1.5) + 'px system-ui,Tahoma';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('ب', x, z + 0.5);
+        g.fillText('ب', x, z + 0.5 * dpr);
+        if (big) {
+          g.font = '700 ' + Math.round(10 * dpr) + 'px system-ui,Tahoma';
+          g.fillStyle = 'rgba(220,240,230,.92)';
+          g.fillText('محطة بنزين', x, z + r + 9 * dpr);
+        }
+      }
+      // المسافة لأقرب محطة على الخريطة الكبيرة
+      if (big && nearD < Infinity) {
+        g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
+        g.fillStyle = 'rgba(57,217,138,.95)';
+        g.textAlign = 'left'; g.textBaseline = 'top';
+        g.fillText('أقرب محطة ' + Math.round(nearD) + ' م', 8 * dpr, 8 * dpr);
       }
     }
 

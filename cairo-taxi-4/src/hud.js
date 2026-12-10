@@ -73,7 +73,8 @@ export function createHUD(opts) {
   }
   if (sgrp && opts.onStation) {
     stationBtn = document.createElement('button');
-    stationBtn.textContent = 'محطة';
+    stationBtn.textContent = 'محطة راديو';   // مش محطة بنزين — دي محطة الراديو
+    stationBtn.title = 'محطة الراديو التالية';
     stationBtn.onclick = () => {
       const n = opts.onStation();
       if (n) { stationBtn.title = n; if (radioBtn) paintRadio(n, true); }
