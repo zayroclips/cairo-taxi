@@ -98,13 +98,13 @@ export class Taxi {
     const engine = 2100 * (1 - forward * 0.78) * this.tuning.power;
     let throttle = inp.throttle, brake = inp.brake;
     if (throttle > 0) {
-      vc.setWheelEngineForce(2, -engine); vc.setWheelEngineForce(3, -engine);
+      vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
       vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
       vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
     } else if (brake > 0) {
       const b = speed > 1 ? 160 : 90; // فرملة أو رجوع
       for (let i = 0; i < 4; i++) vc.setWheelBrake(i, b);
-      if (speed < 1.2) { vc.setWheelEngineForce(2, 700); vc.setWheelEngineForce(3, 700); }
+      if (speed < 1.2) { vc.setWheelEngineForce(2, -700); vc.setWheelEngineForce(3, -700); }
       else { vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0); }
     } else {
       for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 6); }
