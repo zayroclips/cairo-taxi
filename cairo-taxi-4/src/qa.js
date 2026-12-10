@@ -1079,13 +1079,18 @@ export function initQA(ctx) {
     const tm = document.getElementById('ct4timer');
     const boarded = { state: st(), timerShown: !!(tm && tm.style.display !== 'none'), timerText: tm ? tm.textContent : null,
       toasts: Array.from(document.querySelectorAll('div')).map((d) => d.textContent || '').filter((t) => t.indexOf('ركب معاك') >= 0).length };
+    // العدّاد لازم ينزل واللاعب واقف (وقت حقيقي مش وقت سواقة)
+    const tBefore = tm ? tm.textContent : null;
+    for (let i = 0; i < 16; i++) { ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); qa.step(1, 250); }
+    const tAfter = tm ? tm.textContent : null;
+    const stoppedTimer = { before: tBefore, after: tAfter, moved: tBefore !== tAfter };
     const g1 = ctx.jobs.goal();
-    if (!g1) return { boarded, error: 'no drop' };
+    if (!g1) return { boarded, stoppedTimer, error: 'no drop' };
     // بعيد عن الوجهة ٩٠ م وواقف
     qa.teleport(g1.x + 90, g1.z, 0, 0);
     for (let i = 0; i < 240; i++) { ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); qa.step(1, 100); if (st() === 'done') break; }
     const card = document.getElementById('ct4card');
-    return { boarded, afterIdle: { state: st(), timerHidden: !(tm && tm.style.display !== 'none'),
+    return { boarded, stoppedTimer, afterIdle: { state: st(), timerHidden: !(tm && tm.style.display !== 'none'),
       cardText: card ? card.textContent.slice(0, 120) : null } };
   };
 

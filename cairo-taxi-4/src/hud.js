@@ -18,7 +18,14 @@ export function createHUD(opts) {
   const turbBar = document.getElementById('turbbar');
   // سطر الإرشاد ناحية الهدف (لف يمين في شارع …)
   let guideEl = null, guideTxt = '';
-  let timerEl = null;
+  let timerEl = null, timerInt = 0, timerDeadline = 0;
+  function paintTimer() {
+    if (!timerEl) return;
+    const s = Math.max(0, Math.round((timerDeadline - performance.now()) / 1000));
+    timerEl.textContent = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
+    timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
+    timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
+  }
   function setGuide(txt) {
     if (txt === guideTxt) return;
     guideTxt = txt;
@@ -419,6 +426,7 @@ export function createHUD(opts) {
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
     // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)
+    // بيتحدّث من deadline بمؤقّت مستقل، فمش بيتجمّد لو الرسم اتأخر أو اتوقف
     setTimer(sec) {
       try {
         if (!timerEl) {
@@ -429,12 +437,15 @@ export function createHUD(opts) {
             'color:#eaf2f5;font:800 17px system-ui,Tahoma,sans-serif;direction:ltr;letter-spacing:.5px;display:none';
           document.body.appendChild(timerEl);
         }
-        if (sec == null) { timerEl.style.display = 'none'; return; }
-        const s = Math.max(0, Math.round(sec));
+        if (sec == null) {
+          timerEl.style.display = 'none';
+          if (timerInt) { clearInterval(timerInt); timerInt = 0; }
+          return;
+        }
+        timerDeadline = performance.now() + Math.max(0, sec) * 1000;
         timerEl.style.display = 'block';
-        timerEl.textContent = (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0'));
-        timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
-        timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
+        paintTimer();
+        if (!timerInt) timerInt = setInterval(paintTimer, 250);
       } catch (e) {}
     },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
