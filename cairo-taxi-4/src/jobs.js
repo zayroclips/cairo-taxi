@@ -14,17 +14,25 @@ const KINDS = ['ride', 'timed', 'delivery', 'multi'];
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(KEY) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(KEY, String(v)); } catch (e) {} };
 
+// نقطة الوقوف على حرف الرصيف (مش نص الشارع) + مكان الزبون على الرصيف نفسه
 function spotOnStreet(near, minD, maxD) {
   for (let i = 0; i < 40; i++) {
     const s = STREETS[(Math.random() * STREETS.length) | 0];
-    const t = s.from + Math.random() * (s.to - s.from);
-    const off = (Math.random() - 0.5) * (s.w * 0.5);
+    const t = s.from + 6 + Math.random() * (s.to - s.from - 12);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const off = side * (s.w / 2 - 1.5);              // جوه الأسفلت بـ1.5م من الحرف
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
     const d = near ? Math.hypot(p.x - near.x, p.z - near.z) : 0;
-    if (!near || (d >= minD && d <= maxD)) return { x: p.x, z: p.z, s };
+    if (!near || (d >= minD && d <= maxD)) {
+      const wo = side * (s.w / 2 + 1.9);             // الزبون واقف على الرصيف
+      const walk = s.axis === 'z' ? { x: s.c + wo, z: t } : { x: t, z: s.c + wo };
+      return { x: p.x, z: p.z, s, walk, side };
+    }
   }
   const s = STREETS[0];
-  return { x: s.c, z: s.from + (s.to - s.from) * 0.7, s };
+  const side = 1, off = s.w / 2 - 1.5, wo = s.w / 2 + 1.9;
+  const z0 = s.from + (s.to - s.from) * 0.7;
+  return { x: s.c + off, z: z0, s, walk: { x: s.c + wo, z: z0 }, side };
 }
 
 export function createJobs(scene, taxi, hud) {
@@ -103,8 +111,9 @@ export function createJobs(scene, taxi, hud) {
     }
     const hidePax = kind === 'delivery';
     body.setEnabled(!hidePax); head.setEnabled(!hidePax);
-    body.position.set(J.pick.x + 0.9, 0.62, J.pick.z);
-    head.position.set(J.pick.x + 0.9, 1.45, J.pick.z);
+    const wp = J.pick.walk || { x: J.pick.x, z: J.pick.z };
+    body.position.set(wp.x, 0.62, wp.z);
+    head.position.set(wp.x, 1.45, wp.z);
     markAt(J.pick, false);
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
     say(label + ' في ' + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');

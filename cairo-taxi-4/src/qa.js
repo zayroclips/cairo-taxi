@@ -136,6 +136,22 @@ export function initQA(ctx) {
     };
   };
 
+  // فحص نقطة الوقوف: لازم تبقى على حرف الرصيف مش نص الشارع
+  qa.pickupTest = () => {
+    const streets = (ctx.map && ctx.map.streets) ? ctx.map.streets() : null;
+    const goal = qa.goal();
+    if (!goal || !streets) return { goal, note: 'no goal' };
+    let best = null;
+    for (const s of streets) {
+      const t = s.axis === 'z' ? Math.max(s.from, Math.min(s.to, goal.z)) : Math.max(s.from, Math.min(s.to, goal.x));
+      const px = s.axis === 'z' ? s.c : t;
+      const pz = s.axis === 'z' ? t : s.c;
+      const d = Math.hypot(goal.x - px, goal.z - pz);
+      if (!best || d < best.d) best = { d, w: s.w, id: s.id, half: s.w / 2 };
+    }
+    return { goal, nearest: best, offsetFromCurb: best ? r2(best.half - best.d) : null };
+  };
+
   // فحص اسم الشارع في الـHUD: لازم يتغير مع كل شارع
   qa.streetTest = () => {
     const read = () => {
@@ -330,6 +346,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('speedtest')) out.speed = qa.speedTest();
           if (new URLSearchParams(location.search).has('turbotest')) out.turbo = qa.turboTest();
           if (new URLSearchParams(location.search).has('streettest')) out.street = qa.streetTest();
+          if (new URLSearchParams(location.search).has('pickuptest')) out.pickup = qa.pickupTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);

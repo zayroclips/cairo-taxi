@@ -218,6 +218,7 @@ export function createMinimap(opts) {
     update: (dt) => draw(false),
     draw, toggle, guidance,
     isBig: () => big,
+    streets: () => STREETS,
     el: cv
   };
 }
