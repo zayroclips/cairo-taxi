@@ -1029,6 +1029,18 @@ export function initQA(ctx) {
     return { ped: { x: Math.round(best.x * 10) / 10, z: Math.round(best.z * 10) / 10 }, car: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, street: s.ar || s.id };
   };
 
+  // الوجهة متتغيّرش في نص المشوار
+  qa.destGuard = () => {
+    const J = ctx.jobs;
+    J.startMission({ kind: 'ride' }); qa.step(4, 16.7);
+    J.forceDrop(); qa.step(4, 16.7);
+    const before = J.goal();
+    J.debugReroute(); qa.step(4, 16.7);
+    const after = J.goal();
+    const kept = !!(before && after && Math.abs(before.x - after.x) < 1 && Math.abs(before.z - after.z) < 1);
+    return { before, after, kept };
+  };
+
   // المحطة: مفيش خصم تلقائي — فلوس وبنزين ثابتين لحد ما الزرار يتداس
   qa.stationProbe = () => {
     const E = ctx.eco; const st = (E.stations || [])[0];
@@ -1720,6 +1732,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
+          if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
