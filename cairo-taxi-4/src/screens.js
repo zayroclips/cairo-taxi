@@ -1,10 +1,13 @@
 // الشاشات: إيقاف مؤقت + إعدادات + تحكم + عن اللعبة + تصدير/استيراد الحفظ (من 3.1.0: ui.js)
+// شاشة «التحكم» بتتبني من خريطة المفاتيح نفسها (input.js) — مش ممكن تعرض اختصار مش مربوط
+import { keyHelp } from './input.js';
 const SAVE_PREFIX = 'cairo-taxi4.';
 
 export function createScreens(opts) {
   const box = document.getElementById('screen');
   const body = box && box.querySelector('.sbody');
-  let open = null;
+  let open = null;      // الشاشة المفتوحة دلوقتي
+  let parent = null;    // الشاشة اللي رجعنا منها (null = اتفتحت من اللعب على طول)
 
   function keys() {
     try { return Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)); } catch (e) { return []; }
@@ -41,14 +44,33 @@ export function createScreens(opts) {
     return '<div class="srow"><b>' + label + '</b><input type="range" min="0" max="1" step="0.05" value="' + v + '" data-vol="' + kind + '"></div>';
   }
 
-  function render(name) {
+  function aud() { return opts.audio ? opts.audio.state() : null; }
+
+  // زراير اللعب اللي بقت جوّه قايمة الوقفة (كانت على الشريط العلوي وبقت صغيرة أوي على الموبايل)
+  function playRows() {
+    const out = [];
+    if (opts.onGarage) out.push(['garage', 'الجراج']);
+    if (opts.onChallenges) out.push(['chals', 'التحديات']);
+    if (opts.onRace) out.push(['race', 'سباق']);
+    if (opts.onStory) out.push(['story', 'القصة']);
+    const s = aud();
+    if (opts.onMute) out.push(['mute', s && s.mute ? 'الصوت: مقفول' : 'الصوت: شغال']);
+    if (opts.onRadio) out.push(['radio', s && s.radioOn ? 'الراديو: شغال' : 'الراديو: مقفول']);
+    if (opts.onStation) out.push(['station', 'محطة راديو تالية']);
+    return out;
+  }
+
+  function render(name, from) {
     if (!body) return;
+    parent = from === undefined ? null : from;
     if (name === 'pause') {
+      const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
       body.innerHTML = '<div class="stitle">وقفة</div>' +
         '<button class="sbtn primary" data-act="resume">كمّل</button>' +
+        '<button class="sbtn" data-act="controls">التحكم</button>' +
         '<button class="sbtn" data-act="settings">الإعدادات</button>' +
         '<button class="sbtn" data-act="rescue">استعادة العربية</button>' +
-        '<button class="sbtn" data-act="controls">التحكم</button>' +
+        (extra ? '<div class="ssec">اللعب</div>' + extra : '') +
         '<button class="sbtn" data-act="about">عن اللعبة</button>' +
         '<button class="sbtn" data-act="main">رجوع للبداية</button>';
     } else if (name === 'settings') {
@@ -63,20 +85,15 @@ export function createScreens(opts) {
         '<div class="srow"><b>الحفظ</b><span class="seg"><button data-act="export">تصدير</button><button data-act="import">استيراد</button></span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';
     } else if (name === 'controls') {
+      const rows = keyHelp().map((r) => '<div class="srow"><b>' + r.ar + '</b><span class="kbd">' + r.keys + '</span></div>').join('');
       body.innerHTML = '<div class="stitle">التحكم</div>' +
-        '<div class="srow"><b>بنزين</b><span>W / ▲</span></div>' +
-        '<div class="srow"><b>فرامل ورجوع</b><span>S / ▼</span></div>' +
-        '<div class="srow"><b>توجيه</b><span>A D / ◀ ▶</span></div>' +
-        '<div class="srow"><b>فرامل يد / دريفت</b><span>Space / فرامل يد</span></div>' +
-        '<div class="srow"><b>تربو</b><span>Shift / T</span></div>' +
-        '<div class="srow"><b>كلاكس</b><span>H</span></div>' +
-        '<div class="srow"><b>كاميرا</b><span>C</span></div>' +
-        '<div class="srow"><b>الخريطة</b><span>G</span></div>' +
-        '<div class="srow"><b>كتم الصوت</b><span>M</span></div>' +
-        '<div class="srow"><b>استعادة العربية</b><span>R</span></div>' +
-        '<div class="srow"><b>إيقاف</b><span>Esc</span></div>' +
-        '<div class="srow"><b>على الموبايل</b><span>أزرار على الشاشة</span></div>' +
-        '<button class="sbtn" data-act="back">رجوع</button>';
+        rows +
+        '<div class="ssec">على الموبايل</div>' +
+        '<div class="srow"><b>بنزين / فرامل / تربو</b><span>أزرار تحت في ناحية</span></div>' +
+        '<div class="srow"><b>توجيه / فرامل يد</b><span>أزرار تحت في الناحية التانية</span></div>' +
+        '<div class="srow"><b>كلاكس / خريطة</b><span>أزرار تحت</span></div>' +
+        '<div class="srow"><b>سهم الهدف</b><span>أعلى الشمال بيلف مع العربية</span></div>' +
+        '<button class="sbtn" data-act="back">' + (parent ? 'رجوع' : 'قفل') + '</button>';
     } else if (name === 'about') {
       body.innerHTML = '<div class="stitle">تاكسي القاهرة 4.0</div>' +
         '<div class="srow"><b>المحرك</b><span>Babylon.js + Rapier</span></div>' +
@@ -92,20 +109,42 @@ export function createScreens(opts) {
     if (opts.onPauseChange) opts.onPauseChange(true);
   }
 
-  function close() { if (box) box.hidden = true; open = null; if (opts.onPauseChange) opts.onPauseChange(false); }
+  function close() { if (box) box.hidden = true; open = null; parent = null; if (opts.onPauseChange) opts.onPauseChange(false); }
+
+  // Esc: لو فيه شاشة جوّه شاشة نرجع، لو مفتوح نقفل، لو مفيش حاجة نفتح الوقفة.
+  // ولو فيه حاجة تانية مفتوحة (جراج/تحديات/كارت نتيجة) منعملش حاجة عشان منركبش شاشة فوقها
+  function esc() {
+    if (!open && opts.isBlocked && opts.isBlocked()) return false;
+    if (open) {
+      if (parent) render(parent);
+      else close();
+      return true;
+    }
+    render('pause');
+    return true;
+  }
 
   if (box) {
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) { if (e.target === box) close(); return; }
       const act = b.dataset.act;
-      if (b.dataset.q) { opts.onQuality(b.dataset.q); render('settings'); return; }
-      if (b.dataset.t) { opts.onTime(b.dataset.t); render('settings'); return; }
-      if (act === 'resume' || act === 'back') { if (open === 'settings' || open === 'controls' || open === 'about') { if (act === 'back') render('pause'); } else close(); return; }
+      if (b.dataset.q) { opts.onQuality(b.dataset.q); render('settings', parent); return; }
+      if (b.dataset.t) { opts.onTime(b.dataset.t); render('settings', parent); return; }
+      if (act === 'resume') { close(); return; }
+      if (act === 'back') { if (parent) render(parent); else close(); return; }
       if (act === 'rescue') { if (opts.onRescue) opts.onRescue(); close(); return; }
-      if (act === 'settings') { render('settings'); return; }
-      if (act === 'controls') { render('controls'); return; }
-      if (act === 'about') { render('about'); return; }
+      if (act === 'settings') { render('settings', open); return; }
+      if (act === 'controls') { render('controls', open); return; }
+      if (act === 'about') { render('about', open); return; }
+      // زراير اللعب: نقفل الوقفة الأول (الشاشة z-index أعلى من الجراج والتحديات)
+      if (act === 'garage') { close(); if (opts.onGarage) opts.onGarage(); return; }
+      if (act === 'chals') { close(); if (opts.onChallenges) opts.onChallenges(); return; }
+      if (act === 'race') { close(); if (opts.onRace) opts.onRace(); return; }
+      if (act === 'story') { close(); if (opts.onStory) opts.onStory(); return; }
+      if (act === 'mute') { if (opts.onMute) opts.onMute(); render('pause'); return; }
+      if (act === 'radio') { if (opts.onRadio) opts.onRadio(); render('pause'); return; }
+      if (act === 'station') { if (opts.onStation) opts.onStation(); render('pause'); return; }
       if (act === 'export') { exportSave(); return; }
       if (act === 'import') {
         const inp = document.createElement('input');
@@ -121,9 +160,5 @@ export function createScreens(opts) {
     });
   }
 
-  addEventListener('keydown', (e) => {
-    if (e.code === 'Escape') { if (open) close(); else render('pause'); }
-  });
-
-  return { open: render, close, isOpen: () => !!open };
+  return { open: render, close, esc, isOpen: () => !!open, name: () => open };
 }

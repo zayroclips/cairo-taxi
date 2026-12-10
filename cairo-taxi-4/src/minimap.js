@@ -8,20 +8,21 @@ export function createMinimap(opts) {
   cv.id = 'ct4map';
   const g = cv.getContext('2d');
   let big = false, lastDraw = 0, dpr = 1;
+  const MAP_TOP = 62;   // تحت سهم اتجاه الهدف اللي في الركن الشمال
 
   cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;' +
     'background:rgba(6,14,20,.97);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
     'pointer-events:none;transition:width .18s,height .18s,top .18s,right .18s';
   document.body.appendChild(cv);
 
-  // زرار الفتح/القفل
+  // زرار الفتح/القفل: جوّه لوحة الأزرار تحت (مش عايم فوق الخريطة أو على العدّاد)
   const btn = document.createElement('button');
   btn.id = 'ct4mapbtn';
+  btn.className = 'k wide';
   btn.textContent = 'خريطة';
-  btn.style.cssText = 'position:fixed;left:10px;top:382px;z-index:23;padding:7px 10px;border-radius:10px;' +
-    'background:rgba(8,16,24,.9);border:1px solid rgba(120,190,255,.3);color:#cfe6ff;font:700 12px system-ui,Tahoma;direction:rtl';
+  const padHost = document.querySelector('#controls .pad.right');
+  if (padHost) padHost.appendChild(btn); else document.body.appendChild(btn);
   btn.onclick = () => toggle();
-  document.body.appendChild(btn);
 
   // خلفية شفافة: أي لمسة برّه لوحة الخريطة بتقفلها (جرجس كان بيتحبس في الخريطة على الموبايل)
   const back = document.createElement('div');
@@ -59,7 +60,6 @@ export function createMinimap(opts) {
       cv.style.top = top + 'px';
       cv.style.left = left + 'px';
       cv.style.pointerEvents = 'auto';       // اللمس على اللوحة نفسها ميقفلش
-      btn.style.top = Math.min(window.innerHeight - 46, top + s + 8) + 'px';
       btn.textContent = 'قفل الخريطة';
       back.style.display = 'block';
       closeX.style.display = 'block';
@@ -69,10 +69,8 @@ export function createMinimap(opts) {
       cv.style.pointerEvents = 'none';
       back.style.display = 'none';
       closeX.style.display = 'none';
-      const mob = window.innerWidth < 520;
-      cv.style.top = (mob ? 258 : 120) + 'px';
+      cv.style.top = MAP_TOP + 'px';
       cv.style.left = '10px';
-      btn.style.top = ((mob ? 258 : 120) + sizeFor() + 6) + 'px';
       btn.textContent = 'خريطة';
     }
   }
@@ -296,7 +294,6 @@ export function createMinimap(opts) {
     return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
   }
 
-  addEventListener('keydown', (e) => { if (e.code === 'KeyG') toggle(); });
   addEventListener('resize', () => { resize(); draw(true); });
   resize();
 
