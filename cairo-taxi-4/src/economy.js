@@ -177,17 +177,20 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   let priceSaid = 0, curbT = 0, kerbCool = 0;
   // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
   // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
-  function onKerb(p) {
+  // أقرب مسافة لأي حرف بلوك (٠ = جوّه البلوك). الرصيف ملوش collider، فبنقيس مسافة.
+  function kerbDist(p) {
     const B = (opts && opts.blocks) || [];
+    let best = 1e9;
     for (let i = 0; i < B.length; i++) {
       const b = B[i];
-      if (p.x <= b.x0 || p.x >= b.x1 || p.z <= b.z0 || p.z >= b.z1) continue;
-      const d = Math.min(p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z);
-      if (d < 4.4) return true;
+      if (p.x < b.x0 - 3 || p.x > b.x1 + 3 || p.z < b.z0 - 3 || p.z > b.z1 + 3) continue;
+      const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1);
+      const dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
+      const d = Math.hypot(dx, dz);
+      if (d < best) best = d;
     }
-    return false;
+    return best;
   }
-  // التعبئة والتصليح بزرار وبسعر مكتوب قبل الدفع — مفيش خصم تلقائي
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
 
@@ -248,9 +251,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const drop = prevV - v; prevV = v;
     // احتكاك الرصيف: كاشف هندسي مستقل عن الفيزيك
     if (kerbCool > 0) kerbCool -= dt;
-    if (kerbCool <= 0 && v > 0.83 && v < 8.4 && onKerb(p)) {
+    if (kerbCool <= 0 && v > 0.55 && v < 12 && kerbDist(p) < 2.2) {
       kerbCool = 3;
       if (hud && hud.violTick) hud.violTick('رصيف');
+      if (hud && hud.toast) hud.toast('رصيف · مخالفة', 1800, 'warn');
     }
     if (drop > 6) {
       if (v < 4.17) {
