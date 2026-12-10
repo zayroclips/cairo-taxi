@@ -233,7 +233,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b84',
+    build: () => 'b85',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -294,7 +294,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b84',
+    build: 'b85',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -592,7 +592,8 @@ function anyOverlay() {
 function loop() {
   modalTick();
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
-  if (paused) { scene.render(); return; }
+  // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
+  if (paused) { if (map && map.update) { try { map.update(dt); } catch (e) {} } scene.render(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
   physAcc += dt;

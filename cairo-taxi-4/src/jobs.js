@@ -235,7 +235,8 @@ export function createJobs(scene, taxi, hud) {
     if (hud && hud.tripResult) {
       hud.tripResult({
         grade: gr.grade,
-        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail
+        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail,
+        base, mult, bonus: fare - base
       });
     }
     J.state = 'done'; J.wait = 2.6;
