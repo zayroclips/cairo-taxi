@@ -17,6 +17,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Layers/effectLayerSceneComponent';
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
+import { makeWeather } from './weather.js';
 
 import RAPIER from '@dimforge/rapier3d-compat';
 
@@ -54,17 +55,18 @@ addEventListener('unhandledrejection', (ev) => fail(ev.reason));
 const progress = (p, msg) => { barEl.style.width = Math.round(p * 100) + '%'; if (msg) bmsgEl.textContent = msg; };
 
 const TOD = {
-  morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0022, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35 },
-  noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0018, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15 },
-  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0028, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7 },
-  dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0030, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85 },
-  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0 }
+  morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0022, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
+  noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0018, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
+  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0028, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
+  dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0030, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
+  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0034, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
+let weather = null;
 let world;
 let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-8, 1.5, 62);
@@ -199,7 +201,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b26',
+    build: () => 'b27',
     onReset: () => { taxi.reset(); },
     onPauseChange: (v) => { paused = v; }
   });
@@ -207,13 +209,15 @@ async function boot() {
   addEventListener('pointerdown', wakeAudio, { once: true });
   addEventListener('keydown', wakeAudio, { once: true });
 
+  weather = makeWeather({ tod: TOD, apply: applyWeather });
+  scene.onBeforeRenderObservable.add(() => weather.update(engine.getDeltaTime() / 1000));
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
   progress(1, 'جاهز');
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   window.__ct4 = {
-    build: 'b26',
+    build: 'b27',
     engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
@@ -230,7 +234,11 @@ async function boot() {
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({ dc: perf.draws, max: perf.max, active: scene.getActiveMeshes().length }),
-    eco: () => eco.state()
+    eco: () => eco.state(),
+    weather: () => (weather ? weather.state() : null),
+    setWeather: (k) => weather && weather.setWx(k),
+    setHour: (h) => weather && weather.setHour(h),
+    liveClock: (on) => weather && weather.setLive(on)
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
@@ -253,6 +261,26 @@ async function boot() {
     camMode = 5;
   }
 }
+
+
+function applyWeather(p, W) {
+  if (p.regenSky && skyDome) {
+    const st = skyTex(scene, { ...p.sky, haze: p.skyMidHaze || 0 });
+    const mm = skyDome.material;
+    if (mm.emissiveTexture) mm.emissiveTexture.dispose();
+    mm.emissiveTexture = st;
+  }
+  if (sun) { sun.direction = new Vector3(p.dir[0], p.dir[1], p.dir[2]); sun.intensity = p.sunI; sun.diffuse = Color3.FromHexString(p.sun); }
+  if (scene) { scene.fogColor = Color3.FromHexString(p.fog); scene.fogDensity = p.fogD; }
+  if (ambLight) ambLight.intensity = p.amb;
+  if (pipeline && pipeline.imageProcessing) pipeline.imageProcessing.exposure = p.exposure;
+  if (glowLayer) glowLayer.intensity = p.glow;
+  if (envTex) scene.environmentIntensity = p.envI;
+  if (city) for (const mm of city.signMats) mm.emissiveColor = new Color3(p.sign, p.sign, p.sign);
+  if (taxi) taxi.tuning.grip = W.grip;
+}
+
+const TOD_HOURS = { morning: 7.5, noon: 13, sunset: 17.6, dusk: 19.3, night: 22.5 };
 
 function setupPipeline() {
   if (pipeline) { pipeline.dispose(); pipeline = null; }
@@ -292,6 +320,7 @@ function applyTime(k) {
     for (const m of city.signMats) m.emissiveColor = new Color3(s, s, s);
   }
   if (hud) hud.setTime(k);
+  if (weather && TOD_HOURS[k] !== undefined) weather.setHour(TOD_HOURS[k]);
 }
 
 // طبقة الـglow بتضيف تمريرة رسم كاملة؛ المستويات اللي فيها glow: false مش بتدفعها
