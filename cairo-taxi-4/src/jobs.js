@@ -30,6 +30,14 @@ export function gradeFor(o) {
   return { grade, score, tipRate };
 }
 
+// حدود آمنة لنقاط المشاوير: ٦٠ م جوّه حدود المدينة، وشرق ضفة النيل.
+// قبل كده الحرس كان AREA.x0 + 10 = -535 — وAREA.x0 (-545) ورا النيل (بيبدأ -462)،
+// فالمولّد كان بيقدر يحط وجهة على المية أو على حد الخريطة، والمشوار بيتلغي فورًا
+// لأن العربية مبتوصلش لها. (شكوى مينا على b111: 600 م فشل 4/4.)
+const NILE_BANK = Math.min(...STREETS.filter((s) => s.axis === 'z').map((s) => s.c - s.w / 2));
+const SAFE = { x0: NILE_BANK + 2, x1: AREA.x1 - 60, z0: AREA.z0 + 60, z1: AREA.z1 - 60 };
+const safeSpot = (x, z) => x >= SAFE.x0 && x <= SAFE.x1 && z >= SAFE.z0 && z <= SAFE.z1;
+
 function spotOnStreet(near, minD, maxD) {
   for (let i = 0; i < 40; i++) {
     const s = STREETS[(Math.random() * STREETS.length) | 0];
@@ -37,8 +45,8 @@ function spotOnStreet(near, minD, maxD) {
     const side = Math.random() < 0.5 ? -1 : 1;
     const off = side * (s.w / 2 - 1.5);              // جوه الأسفلت بـ1.5م من الحرف
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
-    // هامش ١٠ م عن حدود العالم — مفيش نقطة على حد الخريطة بالظبط
-    if (p.x < AREA.x0 + 10 || p.x > AREA.x1 - 10 || p.z < AREA.z0 + 10 || p.z > AREA.z1 - 10) continue;
+    // مفيش نقطة على المية ولا قريبة من حد الخريطة (SAFE فوق)
+    if (!safeSpot(p.x, p.z)) continue;
     const d = near ? Math.hypot(p.x - near.x, p.z - near.z) : 0;
     if (!near || (d >= minD && d <= maxD)) {
       const wo = side * (s.w / 2 + 1.9);             // الزبون واقف على الرصيف
@@ -46,9 +54,10 @@ function spotOnStreet(near, minD, maxD) {
       return { x: p.x, z: p.z, s, walk, side };
     }
   }
-  const s = STREETS[0];
+  // احتياطي: نص الشارع الطولاني اللي في نص المدينة (مضمون جوّه SAFE)
+  const s = STREETS.filter((x) => x.axis === 'z').sort((a, b) => Math.abs(a.c) - Math.abs(b.c))[0];
   const side = 1, off = s.w / 2 - 1.5, wo = s.w / 2 + 1.9;
-  const z0 = s.from + (s.to - s.from) * 0.7;
+  const z0 = Math.max(SAFE.z0, Math.min(SAFE.z1, s.from + (s.to - s.from) * 0.7));
   return { x: s.c + off, z: z0, s, walk: { x: s.c + wo, z: z0 }, side };
 }
 
@@ -439,10 +448,13 @@ export function createJobs(scene, taxi, hud) {
         if (across > s.w / 2 - 0.6) continue;              // العربية مش على الشارع ده
         const along = s.axis === 'z' ? p.z : p.x;
         const ahead = (s.axis === 'z' ? fw.z : fw.x) >= 0 ? [1, -1] : [-1, 1];
+        // حدود الشارع + حدود SAFE (٦٠ م من حدود الخريطة وشرق النيل)
+        const lo = s.axis === 'z' ? Math.max(s.from + 10, SAFE.z0) : Math.max(s.from + 10, SAFE.x0);
+        const hi = s.axis === 'z' ? Math.min(s.to - 10, SAFE.z1) : Math.min(s.to - 10, SAFE.x1);
         for (const sg of ahead) {
           // لو المسافة المطلوبة أطول من الشارع: بناخد أطول مسافة متاحة على نفس الخط
-          // (سواقة مستقيمة أهم من الرقم بالظبط) — والفرق بيظهر في straight
-          const t = Math.max(s.from + 10, Math.min(s.to - 10, along + sg * m));
+          // (سواقة مستقيمة أهم من الرقم بالظبط) — والفرق بيظهر في straight وclamped
+          const t = Math.max(lo, Math.min(hi, along + sg * m));
           const d = Math.abs(t - along);
           if (d < 20) continue;
           if (Math.abs(d - m) < bd) { bd = Math.abs(d - m); sd = d; drop = s.axis === 'z' ? { x: p.x, z: t } : { x: t, z: p.z }; }
@@ -463,7 +475,21 @@ export function createJobs(scene, taxi, hud) {
       J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];
       body.position.set(p.x + 2, 0.62, p.z); head.position.set(p.x + 2, 1.45, p.z);
       markAt(J.pick, false);
-      return { requested: m, straight: Math.round(sd), drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
+      const clamped = sd < m - 1;
+      return { requested: m, straight: Math.round(sd), clamped, why: clamped ? 'الشارع/حدود الخريطة أقصر من المسافة المطلوبة' : null,
+        drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
+    },
+    // للفحص (?qa=1 بس): عيّنات من مولّد نقاط المشاوير الحقيقي — للتأكد إنه مبيختارش
+    // نقطة على المية أو على حد الخريطة (اللي بتخلي المشوار يتلغي فورًا).
+    sampleSpots(n) {
+      const out = [], p = pos();
+      for (let i = 0; i < (n || 200); i++) {
+        const a = spotOnStreet(null, 0, 0);
+        const b = spotOnStreet(p, 150, 600);
+        const c = spotOnStreet(p, 450, 1500);
+        out.push([Math.round(a.x), Math.round(a.z), Math.round(b.x), Math.round(b.z), Math.round(c.x), Math.round(c.z)]);
+      }
+      return out;
     },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
