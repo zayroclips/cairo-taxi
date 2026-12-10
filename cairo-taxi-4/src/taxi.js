@@ -166,10 +166,10 @@ export class Taxi {
         vc.setWheelBrake(0, 600); vc.setWheelBrake(1, 600);
       }
     } else {
-      const slip = 2.8 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
+      const slip = 3.1 * this.tuning.grip;   // مفيش مضاعفة مع التربو: كانت بتقلل التماسك وتبطّأ التسارع
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
       // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
-      const slipF = 3.4 * this.tuning.grip;
+      const slipF = 4.1 * this.tuning.grip;
       vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
     }
     // توجيه حساس للسرعة
@@ -181,6 +181,17 @@ export class Taxi {
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     vc.updateVehicle(dt);
+    // تصحيح لفّة بعد خطوة الفيزيا: الإطار بيسحب جزء من اللف اللي المساعد بيحدده،
+    // فنصف القطر بيطلع أوسع من الهندسة. بنعيد تطبيق هدف اللف بعد الخطوة.
+    if (Math.abs(spd) > 1 && !this.airborne) {
+      const L2 = 2.30;
+      const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
+      const cap2 = Math.min(Math.abs(want), 20.5 / Math.abs(spd)) * Math.sign(want || 1);
+      const cur2 = this.body.angvel();
+      const k2 = Math.min(1, dt * 22);
+      const ny2 = cur2.y + (cap2 - cur2.y) * k2;
+      this.body.setAngvel({ x: cur2.x, y: ny2, z: cur2.z }, true);
+    }
     // حاكم السرعة: لو عدّى السقف بأي طريقة (منحدر/تربو/دفعة) بنسحبه لتحت السقف
     {
       const sp2 = this.body.linvel();
