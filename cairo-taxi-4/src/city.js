@@ -306,6 +306,7 @@ export function buildCity(scene, q, opts = {}) {
   const mobile = q.key === 'mobile';
   const shadowCasters = [];
   const signMats = [];
+  let trafficLights = null;
   const glowMeshes = [];
   const BLOCKS = [];
   const colliders = [];
@@ -418,6 +419,45 @@ export function buildCity(scene, q, opts = {}) {
         }
       }
     }
+  }
+  // ---------- إشارات مرور عند التقاطعات (instancing: ٤ دراو كولس لكل المدينة) ----------
+  {
+    const postMat = mat('tlPostMat', scene, null, { color: '#232a30', metallic: 0.45, roughness: 0.55 });
+    const postU = MeshBuilder.CreateCylinder('tlPostU', { height: 4.4, diameter: 0.15, tessellation: 6 }, scene);
+    postU.material = postMat; postU.isPickable = false; postU.parent = root;
+    const headU = MeshBuilder.CreateBox('tlHeadU', { width: 0.36, height: 1.05, depth: 0.28 }, scene);
+    headU.material = postMat; headU.isPickable = false; headU.parent = root;
+    const lensNSMat = new StandardMaterial('tlLensNS', scene);
+    lensNSMat.diffuseColor = new Color3(0.1, 0.1, 0.1); lensNSMat.emissiveColor = new Color3(0.2, 1, 0.3); lensNSMat.specularColor = new Color3(0, 0, 0);
+    const lensEWMat = new StandardMaterial('tlLensEW', scene);
+    lensEWMat.diffuseColor = new Color3(0.1, 0.1, 0.1); lensEWMat.emissiveColor = new Color3(1, 0.2, 0.15); lensEWMat.specularColor = new Color3(0, 0, 0);
+    const lensNSU = MeshBuilder.CreateBox('tlLensNSU', { width: 0.22, height: 0.26, depth: 0.08 }, scene);
+    lensNSU.material = lensNSMat; lensNSU.isPickable = false; lensNSU.parent = root;
+    const lensEWU = MeshBuilder.CreateBox('tlLensEWU', { width: 0.22, height: 0.26, depth: 0.08 }, scene);
+    lensEWU.material = lensEWMat; lensEWU.isPickable = false; lensEWU.parent = root;
+    const pI = new Map(), hI = new Map(), lnsI = new Map(), lewI = new Map();
+    const Q = Quaternion.Identity();
+    for (let i = 0; i < 11; i++) {
+      for (let j = 0; j < 11; j++) {
+        const cx = gx(i), cz = gz(j), ox = wNS(i) / 2 + 1.6, oz = wEW(j) / 2 + 1.6;
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            const x = cx + sx * ox, z = cz + sz * oz;
+            addInst(pI, 'p', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x, 2.2, z)));
+            addInst(hI, 'h', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x, 4.1, z)));
+            // عدسة شارع شمال-جنوب بتتقري من ناحية x، وشارع شرق-غرب من ناحية z
+            addInst(lnsI, 'l', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x + sx * 0.2, 4.1, z)));
+            addInst(lewI, 'l', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x, 4.1, z + sz * 0.2)));
+          }
+        }
+      }
+    }
+    flushInst(pI, new Map([['p', postU]]));
+    flushInst(hI, new Map([['h', headU]]));
+    flushInst(lnsI, new Map([['l', lensNSU]]));
+    flushInst(lewI, new Map([['l', lensEWU]]));
+    postU.freezeWorldMatrix(); headU.freezeWorldMatrix(); lensNSU.freezeWorldMatrix(); lensEWU.freezeWorldMatrix();
+    trafficLights = { ns: lensNSMat, ew: lensEWMat };
   }
   const marks = floorMesh('marks', dashes, lineMat, scene, root);
   marks.receiveShadows = false;
@@ -819,7 +859,7 @@ export function buildCity(scene, q, opts = {}) {
   addBillboard(MGX + 31.4, 16, MGZ - 4, 12, 6, Math.PI / 2, BILLBOARDS[1]);
 
   return {
-    root, staticMeshes: [ground, roads, marks], signMats, glowMeshes, shadowCasters,
+    root, staticMeshes: [ground, roads, marks], signMats, glowMeshes, shadowCasters, trafficLights,
     grassMat, groundMat, paveMat, roadMat, lamps: [], BLOCKS, colliders,
     sidewalk: () => {},
     loops: [
