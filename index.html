@@ -182,25 +182,15 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 <div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
 <div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">اضغط للمتابعة</div></div></div>
 <div id="err"></div>
-<div id="gate" hidden>
+<div id="gate" hidden style="display:none">
   <div class="dot"></div>
   <h1>قيد التطوير</h1>
   <p>نسخة جديدة من تاكسي القاهرة لسه تحت التطوير ومش متاحة للاستخدام دلوقتي.</p>
 </div>
 <script>
-/* حماية مرحلة التطوير: اللعبة مش بتتحمل خالص غير لما الكود يكون صح في اللينك */
-(function () {
-  var KEY = 'k4dc15ee044f1e43091abf0d9d0102a2e';
-  var ok = false;
-  try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
-  if (ok) {
-    document.write('<scr' + 'ipt src="bundle.b45.js"></scr' + 'ipt>');
-  } else {
-    var g = document.getElementById('gate');
-    if (g) g.hidden = false;
-    document.title = 'قيد التطوير';
-  }
-})();
+/* النسخة العامة: اللعبة بتتحمل على طول من غير مفتاح.
+   لينك الديف المقيّد بالكود فضل زي ما هو على /cairo-taxi/cairo-taxi-4/. */
+(function () { document.write('<scr' + 'ipt src="bundle.b45.js"></scr' + 'ipt>'); })();
 </script>
 </body>
 </html>
