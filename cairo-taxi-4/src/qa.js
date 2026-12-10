@@ -558,6 +558,37 @@ export function initQA(ctx) {
     return { slowState: slow, fastState: fast, pass: slow !== 'pickup' && fast === 'pickup' };
   };
 
+
+  // وقوف نضيف: فرملة لحد الوقوف، بعدها نسيب كل حاجة 2 ث — ممنوع تتحرك لوحدها
+  qa.cleanStopTest = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const out = [];
+    for (let run = 0; run < 3; run++) {
+      clear();
+      qa.teleport(-8, 20, 0, Math.PI);
+      qa.step(8, 16.7);
+      inp.keys.up = true;
+      for (let i = 0; i < 90; i++) qa.step(1, 16.7);
+      inp.keys.up = false; inp.keys.down = true;
+      // نمسك الفرامل 0.6 ث بعد ما تقف (زي هارنس سامح)
+      let stopped = false;
+      for (let i = 0; i < 200; i++) { qa.step(1, 16.7); if (Math.abs(ctx.taxi.speed) * 3.6 < 1.5) { stopped = true; break; } }
+      for (let i = 0; i < 36; i++) qa.step(1, 16.7);
+      inp.keys.down = false;
+      const atRelease = Math.abs(ctx.taxi.speed) * 3.6;
+      for (let i = 0; i < 120; i++) qa.step(1, 16.7);   // 2 ث بدون أي إدخال
+      const after = Math.abs(ctx.taxi.speed) * 3.6;
+      out.push({ stopped, atRelease: r2(atRelease), after2s: r2(after) });
+    }
+    clear();
+    const worst = Math.max.apply(null, out.map((o) => o.after2s));
+    return { runs: out, worst, pass: worst < 0.6 };
+  };
+
   qa.speedTest = () => {
     const inp = ctx.input;
     const clear = () => {
@@ -607,6 +638,38 @@ export function initQA(ctx) {
       fromStandstill: still,
       fromSpeed: moving,
       pass: still.maxTilt < 10 && moving.maxTilt < 10
+    };
+  };
+
+  // تتبّع الرجوع: بنقيس من لحظة ما السرعة تعدّي الصفر (زي ما سامح بيقيس)
+  qa.reverseTrace = () => {
+    const inp = ctx.input;
+    const clear = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    clear();
+    qa.teleport(-8, 20, 0, 0);
+    qa.step(8, 16.7);
+    inp.keys.down = true;
+    const samples = [];
+    let zeroFrame = -1;
+    let kmhAtZero = null, kmh25 = null;
+    for (let i = 0; i < 240; i++) {
+      qa.step(1, 16.7);
+      const kmh = ctx.taxi.speed * 3.6;
+      if (zeroFrame < 0 && Math.abs(kmh) > 0.2) { zeroFrame = i; kmhAtZero = r2(kmh); }
+      if (zeroFrame >= 0 && kmh25 === null && i - zeroFrame >= 150) kmh25 = r2(kmh);
+      if (i % 6 === 0) samples.push([+(i / 60).toFixed(2), r2(kmh)]);
+    }
+    inp.keys.down = false;
+    clear();
+    return {
+      zeroAt: zeroFrame >= 0 ? +(zeroFrame / 60).toFixed(2) : null,
+      kmhAtZero,
+      kmh2p5sFromZero: kmh25,
+      endKmh: r2(ctx.taxi.speed * 3.6),
+      samples
     };
   };
 
@@ -722,7 +785,7 @@ export function initQA(ctx) {
     const QS = new URLSearchParams(location.search);
     const anyTest = ['qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest'].some((k) => QS.has(k));
+      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest'].some((k) => QS.has(k));
     if (anyTest) {
       // بنكتب حالة فورًا: لو أي حاجة علّقت، الاختبار بيبان إنه بدأ مش بيختفي
       qaOut({ status: 'starting', build: (window.__ct4 && window.__ct4.build) || null, at: Date.now() });
@@ -765,6 +828,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedtest')) out.peds = qa.pedTest();
           if (new URLSearchParams(location.search).has('braketest')) out.brake = qa.brakeTest();
           if (new URLSearchParams(location.search).has('boardtest')) out.board = qa.boardTest();
+          if (new URLSearchParams(location.search).has('cleanstoptest')) out.cleanStop = qa.cleanStopTest();
+          if (new URLSearchParams(location.search).has('revtrace')) out.revTrace = qa.reverseTrace();
           if (new URLSearchParams(location.search).has('fliptest')) out.flip = qa.flipTest();
           if (new URLSearchParams(location.search).has('dcbreak')) out.dc = qa.dcBreak();
           if (new URLSearchParams(location.search).has('streetlookup')) out.streetLookup = qa.streetByName('قصر النيل');

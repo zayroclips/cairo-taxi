@@ -126,10 +126,15 @@ export class Taxi {
         this.revHold = (this.revHold || 0) + dt;
         const t = (this.revHold || 0) - 0.35;
         if (t > 0) {
-          const ramp = Math.min(1, t / 2.5);
-          const rev = (500 + 1500 * ramp) * this.tuning.power;      // نيوتن، متدرّجة
-          const imp = rev * dt;
-          this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+          // رجوع بسرعة مستهدفة مش بقوة ثابتة: القوة الثابتة كانت بتتأكل من فرك العجل
+          // عند قيم صغيرة (العربية مبتتحركش خالص) وبتوصل -12.7 كم/س عند قيم كبيرة.
+          // كده بنقفل على ~8 كم/س مهما كان الفرك.
+          const back = -speed;                       // موجب لما بترجع
+          const targetRev = 2.25;                    // م/ث ≈ 8.1 كم/س
+          const ramp = Math.min(1, t / 0.8);
+          const accel = Math.min(4.6 * ramp, Math.max(0, targetRev - back) * 6) * this.tuning.power;
+          const imp = accel * 1250 * dt;
+          if (imp > 0) this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
         } else {
           // لسه في فترة التأخير: فرامل خلفي بس (الفرملة على المقدمة كانت بتغطسها وتقلبها)
           // خلفي بس: فرملة المقدمة في الفترة دي كانت بتغطس المقدمة وترفع الميل لـ25°
@@ -138,7 +143,8 @@ export class Taxi {
       }
     } else {
       // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
-      const hold = Math.abs(speed) < 2.5 ? 130 : 8;
+      // فرامل انتظار أقوى: 130 كانت بتسيب العربية تزحف ورا لوحدها على ميل بسيط
+      const hold = Math.abs(speed) < 2.5 ? 700 : 8;
       for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
     }
     if (inp.handbrake) {
