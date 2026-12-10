@@ -148,7 +148,9 @@ export function createJobs(scene, taxi, hud) {
     J.t0 = performance.now();
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += Math.hypot(l.x - from.x, l.z - from.z); from = l; }
-    J.limit = Math.round(total / 8.5 + 20 + 12 * (J.legs.length - 1));
+    // ميزانية الوقت: سواقة محترمة بمتوسط 20-25 كم/س (5.5-6.9 م/ث) توصل
+    // وباقي معاها حوالي 25% + 12 ث لكل وقفة. المشوار بيفشل بس لو اللاعب ضيّع وقت.
+    J.limit = Math.round(total * 0.23 + 12 + 12 * (J.legs.length - 1));
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
   }

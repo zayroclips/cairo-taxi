@@ -66,7 +66,9 @@ export function initInput(handlers = {}) {
     if (!k) return;
     // بنمنع المتصفح من تمرير الصفحة ومن تفعيل أي زرار واخد فوكس (Space على زرار = كليك)
     if (SWALLOW.indexOf(k) >= 0) e.preventDefault();
-    if (!input.keys[k] && handlers.onKey) handlers.onKey(k, e);
+    // Esc لازم يشتغل مع كل دوسة: قبل كده لو الـkeyup ضاع (شاشة خدت الفوكس)
+    // كان بيتقفل على أول دوسة وبعدها ميعملش حاجة
+    if (k === 'pause' || !input.keys[k]) { if (handlers.onKey) handlers.onKey(k, e); }
     input.keys[k] = true;
   }, { passive: false });
   addEventListener('keyup', (e) => {
