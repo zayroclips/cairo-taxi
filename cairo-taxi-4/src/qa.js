@@ -1136,9 +1136,9 @@ export function initQA(ctx) {
   };
 
   // الونش والمحفظة فاضية: لازم رسالة + بنزين ٢٠٪
-  qa.towProbe = () => {
+  qa.towProbe = (money) => {
     const eco = ctx.eco;
-    eco.qaSet({ fuel: 0, money: 0 });
+    eco.qaSet({ fuel: 0, money: money == null ? 0 : money });
     qa.teleport(500, -60, 0, 0);
     qa.step(30, 16.7);
     let toast = '';
@@ -1149,7 +1149,27 @@ export function initQA(ctx) {
       if (t) { toast = t.slice(0, 80); break; }
     }
     const st = eco.state();
-    return { fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
+    return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
+  };
+
+  // غرامة اللجنة بالمتاح: المخالفة تتسجل، الخصم لحد الصفر، والتوست دايمًا
+  qa.fineProbe = (money) => {
+    const eco = ctx.eco, cs = eco.committees || [];
+    if (!cs.length) return { error: 'no committees' };
+    eco.qaSet({ money: money == null ? 30 : money });
+    const c = cs[0];
+    const b = { money: eco.money(), viols: ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1 };
+    qa.teleport(c.x - 10, c.z, 0, Math.PI / 2);
+    qa.step(2, 16.7);
+    ctx.taxi.body.setLinvel({ x: 27.8, y: 0, z: 0 }, true);
+    let toast = '';
+    for (let i = 0; i < 40; i++) {
+      qa.step(1, 16.7);
+      const t = Array.from(document.querySelectorAll('div')).map((d) => d.textContent || '').find((x) => x.indexOf('غرامة') >= 0);
+      if (t) { toast = t.slice(0, 100); break; }
+    }
+    const a = { money: eco.money(), viols: ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1 };
+    return { setMoney: money, before: b, after: a, paid: b.money - a.money, violDelta: a.viols - b.viols, toast };
   };
 
   // الجزيرة الوسطى: عربية على ١٠٠ كم/س مش المفروض تطلع فوقها ولا تعديها
@@ -2000,7 +2020,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
           if (new URLSearchParams(location.search).has('kerbflip')) out.kerbFlip = qa.slowKerbFlip(Number(new URLSearchParams(location.search).get('kerbflip')) || 1);
           if (new URLSearchParams(location.search).has('slowflip')) out.slowFlip = qa.slowFlip(Number(new URLSearchParams(location.search).get('slowflip')) || 1);
-          if (new URLSearchParams(location.search).has('towprobe')) out.tow = qa.towProbe();
+          if (new URLSearchParams(location.search).has('towprobe')) out.tow = qa.towProbe(Number(new URLSearchParams(location.search).get('towprobe')));
+          if (new URLSearchParams(location.search).has('fineprobe')) out.fine = qa.fineProbe(Number(new URLSearchParams(location.search).get('fineprobe')));
           if (new URLSearchParams(location.search).has('islandprobe')) out.island = qa.islandProbe(Number(new URLSearchParams(location.search).get('islandprobe')) || 50, 90, 90, Number(new URLSearchParams(location.search).get('ikmh')) || 100);
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();

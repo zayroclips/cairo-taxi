@@ -270,15 +270,13 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       E.fuel = 0;
       if (v < 1) {
         // الونش بيحصل في الحالتين، والرسالة لازم تظهر في الحالتين
-        const paid = pay(CFG.towFine);
+        const paid = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.towFine) : (pay(CFG.towFine) ? CFG.towFine : 0);
         E.towed++;
         E.fuel = CFG.towRefill;
         if (hud && hud.toast) {
-          hud.toast(paid ? ('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)')
-            : 'معندكش فلوس للونش · الرصيد فضل زي ما هو', 4400, 'danger');
+          hud.toast('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)' + (paid < CFG.towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
         }
-        say(paid ? ('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين')
-          : 'خلص البنزين! ونش ببلاش — معندكش فلوس · ٢٠% بنزين');
+        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين');
       }
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }
@@ -343,8 +341,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (d > CFG.radarWarn) c.warn = 0;
       if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
         c.cool = 12;
-        if (pay(CFG.violFine) && hud && hud.toast) hud.toast('غرامة ' + CFG.violFine + ' ج.م · مخالفة لجنة', 3800, 'danger');
+        // المخالفة بتتسجل دايمًا، والخصم بالمتاح، والتوست مستقل عن نتيجة الخصم
+        const paidV = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.violFine) : (pay(CFG.violFine) ? CFG.violFine : 0);
         E.viols++; E.combo = 0; violTrip = true;
+        if (hud && hud.toast) {
+          hud.toast('غرامة ' + CFG.violFine + ' ج.م · مخالفة لجنة' + (paidV < CFG.violFine ? ' · خصم ' + paidV + ' المتاح' : ''), 3900, 'danger');
+        }
         if (hud && hud.violTick) hud.violTick('لجنة');
         if (hud && hud.warn) hud.warn('viol', 'مخالفة لجنة! -' + CFG.violFine + ' ج.م', 4000, 'danger');
         say('مخالفة لجنة! -١٥٠ ج.م');
