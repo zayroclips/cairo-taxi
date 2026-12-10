@@ -24,9 +24,14 @@ V3_SITE=https://zayroclips.github.io/cairo-taxi/v3/
 API=https://api.github.com/repos/zayroclips/cairo-taxi/pages/builds
 TOK_FILE=${TOK_FILE:-}
 
-want=$(grep -o 'bundle\.[A-Za-z0-9._-]*\.js' index.html 2>/dev/null | head -1)
+# Compare against origin/main, not the local working tree: a checkout that is a few
+# commits behind would otherwise look like a stale live site.
+want=$(git show origin/main:index.html 2>/dev/null | grep -o 'bundle\.[A-Za-z0-9._-]*\.js' | head -1)
 if [ -z "$want" ]; then
-  echo "FAIL: no bundle reference found in repo index.html"
+  want=$(grep -o 'bundle\.[A-Za-z0-9._-]*\.js' index.html 2>/dev/null | head -1)
+fi
+if [ -z "$want" ]; then
+  echo "FAIL: no bundle reference found in origin/main:index.html"
   exit 2
 fi
 
