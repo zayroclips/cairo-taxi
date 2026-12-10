@@ -159,7 +159,9 @@ async function boot() {
   snapCamera();
   applySpotCam();
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
-  if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+  // مباني المدينة مش بترمي ظل: الظل بيتبني كل فريم لكل الـcasters وده كان بيقتل الـFPS
+  // على الشاشات الكبيرة. ظل العربية والمرور والمشاة كفاية على مستوى الشارع.
+  // if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
 
   // مسارات المشاة من مولّد المدينة (الشبكة الجديدة) — أي مدينة تدي مساراتها
   const loops = (city.loops && city.loops.length)
@@ -233,7 +235,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b90',
+    build: () => 'b91',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -294,7 +296,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b90',
+    build: 'b91',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -514,6 +516,26 @@ function setQuality(k) {
 }
 
 let paused = false;
+// لو الـWebGL context ضاع: رسالة عربية وزرار إعادة تحميل بدل شاشة فاضية وأخطاء خام
+try {
+  const cv0 = document.querySelector('canvas');
+  const showLost = () => {
+    if (document.getElementById('ct4lost')) return;
+    const d = document.createElement('div');
+    d.id = 'ct4lost';
+    d.style.cssText = 'position:fixed;inset:0;z-index:200;background:#06141a;color:#eaf2f5;display:flex;' +
+      'flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;' +
+      'font-family:system-ui,Tahoma,sans-serif;direction:rtl;padding:24px';
+    d.innerHTML = '<div style="font-size:20px;font-weight:800">الرسم في المتصفح وقف</div>' +
+      '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>' +
+      '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>';
+    document.body.appendChild(d);
+    const b = d.querySelector('#ct4lostBtn');
+    if (b) b.addEventListener('click', () => location.reload());
+  };
+  if (cv0) cv0.addEventListener('webglcontextlost', (e) => { e.preventDefault(); showLost(); });
+  addEventListener('webglcontextlost', showLost, true);
+} catch (e) {}
 let padOn = false, padMesh = null;
 let qaSkipRender = false;
 let guideAcc = 0;

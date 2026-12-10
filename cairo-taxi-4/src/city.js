@@ -486,6 +486,19 @@ export function buildCity(scene, q, opts = {}) {
   flushInst(swInst, new Map([['sw', swMesh]]));
   swMesh.freezeWorldMatrix();
 
+  // حاجز الرصيف: جدار منخفض حوالين كل بلوك عشان العربية متطلعش الرصيف حتى عند التقاطعات
+  for (let i = 0; i < 10; i++) {
+    for (let j = 0; j < 10; j++) {
+      const b = blockRect(i, j);
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      const hw = (b.x1 - b.x0) / 2, hd = (b.z1 - b.z0) / 2;
+      colliders.push({ x: cx, y: 0.22, z: b.z0, hw, hh: 0.22, hd: 0.16 });
+      colliders.push({ x: cx, y: 0.22, z: b.z1, hw, hh: 0.22, hd: 0.16 });
+      colliders.push({ x: b.x0, y: 0.22, z: cz, hw: 0.16, hh: 0.22, hd });
+      colliders.push({ x: b.x1, y: 0.22, z: cz, hw: 0.16, hh: 0.22, hd });
+    }
+  }
+
   // ---------- ميدان التحرير ----------
   floorMesh('plaza', [{
     x: SQUARE.cx, z: SQUARE.cz, w: SQUARE.x1 - SQUARE.x0, d: SQUARE.z1 - SQUARE.z0,
