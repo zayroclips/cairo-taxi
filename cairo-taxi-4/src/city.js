@@ -762,6 +762,16 @@ export function buildCity(scene, q, opts = {}) {
     bbMats.push(m); signMats.push(m);
     wallMesh('bb' + bbMats.length, [{ x, y, z, w, h, yaw, u0: 0, v0: 0, u1: 1, v1: 1 }], m, scene, root);
   };
+  // مسار مشي على الرصيف: كل ضلع من المستطيل بيتزحزح لنص رصيف شارعه
+  // (نص الأسفلت + نصف عرض الرصيف)، فالضلع الشمالي والجنوبي على رصيف شارعين مختلفين
+  // والعرض بيتظبط بنفس إزاحة ضلعه، فالأركان بتقفل بالظبط.
+  function walkRect(i0, j0, i1, j1) {
+    const ox0 = wNS(i0) / 2 + SW / 2, ox1 = wNS(i1) / 2 + SW / 2;
+    const oz0 = wEW(j0) / 2 + SW / 2, oz1 = wEW(j1) / 2 + SW / 2;
+    const x0 = Math.max(gx(i0) - ox0, NILE_X + SW / 2 + 0.6);
+    return [x0, gz(j0) - oz0, gx(i1) + ox1, gz(j1) + oz1];
+  }
+
   // لوحات إعلانات على واجهات مبانٍ حقيقية (مش طايرة في الهوا)
   addBillboard(MX - 31.4, 9, MZ + 6, 11, 5.5, -Math.PI / 2, BILLBOARDS[0]);
   addBillboard(MGX + 31.4, 16, MGZ - 4, 12, 6, Math.PI / 2, BILLBOARDS[1]);
@@ -771,12 +781,12 @@ export function buildCity(scene, q, opts = {}) {
     grassMat, groundMat, paveMat, roadMat, lamps: [], BLOCKS, colliders,
     sidewalk: () => {},
     loops: [
-      [gx(1), gz(1), gx(3), gz(3)],
-      [gx(5), gz(1), gx(7), gz(4)],
-      [gx(2), gz(6), gx(4), gz(8)],
-      [gx(6), gz(5), gx(9), gz(8)],
-      [gx(0), gz(3), gx(2), gz(9)],
-      [gx(7), gz(0), gx(9), gz(3)]
+      walkRect(1, 1, 3, 3),
+      walkRect(5, 1, 7, 4),
+      walkRect(2, 6, 4, 8),
+      walkRect(6, 5, 9, 8),
+      walkRect(1, 3, 3, 9),
+      walkRect(7, 1, 9, 4)
     ],
     stats: { blocks: BLOCKS.length, buildings: bCount, shops: shopN, archetypes: ARCH.length }
   };
