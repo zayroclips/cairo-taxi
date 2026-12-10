@@ -5,26 +5,83 @@ export const input = {
   touch: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 },
   touchAt: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }
 };
-const KEYMAP = {
+
+// المفاتيح بتتقرا بالكود الفيزيائي (e.code) مش بالحرف: كيبورد عربي أو AZERTY
+// بيدّي حرف تاني في e.key، بس KeyW بتفضل KeyW في كل اللغات.
+// المصدر الوحيد للاختصارات: شاشة «التحكم» بتتبني من نفس الخريطة دي.
+export const KEYMAP = {
   KeyW:'up', ArrowUp:'up', KeyS:'down', ArrowDown:'down',
   KeyA:'left', ArrowLeft:'left', KeyD:'right', ArrowRight:'right',
-  Space:'hand', KeyC:'cam', KeyR:'reset', KeyQ:'quality', KeyH:'horn',
-  ShiftLeft:'turbo', ShiftRight:'turbo', KeyT:'turbo',
-  KeyM:'mute', KeyG:'map'
+  Space:'hand', ShiftLeft:'turbo', ShiftRight:'turbo', KeyT:'turbo',
+  KeyH:'horn', KeyC:'cam', KeyG:'map',
+  KeyR:'radio', KeyN:'station', KeyM:'mute',
+  KeyX:'reset', Escape:'pause'
 };
+
+// الترتيب هنا هو ترتيب العرض جوّه الشاشة (حروف الأول، بعدها مسافة/أسهم)
+const KEY_LABEL = {
+  KeyW:'W', ArrowUp:'↑', KeyS:'S', ArrowDown:'↓',
+  KeyA:'A', KeyD:'D', ArrowLeft:'←', ArrowRight:'→',
+  Space:'Space', ShiftLeft:'Shift', ShiftRight:'Shift', KeyT:'T',
+  KeyH:'H', KeyC:'C', KeyG:'G', KeyR:'R', KeyN:'N', KeyM:'M', KeyX:'X', Escape:'Esc'
+};
+
+// ترتيب العرض في شاشة التحكم — الأفعال بس اللي مربوطة فعلًا بتظهر
+const HELP = [
+  ['بنزين', ['up']],
+  ['فرامل ورجوع', ['down']],
+  ['توجيه', ['left', 'right']],
+  ['فرامل يد', ['hand']],
+  ['تربو', ['turbo']],
+  ['كلاكس', ['horn']],
+  ['كاميرا', ['cam']],
+  ['الخريطة', ['map']],
+  ['راديو', ['radio']],
+  ['محطة راديو تالية', ['station']],
+  ['كتم الصوت', ['mute']],
+  ['استعادة العربية', ['reset']],
+  ['استراحة / إيقاف', ['pause']]
+];
+
+export function keyHelp() {
+  const out = [];
+  for (const [ar, acts] of HELP) {
+    const ks = [];
+    for (const code of Object.keys(KEY_LABEL)) {
+      if (acts.indexOf(KEYMAP[code]) < 0) continue;
+      const l = KEY_LABEL[code];
+      if (ks.indexOf(l) < 0) ks.push(l);
+    }
+    if (ks.length) out.push({ ar, keys: ks.join(' / ') });
+  }
+  return out;
+}
+
+// المفاتيح اللي المتصفح بيستخدمها لوحده (تمرير الصفحة، تفعيل الزرار اللي عليه فوكس)
+const SWALLOW = ['up', 'down', 'left', 'right', 'hand', 'turbo'];
+
 export function initInput(handlers = {}) {
   addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
     if (!k) return;
-    if (['up','down','left','right','hand'].includes(k)) e.preventDefault();
-    if (!input.keys[k] && handlers.onKey) handlers.onKey(k);
+    // بنمنع المتصفح من تمرير الصفحة ومن تفعيل أي زرار واخد فوكس (Space على زرار = كليك)
+    if (SWALLOW.indexOf(k) >= 0) e.preventDefault();
+    if (!input.keys[k] && handlers.onKey) handlers.onKey(k, e);
     input.keys[k] = true;
-  }, { passive:false });
-  addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) input.keys[k] = false; });
+  }, { passive: false });
+  addEventListener('keyup', (e) => {
+    const k = KEYMAP[e.code];
+    if (!k) return;
+    if (SWALLOW.indexOf(k) >= 0) e.preventDefault();
+    input.keys[k] = false;
+  }, { passive: false });
   addEventListener('blur', () => { input.keys = Object.create(null); input.touch = { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }; });
   // اللمس المتعدد: لو الإصبع خرج من الشاشة أو التبويب اتغيّر، بنفك كل الأزرار
   addEventListener('pointercancel', () => { for (const k in input.touch) input.touch[k] = 0; });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in input.touch) input.touch[k] = 0; });
+  // التاب اتقفل أو الصفحة اختفت: نفضّي الزراير عشان العربية متكملش ماشية لوحدها
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { input.keys = Object.create(null); input.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 }; }
+  });
 
   // كل زرار بيقفل على إصبع واحد: لمسة تانية على نفس الزرار مش بتلخبطه،
   // والزرار بيتفك لو الإصبع اتحرك برّه أو اللمسة اتلغت (كان ممكن يفضل عالق).

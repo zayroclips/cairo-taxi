@@ -26,7 +26,13 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font
 #street{max-width:62%;}
 #street .ar{font-weight:700;font-size:16px;color:#fff;}
 #street .en{font-size:10px;color:#7fc7ff;letter-spacing:.6px;font-family:system-ui,sans-serif;}
-#stats{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));z-index:6;max-width:180px;white-space:normal;font-family:ui-monospace,monospace;font-size:11px;color:#8ea6bd;text-align:left;direction:ltr;background:rgba(8,14,22,.55);border:1px solid rgba(120,190,255,.16);border-radius:10px;padding:5px 8px;line-height:1.45;}
+#stats{position:fixed;right:10px;bottom:200px;left:auto;top:auto;z-index:6;max-width:180px;white-space:normal;font-family:ui-monospace,monospace;font-size:11px;color:#8ea6bd;text-align:left;direction:ltr;background:rgba(8,14,22,.55);border:1px solid rgba(120,190,255,.16);border-radius:10px;padding:5px 8px;line-height:1.45;}
+#bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
+#bottom #cash{background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);border-radius:11px;padding:4px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);}
+/* سهم اتجاه الهدف: بيلف مع اتجاه العربية (0° = قدامك) */
+#ct4arrow{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));z-index:24;width:46px;height:46px;border-radius:50%;background:rgba(8,14,22,.66);border:1px solid rgba(255,200,0,.5);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .18s;box-shadow:0 4px 14px rgba(0,0,0,.4);backdrop-filter:blur(4px);}
+#ct4arrow.on{opacity:1;}
+#ct4arrow svg{width:30px;height:30px;display:block;transform-origin:50% 50%;will-change:transform;}
 #speedo{align-self:flex-end;display:flex;align-items:flex-end;gap:6px;background:rgba(8,14,22,.6);border:1px solid rgba(120,190,255,.25);border-radius:14px;padding:6px 12px 4px;backdrop-filter:blur(6px);}
 #speedo .num{font-family:ui-monospace,monospace;font-size:34px;font-weight:700;line-height:.95;color:#fff;letter-spacing:-1px;}
 #speedo .u{font-size:11px;color:#7fc7ff;padding-bottom:5px;}
@@ -39,13 +45,25 @@ button.k.on{background:rgba(60,140,220,.55);transform:scale(.96);border-color:#8
 button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #top{pointer-events:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
 #menu{display:flex;gap:6px;flex-wrap:wrap;max-width:100%;}
-#menu button{pointer-events:auto;border-radius:10px;border:1px solid rgba(140,200,255,.25);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:5px 9px;backdrop-filter:blur(4px);}
+#menu button{pointer-events:auto;border-radius:10px;border:1px solid rgba(140,200,255,.25);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:5px 9px;backdrop-filter:blur(4px);min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;}
 #menu button.act{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
 #menu .grp{display:flex;gap:5px;background:rgba(8,14,22,.4);border-radius:12px;padding:3px;}
-@media (max-width:520px){
-  #menu{gap:4px;justify-content:flex-end;}
-  #menu button{font-size:10.5px;padding:4px 7px;}
-  #menu .grp{gap:3px;padding:2px;}
+/* الشريط العلوي ميقربش من عمود الخريطة الشمال */
+#top{max-width:calc(100% - 200px);}
+@media (max-width:560px){
+  /* موبايل: القايمة كلها بقت في شاشة الوقفة — بيفضل زرارين بس: ؟ و ☰ */
+  #menu{position:fixed;left:64px;top:calc(8px + env(safe-area-inset-top));right:auto;z-index:25;flex-wrap:nowrap;justify-content:flex-start;gap:6px;max-width:none;}
+  #menu .grp{display:none;}
+  #menu .grp#sgrp{display:flex;padding:0;background:none;gap:6px;}
+  #menu .sec{display:none;}
+  #menu button{min-width:44px;min-height:44px;font-size:16px;padding:0 10px;display:flex;align-items:center;justify-content:center;}
+  #top{max-width:calc(100% - 140px);}
+  #job{max-width:100%;}
+  /* عدّاد الأداء أداة تطوير — بيتشال من الموبايل (بيرجع بـ?stats) */
+  #stats{display:none;}
+  body.showstats #stats{display:block;font-size:9.5px;line-height:1.35;max-width:132px;padding:4px 6px;}
+  .sbtn{min-height:46px;}
+  .seg button{min-height:40px;padding:6px 11px;}
 }
 #boot{position:fixed;inset:0;background:radial-gradient(circle at 50% 38%,#152235,#070b10 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:50;transition:opacity .5s;}
 #boot h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-.5px;}
@@ -119,10 +137,12 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .srow b{font-size:13px;}
 .srow span{font-size:12px;color:#a8bccf;}
 .srow input[type=range]{flex:1 1 120px;accent-color:#8fd3ff;}
+.ssec{font-size:11.5px;color:#7fc7ff;font-weight:700;margin:6px 0 -2px;}
+.srow .kbd{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,monospace;font-size:12px;color:#cfe6ff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:2px 7px;white-space:nowrap;}
 .seg{display:flex;gap:5px;flex-wrap:wrap;}
 .seg button{border-radius:9px;border:1px solid rgba(140,200,255,.28);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 9px;}
 .seg button.on{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
-#eco{position:fixed;left:10px;bottom:170px;top:auto;width:106px;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
+#eco{position:fixed;left:10px;bottom:200px;top:auto;width:106px;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
 #eco .eb{position:relative;height:13px;border-radius:7px;background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);overflow:hidden;}
 #eco .eb i{position:absolute;left:0;top:0;bottom:0;width:100%;display:block;background:linear-gradient(90deg,#38e08a,#8fe3ff);}
 #eco .eb b{position:relative;font-size:8.5px;color:#eaf4ff;display:block;text-align:center;line-height:13px;font-weight:700;}
@@ -155,10 +175,6 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
     </div>
     <div id="stats">--</div>
   </div>
-  <div class="row" style="align-items:flex-end">
-    <div class="badge" id="cash">0 ج.م</div>
-    <div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
-  </div>
   <div id="controls">
     <div class="pad left">
       <button class="k" id="bl" data-control="left">◀</button>
@@ -170,8 +186,13 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
       <button class="k" id="bg" data-control="forward">▲</button>
       <button class="k" id="bb" data-control="brake">▼</button>
       <button class="k wide" id="bt" data-control="turbo">تربو</button>
+      <!-- زرار الخريطة بيتضاف هنا من minimap.js -->
     </div>
   </div>
+</div>
+<div id="bottom">
+  <div class="badge" id="cash">0 ج.م</div>
+  <div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
 </div>
 <div id="boot">
   <h1>تاكسي القاهرة<small>CAIRO TAXI 4.0 · TECHNICAL PROTOTYPE</small></h1>

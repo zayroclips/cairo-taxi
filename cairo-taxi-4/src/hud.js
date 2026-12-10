@@ -25,12 +25,52 @@ export function createHUD(opts) {
       guideEl = document.createElement('div');
       guideEl.id = 'ct4guide';
       guideEl.style.cssText = 'margin-top:3px;padding-top:3px;border-top:1px solid rgba(255,200,0,.25);' +
-        'color:#FFD24A;font:700 12.5px system-ui,Tahoma;direction:rtl;white-space:nowrap';
+        'color:#FFD24A;font:700 12.5px system-ui,Tahoma;direction:rtl;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis';
       const host = document.getElementById('job') || document.body;
       host.appendChild(guideEl);
     }
     guideEl.textContent = txt || '';
     guideEl.style.display = txt ? 'block' : 'none';
+  }
+  // ---------- سهم اتجاه الهدف (أعلى الشمال) ----------
+  // بيلف مع اتجاه العربية: 0° = الهدف قدامك بالظبط، +90° = على يمينك
+  let navEl = null, navSvg = null, navPath = null, navA = 0, navShow = false, navCol = '';
+  function ensureNav() {
+    if (navEl) return navEl;
+    navEl = document.createElement('div');
+    navEl.id = 'ct4arrow';
+    navEl.setAttribute('aria-hidden', 'true');
+    navEl.innerHTML = '<svg viewBox="0 0 40 40"><path d="M20 4.5 L31.5 31.5 L20 25.4 L8.5 31.5 Z" fill="#FFC800"/></svg>';
+    document.body.appendChild(navEl);
+    navSvg = navEl.querySelector('svg');
+    navPath = navEl.querySelector('path');
+    return navEl;
+  }
+  function setNav(goal, taxi, dt) {
+    if (!goal || !taxi) { if (navShow) { navShow = false; ensureNav().classList.remove('on'); } return; }
+    ensureNav();
+    const p = taxi.root.position;
+    const dx = goal.x - p.x, dz = goal.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 3) { if (navShow) { navShow = false; navEl.classList.remove('on'); } return; }
+    if (!navShow) { navShow = true; navEl.classList.add('on'); }
+    const q = taxi.root.rotationQuaternion;
+    const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
+    let rel = Math.atan2(dx, dz) - yaw;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    // الدوران بيلحق الزاوية على أقرب مسار (مش بيلف العكس لما يعدي 180°)
+    let d = rel - navA;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    navA += d * Math.min(1, (dt || 0.016) * 14);
+    navSvg.style.transform = 'rotate(' + (navA * 180 / Math.PI).toFixed(1) + 'deg)';
+    const col = goal.kind === 'drop' ? '#3DDC6A' : '#FFC800';
+    if (col !== navCol) {
+      navCol = col;
+      navPath.setAttribute('fill', col);
+      navEl.style.borderColor = col + '80';
+    }
   }
   let turboW = -1;
   const comboChip = document.getElementById('combochip');
@@ -45,11 +85,13 @@ export function createHUD(opts) {
   }
   const sgrp = document.getElementById('sgrp');
   let muteBtn = null;
+  // زراير أساسية (بتفضل على الشاشة في الموبايل) وزراير ثانوية (بتتنقل لقايمة الوقفة)
+  const markSec = (b) => { b.classList.add('sec'); return b; };
   if (sgrp && opts.onMute) {
     muteBtn = document.createElement('button');
     muteBtn.textContent = 'صوت';
     muteBtn.onclick = () => { opts.onMute(); muteBtn.classList.toggle('act'); };
-    sgrp.appendChild(muteBtn);
+    sgrp.appendChild(markSec(muteBtn));
   }
   let radioBtn = null, stationBtn = null;
   function paintRadio(name, on) {
@@ -69,7 +111,7 @@ export function createHUD(opts) {
       paintRadio(nm, !!on);
     };
     radioBtn.classList.toggle('act', true);
-    sgrp.appendChild(radioBtn);
+    sgrp.appendChild(markSec(radioBtn));
   }
   if (sgrp && opts.onStation) {
     stationBtn = document.createElement('button');
@@ -79,37 +121,48 @@ export function createHUD(opts) {
       const n = opts.onStation();
       if (n) { stationBtn.title = n; if (radioBtn) paintRadio(n, true); }
     };
-    sgrp.appendChild(stationBtn);
+    sgrp.appendChild(markSec(stationBtn));
   }
   if (sgrp && opts.onPause) {
     const bp = document.createElement('button');
     bp.textContent = '☰';
+    bp.title = 'وقفة وقايمة';
+    bp.setAttribute('aria-label', 'وقفة');
     bp.onclick = () => opts.onPause();
     sgrp.appendChild(bp);
+  }
+  // «؟» = شاشة الاختصارات، مفتوحة على طول من غير ما تعدي على الوقفة
+  if (sgrp && opts.onControls) {
+    const bq = document.createElement('button');
+    bq.textContent = '؟';
+    bq.title = 'الاختصارات والتحكم';
+    bq.setAttribute('aria-label', 'الاختصارات');
+    bq.onclick = () => opts.onControls();
+    sgrp.appendChild(bq);
   }
   if (sgrp && opts.onChallenges) {
     const bc = document.createElement('button');
     bc.textContent = 'تحديات';
     bc.onclick = () => opts.onChallenges();
-    sgrp.appendChild(bc);
+    sgrp.appendChild(markSec(bc));
   }
   if (sgrp && opts.onRace) {
     const br = document.createElement('button');
     br.textContent = 'سباق';
     br.onclick = () => opts.onRace();
-    sgrp.appendChild(br);
+    sgrp.appendChild(markSec(br));
   }
   if (sgrp && opts.onGarage) {
     const bg = document.createElement('button');
     bg.textContent = 'جراج';
     bg.onclick = () => opts.onGarage();
-    sgrp.appendChild(bg);
+    sgrp.appendChild(markSec(bg));
   }
   if (sgrp && opts.onStory) {
     const b = document.createElement('button');
     b.textContent = 'القصة';
     b.onclick = () => opts.onStory();
-    sgrp.appendChild(b);
+    sgrp.appendChild(markSec(b));
   }
   const tods = [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']];
   const tButtons = {};
@@ -147,7 +200,7 @@ export function createHUD(opts) {
       for (let i = 0; i < 2; i++) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
-        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (186 + i * 54) + 'px;max-width:84vw;' +
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + i * 54) + 'px;max-width:84vw;' +
           'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
         document.body.appendChild(el);
@@ -163,7 +216,7 @@ export function createHUD(opts) {
     } else if (busy(TOASTS[0])) slot = 1;
     const s = TOASTS[slot];
     s.el.textContent = txt;
-    s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (186 + slot * 54) + 'px;max-width:84vw;' +
+    s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;' +
       'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:40;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:rtl;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
@@ -310,6 +363,8 @@ export function createHUD(opts) {
     },
     toast(txt, ms, type) { showToast(txt, ms, type); },
     setGuide,
+    setNav,
+    setMuted(v) { if (muteBtn) muteBtn.classList.toggle('act', !!v); },
     setTurbo(meter, active) {
       if (!turbBar) return;
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);

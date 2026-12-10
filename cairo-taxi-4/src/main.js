@@ -21,7 +21,7 @@ import { makeWeather } from './weather.js';
 
 import RAPIER from '@dimforge/rapier3d-compat';
 
-import { PRESETS, loadQuality, saveQuality } from './quality.js';
+import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
@@ -178,13 +178,17 @@ async function boot() {
   applyTime(timeKey, true);
 
   initInput({ onKey: (k) => {
+    if (window.__ct4) window.__ct4.lastKey = k;
     if (k === 'cam') camMode = (camMode + 1) % 3;
     if (k === 'reset') taxi.reset();
     if (k === 'horn') doHorn();
-    if (k === 'mute' && audio) { const s0 = audio.state(); audio.setMute(!s0.mute); }
+    if (k === 'mute') toggleMute();
+    if (k === 'radio') toggleRadioKey();
+    if (k === 'station') nextStationKey();
     if (k === 'map' && map) map.toggle();
+    if (k === 'pause' && screens) screens.esc();
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onMute: () => { if (audio) { const s0 = audio.state(); audio.setMute(!s0.mute); } }, onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -224,6 +228,14 @@ async function boot() {
     build: () => 'b67',
     onReset: () => { taxi.reset(); },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
+    onMute: () => toggleMute(),
+    onRadio: () => toggleRadioKey(),
+    onStation: () => nextStationKey(),
+    onGarage: () => garage && garage.open(),
+    onChallenges: () => chals && chals.open(),
+    onRace: () => race && race.start(2),
+    onStory: () => story && story.startNext(),
+    isBlocked: () => anyOverlay(),
     onPauseChange: (v) => { paused = v; }
   });
   const wakeAudio = () => { if (audio) audio.start(); };
@@ -261,7 +273,7 @@ async function boot() {
     });
   }
   progress(1, 'جاهز');
-  hud.hint('drive', 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت', 5200);
+  hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
   if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
@@ -308,6 +320,11 @@ async function boot() {
     map: () => (map ? { big: map.isBig(), guide: map.guidance() } : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
+    input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),
+    camMode: () => camMode,
+    goal: () => (jobs && jobs.goal ? jobs.goal() : null),
+    hud: () => hud,
+    nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
     horn: () => doHorn(),
     say: (t) => (audio ? audio.say(t) : null),
     crash: (p) => (audio ? audio.crash(p) : null),
@@ -317,6 +334,7 @@ async function boot() {
     liveClock: (on) => weather && weather.setLive(on)
   };
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
+  if (new URLSearchParams(location.search).has('stats')) document.body.classList.add('showstats');
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
@@ -487,6 +505,34 @@ function doHorn() {
     if (peds && peds.near && peds.near(p.x, p.z, 16) > 0) audio.babble('shout');
   } catch (e) {}
 }
+// الصوت/الراديو من الكيبورد: بنحدّث زرار الـHUD معاهم عشان الشاشة متكدبش على اللاعب
+function toggleMute() {
+  if (!audio) return false;
+  const s0 = audio.state();
+  audio.setMute(!s0.mute);
+  if (hud && hud.setMuted) hud.setMuted(!s0.mute);
+  return !s0.mute;
+}
+function toggleRadioKey() {
+  if (!audio) return false;
+  const on = audio.toggleRadio();
+  if (hud && hud.setRadio) hud.setRadio(audio.state().stationName, !!on);
+  return !!on;
+}
+function nextStationKey() {
+  if (!audio) return '';
+  const n = audio.nextStation();
+  if (hud && hud.setRadio) hud.setRadio(n || audio.state().stationName, true);
+  return n;
+}
+// فيه لوحة مفتوحة فوق اللعب؟ (جراج/تحديات/كارت نتيجة) — Esc ميفتحش الوقفة فوقها
+function anyOverlay() {
+  for (const id of ['garage', 'chals', 'ct4card']) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) return true;
+  }
+  return false;
+}
 function loop() {
   const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
   if (paused) { scene.render(); return; }
@@ -528,6 +574,7 @@ function loop() {
     if (guideAcc > 0.35) { guideAcc = 0; if (hud.setGuide) hud.setGuide(map.guidance()); }
   }
   if (jobs) jobs.update(dt);
+  if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) eco.update(dt);
   if (garage) garage.update();
   if (race) race.update(dt);
