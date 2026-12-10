@@ -171,11 +171,12 @@ export function createJobs(scene, taxi, hud) {
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + ' = ' + total + ' ج.م');
+    const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
       hud.tripResult({
         grade: ok === false ? 'F' : (!inTime ? 'C' : (viols > 0 ? 'B' : 'A')),
-        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols
+        fare, tip, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail
       });
     }
     J.state = 'done'; J.wait = 2.6;
