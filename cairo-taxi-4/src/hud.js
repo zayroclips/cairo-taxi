@@ -280,8 +280,8 @@ export function createHUD(opts) {
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
         note('اختار تطبيق المشاركة…', '#E8C24E');
         navigator.share({ files: [f], title: 'نتيجة المشوار' })
-          .then(() => note('اتشاركت ✓', '#2ECC71'))
-          .catch(() => note('شارك النتيجة', '#FFC800'));
+          .then(() => { note('اتشاركت ✓', '#2ECC71'); showToast('صورة النتيجة اتبعتت — شاركها مع أصحابك', 3600, 'ok'); })
+          .catch(() => { note('شارك النتيجة', '#FFC800'); showToast('الصورة جاهزة — دوس «شارك النتيجة» تاني', 3600, 'warn'); });
         return;
       }
       // كمبيوتر: معاينة الصورة في الكارت + تنزيل + رسالة تأكيد
@@ -318,7 +318,7 @@ export function createHUD(opts) {
     const row = (a, b) => '<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px"><span style="color:#9DB2BA">' + a + '</span><b style="color:#eaf2f5">' + b + '</b></div>';
     cardEl = document.createElement('div');
     cardEl.id = 'ct4card';
-    cardEl.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(4,12,18,.74);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;direction:rtl';
+    cardEl.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(4,12,18,.22);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;direction:rtl';
     cardEl.innerHTML = '<div style="width:min(340px,90vw);max-height:86vh;overflow-y:auto;background:#0b1a22;border:1px solid rgba(255,200,0,.28);border-radius:18px;padding:18px;text-align:center;color:#eaf2f5;box-shadow:0 18px 50px rgba(0,0,0,.5)">' +
       '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +

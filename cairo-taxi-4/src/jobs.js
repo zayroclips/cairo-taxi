@@ -159,6 +159,9 @@ export function createJobs(scene, taxi, hud) {
 
   function board() {
     J.state = 'drop'; J.leg = 0;
+    // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
+    J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
+    J.announceUntil = 0;
     body.setEnabled(false); head.setEnabled(false);
     const d0 = J.legs[0];
     markAt(d0, true);
@@ -291,18 +294,37 @@ export function createJobs(scene, taxi, hud) {
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
       J.fare = Math.round(12 + J.meters * 0.045);
+      // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
+      if (J.legsCopy) {
+        let bad = false;
+        for (let i = 0; i < J.legsCopy.length; i++) {
+          const a = J.legs[i], b = J.legsCopy[i];
+          if (!a || Math.abs(a.x - b.x) > 0.5 || Math.abs(a.z - b.z) > 0.5 || a.place !== b.place) { bad = true; break; }
+        }
+        if (bad) {
+          J.legs = J.legsCopy.map((l) => ({ x: l.x, z: l.z, place: l.place }));
+          J.leg = Math.min(J.leg, J.legs.length - 1);
+          markAt(J.legs[J.leg], true);
+          if (hud && hud.toast) hud.toast('الوجهة ثابتة لحد آخر المشوار', 2600, 'warn');
+        }
+      }
       const leg = J.legs[J.leg];
       const d = dist(leg);
       const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
       if (d < 4.5 && stopped) {
         if (J.leg < J.legs.length - 1) {
+          // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
           J.leg++; markAt(J.legs[J.leg], true);
-          say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place);
+          J.limit += 20;
+          J.announceUntil = performance.now() + 4500;
+          if (hud && hud.toast) hud.toast('وقفة جديدة · ' + J.legs[J.leg].place + ' · +٢٠ ثانية', 4200, 'good');
+          if (aud && aud.say) aud.say('خدني ' + J.legs[J.leg].place + ' كمان');
+          say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + ' · +٢٠ ث');
         } else finish(true);
       } else if (left <= 0) {
         // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد
         failLate();
-      } else {
+      } else if (performance.now() >= (J.announceUntil || 0)) {
         say('ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + leg.place +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }
@@ -341,6 +363,7 @@ export function createJobs(scene, taxi, hud) {
     ring, pin,
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
+    debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },
     gradeFor,
     // للفحص: خلّي وقت المشوار الحالي ثانية واحدة
     hurry(sec) {
