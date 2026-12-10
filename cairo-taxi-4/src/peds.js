@@ -4,6 +4,17 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { rng } from './tex.js';
+import { STREETS } from './city.js';
+
+// على الأسفلت ولا على الرصيف؟ المشاة بيعبروا الشارع فمينفعش يفضلوا معلّيين ١٨ سم
+function onRoad(x, z) {
+  for (let k = 0; k < STREETS.length; k++) {
+    const s = STREETS[k];
+    if (s.axis === 'z') { if (z > s.from && z < s.to && Math.abs(x - s.c) < s.w / 2 - 0.15) return true; }
+    else { if (x > s.from && x < s.to && Math.abs(z - s.c) < s.w / 2 - 0.15) return true; }
+  }
+  return false;
+}
 
 const SHIRTS = ['#2f5f8a', '#8a3a2f', '#3a6b46', '#6b5a8a', '#c9b48a', '#2a2f38', '#a8552f', '#e0e0d8', '#5a7a9a', '#8a7a3a', '#b23b32', '#2b6f7a'];
 const PANTS = ['#2a2f38', '#3a3f48', '#5a5248', '#26303a', '#6b6558', '#1f2833'];
@@ -93,7 +104,7 @@ export class Pedestrians {
       const walk = Math.sin(time * 7.2 + p.phase);
       const bob = Math.abs(walk) * 0.02 * p.scale;
       const sc = p.scale;
-      const baseY = 0.18 + bob; // فوق الرصيف
+      const baseY = (onRoad(pos.x, pos.z) ? 0.03 : 0.18) + bob; // الرصيف ١٦ سم — على الأسفلت ينزل
       const setP = (mesh, lx, ly, lz, rx, rz) => {
         mesh.position.set(pos.x, 0, pos.z);
         mesh.rotation.set(0, heading, 0);

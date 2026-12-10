@@ -942,8 +942,11 @@ export function initQA(ctx) {
     if (api && api.resetToStart) api.resetToStart(); else return { error: 'no resetToStart' };
     qa.step(40, 16.7);
     const after = ctx.jobs.goal();
+    const car = ctx.taxi.root.position;
+    const spawn = ctx.taxi.spawn || null;
+    const carD = spawn ? Math.round(Math.hypot(car.x - spawn.x, car.z - spawn.z) * 10) / 10 : null;
     const same = !!(before && after && Math.abs(before.x - after.x) < 1 && Math.abs(before.z - after.z) < 1);
-    return { before, after, same };
+    return { before, after, same, car: { x: Math.round(car.x * 10) / 10, z: Math.round(car.z * 10) / 10 }, spawn, carToSpawnM: carD };
   };
 
   qa.missionBounds = (n) => {
@@ -985,6 +988,78 @@ export function initQA(ctx) {
     }
     const used = Object.keys(byStreet).length;
     return { cars: t.count, meshes: t.meshCount, models: t.models, streetsUsed: used, streetsTotal: st.length, perStreet: byStreet };
+  };
+
+  // المشاة: كام واحد على الرصيف وكام في الشارع (بالقياس مش بالكلام)
+  // تصوير المشاة: نوقف العربية على الأسفلت جنب أقرب رصيف فيه مشاة (كاميرا اللعبة العادية)
+  qa.pedShot = () => {
+    const P = ctx.peds, st = ctx.streets || [];
+    const car = ctx.taxi.root.position;
+    let best = null, bd = 1e9;
+    for (let i = 0; i < P.count; i++) {
+      const pd = P.peds[i]; const w = pd.loop.at(pd.t);
+      const d = Math.hypot(w.x - car.x, w.z - car.z);
+      if (d < bd) { bd = d; best = w; }
+    }
+    if (!best) return { error: 'no ped' };
+    let s = null, sd = 1e9;
+    for (let k = 0; k < st.length; k++) {
+      const q = st[k];
+      const d = q.axis === 'z' ? Math.abs(best.x - q.c) : Math.abs(best.z - q.c);
+      const along = q.axis === 'z' ? best.z : best.x;
+      if (along > q.from && along < q.to && d < sd) { sd = d; s = q; }
+    }
+    if (!s) return { error: 'no street' };
+    let x, z, yaw;
+    if (s.axis === 'z') {
+      const side = best.x > s.c ? 1 : -1;
+      x = s.c + side * (s.w / 2 - 2.5); z = best.z - 11; yaw = 0;
+    } else {
+      const side = best.z > s.c ? 1 : -1;
+      z = s.c + side * (s.w / 2 - 2.5); x = best.x - 11; yaw = Math.PI / 2;
+    }
+    yaw = Math.atan2(best.x - x, best.z - z);   // خلّي العربية بصة على المشاة
+    qa.teleport(x, z);
+    try {
+      const h = yaw / 2;
+      ctx.taxi.body.setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) }, true);
+      ctx.taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    } catch (e) {}
+    qa.step(40, 16.7);
+    return { ped: { x: Math.round(best.x * 10) / 10, z: Math.round(best.z * 10) / 10 }, car: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, street: s.ar || s.id };
+  };
+
+  // المحطة: مفيش خصم تلقائي — فلوس وبنزين ثابتين لحد ما الزرار يتداس
+  qa.stationProbe = () => {
+    const E = ctx.eco; const st = (E.stations || [])[0];
+    if (!st) return { error: 'no station' };
+    if (E.qaSet) E.qaSet({ fuel: 60, money: 200 });
+    qa.teleport(st.x + 3, st.z);
+    qa.step(25, 16.7);
+    const s0 = E.state(), m0 = E.money();
+    qa.step(150, 16.7);                    // ~٢.٥ ثانية واقف على المضخة
+    const s1 = E.state(), m1 = E.money();
+    const info = E.stationInfo();
+    const r = E.refuel();
+    const s2 = E.state(), m2 = E.money();
+    return { atStation: !!info, cost: info ? info.fuelCost : null,
+      before: { fuel: s0.fuel, money: m0 }, afterIdle: { fuel: s1.fuel, money: m1 },
+      autoCharged: m0 - m1, refuel: r, after: { fuel: s2.fuel, money: m2 } };
+  };
+
+  qa.pedProbe = () => {
+    const P = ctx.peds; let sw = 0, rd = 0; const st = ctx.streets || [];
+    for (let i = 0; i < P.count; i++) {
+      const pd = P.peds[i]; const w = pd.loop.at(pd.t);
+      let onRoad = false;
+      for (let k = 0; k < st.length; k++) {
+        const s = st[k];
+        if (s.axis === 'z') { if (w.z > s.from && w.z < s.to && Math.abs(w.x - s.c) < s.w / 2) onRoad = true; }
+        else { if (w.x > s.from && w.x < s.to && Math.abs(w.z - s.c) < s.w / 2) onRoad = true; }
+      }
+      if (onRoad) rd++; else sw++;
+    }
+    return { peds: P.count, onSidewalk: sw, onRoad: rd, loops: P.loops ? P.loops.length : 0 };
   };
 
   qa.dcProbe = (frames) => {
@@ -1644,6 +1719,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('gastrace')) out.gasTrace = qa.gasTrace();
           if (new URLSearchParams(location.search).has('topspeed')) out.topSpeed = qa.topSpeed();
           if (new URLSearchParams(location.search).has('dctest')) out.dcProbe = qa.dcProbe();
+          if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
+          if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
           if (new URLSearchParams(location.search).has('boundsrescue')) out.boundsRescue = qa.boundsRescue();
@@ -1658,6 +1735,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('dumpsign')) out.dumpSign = qa.dumpSign();
           if (new URLSearchParams(location.search).has('blocksat')) { const P = (new URLSearchParams(location.search).get('blocksat') || '').split(',').map(Number); if (P.length === 4) out.blocks = qa.blocksAt(P[0], P[1], P[2], P[3]); }
           if (new URLSearchParams(location.search).has('camprobe')) out.cam = qa.camProbe();
+          if (new URLSearchParams(location.search).has('pedshot')) out.pedShot = qa.pedShot();
+          if (new URLSearchParams(location.search).has('place')) { const P = (new URLSearchParams(location.search).get('place') || '').split(',').map(Number); if (P.length >= 2) qa.teleport(P[0], P[1]); }
           if (new URLSearchParams(location.search).has('shot')) {
             const u = qa.shot();
             const sp = document.createElement('pre'); sp.id = 'shot'; sp.style.display = 'none';

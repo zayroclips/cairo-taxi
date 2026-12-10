@@ -37,6 +37,8 @@ function spotOnStreet(near, minD, maxD) {
     const side = Math.random() < 0.5 ? -1 : 1;
     const off = side * (s.w / 2 - 1.5);              // جوه الأسفلت بـ1.5م من الحرف
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
+    // هامش ١٠ م عن حدود العالم — مفيش نقطة على حد الخريطة بالظبط
+    if (p.x < AREA.x0 + 10 || p.x > AREA.x1 - 10 || p.z < AREA.z0 + 10 || p.z > AREA.z1 - 10) continue;
     const d = near ? Math.hypot(p.x - near.x, p.z - near.z) : 0;
     if (!near || (d >= minD && d <= maxD)) {
       const wo = side * (s.w / 2 + 1.9);             // الزبون واقف على الرصيف

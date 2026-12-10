@@ -364,6 +364,37 @@ export function createHUD(opts) {
     }
   } catch (e) {}
 
+  // ---------- شريط المحطة: تعبئة/تصليح بزرار وبسعر مكتوب (مفيش خصم تلقائي) ----------
+  let stBar = null, stFuelBtn = null, stRepairBtn = null, stHandlers = null, stFuelTxt = '', stRepTxt = '';
+  function ensureStation() {
+    if (stBar) return;
+    stBar = document.createElement('div');
+    stBar.id = 'ct4station';
+    stBar.style.cssText = 'position:fixed;right:12px;bottom:104px;display:none;gap:8px;z-index:45;direction:rtl';
+    const mk = (id) => {
+      const b = document.createElement('button');
+      b.id = id; b.type = 'button';
+      b.style.cssText = 'background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:11px 15px;' +
+        'font:800 14px system-ui,Tahoma;box-shadow:0 8px 22px rgba(0,0,0,.45);display:none;touch-action:manipulation';
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (stHandlers && stHandlers[id]) stHandlers[id](); });
+      stBar.appendChild(b); return b;
+    };
+    stFuelBtn = mk('stFuel'); stRepairBtn = mk('stRepair');
+    document.body.appendChild(stBar);
+  }
+  function stationBar(info) {
+    ensureStation();
+    if (!info) { stBar.style.display = 'none'; stHandlers = null; return; }
+    stBar.style.display = 'flex';
+    stHandlers = info;
+    const f = info.fuelCost > 0 ? ('تعبئة · ' + info.fuelCost + ' ج.م') : 'تعبئة مجانية';
+    if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
+    stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
+    const r = 'تصليح · ' + info.repairCost + ' ج.م';
+    if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
+    stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
+  }
+
   return {
     tripResult, shareCard,
     cardOpen: () => !!cardEl,
@@ -382,6 +413,7 @@ export function createHUD(opts) {
       return parts.join(' · ');
     },
     setQuality(k) { setActive(qButtons, k); },
+    station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
     setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
     setEco(o) {

@@ -233,7 +233,7 @@ async function boot() {
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
-    build: () => 'b82',
+    build: () => 'b83',
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
@@ -294,7 +294,7 @@ async function boot() {
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4 = {
-    build: 'b82',
+    build: 'b83',
     pad: (on) => {
       padOn = on !== false;
       if (padOn && !padMesh) {
@@ -323,7 +323,10 @@ async function boot() {
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
       reset: () => taxi.reset(),
       resetToStart: () => {
-        if (rescue) rescue.rescue('manual'); else taxi.reset();
+        // «رجوع للبداية» = نقطة الانطلاق فعلًا + مشوار جديد.
+        // lastValid بتاعة الـrescue بس (العربية علقت جوه بلوك).
+        taxi.reset();
+        snapCamera();
         if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
       },
     camMode: () => camMode
