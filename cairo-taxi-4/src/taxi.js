@@ -111,7 +111,7 @@ export class Taxi {
     const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
-    const fade = speed >= this.maxSpeed ? 0 : Math.max(0, 1 - forward * 0.60) * Math.min(1, (1 - forward) * 6);
+    const fade = speed >= this.maxSpeed ? 0 : Math.max(0, 1 - forward * 0.60) * Math.max(0, Math.min(1, (1 - forward) / 0.10));
     const baseF = 8200 * fade * this.tuning.power;
     // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
     const engine = baseF * (this.boost || 1);
@@ -175,7 +175,7 @@ export class Taxi {
     // توجيه حساس للسرعة
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
-    const maxSteer = Math.min(0.62, Math.max(0.12, 0.62 / (1 + spd * 0.085)));
+    const maxSteer = Math.min(0.62, Math.max(0.14, 0.62 / (1 + spd * 0.045)));
     const target = inp.steer * maxSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
@@ -196,7 +196,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = 9.2;                         // ~0.95 g سقف جانبي واقعي — 24.5 كان بيقلب العربية في اللف
+      const aLatMax = 20.5;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
