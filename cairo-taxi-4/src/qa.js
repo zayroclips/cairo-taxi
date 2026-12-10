@@ -61,6 +61,11 @@ export function initQA(ctx) {
   };
 
   const r2 = (v) => Math.round(v * 100) / 100;
+  const yawOf = () => {
+    const q = ctx.taxi.root.rotationQuaternion;
+    if (!q) return ctx.taxi.root.rotation.y;
+    return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+  };
 
   qa.state = () => {
     const t = ctx.taxi;
@@ -81,13 +86,54 @@ export function initQA(ctx) {
   // الهدف اللي اللعبة مستنياه دلوقتي
   qa.goal = () => (ctx.jobs && ctx.jobs.goal ? ctx.jobs.goal() : null);
 
-  qa.teleport = (x, z, v) => {
+  qa.teleport = (x, z, v, yaw) => {
     const b = ctx.taxi.body;
+    if (typeof yaw === 'number') {
+      const h = yaw / 2;
+      b.setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) }, true);
+    }
     b.setTranslation({ x, y: 1.2, z }, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true);
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (v) b.setLinvel({ x: 0, y: 0, z: v }, true);
     return { x, z };
+  };
+
+  // فحص التوجيه الحتمي: يمين لازم يلف لليمين (yaw موجب و+x)، وشمال العكس بالظبط
+  qa.steerTest = () => {
+    const inp = ctx.input;
+    const clearKeys = () => {
+      for (const k in inp.keys) inp.keys[k] = false;
+      inp.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0 };
+    };
+    const run = (key) => {
+      clearKeys();
+      qa.teleport(-8, 20, 0, 0);
+      inp.keys.up = true;
+      qa.step(90, 16.7);                       // ثانية ونص بنزين على شارع مستقيم
+      const p0 = ctx.taxi.root.position;
+      const x0 = p0.x, z0 = p0.z;
+      const y0 = yawOf();
+      inp.keys[key] = true;
+      qa.step(60, 16.7);                       // ثانية توجيه
+      const p1 = ctx.taxi.root.position;
+      const out = {
+        yaw: r2(yawOf() - y0),
+        dx: r2(p1.x - x0), dz: r2(p1.z - z0),
+        speed: r2(Math.abs(ctx.taxi.speed) * 3.6)
+      };
+      inp.keys[key] = false;
+      clearKeys();
+      return out;
+    };
+    const right = run('right');
+    const left = run('left');
+    return {
+      right, left,
+      opposite: right.yaw * left.yaw < 0 && right.dx * left.dx < 0,
+      rightTurnsRight: right.yaw > 0 && right.dx > 0,
+      leftTurnsLeft: left.yaw < 0 && left.dx < 0
+    };
   };
 
   qa.resume = () => { ctx.setPaused(false); return true; };
@@ -140,6 +186,7 @@ export function initQA(ctx) {
           out.s1 = qa.state();
           out.goal = qa.goal();
           out.lum = qa.lum();
+          if (new URLSearchParams(location.search).has('steertest')) out.steer = qa.steerTest();
           out.errs = qa.errs();
         } catch (e) {
           out.fail = String((e && e.message) || e).slice(0, 300);
