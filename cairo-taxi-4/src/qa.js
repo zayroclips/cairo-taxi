@@ -855,6 +855,72 @@ export function initQA(ctx) {
   // الترافيك: كام عربية فعلًا، وكام شارع منهم مشغول، وكام دراو كول بيكلفوا
   // فحص حدود المشاوير: بنولّد مشاوير ونشوف كل نقطة جوه AREA وقريبة من شارع
   // حدود الاستعادة: من نقطة برّه المدينة ومن نقطة على الكورنيش — لازم ترجع جوه AREA
+  // ٣ مشاوير ورا بعض من التوليد للتسليم: بننقل العربية على نقطة الاستلام،
+  // بنستنى الراكب يركب، وبعدين على نقطة التوصيل ونستنى الإتمام
+  // تشخيص: ليه المشوار التاني مش بيركب؟ بنطبع المسافة والسرعة والحالة كل شوية
+  qa.fareDiag = () => {
+    const st = () => ctx.jobs.debug().state;
+    const rows = [];
+    const snap = (tag) => {
+      const g = ctx.jobs.goal();
+      const p = ctx.taxi.root.position;
+      rows.push({ tag, state: st(), ring: g ? [g.x, g.z] : null, car: [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10],
+        d: g ? Math.round(Math.hypot(g.x - p.x, g.z - p.z) * 10) / 10 : null, kmh: Math.round((ctx.taxi.speed || 0) * 3.6 * 10) / 10 });
+    };
+    // مشوار أول كامل
+    ctx.jobs.startMission({ kind: 'ride' }); qa.step(4, 16.7);
+    let g = ctx.jobs.goal();
+    qa.teleport(g.x, g.z, 0, 0); qa.step(8, 16.7);
+    let k = 0; while (st() !== 'drop' && k < 120) { qa.step(1, 16.7); k++; }
+    qa.step(4, 16.7); g = ctx.jobs.goal();
+    qa.teleport(g.x, g.z, 0, 0);
+    let j = 0; while (st() !== 'done' && j < 240) { qa.step(1, 16.7); j++; }
+    let w = 0; while (st() !== 'idle' && w < 900) { qa.step(1, 16.7); w++; }
+    snap('after1');
+    // مشوار تاني
+    ctx.jobs.startMission({ kind: 'ride' });
+    snap('start2');
+    qa.step(4, 16.7); snap('step4');
+    g = ctx.jobs.goal();
+    if (g) { qa.teleport(g.x, g.z, 0, 0); }
+    snap('teleported');
+    for (let s = 0; s < 6; s++) { qa.step(10, 16.7); snap('t' + (s + 1)); }
+    return { rows };
+  };
+
+  qa.fareRun = (n) => {
+    n = n || 3;
+    const out = [];
+    const st = () => (ctx.jobs.debug ? ctx.jobs.debug().state : '?');
+    for (let i = 0; i < n; i++) {
+      ctx.jobs.startMission({ kind: 'ride' });
+      qa.step(4, 16.7);            // الحلقة بتتحرك على نقطة الاستلام بعد خطوة
+      const g0 = ctx.jobs.goal();
+      if (!g0) { out.push({ error: 'no pickup' }); break; }
+      qa.teleport(g0.x, g0.z, 0, 0);
+      qa.step(6, 16.7);
+      let k = 0;
+      while (st() !== 'drop' && k < 120) { qa.step(1, 16.7); k++; }
+      const boarded = st() === 'drop';
+      qa.step(4, 16.7);            // الحلقة بتتنقل على نقطة التوصيل
+      const g1 = ctx.jobs.goal();
+      if (!g1) { out.push({ error: 'no drop', boarded }); break; }
+      const dist = Math.round(Math.hypot(g1.x - g0.x, g1.z - g0.z));
+      qa.teleport(g1.x, g1.z, 0, 0);
+      let j = 0;
+      while (st() !== 'done' && j < 240) { qa.step(1, 16.7); j++; }
+      const dbg = ctx.jobs.debug ? ctx.jobs.debug() : {};
+      out.push({ i: i + 1, pickup: [Math.round(g0.x), Math.round(g0.z)], drop: [Math.round(g1.x), Math.round(g1.z)],
+        dist, boarded, state: st(), fare: dbg.fare, meters: dbg.meters });
+      if (st() !== 'done') break;
+      // كارت النتيجة بيفتح بعد كل مشوار وبيوقف اللعبة — لازم نقفله قبل اللي بعده
+      if (ctx.hud && ctx.hud.closeCard) ctx.hud.closeCard();
+      let w = 0;
+      while (st() !== 'idle' && w < 900) { qa.step(1, 16.7); w++; }
+    }
+    return { runs: out, done: out.filter((r) => r.state === 'done').length };
+  };
+
   qa.boundsRescue = () => {
     const A = ctx.area;
     const inside = (x, z) => x >= A.x0 + 6 && x <= A.x1 - 6 && z >= A.z0 + 6 && z <= A.z1 - 6;
@@ -1581,6 +1647,8 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
           if (new URLSearchParams(location.search).has('boundsrescue')) out.boundsRescue = qa.boundsRescue();
+          if (new URLSearchParams(location.search).has('faretest')) out.fares = qa.fareRun(3);
+          if (new URLSearchParams(location.search).has('farediag')) out.fareDiag = qa.fareDiag();
           if (new URLSearchParams(location.search).has('resetmission')) out.resetMission = qa.resetMission();
           if (new URLSearchParams(location.search).has('radiusat')) out.radiusAt = qa.radiusAt();
           if (new URLSearchParams(location.search).has('radiushold')) out.radiusHold = qa.radiusHold();
