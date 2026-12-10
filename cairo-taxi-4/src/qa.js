@@ -61,6 +61,28 @@ export function initQA(ctx) {
   };
 
   const r2 = (v) => Math.round(v * 100) / 100;
+  // ميل العربية (roll) وزاوية الانزلاق (بين اتجاه الجسم واتجاه السرعة) بالدرجات
+  const rollSlip = () => {
+    const t = ctx.taxi;
+    const q = t.root.rotationQuaternion;
+    let roll = 0;
+    if (q) {
+      const ry = 2 * (q.x * q.y + q.w * q.z);      // مركبة Y لمتجه يمين الجسم
+      roll = Math.abs(Math.asin(Math.max(-1, Math.min(1, ry)))) * 180 / Math.PI;
+    }
+    let slip = 0;
+    try {
+      const lv = t.body.linvel();
+      const sp = Math.hypot(lv.x, lv.z);
+      if (sp > 2) {
+        const yaw = yawOf();
+        const vdir = Math.atan2(lv.x, lv.z);
+        let d = ((vdir - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        slip = Math.abs(d) * 180 / Math.PI;
+      }
+    } catch (e) {}
+    return { roll, slip };
+  };
   const yawOf = () => {
     const q = ctx.taxi.root.rotationQuaternion;
     if (!q) return ctx.taxi.root.rotation.y;
@@ -121,10 +143,18 @@ export function initQA(ctx) {
       clear();
       qa.teleport(-8, 20, kmh / 3.6, 0);
       qa.step(6, 16.7);
-      inp.keys.right = true;   // من غير بنزين: السرعة تفضل عند القيمة المطلوبة
+      inp.keys.right = true;
+      // بنمسك السرعة المطلوبة ببنزين متقطع، عشان القياس يبقى عند نفس السرعة بالظبط
+      const target = kmh / 3.6;
       const y0 = yawOf();
-      let vsum = 0;
-      for (let i = 0; i < FR; i++) { qa.step(1, 16.7); vsum += Math.abs(ctx.taxi.speed); }
+      let vsum = 0, maxRoll = 0, maxSlip = 0;
+      for (let i = 0; i < FR; i++) {
+        inp.keys.up = Math.abs(ctx.taxi.speed) < target;
+        qa.step(1, 16.7); vsum += Math.abs(ctx.taxi.speed);
+        const st = rollSlip();
+        if (st.roll > maxRoll) maxRoll = st.roll;
+        if (st.slip > maxSlip) maxSlip = st.slip;
+      }
       const dyaw = Math.abs(yawOf() - y0);
       const vavg = vsum / FR;
       const omega = dyaw / (FR * DT);
@@ -136,7 +166,9 @@ export function initQA(ctx) {
         ok: rad !== null && rad <= limitAt(vavg * 3.6),
         vKmh: r2(vavg * 3.6),
         yawDeg: r2((dyaw * 180) / Math.PI),
-        steerCmd: r2(ctx.taxi.steerAngle || 0)
+        steerCmd: r2(ctx.taxi.steerAngle || 0),
+        maxRoll: r2(maxRoll),
+        maxSlip: r2(maxSlip)
       };
       clear();
     }

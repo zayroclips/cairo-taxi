@@ -210,7 +210,7 @@ export function createMinimap(opts) {
     return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
   }
 
-  addEventListener('keydown', (e) => { if (e.code === 'KeyM') toggle(); });
+  addEventListener('keydown', (e) => { if (e.code === 'KeyG') toggle(); });
   addEventListener('resize', () => { resize(); draw(true); });
   resize();
 
