@@ -322,7 +322,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     setFuel: (v) => { E.fuel = Math.max(0, Math.min(100, Number(v) || 0)); },
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
-    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: E.viols, spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
+    // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
+    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),

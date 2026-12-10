@@ -1059,6 +1059,20 @@ export function initQA(ctx) {
     return { at: { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }, before, at11: mid, at31: after, dmg: st.dmg };
   };
 
+  // قياس FPS حقيقي (رسم شغال) — بيقيس إطارات في مدة محددة
+  qa.fpsProbe = (frames) => {
+    frames = frames || 90;
+    const was = ctx.isSkipRender();
+    ctx.setSkipRender(false);
+    qa.step(5, 16.7);
+    const t0 = performance.now();
+    for (let i = 0; i < frames; i++) qa.step(1, 16.7);
+    const el = Math.max(1, performance.now() - t0);
+    ctx.setSkipRender(was);
+    return { frames, ms: Math.round(el), fps: Math.round((frames / el) * 1000), dc: ctx.perf.draws,
+      size: [ctx.scene.getEngine().getRenderWidth(), ctx.scene.getEngine().getRenderHeight()] };
+  };
+
   // المحطة: مفيش خصم تلقائي — فلوس وبنزين ثابتين لحد ما الزرار يتداس
   qa.stationProbe = () => {
     const E = ctx.eco; const st = (E.stations || [])[0];
@@ -1752,6 +1766,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('pedprobe')) out.pedProbe = qa.pedProbe();
           if (new URLSearchParams(location.search).has('destguard')) out.destGuard = qa.destGuard();
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
+          if (new URLSearchParams(location.search).has('fpsprobe')) out.fps = qa.fpsProbe(Number(new URLSearchParams(location.search).get('fpsprobe')) || 90);
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();
           if (new URLSearchParams(location.search).has('missionbounds')) out.missionBounds = qa.missionBounds(20);
