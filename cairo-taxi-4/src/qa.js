@@ -1135,6 +1135,35 @@ export function initQA(ctx) {
       endY: Math.round(ctx.taxi.root.position.y * 100) / 100, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6) };
   };
 
+  // مشوار ١٥٠٠ م: الوجهة متسجّلة كل ٥ ث — وبنحرّك الحلقة عمدًا في النص للتأكد إن العرض مش تابع ليها
+  qa.destLog = () => {
+    const st = () => ctx.jobs.state().state;
+    ctx.jobs.startMission({ kind: 'ride' });
+    qa.step(4, 16.7);
+    const g0 = ctx.jobs.goal();
+    if (!g0) return { error: 'no pickup' };
+    qa.teleport(g0.x, g0.z, 0, 0);
+    qa.step(6, 16.7);
+    let k = 0; while (st() !== 'drop' && k < 120) { qa.step(1, 16.7); k++; }
+    const g1 = ctx.jobs.goal();
+    if (!g1) return { boarded: st(), error: 'no drop' };
+    const log = [];
+    const total = 1500, legs = 12;
+    let ringNudged = false;
+    for (let i = 1; i <= legs; i++) {
+      const t = i / legs;
+      qa.teleport(g1.x * t + g0.x * (1 - t), g1.z * t + g0.z * (1 - t), 0, 0);
+      // في النص بنحرّك الحلقة ٤٠٠ م — لازم الوجهة المعروضة تفضل زي ما هي
+      if (i === 6) { ringNudged = true; try { ctx.jobs.ring.position.set(g1.x + 400, 0.06, g1.z + 400); } catch (e) {} }
+      qa.step(Math.round(5 * 60), 16.7);
+      const g = ctx.jobs.goal();
+      log.push({ at: i * 5 + 's', x: g ? g.x : null, z: g ? g.z : null, place: g ? g.place : null, same: !!(g && g.x === g1.x && g.z === g1.z) });
+      if (st() === 'done') break;
+    }
+    const allSame = log.every((r) => r.same);
+    return { drop: [g1.x, g1.z], place: g1.place, ringNudged, samples: log.length, allSame, log: log.slice(0, 14) };
+  };
+
   // دورة حياة المشوار: إشعار ركوب + عدّاد وقت + سيبان المشوار في النص
   qa.tripLife = () => {
     const st = () => ctx.jobs.state().state;
@@ -1932,6 +1961,7 @@ export function initQA(ctx) {
           if (new URLSearchParams(location.search).has('kerbprobe')) out.kerb = qa.kerbProbe();
           if (new URLSearchParams(location.search).has('kerbflip')) out.kerbFlip = qa.slowKerbFlip(Number(new URLSearchParams(location.search).get('kerbflip')) || 1);
           if (new URLSearchParams(location.search).has('slowflip')) out.slowFlip = qa.slowFlip(Number(new URLSearchParams(location.search).get('slowflip')) || 1);
+          if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
           if (new URLSearchParams(location.search).has('kerblane')) out.kerbLane = qa.kerbLaneProbe(Number(new URLSearchParams(location.search).get('kerblane')) || 1000);
