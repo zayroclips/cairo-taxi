@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b149';
+const BUILD = 'b155';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -640,6 +640,27 @@ function startStoryMode(){
   story.startNext();
 }
 let qaPaused = false;
+// الزوم باللمس مسموح في الشاشات (اللوبي/الإعدادات/التحكم/عن اللعبة) ومقفول جوّه السواقة،
+// لأن زوم الصفحة بيبعّد الـHUD عن الكانفس واللاعب مش هيعرف يسوق.
+let zoomAllowed = null;
+function setZoomable(on) {
+  if (zoomAllowed === on) return;
+  zoomAllowed = on;
+  try {
+    const m = document.querySelector('meta[name="viewport"]');
+    if (m) m.setAttribute('content', on
+      ? 'width=device-width,initial-scale=1,viewport-fit=cover'
+      : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+    // الميتا لوحدها مش كفاية: touch-action:none على html/body/#game/الأزرار بيبلع الـpinch،
+    // والقيمة الفعّالة هي تقاطع السلسلة كلها لحد html. فبنكتبها inline على السلسلة كلها.
+    document.body.classList.toggle('zoomok', on);
+    const ta = on ? 'pinch-zoom' : 'none';
+    for (const el of [document.documentElement, document.body, document.getElementById('game')]) {
+      if (el) el.style.touchAction = ta;
+    }
+    document.querySelectorAll('button, .k, [data-mode]').forEach((b) => { b.style.touchAction = on ? 'manipulation' : 'none'; });
+  } catch (e) {}
+}
 function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
 // سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
 let autoOn = false;
@@ -830,6 +851,7 @@ function loop() {
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
+  setZoomable(isPaused());
   if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
@@ -840,6 +862,7 @@ function loop() {
     taxi.update(FIXED, inp);
     const v0 = taxi.body.linvel();
     world.step();
+    taxi.postStep();
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
     if (eco) {

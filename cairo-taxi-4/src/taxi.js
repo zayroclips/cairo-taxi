@@ -103,6 +103,14 @@ export class Taxi {
     this.prevSpeed = 0; this.dive = 0;
   }
 
+  // قياس بس — من غير أي تعديل على الفيزيا. بيسجّل الـyaw بعد خطوة الفيزيا
+  // عشان نقدر نقارن اللي بنكتبه في update() باللي الكونترولر بيعمله جوه world.step().
+  // (القصّ على السقف مش هنا: ده شغل مرحلة إحساس اللعب، ومحتاج قياس حاسم الأول.)
+  postStep() {
+    this.yawRawAfterStep = this.body.angvel().y;
+    this.yawAfterStep = this.yawRawAfterStep;
+  }
+
   update(dt, inp) {
     const vc = this.vc;
     // السرعة من سرعة الجسم نفسها مسقطة على وش العربية (موجب = لقدام)
@@ -251,6 +259,7 @@ export class Taxi {
       const k2 = Math.min(1, dt * 22);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
       this.body.setAngvel({ x: cur2.x, y: ny2, z: cur2.z }, true);
+      this.yawCapTarget = cap2;
     }
     // حاكم السرعة: لو عدّى السقف بأي طريقة (منحدر/تربو/دفعة) بنسحبه لتحت السقف
     {
