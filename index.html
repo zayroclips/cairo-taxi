@@ -39,9 +39,13 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
 #intro #istart{width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(180deg,#3ea0ff,#1f6fd0);
   color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;}
 #intro #istart:active{transform:translateY(1px);}
-#ihelp{position:fixed;left:10px;top:96px;z-index:55;width:34px;height:34px;border-radius:50%;
-  border:1px solid rgba(140,200,255,.3);background:rgba(12,20,30,.6);color:#dbeaff;font-size:16px;
+#ihelp{position:fixed;left:10px;top:96px;z-index:55;height:30px;padding:0 12px;border-radius:15px;
+  border:1px solid rgba(140,200,255,.3);background:rgba(12,20,30,.6);color:#dbeaff;font-size:12px;
   font-family:'Cairo',system-ui,sans-serif;display:none;align-items:center;justify-content:center;cursor:pointer;}
+#intro .ikeys b{cursor:pointer;transition:background .12s,transform .12s;}
+#intro .ikeys b:active{transform:translateY(1px);}
+.pulseKey{animation:keyPulse .55s ease-out 2;}
+@keyframes keyPulse{0%{background:rgba(62,160,255,.85);color:#fff;}100%{background:rgba(12,20,30,.55);color:#dbeaff;}}
 #ihelp.on{display:flex;}
 #game{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none;}
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));}
@@ -546,7 +550,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b178';
+  var B = 'b180';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -749,7 +753,7 @@ ct4Load();
     <button id="istart" type="button">ابدأ</button>
   </div>
 </div>
-<button id="ihelp" type="button" aria-label="شرح اللعبة">؟</button>
+<button id="ihelp" type="button" aria-label="شرح اللعبة">شرح</button>
 <script>
 /* أول تشغيل: شاشة قصيرة مرة واحدة. بعد كده زرار «؟» صغير بيرجّعها. */
 (function () {
@@ -768,7 +772,36 @@ ct4Load();
   try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
   var st = document.getElementById('istart');
   if (st) st.onclick = hide;
-  if (help) { help.onclick = show; if (seen) help.className = 'on'; }
+  function closeScreens() {
+    try { if (window.__ct4 && __ct4.screens && __ct4.screens().close) __ct4.screens().close(); } catch (e) {}
+  }
+  (function watchScreens() {
+    var scr = document.getElementById('screen');
+    if (!scr || !window.MutationObserver) return;
+    new MutationObserver(function () {
+      if (!scr.hidden && !box.hidden) box.hidden = true;
+    }).observe(scr, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+  if (help) {
+    help.onclick = function () { closeScreens(); show(); };
+    if (seen) help.className = 'on';
+  }
+  var keys = box.querySelectorAll('.ikeys b');
+  for (var i = 0; i < keys.length; i++) {
+    (function (k) {
+      k.onclick = function () {
+        var label = (k.textContent || '').trim();
+        var all = document.querySelectorAll('button');
+        for (var j = 0; j < all.length; j++) {
+          if ((all[j].textContent || '').trim() === label) {
+            all[j].classList.add('pulseKey');
+            (function (el) { setTimeout(function () { el.classList.remove('pulseKey'); }, 1200); })(all[j]);
+            return;
+          }
+        }
+      };
+    })(keys[i]);
+  }
   if (!seen) {
     /* بعد ما شاشة التحميل تقفل، مش فوقها */
     var iv = setInterval(function () {
@@ -786,7 +819,7 @@ ct4Load();
      ده بيضيّع المشوار ويبان كأن اللعبة بتقفل لوحدها. network-first كفاية —
      أول ما يفتح اللينك بياخد أحدث نسخة. */
   /* مفيش تسجيل لعامل خدمة جديد: الـsw.js اللي منشور بيفصل نفسه، واللعبة بتحمّل
-     من الشبكة على طول. الـoffline fallback اتشال لأنه هو اللي كان بيعلّق الصفحة. */
+     من الشبكة على طول. الاعتراض هو اللي كان بيعلّق الصفحة، فمفيش رجوع له. */
   addEventListener('load', function () {
     try {
       navigator.serviceWorker.getRegistrations().then(function (rs) {

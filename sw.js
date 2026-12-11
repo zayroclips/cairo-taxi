@@ -6,6 +6,12 @@
    على الـhandler بتاعه) بينزل ويتفعّل ويشيل الاعتراض من أي بروفايل عنده النسخة القديمة.
    مفيش اعتراض، مفيش fallback، واللعبة بتحمّل من الشبكة على طول. */
 'use strict';
+<<<<<<< Updated upstream
+=======
+const V = 'ct4-b180';
+const CACHE = V;
+const SHELL = ['./', './index.html'];
+>>>>>>> Stashed changes
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

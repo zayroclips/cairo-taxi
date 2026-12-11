@@ -105,16 +105,24 @@ const PALETTE = [
   { wall: '#a8a093', trim: '#c8c1b4', shut: '#39434d' }, // رمادي
   { wall: '#d9c3ae', trim: '#f0e2d2', shut: '#54463a' }, // وردي فاتح
   { wall: '#9fa89c', trim: '#c3cabf', shut: '#3a463c' }, // أخضر باهت
-  { wall: '#c2ab8f', trim: '#ded0bb', shut: '#463b30' }
+  { wall: '#c2ab8f', trim: '#ded0bb', shut: '#463b30' },
+  // تدرجات قاهرية أكتر تنويعًا — عشان الشارع ما يبقى لون واحد
+  { wall: '#c98f6b', trim: '#e8c3a6', shut: '#4a3327' }, // طوبي دافئ
+  { wall: '#a8b7b0', trim: '#cfdbd4', shut: '#33443f' }, // أخضر رمادي بحري
+  { wall: '#b58a86', trim: '#dcc0bb', shut: '#463033' }, // وردي طوبي
+  { wall: '#8f9aa8', trim: '#c2cad4', shut: '#2f3843' }, // أزرق رمادي
+  { wall: '#d3b273', trim: '#efd9a8', shut: '#4c3d22' }, // أوكر فاتح
+  { wall: '#9c8f7d', trim: '#c6bba9', shut: '#3a332b' }, // رملي غامق
+  { wall: '#bfc4b6', trim: '#e0e4d9', shut: '#3d423a' }  // جيري فاتح
 ];
 
 export function facadeTex(scene, opt) {
   const {
     seed = 3, floors = 5, bays = 4, px = 512, shopRow = true,
-    palette = null, name = 'facade', aspect = null
+    palette = null, tone = null, name = 'facade', aspect = null
   } = opt;
   const rand = rng(seed * 977 + floors * 31 + bays);
-  const pal = palette || PALETTE[(seed * 3 + floors) % PALETTE.length];
+  const pal = palette || PALETTE[(tone !== null ? tone : (seed * 3 + floors)) % PALETTE.length];
   const W = px, H = Math.max(64, Math.round(aspect ? px / Math.max(0.4, aspect) : px * (floors / Math.max(2, bays)) * 0.62));
   const c = cv(W, H), x = c.getContext('2d');
 
