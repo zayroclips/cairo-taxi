@@ -1276,6 +1276,13 @@ export function initQA(ctx, opts) {
     return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
   };
 
+  qa.chalState=()=>test?ctx.chals?.snapshot()??null:null;
+  qa.chalFinish=(id,values)=>{
+    if(!test)return null;
+    if(ctx.isPaused())return {error:'Close the open menu before finishing a challenge'};
+    return ctx.chals?.finishForQA(id,values)??null;
+  };
+
   qa.raceState=()=>test?ctx.race?.snapshot()??null:null;
   qa.raceFinish=(seconds)=>{
     if(!test)return null;
