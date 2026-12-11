@@ -75,6 +75,9 @@ export function createJobs(scene, taxi, hud) {
   let money = readMoney();
   let bonusHook = null;   // economy بيحسب مكافأة الكومبو جوه المشوار عشان الكارت = فرق الرصيد
   let aud = null, simMs = 0;
+  // قياس الوقفات: «١٨ وقفة» لوحدها مش بتقول المشوار كان مستحيل ولا عادي —
+  // المهم الوقت الضايع في الوقوف كنسبة من زمن المشوار.
+  const stall = { active: false, t: 0, seg: 0, segX: 0, segZ: 0, points: [], total: 0, tripT: 0, last: null };
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
     kind: 'ride',
@@ -307,6 +310,7 @@ export function createJobs(scene, taxi, hud) {
     // ميزانية الوقت على مسافة الطريق مش المستقيمة، وهامش ١٫٧ فوقها:
     // ٠٫٢٣ ث/م = متوسط ١٥٫٦ كم/س، والهامش بيغطي اللفّات والزحمة والوقفات.
     J.limit = Math.round(total * 0.23 * 1.7 + 20 + 12 * (J.legs.length - 1));
+    stall.active = true; stall.t = 0; stall.seg = 0; stall.points = []; stall.total = 0; stall.tripT = 0;
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
     // إشعار ركوب واضح (مش سطر صغير بس): توست + صوت + عدّاد الوقت لو المشوار له وقت
@@ -465,6 +469,21 @@ export function createJobs(scene, taxi, hud) {
 
   function update(dt) {
     simMs += dt * 1000;
+    // عدّاد الوقوف: أقل من ٢ كم/س لمدة متصلة
+    if (stall.active && (J.state === 'drop' || J.state === 'pickup' || J.state === 'chase')) {
+      stall.tripT += dt;
+      const sp = Math.abs(taxi.speed);
+      if (sp < 2 / 3.6) {
+        if (stall.seg === 0) { const pp = pos(); stall.segX = pp.x; stall.segZ = pp.z; }
+        stall.seg += dt;
+      } else if (stall.seg > 0) {
+        if (stall.seg >= 1) {
+          stall.total += stall.seg;
+          if (stall.points.length < 40) stall.points.push({ x: Math.round(stall.segX * 10) / 10, z: Math.round(stall.segZ * 10) / 10, secs: Math.round(stall.seg * 10) / 10 });
+        }
+        stall.seg = 0;
+      }
+    }
     if (J.state === 'idle') {
       if (!waiting[0].pick) newJob();
       showWaiting();
@@ -717,6 +736,14 @@ export function createJobs(scene, taxi, hud) {
       J.t0 = simMs - (J.limit - (sec == null ? 1 : sec)) * 1000;
       return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) };
     },
-    debug: () => ({ state: J.state, pick:J.pick ? {axis:J.pick.s?.axis} : null, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) })
+    debug: () => ({ state: J.state, pick:J.pick ? {axis:J.pick.s?.axis} : null, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) }),
+    // قياس الوقفات: عدد، إجمالي الثواني الضايعة، ونسبتها من زمن المشوار، ومواضعها
+    stalls: () => {
+      const total = stall.total + (stall.seg >= 1 ? stall.seg : 0);
+      const pct = stall.tripT > 0 ? Math.round(1000 * total / stall.tripT) / 10 : 0;
+      return { count: stall.points.length + (stall.seg >= 1 ? 1 : 0), stalledSecs: Math.round(total * 10) / 10,
+        tripSecs: Math.round(stall.tripT * 10) / 10, pct, points: stall.points.slice(-12), live: Math.round(stall.seg * 10) / 10 };
+    },
+    stallReset: () => { stall.total = 0; stall.seg = 0; stall.points = []; stall.tripT = 0; return true; }
   };
 }

@@ -550,7 +550,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b183';
+  var B = 'b185';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -560,15 +560,50 @@ function ct4Load() {
   function start() {
     if (started) return;
     started = true;
-    var s = document.createElement('script');
-    s.src = bundleSrc();
-    s.async = false;
-    /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل.
-       أهم حالة: زائر عنده صفحة قديمة في الكاش — الصفحة القديمة بتطلب باندل قديم اتشال من
-       السيرفر، فبيرجع 404 والباندل عمره ما بيتنفّذ. هنا بنعمل تعافي مرة واحدة أوتوماتيك:
-       بنمسح كاشات ct4-* ونفصل الـservice worker ونعيد التحميل من الشبكة. */
-    s.onerror = function () { ct4Recover('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
-    (document.body || document.documentElement).appendChild(s);
+    var src = bundleSrc();
+    function inject() {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = false;
+      /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل.
+         أهم حالة: زائر عنده صفحة قديمة في الكاش — الصفحة القديمة بتطلب باندل قديم اتشال من
+         السيرفر، فبيرجع 404 والباندل عمره ما بيتنفّذ. هنا بنعمل تعافي مرة واحدة أوتوماتيك:
+         بنمسح كاشات ct4-* ونفصل الـservice worker ونعيد التحميل من الشبكة. */
+      s.onerror = function () { ct4Recover('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
+      (document.body || document.documentElement).appendChild(s);
+    }
+    /* تقدّم حقيقي بالبايت: الباندل بيتقرا بالـfetch الأول (وبيدخل كاش المتصفح، فاللينك اللي
+       بعده بياخده من الكاش)، والشريط بيتحرك على النت البطيء. قبل كده الشريط كان واقف طول
+       تنزيل الباندل، فحارس التعليق كان بيفتكره تعليق ويعمل reload كل 13 ثانية لزائر النت البطيء. */
+    var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
+    function paint(pct, text) {
+      try {
+        if (bar) bar.style.width = Math.max(2, Math.min(98, pct)) + '%';
+        if (msg && text) msg.textContent = text;
+      } catch (e) {}
+    }
+    try {
+      if (!window.fetch || !window.ReadableStream || !window.TextDecoder) { inject(); return; }
+      fetch(src, { cache: 'force-cache' }).then(function (r) {
+        if (!r.ok || !r.body || !r.body.getReader) { inject(); return; }
+        var total = Number(r.headers.get('content-length') || 0);
+        var got = 0, reader = r.body.getReader();
+        function pump() {
+          reader.read().then(function (x) {
+            if (x.done) { paint(96, 'بنشغّل اللعبة…'); inject(); return; }
+            got += (x.value && x.value.length) || 0;
+            if (total > 0) {
+              var pc = Math.min(99, Math.round(100 * got / total));
+              paint(4 + 90 * got / total, 'بنجهّز اللعبة… ' + pc + '%');
+            } else {
+              paint(4 + Math.min(60, got / 40000), 'بنجهّز اللعبة…');
+            }
+            pump();
+          }).catch(function () { inject(); });
+        }
+        pump();
+      }).catch(function () { inject(); });
+    } catch (e) { inject(); }
   }
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
   function showRetry(msg) {
@@ -687,8 +722,11 @@ function ct4Load() {
   /* حارس التعليق: التحذير بيظهر لما الشريط يقف عن التقدّم فعلًا، مش بعد وقت ثابت.
      جهاز بطيء بياخد وقته والشريط بيمشي = مفيش تحذير. الشريط وقف 13 ث = تحذير. */
   (function () {
-    var STALL_MS = 13000, TICK = 500;
-    var last = null, lastAt = Date.now(), warned = false;
+    /* 75 ثانية مش 13: الباندل لوحده على نت موبايل بطيء بياخد 35 ثانية، والـwasm بعده
+       25 ثانية، وفي المرحلتين الشريط ممكن يفضل ثابت. الحارس كان بيفتكر ده تعليق ويعمل
+       reload في نص التحميل. التقدّم الحقيقي بقى بالبايت من الـfetch، والسقف الكلي 90 ثانية. */
+    var STALL_MS = 75000, HARD_MS = 90000, TICK = 500;
+    var last = null, lastAt = Date.now(), warned = false, startedAt = Date.now();
     function sig() {
       var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
       return (bar ? bar.style.width : '') + '|' + (msg ? msg.textContent : '');
@@ -696,6 +734,13 @@ function ct4Load() {
     var iv = setInterval(function () {
       var b = document.getElementById('boot');
       if (!b || b.style.display === 'none' || warned) { clearInterval(iv); return; }
+      /* سقف كلي: بعد 90 ثانية من غير ما اللعبة تفتح، رسالة وزرار محاولة تانية —
+         مش reload تلقائي. اللاعب على نت بطيء ميفضلش في لوب. */
+      if (Date.now() - startedAt >= HARD_MS) {
+        warned = true; clearInterval(iv);
+        showRetry('النت بطيء جدًا. جرّب إعادة المحاولة.');
+        return;
+      }
       var s = sig();
       if (s !== last) { last = s; lastAt = Date.now(); return; }
       if (Date.now() - lastAt >= STALL_MS) {
