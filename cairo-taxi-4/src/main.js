@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b170';
+const BUILD = 'b171';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1040,6 +1040,32 @@ function clearCameraPosition(p, desired) {
   if(t>=1&&!palmCamera?.at(desired).length)return desired;
   const f=Math.max(0,t-.23/Math.max(.23,v.length()));
   const result=origin.add(v.scale(f));
+  /* مفيش كاميرا جوّه العربية: لو الحيط قرّبها أوي (العربية مزنوقة على الرصيف) بنرفعها
+     فوق العربية بدل ما تتدفن في السقف. ساعتها اللاعب محتاج يشوف اللي حواليه أكتر من أي وقت. */
+  /* عربيات المرور كمان: الميكروباص الواقف جنب العربية كان بيلبس الكاميرا جوّه سقفه.
+     بنختبر الكاميرا في الصندوق المدار لكل عربية مرور، ولو جوّاه بنطلعها فوق سقفها. */
+  {
+    let lift = 0;
+    const cars = (traffic && traffic.cars) || [];
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i], n = c && c.node;
+      if (!n || !n.isEnabled || !n.isEnabled()) continue;
+      const sp = c.spec || {};
+      const halfL = (sp.length || 4.6) / 2 + 0.45, halfW = (sp.width || 2.0) / 2 + 0.45;
+      const top = n.position.y + (sp.height || 2.1);
+      if (result.y > top + 0.35 || result.y < n.position.y - 0.6) continue;
+      const dx = result.x - n.position.x, dz = result.z - n.position.z;
+      const yaw = n.rotation ? n.rotation.y : 0;
+      const cs = Math.cos(-yaw), sn = Math.sin(-yaw);
+      const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+      if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL) lift = Math.max(lift, top + 1.1);
+    }
+    if (lift > 0) result.y = lift;
+  }
+  if (Math.hypot(result.x - p.x, result.z - p.z) < 3.2) {
+    const up = new Vector3(origin.x, origin.y + 4.4, origin.z);
+    if (cameraWorldHit(origin, up.subtract(origin)) >= .999 && !palmCamera?.at(up).length) return up;
+  }
   if(!palmCamera?.at(result).length)return result;
   const y=Math.max(...palmCamera.at(result).map(o=>o.top))+.61;
   const raised=new Vector3(result.x,y,result.z);
