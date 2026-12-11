@@ -549,9 +549,20 @@ export function buildCity(scene, q, opts = {}) {
   flagMat.emissiveColor = new Color3(0.6, 0.6, 0.6); flagMat.diffuseColor = new Color3(1, 1, 1);
   flagMat.backFaceCulling = false; flagMat.twoSidedLighting = true;
   flag.material = flagMat; flag.parent = root;
-  // الجزيرة الوسطى: الرصيف المرئي ٣٠ سم، لكن الحاجز الفيزيائي أعلى (٠٫٩ م)
-  // عشان العربية ما تطلعش فوقها على ١٠٠ كم/س (كانت بتعديها بعد ما قلّلنا الارتداد)
-  colliders.push({ name: 'plaza island', x: SQUARE.cx, y: 0.45, z: SQUARE.cz, hw: 23, hh: 0.45, hd: 14 });
+  // الجزيرة الوسطى: الرصيف المرئي ٣٠ سم، والجسم الفيزيائي ٩٠ سم (عشان العربية
+  // ما تعديش فوقها على ١٠٠ كم/س). الحل مش تخفيض الحيطة — ده هيرجّع المشكلة القديمة.
+  // الحل منحدر: أربع بلاطات مايلة على الأطراف، فالعربية بتطلع وبتنزل بسلاسة بدل
+  // ما تتعلّق على حرف رأسي ٩٠ سم.
+  {
+    const hw = 23, hd = 14, top = 0.9, run = 2.6;
+    const ang = Math.atan2(top, run);
+    const plate = Math.hypot(top, run) / 2;
+    colliders.push({ name: 'plaza island', x: SQUARE.cx, y: top / 2, z: SQUARE.cz, hw: hw - run, hh: top / 2, hd: hd - run });
+    colliders.push({ name: 'plaza ramp S', x: SQUARE.cx, y: top / 2, z: SQUARE.cz - hd + run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: ang });
+    colliders.push({ name: 'plaza ramp N', x: SQUARE.cx, y: top / 2, z: SQUARE.cz + hd - run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: -ang });
+    colliders.push({ name: 'plaza ramp W', x: SQUARE.cx - hw + run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: -ang });
+    colliders.push({ name: 'plaza ramp E', x: SQUARE.cx + hw - run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: ang });
+  }
 
   // ---------- النيل ----------
   const waterTex = concreteTex(scene, 128);
