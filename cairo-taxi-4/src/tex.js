@@ -35,6 +35,24 @@ export function asphaltTex(scene, px = 512) {
     const v = 48 + rand() * 16 | 0;
     blob(rand() * px, rand() * px, 50 + rand() * 120, 40 + rand() * 100, rand() * 3, `${v},${v},${v + 2}`, 0.10);
   }
+  // تصحيحات أسفلت: الشارع المصري مش لون واحد — رقعة أحدث (أغمق)، رقعة قديمة باهتة،
+  // ورقع بدرجة مايلة للبني. كلها في نفس النسيج = صفر draw call زيادة.
+  const patches = [
+    ['26,26,28', 0.30], ['92,90,86', 0.16], ['64,58,52', 0.20], ['38,40,44', 0.26], ['80,74,64', 0.14]
+  ];
+  for (let i = 0; i < 9; i++) {
+    const [rgb, a] = patches[i % patches.length];
+    const w = 60 + rand() * 150, h = 45 + rand() * 120;
+    blob(rand() * px, rand() * px, w, h, rand() * 3, rgb, a);
+  }
+  // حواف الرقع: خط رفيع أغمق حوالين رقعتين (زي حدود الرقعة الحقيقية)
+  for (let i = 0; i < 2; i++) {
+    x.save();
+    x.translate(rand() * px, rand() * px); x.rotate(rand() * 3);
+    x.strokeStyle = 'rgba(18,18,20,.35)'; x.lineWidth = 2;
+    const w = 70 + rand() * 90, h = 50 + rand() * 70;
+    x.beginPath(); x.rect(-w / 2, -h / 2, w, h); x.stroke(); x.restore();
+  }
   noise(x, px, px, px * 10, 0.16, rand, true);
   noise(x, px, px, px * 6, 0.14, rand, false);
   // شقوق
@@ -48,6 +66,28 @@ export function asphaltTex(scene, px = 512) {
   for (let i = 0; i < 4; i++) blob(rand() * px, rand() * px, 14 + rand() * 26, 12 + rand() * 20, rand() * 3, '16,16,18', 0.16);
   const t = new DynamicTexture('asphalt', { width: px, height: px }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false); t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+  return t;
+}
+
+// خط الطريق: دهان باهت ومتآكل (كان لون سادة فبيبان كأنه مرسوم على الكمبيوتر)
+export function lineWearTex(scene, px = 128) {
+  const c = cv(px, px), x = c.getContext('2d'), rand = rng(31);
+  x.fillStyle = '#d8d6cc'; x.fillRect(0, 0, px, px);
+  // بقع باهتة وأتربة فوق الدهان
+  for (let i = 0; i < 26; i++) {
+    const g = x.createRadialGradient(rand() * px, rand() * px, 0, rand() * px, rand() * px, 8 + rand() * 26);
+    g.addColorStop(0, 'rgba(70,70,68,.30)'); g.addColorStop(1, 'rgba(70,70,68,0)');
+    x.fillStyle = g; x.fillRect(0, 0, px, px);
+  }
+  // خدوش طولية: عجل العربية بيمسح الدهان
+  for (let i = 0; i < 14; i++) {
+    x.fillStyle = 'rgba(64,66,66,' + (0.10 + rand() * 0.22).toFixed(2) + ')';
+    const w = 1 + rand() * 3, h = 20 + rand() * 90;
+    x.fillRect(rand() * px, rand() * px, w, h);
+  }
+  const t = new DynamicTexture('lineWear', { width: px, height: px }, scene, true);
+  t.getContext().drawImage(c, 0, 0); t.update(false);
+  t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
   return t;
 }
 

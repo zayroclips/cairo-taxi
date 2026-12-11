@@ -9,9 +9,11 @@ export function createRescue(opts) {
   const { taxi, hud } = opts;
   const BLOCKS = opts.blocks || [];
   const STUCK_SPEED = 0.1;   // م/ث
-  const STUCK_TIME = 6;      // ثواني متصلة
+  // كان ٦ ثواني — الاستعادة كانت بتتدخّل بعد ~١١ ثانية من التعليق وبتنقل اللاعب
+  // من غير ما يطلب. اللاعب لازم يقدر يرجع بالمارش بنفسه؛ الاستعادة آخر حل.
+  const STUCK_TIME = 22;     // ثواني متصلة
   const STUCK_DIST = 1.5;    // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
-  const STUCK_WIN = 3;
+  const STUCK_WIN = 8;
   const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];

@@ -307,9 +307,10 @@ export function createJobs(scene, taxi, hud) {
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += roadDist(from, l); from = l; }
     J.roadTotal = total;
-    // ميزانية الوقت على مسافة الطريق مش المستقيمة، وهامش ١٫٧ فوقها:
-    // ٠٫٢٣ ث/م = متوسط ١٥٫٦ كم/س، والهامش بيغطي اللفّات والزحمة والوقفات.
-    J.limit = Math.round(total * 0.23 * 1.7 + 20 + 12 * (J.legs.length - 1));
+    // ميزانية الوقت معايرة على سواقة حقيقية مش على رقم نظري:
+    // جولة مينا الحقيقية مشت ٥٨٦ م في ١٤٧ ث = ٤٫٠ م/ث (١٤٫٣ كم/س) في زحمة وسط البلد.
+    // الوقت المسموح = ٨٠٪ من زمن سواقة كويسة (يعني ١٫٢٥ × الزمن) + أرضية ١٠ ث.
+    J.limit = Math.round(total * 0.25 * 1.25 + 10 + 12 * (J.legs.length - 1));
     stall.active = true; stall.t = 0; stall.seg = 0; stall.points = []; stall.total = 0; stall.tripT = 0;
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
