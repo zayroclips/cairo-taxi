@@ -159,12 +159,12 @@ export function createMinimap(opts) {
         if (STREETS.length > 8 && !s.major) continue;
         if (s.axis === 'z') {
           g.save();
-          g.translate(px(s.c) + 11 * dpr, pz((s.from + s.to) / 2));
+          g.translate(px(s.c) + 11 * dpr, pz(s.from + (s.to - s.from) * 0.3));
           g.rotate(-Math.PI / 2);
           g.strokeText(s.ar, 0, 0); g.fillText(s.ar, 0, 0);
           g.restore();
         } else {
-          const tx = px((s.from + s.to) / 2), tz = pz(s.c) - 9 * dpr;
+          const tx = px(s.from + (s.to - s.from) * 0.72), tz = pz(s.c) - 9 * dpr;
           g.strokeText(s.ar, tx, tz); g.fillText(s.ar, tx, tz);
         }
       }
