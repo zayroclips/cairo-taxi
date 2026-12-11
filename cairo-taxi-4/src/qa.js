@@ -1437,9 +1437,20 @@ export function initQA(ctx, opts) {
     return { labels: out, zoom: +((window.visualViewport && window.visualViewport.scale) || 0).toFixed(2),
       anyClipped: out.some((o) => o.clipped) };
   };
-  qa.zoomProbe = () => ({ meta: (document.querySelector('meta[name="viewport"]') || {}).content,
-    scale: +((window.visualViewport && window.visualViewport.scale) || 0).toFixed(2),
-    paused: ctx.isPaused ? !!ctx.isPaused() : null });
+  qa.zoomProbe = () => {
+    const ta = (el) => (el ? getComputedStyle(el).touchAction : null);
+    const meta = (document.querySelector('meta[name="viewport"]') || {}).content || '';
+    return {
+      meta,
+      scale: +((window.visualViewport && window.visualViewport.scale) || 0).toFixed(2),
+      paused: ctx.isPaused ? !!ctx.isPaused() : null,
+      open: (ctx.openModals ? ctx.openModals().map((m) => m.n) : null),
+      panel: !!(ctx.hudPanelOpen ? ctx.hudPanelOpen() : null),
+      taHtml: ta(document.documentElement), taBody: ta(document.body), taGame: ta(document.getElementById('game')),
+      taBtn: ta(document.querySelector('button')),
+      zoomable: /maximum-scale=(?!1\b)/.test(meta) && ta(document.body) !== 'none'
+    };
+  };
 
   qa.mapProbe = () => {
     const el = document.getElementById('ct4map');
