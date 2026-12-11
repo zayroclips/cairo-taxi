@@ -175,6 +175,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
   let priceSaid = 0, curbT = 0, vPeak = 0, vPeakT = 0;
+  const vHist = [];
+  let lastHit = null;
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
 
@@ -247,17 +249,27 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // ففرق فريم واحد كان بيطلع ضرر صغير (٠٫٢ على ١٠٠ كم/س)
     if (v >= (vPeak || 0)) { vPeak = v; vPeakT = now; }
     else if (now - (vPeakT || 0) > 400) { vPeak = v; vPeakT = now; }
-    const impact = (vPeak || 0) - v;
-    if (impact > 4 && v < vPeak - 4) {
-      if (v < 4.17 && impact < 8) {
-        if (now - (curbT || 0) > 2) { curbT = now; }
-      } else {
-        E.dmg = Math.min(1, E.dmg + Math.min(0.35, impact * 0.014));
-        E.combo = 0; violTrip = true;
-        vPeak = v;
-        if (hud && hud.violTick) hud.violTick('خبطة');
-      }
+    // الخبطة بقت على فرق السرعة لحظة التلامس مش على التلامس نفسه:
+    // لازم هبوط مفاجئ — فرق ≥ ٥٫٥ م/ث (٢٠ كم/س) في ≤ ٠٫١٥ ث (تباطؤ ≥ ٣٧ م/ث²).
+    // الحكة البسيطة بالحيطة بتنزّل السرعة بالراحة فمش بتتحسب (طلب جرجس).
+    vHist.push({ t: now, v });
+    while (vHist.length > 2 && now - vHist[0].t > 160) vHist.shift();
+    let sharp = 0, sharpDt = 0;
+    for (let i = vHist.length - 1; i >= 0; i--) {
+      const h = vHist[i];
+      const dtH = (now - h.t) / 1000;
+      if (dtH <= 0.15 + 1e-3 && h.v > v) { const d = h.v - v; if (d > sharp) { sharp = d; sharpDt = dtH; } }
     }
+    const IMPACT_V = 5.5;      // م/ث = ٢٠ كم/س
+    const IMPACT_A = 37;       // م/ث²
+    if (sharp >= IMPACT_V && (sharpDt > 0 ? sharp / Math.max(0.02, sharpDt) >= IMPACT_A : true)) {
+      E.dmg = Math.min(1, E.dmg + Math.min(0.35, sharp * 0.012));
+      E.combo = 0; violTrip = true;
+      if (hud && hud.violTick) hud.violTick('خبطة');
+      vHist.length = 0;
+    }
+    // للفحص: آخر خبطة اتقاست بكام
+    lastHit = { dv: Math.round(sharp * 100) / 100, dt: Math.round(sharpDt * 1000) / 1000, counted: sharp >= IMPACT_V };
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
 
@@ -333,6 +345,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stations, committees,
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
+    hitInfo: () => lastHit,
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

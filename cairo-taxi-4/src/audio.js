@@ -114,6 +114,31 @@ export function createAudio() {
     if (squealGain) squealGain.gain.setTargetAtTime(squeal, ctx.currentTime, 0.06);
   }
 
+  // ---------- دفعة التربو: هواء بيزحف لفوق + زنة صغيرة ----------
+  let lastBoost = 0;
+  function boost() {
+    if (!ctx || S.mute) return;
+    const now = ctx.currentTime;
+    if (now - lastBoost < 1.2) return;
+    lastBoost = now;
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf();
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(420, now);
+    bp.frequency.exponentialRampToValueAtTime(2600, now + 0.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.18, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+    n.connect(bp); bp.connect(g); g.connect(master); n.start(now); n.stop(now + 0.7);
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(90, now);
+    o.frequency.exponentialRampToValueAtTime(190, now + 0.45);
+    og.gain.setValueAtTime(0.0001, now);
+    og.gain.exponentialRampToValueAtTime(0.07, now + 0.05);
+    og.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    o.connect(og); og.connect(master); o.start(now); o.stop(now + 0.55);
+  }
+
   // ---------- خبط/تصادم: نغمة معدن + زجاج + ضربة، بمستوى حسب القوة ----------
   let lastCrash = 0;
   function crash(power) {
@@ -243,7 +268,7 @@ export function createAudio() {
   }
 
   return {
-    start, update, horn, setMute, setVolume, nextStation, crash, babble, say, duck, setRadioOn, toggleRadio, ambient,
+    start, update, horn, setMute, setVolume, nextStation, crash, boost, babble, say, duck, setRadioOn, toggleRadio, ambient,
     speechAvailable: () => speechOk,
     state: () => ({ ...S, started, stationName: STATIONS[S.station % STATIONS.length].name })
   };

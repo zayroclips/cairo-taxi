@@ -43,7 +43,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b114';
+const BUILD = 'b115';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -707,6 +707,7 @@ let padOn = false, padMesh = null;
 let qaSkipRender = false;
 let guideAcc = 0;
 let prevSpd = 0;
+let turboWas = false;
 function doHorn() {
   if (!audio) return;
   audio.horn();
@@ -831,7 +832,16 @@ function loop() {
     prevSpd = spd;
   }
   if (rescue) rescue.update(dt, inp);
-  if (turbo) turbo.update(dt, inp);
+  if (turbo) {
+    turbo.update(dt, inp);
+    // دفعة التربو: صوت عند البداية + وهج على الشاشة طول الدفعة
+    const ts = turbo.state();
+    if (ts.active !== turboWas) {
+      turboWas = ts.active;
+      if (ts.active && audio && audio.boost) audio.boost();
+      try { document.body.classList.toggle('turboboost', ts.active); } catch (e) {}
+    }
+  }
   if (map) {
     map.update(dt);
     guideAcc += dt;

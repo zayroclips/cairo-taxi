@@ -116,7 +116,7 @@ export class Taxi {
       this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
     }
     // التربو بيرفع السقف نفسه شوية (مش بس القوة) — وإلا كان بيوصل لنفس السرعة بس أسرع
-    const maxS = this.maxSpeed * ((this.boost || 1) > 1 ? 1.12 : 1);
+    const maxS = this.maxSpeed * (this.boostCeil || 1);
     const forward = Math.max(0, Math.min(1, speed / maxS));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
@@ -230,8 +230,9 @@ export class Taxi {
     {
       const sp2 = this.body.linvel();
       const sNow = sp2.x * fx0 + sp2.z * fz0;
-      if (sNow > this.maxSpeed) {
-        const ex = sNow - this.maxSpeed;
+      const capS = this.maxSpeed * (this.boostCeil || 1);   // التربو بيرفع الحاكم نفسه
+      if (sNow > capS) {
+        const ex = sNow - capS;
         this.body.setLinvel({ x: sp2.x - fx0 * ex, y: sp2.y, z: sp2.z - fz0 * ex }, true);
       }
     }
