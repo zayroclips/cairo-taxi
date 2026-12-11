@@ -45,7 +45,7 @@ console.log('pages ok: dev + public generated from public/index.html');
 // QA-only source must not leak into the production artifact.
 const btxt=readFileSync(`${out}/bundle.b129.js`,'utf8');
 const qtxt=readFileSync(`${out}/bundle.b129.qa.js`,'utf8');
-for(const hk of ['boardTest','fineProbe','raceFinish','texProbe','__ct4traffic']){
+for(const hk of ['boardTest','fineProbe','raceFinish','chalFinish','chalState','texProbe','__ct4traffic']){
   if(btxt.includes(hk)||!qtxt.includes(hk))throw new Error('QA bundle separation failed: '+hk);
 }
 copyFileSync(`${out}/bundle.b129.qa.js`,'bundle.b129.qa.js');

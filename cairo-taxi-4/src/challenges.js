@@ -10,7 +10,7 @@ const KEY = 'cairo-taxi4.chal.v1';
 export const CHALLENGES = [
   { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '٣ بوابات ورا بعض. كل ثانية بتفرق.' },
   { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '٤ بوابات في شوارع وسط البلد.' },
-  { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 0, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
+  { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
   { id: 'drift-night', kind: 'drift', name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
   { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '٤٥ ثانية بين الزحمة.' },
   { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '٥ بوابات على أطول شارع.' }
@@ -76,6 +76,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
 
   function finish(ok, text, elapsed) {
     const c = CHALLENGES.find((x) => x.id === st.id);
+    const walletBefore=jobs.money();
     if (ok) {
       jobs.addMoney(c.prize);
       const previous=rec[c.id];
@@ -89,6 +90,35 @@ export function createChallenges(scene, taxi, hud, jobs) {
     if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + (ok ? ' · +' + c.prize + ' ج.م' : ''));
     st.id = null; st.kind = null;
     dispose();
+    return {id:c.id,ok,reward:ok?c.prize:0,walletBefore,walletAfter:jobs.money(),best:bestFor(c)};
+  }
+
+  const bestFor=c=>{
+    const r=rec[c.id];
+    return c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds:null):
+      Number.isFinite(r)&&r>0?r:null;
+  };
+  const finishTrial=(c,secs)=>finish(secs<=c.target,secs.toFixed(1)+' ث',secs);
+  const finishDrift=c=>finish(st.score>=c.target,'سكور '+Math.round(st.score));
+  function finishForQA(id,values){
+    if(st.id!==id||!st.kind)return {error:'Start the matching challenge first'};
+    const c=CHALLENGES.find(x=>x.id===id);
+    if(c.kind==='trial'){
+      if(!Number.isFinite(values?.seconds)||values.seconds<=0)return {error:'Expected a positive time in seconds'};
+      return finishTrial(c,values.seconds);
+    }
+    if(c.kind==='drift'){
+      if(!Number.isFinite(values?.score)||values.score<0)return {error:'Expected a nonnegative score'};
+      if(values.seconds!==undefined&&(!Number.isFinite(values.seconds)||values.seconds<c.duration))return {error:'Drift must run for its full duration'};
+      st.score=values.score;
+      return finishDrift(c);
+    }
+    return {error:'Probe supports timed and drift challenges'};
+  }
+  function snapshot(){
+    const c=CHALLENGES.find(x=>x.id===st.id);
+    return {id:st.id,active:!!c,remaining:c&&c.kind!=='nodamage'?Math.max(0,(c.duration??c.target)-st.elapsed):null,
+      score:c?st.score:0,best:c?bestFor(c):null};
   }
 
   function update(dt, inp) {
@@ -107,7 +137,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       if (d < 7) {
         g.mat.emissiveColor = new Color3(0.3, 0.4, 0.4);
         st.idx++;
-        if (st.idx >= gates.length) { finish(secs<=c.target,secs.toFixed(1)+' ث',secs); return; }
+        if (st.idx >= gates.length) { finishTrial(c,secs); return; }
       }
       const left = Math.max(0, Math.round(c.target - secs));
       if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · بوابة ' + (st.idx + 1) + '/' + gates.length + ' · فاضل ' + left + ' ث');
@@ -120,7 +150,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       if (hand) st.score += sp * dt * 12;
       const left = Math.max(0, Math.round(c.duration - secs));
       if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · سكور ' + Math.round(st.score) + ' · فاضل ' + left + ' ث');
-      if (secs >= c.duration) finish(st.score >= c.target, 'سكور ' + Math.round(st.score));
+      if (secs >= c.duration) finishDrift(c);
       return;
     }
 
@@ -129,22 +159,25 @@ export function createChallenges(scene, taxi, hud, jobs) {
       const drop = st.lastSpeed - sp;
       if (drop > 7) st.damage += drop;
       st.lastSpeed = sp;
-      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · خدوش ' + Math.round(st.damage) + ' · اتحرك ٤٠٠ م');
+      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · خدوش ' + Math.round(st.damage) + ' · اتحرك '+c.target+' م');
       st.score += sp * dt;
       if (st.damage > 12) { finish(false, 'خدشت العربية'); return; }
-      if (st.score > 400) finish(true, 'وصلت نضيف');
+      if (st.score > c.target) finish(true, 'وصلت نضيف');
     }
   }
 
   function render() {
     if (!list) return;
     const html = CHALLENGES.map((c) => {
-      const r=rec[c.id];
-      const bestText=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1)+' ث':''):
-        Number.isFinite(r)&&r>0?r+(c.kind==='drift'?' نقطة':' م'):'';
-      const best=bestText?'<span class="cbest">أفضل '+bestText+'</span>':'';
-      return '<button class="crow" data-ch="' + c.id + '"><b>' + c.icon + ' ' + c.name + '</b>' +
-        '<span>' + c.desc + '</span>' + best + '<i>+' + c.prize + ' ج.م</i></button>';
+      const r=rec[c.id],unit=c.kind==='trial'?'ث':c.kind==='drift'?'نقطة':'متر';
+      const best=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1):null):
+        Number.isFinite(r)&&r>0?String(r):null;
+      const goal=c.kind==='drift'?`${c.target} نقطة في ${c.duration} ث`:
+        c.kind==='nodamage'?`${c.target} متر من غير خدش`:`${c.target} ث`;
+      return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+c.name+'</b>'+
+        '<span>'+c.desc+'</span><div class="cmeta"><span class="cgoal">الهدف '+goal+'</span>'+
+        '<span class="cbest">أفضل '+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
+        '<i>الجايزة +'+c.prize+' ج.م</i></div></button>';
     }).join('');
     list.innerHTML = html;
   }
@@ -157,9 +190,9 @@ export function createChallenges(scene, taxi, hud, jobs) {
   });
 
   return {
-    open() { render(); if (box) box.hidden = false; },
+    open() { rec=readRec();render(); if (box) box.hidden = false; },
     close() { if (box) box.hidden = true; },
-    start, update,
+    start, update, finishForQA, snapshot,
     active: () => st.id
   };
 }
