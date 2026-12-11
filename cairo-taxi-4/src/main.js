@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b172';
+const BUILD = 'b173';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1124,7 +1124,19 @@ function updateCamera(dt) {
   const lerp = 1 - Math.pow(0.0016, dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
   cam.position.copyFrom(camPos);
-  const lookAhead = Math.min(7,Math.max(0,Vector3.Distance(p,camPos)-4)*0.8);
+  /* الكاميرا لما تتسحب لبره (حيطة/رصيف) بتبقى قريبة وعالية، ووقتها الهدف اللي
+     قدامها لازم يبعد — وإلا سقف العربية هو اللي يملأ الشاشة واللاعب مش شايف شارع.
+     الهدف العادي (11.8 م ورا) زي ما هو بالحرف. */
+  const camDist = Vector3.Distance(p,camPos);
+  const camHigh = Math.max(0, camPos.y - p.y);
+  const lookAhead = camDist < 9.5
+    ? Math.min(16, Math.max(6.5, camHigh * 1.8))
+    : Math.min(7,Math.max(0,camDist-4)*0.8);
+  /* وبنرفعها شوية كمان كل ما تقرب، عشان تشوف فوق سقف العربية بدل ما تبص عليه */
+  if (camDist < 9.5) {
+    const lift = Math.min(4.0, (9.5 - camDist) * 0.55);
+    if (camPos.y < p.y + 5.0 + lift) { camPos.y = p.y + 5.0 + lift; cam.position.copyFrom(camPos); }
+  }
   _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.pow(0.0009, dt));
   cam.setTarget(camLook);
