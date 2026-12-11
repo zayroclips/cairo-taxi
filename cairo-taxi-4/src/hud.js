@@ -472,7 +472,7 @@ export function createHUD(opts) {
         abandonEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(176px,23vh);z-index:40;pointer-events:none;max-width:85vw;white-space:nowrap;padding:7px 12px;border-radius:9px;border:1px solid #ffb465;color:#fff4d9;background:#342017;font:800 14px system-ui,Tahoma,sans-serif;text-align:center';
         document.body.appendChild(abandonEl);
       }
-      abandonEl.textContent=(delivery?'الشحنة هتتلغي خلال ':'الراكب هينزل خلال ')+new Intl.NumberFormat('ar-EG').format(sec)+' ث';
+      abandonEl.textContent=(delivery?'الشحنة مستنية: ':'الراكب مستني: ')+new Intl.NumberFormat('ar-EG').format(sec)+' ث';
       abandonEl.style.background=sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
     },
     // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)

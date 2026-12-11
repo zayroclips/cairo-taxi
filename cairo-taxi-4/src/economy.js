@@ -47,6 +47,8 @@ function pickSpot(st, t, side) {
 export function createEconomy(scene, taxi, hud, jobs, opts) {
   let solidN = 0;
   const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false };
+  // تحذير البنزين: كان بينزل من ١٠٠ لصفر من غير أي إشارة على الشاشة
+  const fuelWarned = { 20: false, 10: false };
   let lastTrips = jobs ? jobs.state().trips : 0, comboHook = false;
   let violTrip = false, deadT = 0, hudAcc = 0;
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
@@ -279,6 +281,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
     // الوقود
     E.fuel -= (CFG.fuel.idle + (v / 36) * CFG.fuel.perSpeed) * dt;
+    if (E.fuel > 25) { fuelWarned[20] = false; fuelWarned[10] = false; }  // بعد التفويلة يرجع يحذّر تاني
+    for (const th of [20, 10]) {
+      if (E.fuel <= th && E.fuel > 0 && !fuelWarned[th]) {
+        fuelWarned[th] = true;
+        if (hud && hud.toast) hud.toast('البنزين ' + th + '% — فولّ من أقرب محطة', 3800, 'warn');
+        say('البنزين ' + th + ' في المية — فولّ من أقرب محطة');
+      }
+    }
     if (E.fuel <= 0) {
       E.fuel = 0;
       if (v < 1) {

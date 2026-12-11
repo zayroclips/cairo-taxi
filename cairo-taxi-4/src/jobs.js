@@ -10,7 +10,7 @@ import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
-const PICKUP_RANGE=4.5, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=20;
+const PICKUP_RANGE=4.5, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -332,6 +332,17 @@ export function createJobs(scene, taxi, hud) {
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
+    // مشوار اتلغى قبل أي حركة (اللاعب لسه بيقرا الوجهة): رسالة بسيطة،
+    // مفيش كارت نتيجة — تقدير F على صفر متر عقاب بلا معنى
+    if (meters < 8) {
+      if (hud && hud.toast) hud.toast('الراكب نزل — مفيش مشوار', 3200, 'warn');
+      J.state = 'done'; J.wait = 1.6; J.idleT = 0; J.abandonWarned = false;
+      ring.setEnabled(false); pin.setEnabled(false);
+      for (const m of chase) m.setEnabled(false);
+      const spec2 = J.spec; J.spec = null;
+      if (spec2 && typeof spec2.onEnd === 'function') spec2.onEnd({ ok: false, late: false, abandoned: true, fare: 0, tip: 0, total: 0 });
+      return;
+    }
     if (hud && hud.tripResult) {
       hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((simMs - J.t0) / 1000),
         viols, violDetail, reason: 'الراكب نزل — المشوار اتلغى' });
@@ -437,6 +448,19 @@ export function createJobs(scene, taxi, hud) {
       showWaiting();
       let best=null,d0=PICKUP_RANGE+PICKUP_EPS;
       const p=pos(),velocity=taxi.body.linvel(),speed=Math.hypot(velocity.x,velocity.z);
+      // الركاب الستة كانوا قاعدين حوالين نقطة البداية للأبد: أول ما اللاعب يمشي
+      // كيلومتر، مبقاش فيه راكب واحد على الخريطة كلها فمافيش مشوار خالص.
+      // دلوقتي لو مفيش ولا راكب على بعد ٢٢٠ م، الأبعد فيهم يتحرك لناحية اللاعب.
+      {
+        let nd = Infinity, far = null, fd = -1;
+        for (const w of waiting) {
+          if (!w.pick) continue;
+          const d = Math.hypot(w.pick.walk.x - p.x, w.pick.walk.z - p.z);
+          if (d < nd) nd = d;
+          if (d > fd) { fd = d; far = w; }
+        }
+        if (far && nd > 220) { restock(far, p); showWaiting(); }
+      }
       for(const w of waiting)if(w.pick){
         const d=Math.min(dist(w.pick.walk),dist(w.pick));
         if(d<=d0){best=w;d0=d;}
@@ -512,8 +536,16 @@ export function createJobs(scene, taxi, hud) {
       // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
       if(stopped&&d>60){
         J.idleT=(J.idleT||0)+dt;
-        if(hud.setAbandonTimer)hud.setAbandonTimer(Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT)),J.kind==='delivery');
-      }else{J.idleT=0;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
+        const leftAb=Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT));
+        if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery');
+        // تحذير قبل الإلغاء: اللاعب لازم يسمع إن الراكب زهق قبل ما ينزل
+        if(leftAb<=15&&!J.abandonWarned){
+          J.abandonWarned=true;
+          if(hud&&hud.toast)hud.toast('الراكب زهق — يلا بينا',4200,'warn');
+          if(aud&&aud.say)aud.say('يلا بينا، أنا مستعجل');
+          say('الراكب زهق، يلا بينا');
+        }
+      }else{J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
       if (d < 4.5 && stopped) {
         if (J.leg < J.legs.length - 1) {

@@ -197,10 +197,11 @@ function _mkMesh(name, pos, nor, uv, idx, material, scene, root) {
 }
 
 // instancing رفيع: mesh واحد لكل archetype وكل النسخ في draw call واحد
-function addInst(map, id, mtx) {
+function addInst(map, id, mtx, col) {
   let o = map.get(id);
-  if (!o) { o = { list: [] }; map.set(id, o); }
+  if (!o) { o = { list: [], cols: null }; map.set(id, o); }
   o.list.push(mtx);
+  if (col) { if (!o.cols) o.cols = []; o.cols.push(col); }
 }
 function flushInst(map, meshes) {
   for (const [id, o] of map) {
@@ -209,8 +210,32 @@ function flushInst(map, meshes) {
     const buf = new Float32Array(o.list.length * 16);
     for (let i = 0; i < o.list.length; i++) o.list[i].copyToArray(buf, i * 16);
     mesh.thinInstanceSetBuffer('matrix', buf, 16, true);
+    // لون لكل نسخة: نفس الـdraw call، صفر ميشات زيادة — بس كل عمارة بدرجة
+    // مختلفة بدل ما الشكل الواحد يتكرر بنفس اللون في الشارع
+    if (o.cols && o.cols.length === o.list.length) {
+      const cb = new Float32Array(o.list.length * 4);
+      for (let i = 0; i < o.cols.length; i++) {
+        const c = o.cols[i];
+        cb[i * 4] = c[0]; cb[i * 4 + 1] = c[1]; cb[i * 4 + 2] = c[2]; cb[i * 4 + 3] = 1;
+      }
+      mesh.thinInstanceSetBuffer('color', cb, 4, true);
+    }
     mesh.thinInstanceRefreshBoundingInfo();
   }
+}
+
+// درجة لون لكل مبنى على حدة — hash من موضعه في الشبكة، مش من مولّد الحظ،
+// عشان الخريطة تفضل هي هي بالحرف
+const TINT_ARCH = new Set(['apt']);
+function tintFor(i, j, c, r2) {
+  const h = (i * 131 + j * 37 + c * 11 + r2 * 7 + 5) % 997;
+  const bright = 0.90 + (h % 100) / 100 * 0.25;
+  const warm = ((Math.floor(h / 100) % 10) / 9) - 0.5;
+  return [
+    Math.min(1.16, bright * (1 + warm * 0.12)),
+    bright * (1 - Math.abs(warm) * 0.03),
+    Math.max(0.72, Math.min(1.16, bright * (1 - warm * 0.14)))
+  ];
 }
 
 // مولّد عشوائي ثابت (نفس المدينة كل مرة)
@@ -707,7 +732,7 @@ export function buildCity(scene, q, opts = {}) {
             Quaternion.RotationYawPitchRoll(yaw, 0, 0),
             new Vector3(cx, 0, cz)
           );
-          addInst(inst, a.id, mtx);
+          addInst(inst, a.id, mtx, TINT_ARCH.has(a.id) ? tintFor(i, j, c, r2) : null);
           bCount++;
           // محلات الدور الأرضي على الواجهات اللي على الشارع
           const fw = cw - gap, fd = cd - gap, hw2 = fw / 2, hd2 = fd / 2;
