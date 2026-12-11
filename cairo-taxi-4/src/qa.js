@@ -1284,7 +1284,18 @@ export function initQA(ctx, opts) {
     return ctx.chals?.finishForQA(id,values)??null;
   };
 
+  qa.audioProbe=()=>test?ctx.audio?.probe?.()??null:null;
+  qa.trafficModelProbe=()=>test?ctx.traffic?.modelProbe?.()??[]:null;
+  qa.trafficProbe=()=>test?ctx.traffic?.probe?.()??null:null;
   qa.raceState=()=>test?ctx.race?.snapshot()??null:null;
+  // نفس مدخل اللعب في اللعبة: نفس الإعداد ونفس العد التنازلي، وبعد كده raceFinish
+  qa.raceStart=(nLaps)=>{
+    if(!test)return null;
+    if(ctx.isPaused())return {error:'Close the open menu before starting a race'};
+    const laps=Number.isFinite(nLaps)?Math.max(1,Math.min(5,Math.round(nLaps))):2;
+    ctx.race?.start(laps);
+    return ctx.race?.snapshot()??null;
+  };
   qa.raceFinish=(seconds)=>{
     if(!test)return null;
     if(typeof seconds!=='number'||!Number.isFinite(seconds)||seconds<0)return {error:'Expected a nonnegative time in seconds'};

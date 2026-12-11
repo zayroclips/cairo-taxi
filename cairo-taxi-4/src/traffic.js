@@ -354,6 +354,24 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     models: modelList.map((m) => m.id),
     // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)
     meshCount: modelList.reduce((a, m) => a + (m.paint ? 2 : 1), 0),
+    // فحص اتجاه: كل عربية بترجع اتجاه الميش واتجاه الحركة وحاصل الضرب بينهم
+    modelProbe: () => detail.modelProbe(),
+    probe: () => cars.map((c) => {
+      const moving = c.speed > 0.05;
+      const vx = c.axis === 'x' ? c.dir : 0, vz = c.axis === 'z' ? c.dir : 0;
+      const yaw = c.node.rotation.y;
+      const nfx = Math.sin(yaw), nfz = Math.cos(yaw);
+      const dm = detail.detailFor(c);
+      const on = !!(dm && dm.isEnabled());
+      const dyaw = on ? dm.rotation.y : null;
+      return {
+        model: c.model, axis: c.axis, dir: c.dir, moving, speed: +c.speed.toFixed(2),
+        nodeForward: [+nfx.toFixed(3), +nfz.toFixed(3)], velocity: [vx, vz],
+        nodeDot: +(nfx * vx + nfz * vz).toFixed(3),
+        detailForward: on ? [+Math.sin(dyaw).toFixed(3), +Math.cos(dyaw).toFixed(3)] : null,
+        detailDot: on ? +(Math.sin(dyaw) * vx + Math.cos(dyaw) * vz).toFixed(3) : null
+      };
+    }),
     debug: () => cars.slice(0, 4).map((c) => c.model + ':' + c.node.position.x.toFixed(0) + ',' + c.node.position.z.toFixed(0) + ':' + c.speed.toFixed(1)).join(' | ')
   };
 }
