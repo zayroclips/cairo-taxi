@@ -13,10 +13,22 @@ export function createAudio() {
   const S = { master: st.master ?? 0.8, engine: st.engine ?? 0.7, radio: st.radio ?? 0.5, mute: !!st.mute, station: st.station | 0, radioOn: st.radioOn !== false, ducked: false };
   let ctx = null, master = null, engGain = null, radioGain = null, started = false;
   let oscA = null, oscB = null, windGain = null, squealGain = null, radioTimer = null, step = 0;
+  let limiter = null, analyser = null, windSrc = null, squealSrc = null, lastErr = null;
+  const noiseBuffers = [];
+  // ميزانية أصوات: مفيش أكتر من VOICE_LIMIT صوت قصير شغال في نفس الوقت
+  const VOICE_LIMIT = 12;
+  let voices = 0;
+  function takeVoice(ms) {
+    if (voices >= VOICE_LIMIT) return false;
+    voices++;
+    setTimeout(() => { voices = Math.max(0, voices - 1); }, ms || 600);
+    return true;
+  }
 
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const noiseBuf = () => {
     const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    if (noiseBuffers.length < 8) noiseBuffers.push(b);
     const d = b.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return b;
@@ -27,7 +39,15 @@ export function createAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = S.mute ? 0 : S.master; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = S.mute ? 0 : S.master;
+    // خرج نهائي فيه limiter: مجموع الموتور والكاوتش والبوري والراديو مهما زاد
+    // ما يقدرش يعدي ١.٠ ويعمل clipping (ده اللي كان بيخلي الصوت مشوّه على الموبايل)
+    limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -6; limiter.knee.value = 0; limiter.ratio.value = 20;
+    limiter.attack.value = 0.003; limiter.release.value = 0.25;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    master.connect(limiter); limiter.connect(analyser); analyser.connect(ctx.destination);
+    if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
     radioGain = ctx.createGain(); radioGain.gain.value = S.radio * 0.5; radioGain.connect(master);
 
     // ---- الموتور ----
@@ -39,13 +59,13 @@ export function createAudio() {
     oscA.connect(lp); oscA.start(); oscB.start();
 
     // ---- الهوا ----
-    const wn = ctx.createBufferSource(); wn.buffer = noiseBuf(); wn.loop = true;
+    const wn = ctx.createBufferSource(); wn.buffer = noiseBuf(); wn.loop = true; windSrc = wn;
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.7;
     windGain = ctx.createGain(); windGain.gain.value = 0;
     wn.connect(bp); bp.connect(windGain); windGain.connect(master); wn.start();
 
     // ---- صرير الكاوتش ----
-    const sn = ctx.createBufferSource(); sn.buffer = noiseBuf(); sn.loop = true;
+    const sn = ctx.createBufferSource(); sn.buffer = noiseBuf(); sn.loop = true; squealSrc = sn;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
     squealGain = ctx.createGain(); squealGain.gain.value = 0;
     sn.connect(hp); hp.connect(squealGain); squealGain.connect(master); sn.start();
@@ -63,6 +83,7 @@ export function createAudio() {
     step = 0;
     radioTimer = setInterval(() => {
       if (!ctx || S.mute || !S.radioOn || S.radio <= 0) return;
+      if (!takeVoice(400)) return;
       const i = step++ % 16;
       const sc = s.scale;
       if (i % 4 === 0) {
@@ -86,6 +107,7 @@ export function createAudio() {
   let lastHorn = 0;
   function horn() {
     if (!ctx) return;
+    if (!takeVoice(400)) return;
     const now = ctx.currentTime;
     if (now - lastHorn < 0.45) return;
     lastHorn = now;
@@ -120,6 +142,7 @@ export function createAudio() {
     if (!ctx || S.mute) return;
     const now = ctx.currentTime;
     if (now - lastBoost < 1.2) return;
+    if (!takeVoice(800)) return;
     lastBoost = now;
     const n = ctx.createBufferSource(); n.buffer = noiseBuf();
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
@@ -145,6 +168,7 @@ export function createAudio() {
     if (!ctx || S.mute) return;
     const now = ctx.currentTime;
     if (now - lastCrash < 0.12) return;      // مفيش صوتين في نفس اللحظة
+    if (!takeVoice(600)) return;
     lastCrash = now;
     const p = Math.max(0.15, Math.min(1, power || 0.5));
     // ضربة الجسم
@@ -194,6 +218,7 @@ export function createAudio() {
   }
   function babble(kind) {
     if (!ctx || S.mute) return;
+    if (!takeVoice(600)) return;
     if (kind === 'shout') { blip(180 + Math.random() * 60, 0.42, 0.1); setTimeout(() => blip(220, 0.3, 0.07), 160); }
     else if (kind === 'talk') { blip(150 + Math.random() * 70, 0.22, 0.06); }
     else { blip(120 + Math.random() * 60, 0.18, 0.035); }
@@ -267,7 +292,38 @@ export function createAudio() {
     return STATIONS[S.station].name;
   }
 
+  // فحص الصوت: كل حاجة QA محتاجها للحكم على التشويه بقياس مش بالسمع
+  function probe() {
+    let peak = 0;
+    if (analyser) {
+      const a = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(a);
+      for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > peak) peak = v; }
+    }
+    return {
+      started,
+      contextState: ctx ? ctx.state : 'none',
+      sampleRate: ctx ? ctx.sampleRate : 0,
+      currentTime: ctx ? +ctx.currentTime.toFixed(3) : null,
+      running: !!ctx && ctx.state === 'running',
+      masterGain: master ? +master.gain.value.toFixed(3) : null,
+      categories: {
+        engine: engGain ? +engGain.gain.value.toFixed(3) : null,
+        wind: windGain ? +windGain.gain.value.toFixed(3) : null,
+        squeal: squealGain ? +squealGain.gain.value.toFixed(3) : null,
+        radio: radioGain ? +radioGain.gain.value.toFixed(3) : null
+      },
+      voices: { active: voices, limit: VOICE_LIMIT },
+      loops: { engineOsc: oscA ? 1 : 0, engineSub: oscB ? 1 : 0, wind: windSrc ? 1 : 0, squeal: squealSrc ? 1 : 0, radioTimer: radioTimer ? 1 : 0 },
+      limiter: limiter ? { thresholdDb: limiter.threshold.value, ratio: limiter.ratio.value } : null,
+      buffers: noiseBuffers.map((b) => ({ sampleRate: b.sampleRate, seconds: +b.duration.toFixed(2) })),
+      peak: +peak.toFixed(3),
+      lastError: lastErr
+    };
+  }
+
   return {
+    probe,
     start, update, horn, setMute, setVolume, nextStation, crash, boost, babble, say, duck, setRadioOn, toggleRadio, ambient,
     speechAvailable: () => speechOk,
     state: () => ({ ...S, started, stationName: STATIONS[S.station % STATIONS.length].name })

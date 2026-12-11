@@ -2,6 +2,9 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { modelUrl } from './character-asset.js';
 
+// إزاحة دوران موديل الـglTF بالنسبة لاتجاه الحركة. كانت Math.PI فالعربيات
+// القريبة كانت ماشية بقفاها (جرجس لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
+const DETAIL_YAW_OFFSET = 0;
 const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
@@ -16,7 +19,25 @@ export function createTrafficAssets(scene,compact){
       const min=bounds.minimum.clone(), max=bounds.maximum.clone();
       base.isVisible=false;base.isPickable=false;
 
-      return {base,min,max};
+      // شكل هندسي محايد: أعلى نقطة في كل طرف من المحور Z المحلي (الطرف الأقل
+      // ارتفاعًا هو الكبوت/المقدمة في أغلب العربيات) — بيدي QA دليل من الميش
+      // نفسه مش من مصفوفة الدوران
+      let hMinZ = 0, hMaxZ = 0, zLo = Infinity, zHi = -Infinity;
+      try {
+        const pos = base.getVerticesData('position');
+        if (pos && pos.length) {
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < pos.length; i += 3) { const z = pos[i + 2]; if (z < lo) lo = z; if (z > hi) hi = z; }
+          zLo = lo; zHi = hi;
+          const band = (hi - lo) * 0.18;
+          for (let i = 0; i < pos.length; i += 3) {
+            const z = pos[i + 2], y = pos[i + 1];
+            if (z <= lo + band && y > hMinZ) hMinZ = y;
+            if (z >= hi - band && y > hMaxZ) hMaxZ = y;
+          }
+        }
+      } catch (e) {}
+      return {base,min,max,zLo,zHi,heightLowZ:+hMinZ.toFixed(2),heightHighZ:+hMaxZ.toFixed(2)};
     }).catch(e=>{console.warn('Traffic asset did not load:',slug,e.message);return null;}));
     return requests.get(slug);
   }
@@ -36,6 +57,8 @@ export function createTrafficAssets(scene,compact){
       }
       const node=template.createInstance('trafficDetail:'+car.model+':'+car.node.name);node.rotationQuaternion=null;node.isPickable=false;node.isVisible=true;node.visibility=1;
       const min=g.min,max=g.max,s=car.spec;
+      r.geo={slug,zLo:g.zLo,zHi:g.zHi,heightLowZ:g.heightLowZ,heightHighZ:g.heightHighZ,
+        length:+(max.z-min.z).toFixed(2),width:+(max.x-min.x).toFixed(2),height:+(max.y-min.y).toFixed(2)};
       node.scaling.set(s.width/(max.x-min.x),Math.min(s.height,3.2)/(max.y-min.y),s.length/(max.z-min.z));
       r.baseY=0.018-min.y*node.scaling.y;
       node.setEnabled(false);r.mesh=node;
@@ -56,8 +79,27 @@ export function createTrafficAssets(scene,compact){
       s.mesh.setEnabled(on);
       c.node.isVisible=!on;if(c.trimNode)c.trimNode.isVisible=!on;
       if(c.rider){c.rider.setEnabled(on);if(on){c.rider.position.copyFrom(c.node.position);c.rider.rotation.y=c.node.rotation.y;}}
-      if(on){s.mesh.position.set(c.node.position.x,s.baseY,c.node.position.z);s.mesh.rotation.y=c.node.rotation.y + Math.PI;}
+      if(on){s.mesh.position.set(c.node.position.x,s.baseY,c.node.position.z);
+        // اتجاه الموديل الجاهز (glTF) هو نفس اتجاه حركة العربية: الطريق كله
+        // بيحسب الاتجاه من heading()، وأي إزاحة للموديل بتتحط هنا في مكان واحد بس
+        s.mesh.rotation.y=c.node.rotation.y+DETAIL_YAW_OFFSET;}
     }
   }
-  return {update,detailCount:()=>Array.from(states.values()).filter(s=>s.mesh?.isEnabled()).length};
+  return {update,detailCount:()=>Array.from(states.values()).filter(s=>s.mesh?.isEnabled()).length,
+    detailFor:(c)=>states.get(c)?.mesh||null,
+    // فحص مستوى الموديل: مفيش عقد مسمّاة جوه الـglTF، فبنسجّل هندسة الميش
+    // وإزاحة الدوران المطبقة عشان QA يحكم على الاتجاه من الاتنين مع بعض
+    modelProbe:()=>{
+      const out=new Map();
+      for(const [c,r] of states){
+        if(!r.geo||out.has(r.geo.slug))continue;
+        const travel=c.axis==='x'?[c.dir,0]:[0,c.dir];
+        const yaw=c.node.rotation.y+DETAIL_YAW_OFFSET;
+        out.set(r.geo.slug,{...r.geo,yawOffsetDeg:Math.round(DETAIL_YAW_OFFSET*180/Math.PI),
+          modelPlusZ:[+Math.sin(yaw).toFixed(3),+Math.cos(yaw).toFixed(3)],
+          travel,plusZDot:+(Math.sin(yaw)*travel[0]+Math.cos(yaw)*travel[1]).toFixed(3),
+          lowerEnd:(r.geo.heightLowZ<r.geo.heightHighZ?'-Z':'+Z')});
+      }
+      return Array.from(out.values());
+    }};
 }
