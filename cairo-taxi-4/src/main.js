@@ -42,7 +42,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b112';
+const BUILD = 'b113';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -145,9 +145,15 @@ async function boot() {
   world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
 
   city = buildCity(scene, q, {});
+  // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
+  // (طلب جرجس: «خليني أقدر أمشي على الرصيف عادي»). قبل كده كان البلوك كله جسم صلب
+  // فالعربية كانت بتتوقف على حرف الأسفلت.
   for (const b of city.BLOCKS) {
-    const w = b.x1 - b.x0, d = b.z1 - b.z0;
-    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.x0 + b.x1) / 2, 9, (b.z0 + b.z1) / 2));
+    const SW = 4;   // عرض الرصيف — لازم يطابق SW في city.js
+    const x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
+    const w = x1 - x0, d = z1 - z0;
+    if (w < 2 || d < 2) continue;
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 9, (z0 + z1) / 2));
     world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb);
   }
   const addBoxCollider = (cx, cy, cz, hw, hh, hd) => {
@@ -279,7 +285,7 @@ async function boot() {
     const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
       'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
       'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'shopdetail', 'kerblane', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
+      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'shopdetail', 'pavement', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
     initQA({
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
@@ -355,6 +361,16 @@ async function boot() {
     },
     autoDrive: (on) => { if (!qaActive()) return null; autoOn = on !== false; return autoOn; },
     sampleSpots: (n) => ((qaActive() && jobs && jobs.sampleSpots) ? jobs.sampleSpots(n) : null),
+    collidersNear: (x, z, r) => (city.colliders || []).filter((c) => Math.abs(c.x - x) < (r || 8) && Math.abs(c.z - z) < (r || 8)),
+    physNear: (x, z, r) => {
+      const out = [];
+      r = r || 8;
+      world.forEachCollider ? world.forEachCollider((c) => {
+        const t = c.translation();
+        if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r) out.push({ x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10, shape: c.shape && c.shape.type, half: c.shape && c.shape.halfExtents ? [c.shape.halfExtents.x, c.shape.halfExtents.y, c.shape.halfExtents.z] : null });
+      }) : null;
+      return out.slice(0, 40);
+    },
     onPad: () => padOn,
     garageOpen: () => (garage ? garage.open() : null),
     engine, scene,
@@ -579,12 +595,16 @@ function autoPilot(inp) {
   const q = taxi.root.rotationQuaternion;
   const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
   const e = ((Math.atan2(dx, dz) - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-  inp.steer = Math.max(-1, Math.min(1, e * 1.8));
+  const ae = Math.abs(e);
+  inp.steer = Math.max(-1, Math.min(1, e * 1.6));
   const spd = Math.abs(taxi.speed || 0);
   // سرعة الاقتراب من الفرملة: بتقف على بعد ~٢ م من الهدف مش ١٥ م
-  const target = Math.min(9, Math.sqrt(2 * 2.6 * Math.max(0, d - 2)));
+  let target = Math.min(9, Math.sqrt(2 * 2.6 * Math.max(0, d - 2)));
+  // الهدف ورا العربية أو جنبها بزاوية كبيرة: بنلف بسرعة صغيرة بدل ما نحرق السرعة
+  // بالدركسيون على الآخر ونقف مكاننا (كان بيحصل على ٤ إطارات/ث)
+  if (ae > 1.2) target = Math.min(target, ae > 2.0 ? 2.2 : 3.2);
   inp.throttle = spd < target - 0.4 ? 1 : 0;
-  inp.brake = (spd > target + 0.8 || (d < 4 && spd > 1.0)) ? 1 : 0;
+  inp.brake = (spd > target + 0.8 || (d < 4 && ae < 0.9 && spd > 1.0)) ? 1 : 0;
   inp.handbrake = false; inp.turbo = false;
 }
 // لو الـWebGL context ضاع: رسالة عربية وزرار إعادة تحميل بدل شاشة فاضية وأخطاء خام
@@ -599,7 +619,7 @@ try {
     'diveprobe', 'boardtest', 'cleanstoptest', 'steertest', 'reversetest', 'speedtest', 'turbotest',
     'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest',
     'dcbreak', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-    'garagetest', 'pedtest', 'braketest', 'acclive', 'kerblane', 'slowkerb', 'slowflip', 'kerbflip', 'destlog', 'towprobe', 'islandprobe', 'fineprobe', 'triplife', 'lostfake', 'place', 'at'];
+    'garagetest', 'pedtest', 'braketest', 'acclive', 'pavement', 'slowkerb', 'slowflip', 'kerbflip', 'destlog', 'towprobe', 'islandprobe', 'fineprobe', 'triplife', 'lostfake', 'place', 'at'];
   const cleanHref = () => {
     try {
       const u = new URL(location.href); let ch = false;

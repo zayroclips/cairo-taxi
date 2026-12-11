@@ -115,10 +115,12 @@ export class Taxi {
       const want = Math.max(0, Math.min(0.105, -acc * 0.0125));
       this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
     }
-    const forward = Math.max(0, Math.min(1, speed / this.maxSpeed));
+    // التربو بيرفع السقف نفسه شوية (مش بس القوة) — وإلا كان بيوصل لنفس السرعة بس أسرع
+    const maxS = this.maxSpeed * ((this.boost || 1) > 1 ? 1.12 : 1);
+    const forward = Math.max(0, Math.min(1, speed / maxS));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
-    const fade = speed >= this.maxSpeed ? 0 : Math.max(0, 1 - forward * 0.60) * Math.max(0, Math.min(1, (1 - forward) / 0.10));
+    const fade = speed >= maxS ? 0 : Math.max(0, 1 - forward * 0.60) * Math.max(0, Math.min(1, (1 - forward) / 0.10));
     const baseF = 8200 * fade * this.tuning.power;
     // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
     let engine = baseF * (this.boost || 1);

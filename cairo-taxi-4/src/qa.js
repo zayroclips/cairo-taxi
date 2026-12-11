@@ -1360,32 +1360,39 @@ export function initQA(ctx, opts) {
       dmg: ctx.eco.state().dmg, maxY: Math.round(maxY * 100) / 100 };
   };
 
-  // ١٠٠٠ م في الحارة اليمين على أطول شارع: لازم صفر مخالفات رصيف
-  qa.kerbLaneProbe = (meters) => {
-    meters = meters || 1000;
-    const S = ctx.streets || [], eco = ctx.eco;
-    if (!eco || !eco.kerbStep) return { error: 'no kerbStep' };
-    let best = null;
-    for (const st of S) { const len = Math.abs(st.to - st.from); if (!best || len > best.len) best = { st, len }; }
-    if (!best) return { error: 'no streets' };
-    const st = best.st, run = Math.min(meters, best.len - 20);
-    const out = {};
-    for (const off of [2.4, 1.6]) {
-      for (const side of [-1, 1]) {
-        eco.resetKerb();
-        let viols = 0, minD = 1e9;
-        const v = 8.33;   // ٣٠ كم/س
-        for (let d = 0; d <= run; d += 1) {
-          const t = st.from + 10 + d;
-          const p = st.axis === 'z' ? { x: st.c + side * (st.w / 2 - off), z: t } : { x: t, z: st.c + side * (st.w / 2 - off) };
-          const kd = eco.kerbDist(p);
-          if (kd < minD) minD = kd;
-          if (eco.kerbStep(p, v, 1 / v)) viols++;
-        }
-        out['off' + off + (side < 0 ? 'L' : 'R')] = { viols, minDist: Math.round(minD * 100) / 100 };
-      }
+  // المشي على الرصيف مسموح (طلب جرجس): العربية بتطلع الرصيف، بتتقدم عليه، ومفيش مخالفة
+  qa.pavementProbe = (kmh) => {
+    const S = ctx.streets || [];
+    const st = S.find((x) => x.id === 'ns6') || S[6];
+    const edge = st.c + st.w / 2;                 // حرف الأسفلت = أول الرصيف
+    // مكان فاضي من المرور: أقرب عربية لازم تبقى بعيدة ٣٥ م على الأقل
+    const cars = (window.__ct4traffic && window.__ct4traffic.cars) || [];
+    let z = 120;
+    for (let tries = 0; tries < 40; tries++) {
+      const cand = 120 + tries * 17;
+      let clear = true;
+      for (const c of cars) { if (Math.hypot(c.node.position.x - edge, c.node.position.z - cand) < 35) { clear = false; break; } }
+      if (clear) { z = cand; break; }
     }
-    return { street: { axis: st.axis, c: st.c, w: st.w, len: Math.round(best.len) }, run: Math.round(run), ...out };
+    qa.teleport(edge - 14, z, 0, Math.PI / 2);    // وشها +x ناحية الرصيف
+    qa.step(4, 16.7);
+    const before = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    const inp = ctx.input;
+    ctx.taxi.body.setLinvel({ x: (kmh || 25) / 3.6, y: 0, z: 0 }, true);
+    inp.keys.up = true;
+    let maxX = -1e9;
+    for (let i = 0; i < 160; i++) {
+      qa.step(1, 16.7);
+      const p = ctx.taxi.root.position;
+      if (p.x > maxX) maxX = p.x;
+    }
+    inp.keys.up = false;
+    const p = ctx.taxi.root.position;
+    const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+    return { z: Math.round(z), edgeX: Math.round(edge * 10) / 10, maxX: Math.round(maxX * 10) / 10,
+      ontoPavement: maxX > edge + 1.2, depth: Math.round((maxX - edge) * 10) / 10,
+      endX: Math.round(p.x * 10) / 10, y: Math.round(p.y * 100) / 100,
+      kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6), violDelta: after - before };
   };
 
   // قياس FPS حقيقي (رسم شغال) — بيقيس إطارات في مدة محددة
@@ -2115,7 +2122,7 @@ export function initQA(ctx, opts) {
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
-          if (new URLSearchParams(location.search).has('kerblane')) out.kerbLane = qa.kerbLaneProbe(Number(new URLSearchParams(location.search).get('kerblane')) || 1000);
+          if (new URLSearchParams(location.search).has('pavement')) out.pavement = qa.pavementProbe(Number(new URLSearchParams(location.search).get('pavement')) || 25);
           if (new URLSearchParams(location.search).has('fpsprobe')) out.fps = qa.fpsProbe(Number(new URLSearchParams(location.search).get('fpsprobe')) || 90);
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();
           if (new URLSearchParams(location.search).has('trafficinfo')) out.traffic = qa.trafficInfo();

@@ -174,48 +174,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
-  let priceSaid = 0, curbT = 0, kerbCool = 0, vPeak = 0, vPeakT = 0;
-  // شريط الرصيف: ٢٫٢ م من حرف البلوك (مينا: ٣ م = صفر، ١٫٥ م = مخالفة → المنطقة سليمة)
-  // العيب كان التكرار: القفل بيفتح أول ما العربية تدخل الشريط وبيقفل لما تخرج منه
-  const KERB_BAND = 2.2, KERB_CLEAR = KERB_BAND + 0.9, KERB_RESET_T = 6;
-  let kerbLatched = false, kerbClearT = 0;
-  // الرصيف ملوش collider في المدينة، فالمخالفة بتتحسب هندسيًا:
-  // العربية في شريط الرصيف (٤ م من حرف البلوك) وسرعتها بين ٣ و٣٠ كم/س
-  // أقرب مسافة لأي حرف بلوك (٠ = جوّه البلوك). الرصيف ملوش collider، فبنقيس مسافة.
-  function kerbDist(p) {
-    const B = (opts && opts.blocks) || [];
-    // الجزيرة الوسطى بتتحسب رصيف زي أي بلوك
-    const ISL = (opts && opts.islands) || [];
-    let best = 1e9;
-    for (let i = 0; i < B.length; i++) {
-      const b = B[i];
-      if (p.x < b.x0 - 3 || p.x > b.x1 + 3 || p.z < b.z0 - 3 || p.z > b.z1 + 3) continue;
-      const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1);
-      const dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
-      const d = Math.hypot(dx, dz);
-      if (d < best) best = d;
-    }
-    for (let i = 0; i < ISL.length; i++) {
-      const b = ISL[i];
-      if (p.x < b.x0 - 3 || p.x > b.x1 + 3 || p.z < b.z0 - 3 || p.z > b.z1 + 3) continue;
-      const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1);
-      const dz = Math.max(b.z0 - p.z, 0, p.z - b.z1);
-      const d = Math.hypot(dx, dz);
-      if (d < best) best = d;
-    }
-    return best;
-  }
-  // مخالفة واحدة لكل تلامس: بعد المخالفة الكاشف يقفل لحد ما العربية تبعد عن الشريط
-  function kerbStep(p, v, dt) {
-    const d = kerbDist(p);
-    if (kerbLatched) {
-      if (d > KERB_CLEAR) { kerbClearT += dt; if (kerbClearT >= KERB_RESET_T) { kerbLatched = false; kerbClearT = 0; } }
-      else kerbClearT = 0;
-      return false;
-    }
-    if (v > 0.55 && v < 12 && d < KERB_BAND) { kerbLatched = true; kerbClearT = 0; return true; }
-    return false;
-  }
+  let priceSaid = 0, curbT = 0, vPeak = 0, vPeakT = 0;
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
 
@@ -283,13 +242,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
     // الضرر من الخبطات (فرق سرعة كبير في فريم)
     const drop = prevV - v; prevV = v;
-    // احتكاك الرصيف: كاشف هندسي مستقل عن الفيزيك
-    if (kerbCool > 0) kerbCool -= dt;
-    if (kerbStep(p, v, dt)) {
-      kerbCool = 0.5;
-      if (hud && hud.violTick) hud.violTick('رصيف');
-      if (hud && hud.toast) hud.toast('رصيف · مخالفة', 1800, 'warn');
-    }
+    // الرصيف مسموح: مفيش مخالفة رصيف ولا احتكاك (طلب جرجس — اللاعب عايز يمشي على الرصيف)
     // الخبطة بتتقاس على أعلى سرعة في آخر ٠٫٤ ث: الحاجز بيمتص السرعة على كام فريم،
     // ففرق فريم واحد كان بيطلع ضرر صغير (٠٫٢ على ١٠٠ كم/س)
     if (v >= (vPeak || 0)) { vPeak = v; vPeakT = now; }
@@ -380,7 +333,6 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stations, committees,
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
-    kerbStep, kerbDist, resetKerb: () => { kerbLatched = false; kerbClearT = 0; },
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

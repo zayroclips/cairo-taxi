@@ -467,7 +467,7 @@ export function buildCity(scene, q, opts = {}) {
   marks.receiveShadows = false;
 
   // ---------- الأرصفة (instancing) ----------
-  const swMesh = MeshBuilder.CreateBox('swUnit', { width: 1, height: 0.16, depth: 1 }, scene);
+  const swMesh = MeshBuilder.CreateBox('swUnit', { width: 1, height: 0.06, depth: 1 }, scene);
   swMesh.material = paveMat;
   swMesh.isPickable = false; swMesh.receiveShadows = true; swMesh.parent = root;
   const swInst = new Map();
@@ -479,7 +479,7 @@ export function buildCity(scene, q, opts = {}) {
       const push = (x0, z0, x1, z1) => {
         const w = x1 - x0, d = z1 - z0;
         if (w <= 0 || d <= 0) return;
-        addInst(swInst, 'sw', Matrix.Compose(new Vector3(w, 1, d), Quaternion.Identity(), new Vector3((x0 + x1) / 2, 0.08, (z0 + z1) / 2)));
+        addInst(swInst, 'sw', Matrix.Compose(new Vector3(w, 1, d), Quaternion.Identity(), new Vector3((x0 + x1) / 2, 0.03, (z0 + z1) / 2)));
       };
       push(b.x0, b.z0, b.x1, b.z0 + SW);
       push(b.x0, b.z1 - SW, b.x1, b.z1);
@@ -489,19 +489,6 @@ export function buildCity(scene, q, opts = {}) {
   }
   flushInst(swInst, new Map([['sw', swMesh]]));
   swMesh.freezeWorldMatrix();
-
-  // حاجز الرصيف: جدار منخفض حوالين كل بلوك عشان العربية متطلعش الرصيف حتى عند التقاطعات
-  for (let i = 0; i < 10; i++) {
-    for (let j = 0; j < 10; j++) {
-      const b = blockRect(i, j);
-      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-      const hw = (b.x1 - b.x0) / 2, hd = (b.z1 - b.z0) / 2;
-      colliders.push({ x: cx, y: 0.22, z: b.z0, hw, hh: 0.22, hd: 0.16 });
-      colliders.push({ x: cx, y: 0.22, z: b.z1, hw, hh: 0.22, hd: 0.16 });
-      colliders.push({ x: b.x0, y: 0.22, z: cz, hw: 0.16, hh: 0.22, hd });
-      colliders.push({ x: b.x1, y: 0.22, z: cz, hw: 0.16, hh: 0.22, hd });
-    }
-  }
 
   // ---------- ميدان التحرير ----------
   floorMesh('plaza', [{
@@ -759,6 +746,18 @@ export function buildCity(scene, q, opts = {}) {
   acUnit.freezeWorldMatrix();
   wallMesh('shopDoors', doorQuads, doorMat, scene, root);
 
+  // نقطة جوه أسفلت شارع تاني؟ (التقاطعات) — الأعمدة والنخيل كانت بتقع في نص التقاطع
+  const onRoad = (x, z, except) => {
+    for (const o of STREETS) {
+      if (o === except) continue;
+      if (o.axis === 'z') {
+        if (Math.abs(x - o.c) <= o.w / 2 + 0.4 && z >= o.from && z <= o.to) return true;
+      } else {
+        if (Math.abs(z - o.c) <= o.w / 2 + 0.4 && x >= o.from && x <= o.to) return true;
+      }
+    }
+    return false;
+  };
   // ---------- أعمدة نور ----------
   const lampMat = mat('lampMat', scene, null, { color: '#5a6166', metallic: 0.7, roughness: 0.4 });
   const bulbMat = new StandardMaterial('bulbMat', scene);
@@ -775,6 +774,7 @@ export function buildCity(scene, q, opts = {}) {
         const off = sgn * (s.w / 2 + 1.7);
         const x = s.axis === 'z' ? s.c + off : t;
         const z = s.axis === 'z' ? t : s.c + off;
+        if (onRoad(x, z, s)) continue;   // عمود في نص تقاطع = عمود في نص الشارع
         addInst(postInst, 'p', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(x, 3.75, z)));
         const hx = s.axis === 'z' ? x - sgn * 0.9 : x;
         const hz = s.axis === 'z' ? z : z - sgn * 0.9;
@@ -817,6 +817,7 @@ export function buildCity(scene, q, opts = {}) {
       const off = sgn * (s.w / 2 + 2.6);
       const x = s.axis === 'z' ? s.c + off : t;
       const z = s.axis === 'z' ? t : s.c + off;
+      if (onRoad(x, z, s)) continue;
       addPalm(x, z, 6 + ((t * 7) % 3));
     }
   }
@@ -824,8 +825,12 @@ export function buildCity(scene, q, opts = {}) {
     const a = (i / 10) * Math.PI * 2;
     addPalm(SQUARE.cx + Math.cos(a) * 34, SQUARE.cz + Math.sin(a) * 22, 6.5 + (i % 3));
   }
-  // نخيل كورنيش النيل
-  for (let z = -420; z < 420; z += 22) addPalm(NILE_X + 4, z, 7);
+  // نخيل كورنيش النيل: على الرصيف الشرقي للكورنيش (كانت على النيل + ٤ = جوه الأسفلت)
+  {
+    const cor = STREETS.find((x) => x.id === 'ns0');
+    const px = cor ? cor.c + cor.w / 2 + 2.6 : NILE_X + 18;
+    for (let z = -420; z < 420; z += 22) { if (!onRoad(px, z, cor)) addPalm(px, z, 7); }
+  }
   flushInst(palmInst, new Map([['palm', trunkUnit]]));
   flushInst(crownInst, new Map([['crown', leafUnit]]));
   trunkUnit.freezeWorldMatrix(); leafUnit.freezeWorldMatrix();

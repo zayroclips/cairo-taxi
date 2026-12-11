@@ -4,7 +4,7 @@ export function createTurbo(opts) {
   const { taxi, hud } = opts;
   const DRAIN = 0.42;    // المقياس بيفضى في ~2.4 ثانية استخدام متصل
   const REGEN = 0.16;    // وبيرجع لوحده في ~6 ثواني
-  const BOOST = 1.38;    // مضاعف قوة الموتور
+  const BOOST = 1.62;    // مضاعف قوة الموتور (كان 1.38 — جرجس طلب تربو أقوى)
   const MIN_START = 0.12;
   const st = { meter: 1, active: false, used: 0 };
 
