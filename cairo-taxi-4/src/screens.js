@@ -70,6 +70,7 @@ export function createScreens(opts) {
         '<button class="sbtn" data-act="controls">التحكم</button>' +
         '<button class="sbtn" data-act="settings">الإعدادات</button>' +
         '<button class="sbtn" data-act="rescue">استعادة العربية</button>' +
+        '<button class="sbtn" data-act="lobby">الصفحة الرئيسية</button>' +
         (extra ? '<div class="ssec">اللعب</div>' + extra : '') +
         '<button class="sbtn" data-act="about">عن اللعبة</button>' +
         '<button class="sbtn" data-act="main">رجوع للبداية</button>';
@@ -153,6 +154,7 @@ export function createScreens(opts) {
         inp.click(); return;
       }
       if (act === 'main') { close(); if (opts.onReset) opts.onReset(); return; }
+      if (act === 'lobby') { close(); if (opts.onLobby) opts.onLobby(); return; }
     });
     box.addEventListener('input', (e) => {
       const r = e.target.closest('input[type=range]');

@@ -38,6 +38,7 @@ import { createTraffic } from './traffic.js';
 import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
+import { createLobby } from './lobby.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
@@ -207,7 +208,7 @@ async function boot() {
       if (screens) screens.esc();
     }
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
   // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
   // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
   if (typeof engine.drawElementsType === 'function') {
@@ -260,7 +261,22 @@ async function boot() {
     onRace: () => race && race.start(2),
     onStory: () => story && story.startNext(),
     isBlocked: () => anyOverlay(),
+    onLobby: () => { if (lobby) lobby.open(); },
     onPauseChange: (v) => { paused = v; }
+  });
+  // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
+  const lobby = createLobby({
+    onScreen: (n) => { if (screens) screens.open(n); },
+    screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
+    onMode: (m) => {
+      if (m === 'ride') { if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' }); }
+      else if (m === 'race') { if (race) race.start(2); }
+      else if (m === 'chals') { if (chals) chals.open(); }
+      else if (m === 'garage') { if (garage) garage.open(); }
+      else if (m === 'story') { if (story) story.startNext(); }
+      else if (m === 'map') { if (map) map.toggle(true); }
+      // 'play' = اقفل اللوبي وكمّل من مكانك
+    }
   });
   const wakeAudio = () => { if (audio) audio.start(); };
   const bh = document.getElementById('bhorn');
@@ -298,6 +314,8 @@ async function boot() {
     }, { test: anyTest });
   }
   progress(1, 'جاهز');
+  // اللوبي بيظهر عند الفتح، ومش بيظهر في أوضاع الفحص (?qa=1 وأخواتها) ولا مع ?nolobby
+  { const QP2 = new URLSearchParams(location.search); const testFlag = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'signaudit', 'kerblane', 'turnroll', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'resetprobe', 'latetest'].some((k) => QP2.has(k)); if (lobby && !testFlag && !QP2.has('nolobby')) setTimeout(() => lobby.open(), 600); }
   // بعد ما كل فلاج قُرأ، اللينك بيتنضّف — ريلود يدوي بعد كده بيبدأ من غير وضع الفحص
   // (مش بنلمس فلاجات اللينك — الريلود بيرجع بنفس الفلاجات زي ما الطالب طلب)
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
@@ -408,6 +426,9 @@ async function boot() {
     camMode: () => camMode,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     hud: () => hud,
+    lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
+    lobbyOpen: () => { if (lobby) lobby.open(); },
+    lobbyClose: () => { if (lobby) lobby.close(); },
     nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
     horn: () => doHorn(),
     say: (t) => (audio ? audio.say(t) : null),
@@ -721,6 +742,7 @@ function nextStationKey() {
 const elShown = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
 function modalList() {
   return [
+    { n: 'lobby', on: () => elShown('lobby'), close: () => lobby && lobby.close() },
     { n: 'card', on: () => !!(hud && hud.cardOpen && hud.cardOpen()), close: () => hud && hud.closeCard && hud.closeCard() },
     { n: 'map', on: () => !!(map && map.isBig && map.isBig()), close: () => map && map.toggle(false) },
     { n: 'garage', on: () => elShown('garage'), close: () => garage && garage.close() },
