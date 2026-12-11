@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b167';
+  var B = 'b168';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -686,7 +686,12 @@ function ct4Load() {
 (function () {
   function check() {
     try {
-      var b = window.__ct4 && window.__ct4.build;
+      /* مقارنة النسخة بالاسم اللي الباندل اتحمّل بيه فعلًا، مش بالرقم اللي جوّه الباندل:
+         البيلد اللي بيغيّر الرقم بس (نفس البايتات) بيسيب الرقم القديم جوّه الباندل،
+         وكانت المقارنة بتطلع غلط كل مرة ونعمل reload زيادة من غير سبب. */
+      var el = document.querySelector('script[src*="bundle.b"]');
+      var mm = el && /bundle\.(b\d+)/.exec(el.getAttribute('src') || '');
+      var b = mm ? mm[1] : (window.__ct4 && window.__ct4.build);
       if (!b) return;
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return r.ok ? r.json() : null;
