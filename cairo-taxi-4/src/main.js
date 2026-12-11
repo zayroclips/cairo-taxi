@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b185';
+const BUILD = 'b186';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -176,9 +176,11 @@ async function boot() {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 9, (z0 + z1) / 2));
     colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb).handle, 'city block');
   }
-  const addBoxCollider = (cx, cy, cz, hw, hh, hd, name) => {
+  const addBoxCollider = (cx, cy, cz, hw, hh, hd, name, rot) => {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
-    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hw, hh, hd), rb).handle, name);
+    let cd = RAPIER.ColliderDesc.cuboid(hw, hh, hd);
+    if (rot) cd = cd.setRotation(rot);   // بلاطة مايلة (منحدر) بدل حرف رأسي
+    colliderNames.set(world.createCollider(cd, rb).handle, name);
   };
   // Physical perimeter is independent of the visual reset, including after very fast impacts.
   for (const [x,z,hx,hz] of [[467.5,0,0.7,500],[-469,0,0.7,500],[0,467.5,510,0.7],[0,-467.5,510,0.7]]) {
@@ -187,7 +189,12 @@ async function boot() {
     colliderNames.set(c.handle,'map perimeter'); boundaryWalls.push(c);
   }
   // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
-  for (const c of (city.colliders || [])) addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd, c.name || 'city obstacle');
+  for (const c of (city.colliders || [])) {
+    let rot = null;
+    if (c.rx) { const a = c.rx / 2; rot = { x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) }; }
+    else if (c.rz) { const a = c.rz / 2; rot = { x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }; }
+    addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd, c.name || 'city obstacle', rot);
+  }
 
   await stage(0.7, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
