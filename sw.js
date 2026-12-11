@@ -17,8 +17,11 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     try {
+      /* بنمسح كاشات اللعبة القديمة بس. على نفس الدومين فيه موقع تاني (zayro-clips)
+         عنده كاشاته — مسحها كان بيضيّع كاش الموقع التاني، والموقع التاني بيمسح كاشاتنا.
+         كل واحد يمسك حاجته: احنا بنمسح اللي بيبدأ بـct4- وبس. */
       const names = await caches.keys();
-      await Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)));
+      await Promise.all(names.filter((n) => n !== CACHE && n.indexOf('ct4-') === 0).map((n) => caches.delete(n)));
     } catch (err) {}
     try { await self.clients.claim(); } catch (err) {}
   })());
