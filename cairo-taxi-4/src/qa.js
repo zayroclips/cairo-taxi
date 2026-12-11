@@ -1,3 +1,4 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 // وضع الفحص (نفس فكرة js/qa.js في 3.1.0): بيتفعّل بـ ?qa=1 وبس.
 // بيسقّف الجرافيك، بيفصل الرسم عن المحاكاة، وبيسمح للفحص يقدّم المحاكاة خطوة بخطوة
@@ -623,13 +624,18 @@ export function initQA(ctx, opts) {
         ctx.jobs.startMission({ kind: 'ride' });
         g = qa.goal();
         if (!g) continue;
-        qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
-        qa.step(2, 16.7);
+        const pick=ctx.jobs.debug().pick;
+        const eastWest=pick?.axis==='x';
+        if(eastWest){
+          qa.teleport(g.x-2,g.z,0,Math.PI/2);
+          ctx.taxi.body.setLinvel({x:kmh/3.6,y:0,z:0},true);
+        }else qa.teleport(g.x,g.z+2,kmh/3.6,Math.PI);
+        qa.step(2,16.7);
         lost = Math.abs(ctx.taxi.speed) * 3.6;
         if (kmh < 30 || lost >= kmh * 0.8) break;
       }
       if (!g) return { state: 'nogoal', kmhIn: kmh, boardKmh: null, tries };
-      let st = 'pickup', boardKmh = null, kmhMax = 0, kmhEnd = 0, frames = 0;
+      let st = ctx.jobs.state().state, boardKmh = st==='drop'?r2(Math.abs(ctx.taxi.speed)*3.6):null, kmhMax = 0, kmhEnd = 0, frames = 0;
       for (let i = 0; i < 90; i++) {
         qa.step(1, 16.7);
         frames = i + 1;
@@ -1980,6 +1986,52 @@ export function initQA(ctx, opts) {
     const rolling = run({ x: -8, z: 20, v: 8, frames: 240 });
     const worst = Math.max(flat.maxTilt, afterBrake.maxTilt, curve.maxTilt, rolling.maxTilt);
     return { flat, afterBrake, curve, rolling, worst: r2(worst), pass: worst < 12 && flat.endKmh < -1 };
+  };
+
+  // Measure the actual controller on a flat pad and a physical 12 cm curb.
+  qa.reverse50 = () => {
+    if(!test)return null;
+    const dt=1000/60,car=ctx.taxi,inp=ctx.input,world=car.world,a=window.__ct4;
+    const clear=()=>{for(const k in inp.keys)inp.keys[k]=false;inp.touch={gas:0,brake:0,left:0,right:0,hand:0,turbo:0};inp.drag=0;};
+    const point=()=>car.body.translation();
+    const speed=()=>-a.vehicle.speed();
+    const rows=[];
+    let curb=null;
+    const oldPad=a.onPad();
+    a.pad(true);
+    try{
+      for(const name of ['straight','light turn','brake','raised curb']){
+        clear();if(curb){world.removeCollider(curb,true);curb=null;}
+        if(name==='raised curb')curb=world.createCollider(RAPIER.ColliderDesc.cuboid(5,.06,65).setTranslation(505.55,.06,-20).setFriction(.95));
+        qa.teleport(500,100,0,0);qa.step(90,dt);
+        const measure={minTilt:Infinity,maxTilt:0,airborneWheels:0,maxLostWheels:0,highSpeedLiftFrames:0,flipEvents:0,peakKmh:0,frames:0};
+        const phases={},lift=[];let wasFlipped=false;
+        const take=(phase)=>{
+          const q=car.body.rotation();const tilt=Math.acos(Math.max(-1,Math.min(1,1-2*(q.x*q.x+q.z*q.z))))*180/Math.PI;
+          const lost=4-a.vehicle.wheelContact().filter(Boolean).length;const v=speed();
+          const m=phases[phase]||(phases[phase]={minTilt:Infinity,maxTilt:0,peakKmh:0,highSpeedLiftFrames:0,frames:0});
+          for(const r of [measure,m]){r.minTilt=Math.min(r.minTilt,tilt);r.maxTilt=Math.max(r.maxTilt,tilt);r.frames++;r.peakKmh=Math.max(r.peakKmh,v);if(v>=45&&lost)r.highSpeedLiftFrames++;}
+          if(lost&&v>=45)lift.push({p:point(),v,lost,contact:a.vehicle.wheelContact()});
+          measure.airborneWheels+=lost;measure.maxLostWheels=Math.max(measure.maxLostWheels,lost);
+          if(tilt>90&&!wasFlipped)measure.flipEvents++;wasFlipped=tilt>90;
+        };
+        inp.keys.down=true;
+        // On the raised-curb route one side climbs a long raised platform from a slight diagonal.
+        if(name==='raised curb'){clear();qa.teleport(499.20,100,0,-.015);qa.step(90,dt);inp.keys.down=true;}
+        let startBrake=null,stop=null,startedTurn=null,initHeading=a.vehicle.heading(), curbHighSpeedFrames=0, curveDelta=0;
+        for(let j=0;j<650;j++){
+          const v=speed(), p=point();
+          if(name==='raised curb'&&v>=45&&p.z<=45&&p.z>=-85&&p.x>=499.8&&p.x<=506)curbHighSpeedFrames++;
+          if(name==='light turn'&&!startedTurn&&j>80&&(v>=49.8||j===520)){startedTurn=j;initHeading=a.vehicle.heading();inp.drag=.22;}
+          if(name==='brake'&&!startBrake&&(v>=49.8||j===520)){startBrake={speed:v,pos:p,start:j};inp.keys.down=false;inp.keys.up=true;}
+          qa.step(1,dt);take(startedTurn?'turn':startBrake?'brake':'accel');
+          if(startedTurn){curveDelta=Math.max(curveDelta,Math.abs(a.vehicle.heading()-initHeading));if(j-startedTurn>=105)break;}
+          if(startBrake&&speed()<=.35){const z=point();stop={fromKmh:startBrake.speed,distance:Math.hypot(z.x-startBrake.pos.x,z.z-startBrake.pos.z),seconds:(j-startBrake.start+1)/60};break;}
+        }
+        rows.push({name,...measure,phases,stop,curveDeg:curveDelta*180/Math.PI,curbHighSpeedFrames,lift,end:point()});
+      }
+      return {rows,err:qa.errs()};
+    }finally{clear();if(curb)world.removeCollider(curb,true);a.pad(oldPad);qa.teleport(-8,20,0,0);}
   };
 
   // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس

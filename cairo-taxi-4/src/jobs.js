@@ -9,6 +9,7 @@ import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
+const PICKUP_RANGE=4.5, ROAD_EDGE_BUFFER=.35, ABANDON_SECONDS=20;
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -125,19 +126,20 @@ export function createJobs(scene, taxi, hud) {
       if (!safeSpot(p.x,p.z) || !safeSpot(p.walk.x,p.walk.z)) continue;
       if (p.x > 10 && p.x < 170 && p.z > 10 && p.z < 170) continue;
       if (Math.hypot(p.x-near.x,p.z-near.z) < 36) continue;
-      if (slot.pick && Math.hypot(p.x-slot.pick.x,p.z-slot.pick.z)<45) continue;
+      if (slot.pick && Math.hypot(p.x-slot.pick.x,p.z-slot.pick.z)<75) continue;
       if (waiting.some(w=> w!==slot && w.pick && Math.hypot(w.pick.x-p.x,w.pick.z-p.z)<75)) continue;
       options.push({...p,s:st,side});
     }
     if (!options.length) return;
     options.sort((a,b)=>Math.hypot(a.x-near.x,a.z-near.z)-Math.hypot(b.x-near.x,b.z-near.z));
     const local = options.filter(p=>Math.hypot(p.x-near.x,p.z-near.z)<245);
-    const pool = local.length ? local : options.slice(0,10);
-    slot.pick=pool[Math.floor(Math.random()*pool.length)];
-    slot.taken=false;
+    const pool = local.length ? local : options;
+    const generation=slot.generation||0;
+    slot.pick=pool[Math.min(pool.length-1,(slot.id*3+generation*5)%12)];
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
-    slot.actor.tone(slot.id*7+Math.floor(Math.random()*6));
+    slot.actor.tone(slot.id+(slot.generation||0));
+    slot.generation=(slot.generation||0)+1;
     for (const {node,x,y} of slot.pieces) {
       node.position.set(p.walk.x + x*Math.cos(yaw), y + 0.06, p.walk.z - x*Math.sin(yaw));
       node.rotation.y=yaw;
@@ -146,7 +148,7 @@ export function createJobs(scene, taxi, hud) {
   function showWaiting() {
     const p=pos();
     for (const w of waiting) {
-      const on=!!(w.pick && !w.taken && Math.hypot(w.pick.x-p.x,w.pick.z-p.z) < 215);
+      const on=!!(w.pick && Math.hypot(w.pick.x-p.x,w.pick.z-p.z) < 215);
       const realistic=w.actor.ready();
       if (w.visible !== on || w.realistic !== realistic) {
         w.visible=on; w.realistic=realistic; w.actor.show(on);
@@ -154,7 +156,6 @@ export function createJobs(scene, taxi, hud) {
       }
     }
   }
-  let selected = null;
   const paxModel = createPassenger(scene);
   let walkAway = null;   // الراكب اللي نزل ومشي (لما الوقت يخلص)
 
@@ -174,6 +175,12 @@ export function createJobs(scene, taxi, hud) {
   const pos = () => taxi.root.position;
   const dist = (t) => { const p = pos(); return Math.hypot(t.x - p.x, t.z - p.z); };
   const say = (text) => { if (hud.setJob) hud.setJob(text); };
+  const onStreetEdge=(p,s)=>{
+    if(!s?.axis)return false;
+    const along=s.axis==='z'?p.z:p.x, cross=s.axis==='z'?p.x:p.z;
+    return along>=s.from&&along<=s.to&&Math.abs(cross-s.c)<=s.w/2+ROAD_EDGE_BUFFER;
+  };
+  const onPickupRoad=(p,pick)=>pick?.qaFixture||onStreetEdge(p,pick?.s)||(!pick?.s?.axis&&STREETS.some(s=>onStreetEdge(p,s)));
 
   function markAt(p, green) {
     ring.position.set(p.x, 0.06, p.z);
@@ -217,9 +224,9 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function newJob() {
-    if (selected) { restock(selected, pos()); selected = null; }
     for (const w of waiting) if (!w.pick) restock(w, pos());
     J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null;
+    if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
     say('اختار زبون من الشارع ووقّف التاكسي جنبه');
@@ -242,6 +249,7 @@ export function createJobs(scene, taxi, hud) {
 
   function board() {
     J.state = 'drop'; J.leg = 0;
+    if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
     J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
     // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
@@ -293,6 +301,7 @@ export function createJobs(scene, taxi, hud) {
     const meters = Math.round(J.meters);
     if (aud && aud.say) aud.say('لا لا، أنا نازل هنا. إنت سايب المشوار');
     if (hud && hud.setTimer) hud.setTimer(null);
+    if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     if (hud && hud.toast) hud.toast('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)', 5200, 'danger');
     say('المشوار اتلغى · ' + J.name + ' نزل · ' + meters + ' م');
     leavePax();
@@ -312,6 +321,7 @@ export function createJobs(scene, taxi, hud) {
   function failLate() {
     if (J.failed) return;
     if (hud && hud.setTimer) hud.setTimer(null);
+    if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     J.failed = true;
     const meters = Math.round(J.meters);
     const fare = Math.round(J.fare);
@@ -337,6 +347,7 @@ export function createJobs(scene, taxi, hud) {
 
   function finish(ok) {
     if (hud && hud.setTimer) hud.setTimer(null);
+    if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     const base = Math.round(20 + J.meters * 0.045);
     const secs = (simMs - J.t0) / 1000;
     const inTime = secs <= J.limit;
@@ -400,14 +411,17 @@ export function createJobs(scene, taxi, hud) {
       if (!waiting[0].pick) newJob();
       showWaiting();
       if (Math.abs(taxi.speed) < 1.4) {
-        let best = null, d0 = 4.5;
-        for (const w of waiting) if (w.pick && !w.taken) {
-          const d=dist(w.pick);
-          if (d<d0) {best=w; d0=d;}
+        let best=null,d0=PICKUP_RANGE;
+        const p=pos();
+        for(const w of waiting)if(w.pick&&onPickupRoad(p,w.pick)){
+          const d=dist(w.pick.walk);
+          if(d<=d0){best=w;d0=d;}
         }
-        if (best) {
-          selected=best; best.taken=true;
-          resetJob('ride',null,best.pick); board(); showWaiting();
+        if(best){
+          const pickup=best.pick;
+          resetJob('ride',null,pickup);board();
+          // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
+          restock(best,p);showWaiting();
         }
       }
       return;
@@ -431,8 +445,11 @@ export function createJobs(scene, taxi, hud) {
       const d = dist(J.pick);
       // الاستلام بمرور بطيء (≤20 كم/س) مش وقوف تام — النص على الشاشة لازم يطابق الشرط
       const slowEnough = Math.abs(taxi.speed) <= 20 / 3.6;
-      if (d < 4.5 && slowEnough) board();
-      else if (d < 4.5) {
+      const close=d<=PICKUP_RANGE, road=onPickupRoad(pos(),J.pick);
+      if(close&&slowEnough&&road)board();
+      else if(close&&!road){
+        say('قف على الأسفلت جنب الراكب');J.ringHint=false;
+      }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;
           if (hud && hud.toast) hud.toast('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
@@ -467,8 +484,11 @@ export function createJobs(scene, taxi, hud) {
       const left = Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000));
       if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : left);
       // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
-      if (stopped && d > 60) { J.idleT = (J.idleT || 0) + dt; } else { J.idleT = 0; }
-      if (J.idleT > 20) { abandon(); return; }
+      if(stopped&&d>60){
+        J.idleT=(J.idleT||0)+dt;
+        if(hud.setAbandonTimer)hud.setAbandonTimer(Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT)),J.kind==='delivery');
+      }else{J.idleT=0;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
+      if(J.idleT>=ABANDON_SECONDS){abandon();return;}
       if (d < 4.5 && stopped) {
         if (J.leg < J.legs.length - 1) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
@@ -533,13 +553,13 @@ export function createJobs(scene, taxi, hud) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },
     startMission(spec) {
-      if (selected) { restock(selected, pos()); selected = null; }
-      walkAway = null; J.boardWatch = null; paxModel.hide();
+        walkAway = null; J.boardWatch = null; paxModel.hide();
+      if(hud.setAbandonTimer)hud.setAbandonTimer(null);
       J.pick = null; J.state = 'idle';
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
     },
-    waiting: () => waiting.filter(w=>w.pick && !w.taken).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},visible:w.visible,modelReady:w.actor.ready()})),
+    waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready()})),
     ring, pin,
     // للفحص (?qa=1 بس من main.js): مشوار راكب جديد وجهته على بعد ~meters من مكان العربية.
     // لو العربية على شارع: الوجهة على نفس الشارع في خط مستقيم (سواقة من غير لفّ).
@@ -586,7 +606,7 @@ export function createJobs(scene, taxi, hud) {
         drop = { x: sp.x, z: sp.z };
         sd = Math.hypot(drop.x - p.x, drop.z - p.z);
       }
-      J.pick = { x: p.x, z: p.z, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
+      J.pick = { x: p.x, z: p.z, qaFixture:true, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
       J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];
       paxModel.look(Math.floor(Math.random() * 1e6));
       paxModel.place(p.x + 1.6, p.z, Math.atan2(-1.6, 0));
@@ -617,6 +637,6 @@ export function createJobs(scene, taxi, hud) {
       J.t0 = simMs - (J.limit - (sec == null ? 1 : sec)) * 1000;
       return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) };
     },
-    debug: () => ({ state: J.state, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) })
+    debug: () => ({ state: J.state, pick:J.pick ? {axis:J.pick.s?.axis} : null, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) })
   };
 }

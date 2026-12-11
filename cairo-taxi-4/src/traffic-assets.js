@@ -2,7 +2,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { modelUrl } from './character-asset.js';
 
-const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'thai-tuk-tuk',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
+const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;

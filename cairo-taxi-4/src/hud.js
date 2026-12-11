@@ -18,7 +18,7 @@ export function createHUD(opts) {
   const turbBar = document.getElementById('turbbar');
   // سطر الإرشاد ناحية الهدف (لف يمين في شارع …)
   let guideEl = null, guideTxt = '';
-  let timerEl = null, timerInt = 0, timerDeadline = 0;
+  let timerEl = null, timerInt = 0, timerDeadline = 0, abandonEl = null, abandonKey = null;
   function paintTimer() {
     if (!timerEl) return;
     const s = Math.max(0, Math.round((timerDeadline - performance.now()) / 1000));
@@ -461,6 +461,19 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    setAbandonTimer(sec,delivery=false){
+      if(sec===null){if(abandonEl)abandonEl.hidden=true;abandonKey=null;return;}
+      const key=sec+':'+delivery;
+      if(key===abandonKey)return;
+      abandonKey=key;
+      if(!abandonEl){
+        abandonEl=document.createElement('div');abandonEl.id='ct4-abandon';abandonEl.dir='rtl';
+        abandonEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(176px,23vh);z-index:40;pointer-events:none;max-width:85vw;white-space:nowrap;padding:7px 12px;border-radius:9px;border:1px solid #ffb465;color:#fff4d9;background:#342017;font:800 14px system-ui,Tahoma,sans-serif;text-align:center';
+        document.body.appendChild(abandonEl);
+      }
+      abandonEl.textContent=(delivery?'الشحنة هتتلغي خلال ':'الراكب هينزل خلال ')+new Intl.NumberFormat('ar-EG').format(sec)+' ث';
+      abandonEl.style.background=sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
+    },
     // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)
     // بيتحدّث من deadline بمؤقّت مستقل، فمش بيتجمّد لو الرسم اتأخر أو اتوقف
     setTimer(sec) {

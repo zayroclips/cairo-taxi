@@ -16,6 +16,7 @@ const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial
 
 const WHEEL_R = 0.31, WHEEL_W = 0.22;
 const WHEEL_X = 0.76, WHEEL_Z = 1.34;
+const REVERSE_CAP = 50 / 3.6;
 
 export class Taxi {
   constructor(scene, world, quality, start = { x: -8, z: 70, yaw: Math.PI }) {
@@ -93,6 +94,8 @@ export class Taxi {
       this.vc.setWheelFrictionSlip(i, 2.4);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
+    this.reverseSuspensionSpec=SUS;
+    this.reverseSuspensionBlend=-1;
     this.baseMaxSpeed = 33.3333; // م/ث = 120 كم/س بالظبط (كان 39 = 140 فالعربية كانت تعدي السقف)
     this.maxSpeed = 33.3333;
     this.tuning = { power: 1, grip: 1, speed: 1 };
@@ -138,7 +141,7 @@ export class Taxi {
       const targetV = (110 - 65 * k) / 3.6;
       const over = Math.abs(speed) - targetV;
       if (over > 0) {
-        const scrub = Math.min(6.0, over * 1.5);
+        const scrub = Math.min(6.0, over * 1.5) * (speed<0?-1:1);
         const imp = scrub * 1250 * dt;
         this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
       } else {
@@ -147,7 +150,15 @@ export class Taxi {
     }
     let throttle = inp.throttle, brake = inp.brake;
     if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
-    if (throttle > 0) {
+    const reverseBraking=throttle>0&&speed<-.5;
+    const reverseAssist=speed<-1&&!(inp.handbrake);
+    if(reverseBraking){
+      this.revHold=0;
+      for(let i=0;i<4;i++){
+        vc.setWheelEngineForce(i,0);
+        vc.setWheelBrake(i,(i<2?95:72)*throttle);
+      }
+    } else if (throttle > 0) {
       vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
       vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
       vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
@@ -168,17 +179,15 @@ export class Taxi {
         for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 260); }
         this.revHold = (this.revHold || 0) + dt;
       } else {
-        // (٣) بعد ما وقفت تمامًا: رجوع بتدرّج لسرعة مستهدفة ~8 كم/س.
-        // القوة الثابتة كانت بتتأكل من فرك العجل عند قيم صغيرة (مبتتحركش خالص)
-        // وبتوصل -12.7 كم/س عند قيم كبيرة؛ السرعة المستهدفة بتقفل على 8 مهما كان الفرك.
+        // Reverse thrust is applied at the center of mass and ramps in after the stop hold.
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
         this.revHold = (this.revHold || 0) + dt;
         const t = (this.revHold || 0) - 0.4;
-        const targetRev = 2.25;                    // م/ث ≈ 8.1 كم/س
-        const ramp = Math.min(1, t / 0.9);
-        const accel = Math.min(3.6 * ramp, Math.max(0, targetRev - back) * 5) * this.tuning.power;
-        const imp = accel * 1250 * dt;
-        if (imp > 0) this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+        const ramp = Math.max(0,Math.min(1,t/0.9));
+        const accel = Math.min(4.7*ramp, Math.max(0, REVERSE_CAP-back)*7+0.17*Math.max(0,back))*Math.min(1.10,this.tuning.power);
+        const horizontal=Math.hypot(fx0,fz0);
+        const imp=accel*this.body.mass()*dt/Math.max(.8,horizontal);
+        if(imp>0&&!inp.handbrake) this.body.applyImpulse({x:-fx0*imp,y:0,z:-fz0*imp},true);
       }
     } else {
       // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
@@ -199,7 +208,7 @@ export class Taxi {
     } else {
       // وقت الفرملة الجريب هو اللي بيحدد مسافة الوقوف (مش قوة الفرامل)،
       // فبننزّله لحوالي 1 g بدل 1.7 g — 75 كم/س بتقف في ~22 م مش 13.
-      const braking = inp.brake > 0 && Math.abs(this.speed) > 0.5;
+      const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
       const slip = (braking ? 1.05 : 3.1) * this.tuning.grip;
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
       // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
@@ -210,17 +219,30 @@ export class Taxi {
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
     const maxSteer = Math.min(0.62, Math.max(0.14, 0.62 / (1 + spd * 0.045)));
-    const target = inp.steer * maxSteer;
+    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*5.0/Math.max(1,spd*spd))):maxSteer;
+    const target = inp.steer * reverseSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
+    const suspBlend=reverseAssist?Math.min(1,Math.max(0,(spd-2)/8)):0;
+    if(Math.abs(suspBlend-this.reverseSuspensionBlend)>.025||suspBlend===0&&this.reverseSuspensionBlend!==0){
+      const S=this.reverseSuspensionSpec;
+      for(let i=0;i<4;i++){
+        vc.setWheelSuspensionRestLength(i,.34+.09*suspBlend);
+        vc.setWheelMaxSuspensionTravel(i,S.trav+.07*suspBlend);
+        vc.setWheelSuspensionStiffness(i,(i<2?S.f:S.r)*(1-.53*suspBlend));
+        vc.setWheelSuspensionCompression(i,S.comp+2.2*suspBlend);
+        vc.setWheelSuspensionRelaxation(i,S.relax+2.0*suspBlend);
+      }
+      this.reverseSuspensionBlend=suspBlend;
+    }
     vc.updateVehicle(dt);
     // تصحيح لفّة بعد خطوة الفيزيا: الإطار بيسحب جزء من اللف اللي المساعد بيحدده،
     // فنصف القطر بيطلع أوسع من الهندسة. بنعيد تطبيق هدف اللف بعد الخطوة.
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L2 = 2.30;
       const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
-      const cap2 = Math.min(Math.abs(want), 25.3 / Math.abs(spd)) * Math.sign(want || 1);
+      const cap2 = Math.min(Math.abs(want), (reverseAssist?5:25.3) / Math.abs(spd)) * Math.sign(want || 1);
       const cur2 = this.body.angvel();
       const k2 = Math.min(1, dt * 22);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
@@ -231,7 +253,10 @@ export class Taxi {
       const sp2 = this.body.linvel();
       const sNow = sp2.x * fx0 + sp2.z * fz0;
       const capS = this.maxSpeed * (this.boostCeil || 1);   // التربو بيرفع الحاكم نفسه
-      if (sNow > capS) {
+      if (sNow < -REVERSE_CAP) {
+        const ex = (-REVERSE_CAP - sNow)/Math.max(.8,fx0*fx0+fz0*fz0);
+        this.body.setLinvel({x:sp2.x+fx0*ex,y:sp2.y,z:sp2.z+fz0*ex},true);
+      } else if (sNow > capS) {
         const ex = sNow - capS;
         this.body.setLinvel({ x: sp2.x - fx0 * ex, y: sp2.y, z: sp2.z - fz0 * ex }, true);
       }
@@ -242,12 +267,18 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = 25.3;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
+      const aLatMax = reverseAssist?5:25.3;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
       const ny = cur.y + (omegaCap - cur.y) * k;
       this.body.setAngvel({ x: cur.x, y: ny, z: cur.z }, true);
+    }
+    // Reverse-only roll / pitch damping keeps the suspension planted without forcing the body level on a curb.
+    if(reverseAssist){
+      const w=this.body.angvel(),blend=Math.min(1,Math.max(0,(spd-2)/8));
+      const keep=Math.exp(-dt*8*blend);
+      this.body.setAngvel({x:w.x*keep,y:w.y,z:w.z*keep},true);
     }
     // زاوية دوران العجلة البصرية
     for (let i = 0; i < 4; i++) this.wheelRot[i] = vc.wheelRotation(i) || 0;
