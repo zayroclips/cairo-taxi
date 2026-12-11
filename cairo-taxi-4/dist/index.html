@@ -546,7 +546,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b177';
+  var B = 'b178';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -578,52 +578,28 @@ function ct4Load() {
      بيمسح كاشات اللعبة (ct4-*) بس — كاشات الموقع التاني (zayro-clips-*) مش بتتلمس — ويفصل
      الـservice worker بتاعنا ويعيد التحميل من الشبكة بلينك جديد. */
   /* reload واحد بالكتير في الدقيقة: المحاولة نفسها مش reload */
-  function reloadOnce() {
+  /* التعافي: probe الأول، والـreload بعد ما الـprobe ينجح بس — عمره ما يبقى هو المحاولة.
+     probes بـbackoff 3/6/12/24 وبعد كده كل 30 ث بلا سقف، والـreload واحد كل ٦٠ ث. */
+  var probeStep = 0, probeTimer = 0;
+  function probeLoop() {
+    if (probeTimer) return;
+    var delays = [3000, 6000, 12000, 24000];
+    var wait = delays[probeStep] !== undefined ? delays[probeStep] : 30000;
+    probeStep++;
+    probeTimer = setTimeout(function () {
+      probeTimer = 0;
+      fetch(bundleSrc() + '?probe=' + Date.now(), { cache: 'no-store', method: 'HEAD' })
+        .then(function (r) { if (r && r.ok) recoverNow(); else probeLoop(); })
+        .catch(function () { probeLoop(); });
+    }, wait);
+  }
+  function recoverNow() {
     var last = 0;
     try { last = Number(sessionStorage.getItem('ct4rl') || 0); } catch (e) {}
-    if (Date.now() - last < 60000) return;
+    if (Date.now() - last < 60000) { probeLoop(); return; }   // لسه بدري على reload: نكمل محاولات
     try { sessionStorage.setItem('ct4rl', String(Date.now())); } catch (e) {}
-    try {
-      var u = new URL(location.href);
-      u.searchParams.set('r', String(Date.now()));
-      location.replace(u.toString());
-    } catch (e) { location.reload(); }
-  }
-  function ct4Recover(msg) {
-    /* الحارس بقى نافذة زمنية مش «مرة في الجلسة»: لو آخر reload كان من أقل من ٦٠ ث
-       بنحاول بالـfetch بس (عشان مفيش لوب)، ولو عدّت الستين بنعمل تعافي كامل تاني.
-       كده الفشل التاني بعد تعافٍ ناجح ليه مسار تعافي، بدل ما يفضل واقف للأبد. */
-    var lastReload = 0;
-    try { lastReload = Number(sessionStorage.getItem('ct4rl') || 0); } catch (e) {}
-    var done = Date.now() - lastReload < 60000;
-    try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
-    if (done) {
-      /* التعافي التلقائي اتاستهلك مرة في الجلسة دي، فمش نوعد اللاعب بحاجة مش هتحصل.
-         بنحاول تاني بس من غير ما نعمل reload في كل محاولة: بنسأل عن الباندل نفسه
-         (هو اللي فشل، مش version.json اللي بيرد عادي حتى والشبكة مقطوعة)، بـbackoff
-         متزايد، وبـreload واحد بس أول ما ينجح. */
-      showRetry(msg);
-      /* سلم سريع في الأول، وبعد كده محاولة كل ٣٠ ث بلا سقف: المحاولة fetch صغير
-         (HEAD) مش reload، فتكلفتها صفر تقريبًا، وأحسن من إن الزائر يفضل واقف للأبد
-         لو الشبكة رجعت بعد دقيقة. الـreload نفسه لسه محدود مرة في الدقيقة. */
-      var delays = [3000, 6000, 12000, 24000], step = 0;
-      var probe = function () {
-        var wait = delays[step] !== undefined ? delays[step] : 30000;
-        step++;
-        setTimeout(function () {
-          fetch(bundleSrc() + '?probe=' + Date.now(), { cache: 'no-store', method: 'HEAD' })
-            .then(function (r) { if (r && r.ok) reloadOnce(); else probe(); })
-            .catch(function () { probe(); });
-        }, wait);
-      };
-      probe();
-      return;
-    }
-    try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
     showRetry('بنحدّث نسخة اللعبة… ثانية واحدة');
     var go = function () {
-      /* بنسجّل وقت الـreload قبل ما نعمله، عشان النافذة الزمنية تشتغل بعد كده */
-      try { sessionStorage.setItem('ct4rl', String(Date.now())); } catch (e) {}
       try {
         var u = new URL(location.href);
         u.searchParams.set('r', String(Date.now()));
@@ -647,6 +623,11 @@ function ct4Load() {
     } catch (e) {}
     Promise.all(jobs).then(go, go);
     setTimeout(go, 1500);
+  }
+  function ct4Recover(msg) {
+    showRetry(msg);
+    try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
+    probeLoop();
   }
   window.ct4Recover = ct4Recover;
   function retry() {
