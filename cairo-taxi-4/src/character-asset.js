@@ -3,9 +3,15 @@ import '@babylonjs/loaders/glTF/2.0/glTFLoader';
 import '@babylonjs/loaders/glTF/glTFFileLoader';
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 
-const containers = new WeakMap();
+const containers = new WeakMap(), colors = new WeakMap();
+function outfitTexture(scene, i){
+  if(!colors.has(scene))colors.set(scene,new Map());
+  const palette=colors.get(scene);
+  if(!palette.has(i))palette.set(i,new Texture(modelUrl('walker-colors-'+i+'.b117.jpg'),scene,false,false));
+  return palette.get(i);
+}
 export function modelUrl(file) {
   const nested = /\/cairo-taxi-4\//.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   return new URL((nested ? './' : './cairo-taxi-4/')  + 'models/' + file, location.href).href;
@@ -24,7 +30,7 @@ export function humanActor(scene) {
   const root = new TransformNode('humanActor'+(++id),scene);
   root.setEnabled(false);
   let ready=false, current=null, groups=[], outfit=null, request='idle', enabled=false;
-  const tint=['#ffffff','#e3c5a7','#a8c2ad','#bcc9e5','#d8bdb8','#b8a58d'];
+  let style=id%6, toneEpoch=0;
   function play(name, speed=1){
     request=name; if(!ready || !enabled)return;
     const next=groups.find(g=>g.name.endsWith(':'+name)) || groups.find(g=>g.name.endsWith(':idle'));
@@ -36,7 +42,13 @@ export function humanActor(scene) {
     enabled=on;root.setEnabled(on&&ready);
     if(on)play(request);else if(current){current.stop();current=null;}
   }
-  function tone(i){if(outfit)outfit.albedoColor=Color3.FromHexString(tint[(i>>>0)%tint.length]);}
+  function tone(i){
+    style=(i>>>0)%6;
+    if(!outfit)return;
+    const epoch=++toneEpoch,t=outfitTexture(scene,style);
+    const apply=()=>{if(toneEpoch===epoch)outfit.albedoTexture=t;};
+    if(t.isReady())apply();else t.onLoadObservable.addOnce(apply);
+  }
   const n=id;
   const loaded=loadCharacters(scene).then(c=>{
     if(!c)return false;
@@ -44,7 +56,7 @@ export function humanActor(scene) {
     for(const child of a.rootNodes)child.parent=root;
     for(const m of root.getChildMeshes()){m.isPickable=false;if(m.material)outfit=m.material;}
     groups=a.animationGroups;
-    ready=true;tone(n);root.setEnabled(enabled);if(enabled)play(request);
+    ready=true;tone(style);root.setEnabled(enabled);if(enabled)play(request);
     return true;
   });
   return {root,ready:()=>ready,loaded,show,play,tone};

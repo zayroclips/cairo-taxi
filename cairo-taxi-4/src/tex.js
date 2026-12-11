@@ -524,3 +524,28 @@ export function streetPlateAtlasTex(scene, list) {
   t.anisotropicFilteringLevel = 4;
   return { tex: t, uv, cols, rows };
 }
+
+// Small shared window atlas: a night-lit display behind glass, not an opaque sign.
+export function streetShopWindows(scene){
+  const t=new DynamicTexture('streetShopWindows',{width:512,height:128},scene,true);
+  const c=t.getContext(),r=rng(6087);
+  const schemes=[['#73513a','#e6a853'],['#314d55','#9ac8b5'],['#662f35','#e09679'],['#403d50','#c1b894']];
+  for(let i=0;i<4;i++){
+    const x=i*128,[base,light]=schemes[i];
+    c.fillStyle='#171f25';c.fillRect(x,0,128,128);
+    const g=c.createLinearGradient(0,10,0,114);g.addColorStop(0,light);g.addColorStop(.28,base);g.addColorStop(1,'#25282a');
+    c.fillStyle=g;c.fillRect(x+8,9,112,105);
+    for(let shelf=0;shelf<3;shelf++){
+      const y=34+shelf*26;
+      c.fillStyle='#342e2e';c.fillRect(x+10,y+16,105,4);
+      for(let k=0;k<9;k++){
+        const h=5+r()*12;c.fillStyle=['#d0aa69','#ad7371','#a7b5a3','#4c7180','#c3a990'][Math.floor(r()*5)];
+        c.fillRect(x+13+k*11,y+13-h,5+r()*4,h);
+      }
+    }
+    c.fillStyle='rgba(180,220,236,.20)';c.beginPath();c.moveTo(x+8,18);c.lineTo(x+85,8);c.lineTo(x+32,112);c.lineTo(x+8,112);c.fill();
+    c.fillStyle='#272f34';c.fillRect(x+60,7,5,114);c.fillRect(x+99,8,5,112);c.fillRect(x+6,109,116,10);
+    c.fillStyle='#cdbb8d';c.fillRect(x+106,66,8,3);
+  }
+  t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;t.update(false);return t;
+}

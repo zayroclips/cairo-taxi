@@ -12,7 +12,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex } from './tex.js';
+import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex, streetShopWindows } from './tex.js';
 
 // ---------- الشبكة ----------
 export const GRID = { n: 11, sp: 90, g0: -450, edge: 470 };
@@ -327,8 +327,10 @@ export function buildCity(scene, q, opts = {}) {
   lineMat.specularColor = new Color3(0, 0, 0);
   lineMat.backFaceCulling = false;
   const glassMat = new StandardMaterial('glassFront', scene);
-  glassMat.diffuseColor = new Color3(0.22, 0.28, 0.32);
-  glassMat.emissiveColor = new Color3(0.16, 0.20, 0.23);
+  glassMat.diffuseTexture = streetShopWindows(scene);
+  glassMat.emissiveTexture = glassMat.diffuseTexture;
+  glassMat.diffuseColor = new Color3(.79,.8,.82);
+  glassMat.emissiveColor = new Color3(.39,.35,.30);
   glassMat.specularColor = new Color3(0.35, 0.35, 0.35);
   glassMat.backFaceCulling = false;
 
@@ -621,8 +623,8 @@ export function buildCity(scene, q, opts = {}) {
       const x = ax + dx * t + nx * 0.06;
       const z = az + dz * t + nz * 0.06;
       const shop = SHOPS[shopN++ % SHOPS.length];
-      const r = shopAtlas.uv.get(shop.ar);
-      glassQuads.push({ x, y: 1.45, z, w: Math.min(seg - 0.9, 6.4), h: 2.7, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
+      const r = shopAtlas.uv.get(shop.ar), pane=(shopN%4)*.25;
+      glassQuads.push({ x, y: 1.45, z, w: Math.min(seg - 0.9, 6.4), h: 2.7, yaw, u0:pane+.003,v0:1,u1:pane+.247,v1:0 });
       if (r) signQuads.push({ x: x + nx * 0.12, y: 3.3, z: z + nz * 0.12, w: Math.min(seg - 1.4, 5.0), h: 1.5, yaw, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
       addInst(awnInst, 'awn' + (shopN % 3), Matrix.Compose(
         new Vector3(Math.min(seg - 1.5, 4.6), 1, 1.25),
@@ -656,7 +658,7 @@ export function buildCity(scene, q, opts = {}) {
     }
   };
 
-  const tanks = new Map();
+  const tanks = new Map(), dishes = new Map();
   let bCount = 0;
   const pickArch = (cw, cd, cx, cz) => {
     const nearNile = cx < -250;
@@ -709,6 +711,11 @@ export function buildCity(scene, q, opts = {}) {
           if (c === cols - 1) addShops(cx + hw2, cz - hd2, cx + hw2, cz + hd2, 1, 0);
           if (r2 === 0) addShops(cx - hw2, cz - hd2, cx + hw2, cz - hd2, 0, -1);
           if (r2 === rows - 1) addShops(cx - hw2, cz + hd2, cx + hw2, cz + hd2, 0, 1);
+          // Rooftop dishes are sparse and instanced. Use a hash so street layout never rerolls.
+          const dishSeed=(i*101+j*47+c*19+r2*7)%29;
+          if(dishSeed<(mobile?2:5)){
+            addInst(dishes,'dish',Matrix.Compose(new Vector3(1,1,1),Quaternion.RotationYawPitchRoll(dishSeed,.14,0),new Vector3(cx+fw*.22,a.h*sy,cz-fd*.24)));
+          }
           // خزانات وأطباق على السطح (مظهر القاهرة)
           if (rand() < 0.45) {
             const hy = a.h * sy;
@@ -873,6 +880,15 @@ export function buildCity(scene, q, opts = {}) {
   flushInst(tanks, new Map([['tank', tankUnit]]));
   tankUnit.freezeWorldMatrix();
 
+  if(dishes.size){
+    const bowl=MeshBuilder.CreateSphere('dishBowl',{diameter:1.24,segments:6,slice:.5},scene);
+    bowl.scaling.set(1,.33,1);bowl.rotation.x=1.05;bowl.position.set(0,.76,0);
+    const mast=MeshBuilder.CreateCylinder('dishMast',{height:.88,diameter:.07,tessellation:5},scene);
+    mast.position.y=.44;
+    const dish=Mesh.MergeMeshes([bowl,mast],true,true);dish.name='roofDishes';dish.material=acMat;dish.parent=root;dish.isPickable=false;
+    flushInst(dishes,new Map([['dish',dish]]));dish.freezeWorldMatrix();
+  }
+
   // ---------- أكشاك + لوحات إعلانات ----------
   const kioskMat = mat('kioskMat', scene, kioskTex(scene, 256), { color: '#ffffff', roughness: 0.7 });
   const kioskUnit = MeshBuilder.CreateBox('kioskUnit', { width: 2.6, height: 2.5, depth: 1.8 }, scene);
@@ -898,7 +914,7 @@ export function buildCity(scene, q, opts = {}) {
     const t = billboardTex(scene, cfg);
     const m = new StandardMaterial('bbm' + bbMats.length, scene);
     m.disableLighting=true; m.diffuseColor.set(0,0,0);
-    m.emissiveTexture=t; m.emissiveColor.set(0.85,0.85,0.85);
+    m.emissiveTexture=t; m.emissiveColor.set(0,0,0); m.specularColor.set(0,0,0);
     m.specularColor = new Color3(0.05, 0.05, 0.05); m.backFaceCulling = false;
     bbMats.push(m); signMats.push(m);
     const panel=wallMesh('bb' + bbMats.length,[{x,y,z,w,h,yaw,u0:0,v0:0,u1:1,v1:1}],m,scene,root);
@@ -998,7 +1014,7 @@ export function buildCity(scene, q, opts = {}) {
   // Procedural street posters on posts on the landward Corniche pavement.
   const posterMat = new StandardMaterial('cornichePoster',scene);
   posterMat.disableLighting=true;posterMat.diffuseColor.set(0,0,0);
-  posterMat.emissiveColor.set(0.92,0.92,0.92);posterMat.backFaceCulling=false;
+  posterMat.emissiveColor.set(0,0,0);posterMat.backFaceCulling=false;
   posterMat.emissiveTexture=billboardTex(scene,{ar:'ليالي وسط البلد',sub:'قهوة ومزيكا في قلب القاهرة',bg:'#8b3926',tag:'كل خميس'});
   const posts=[],panels=[];
   for(const z of [-321,-123,124,321]){
