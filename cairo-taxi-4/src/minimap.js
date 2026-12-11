@@ -170,7 +170,8 @@ export function createMinimap(opts) {
       }
     }
 
-    // محطات البنزين: علامة واضحة + سهم على الحرف لأقرب محطة لو بره الكادر
+    const reserved=[];
+    // محطات البنزين: شارة «ب» حتى على الحافة، مش سهم زبون
     if (eco && eco.stations && eco.stations.length) {
       const p0 = taxi.root.position;
       let nearI = 0, nearD = Infinity;
@@ -183,28 +184,20 @@ export function createMinimap(opts) {
         const x = px(st.x), z = pz(st.z);
         const m = 10 * dpr;
         const off = x < m || x > W - m || z < m || z > H - m;
-        if (off) {
-          if (i !== nearI) continue;
-          const ang = Math.atan2(st.x - p0.x, -(st.z - p0.z));
-          const rx = W / 2 - m, rz = H / 2 - m;
-          const ex = W / 2 + Math.sin(ang) * rx, ez = H / 2 - Math.cos(ang) * rz;
-          g.save(); g.translate(ex, ez); g.rotate(ang);
-          g.fillStyle = '#39d98a';
-          g.beginPath(); g.moveTo(0, -7 * dpr); g.lineTo(6 * dpr, 5 * dpr); g.lineTo(-6 * dpr, 5 * dpr); g.closePath(); g.fill();
-          g.restore();
-          continue;
-        }
+        if(off&&i!==nearI)continue;
+        const sx=Math.min(W-m,Math.max(m,x)), sz=Math.min(H-m,Math.max(m,z));
         // شارة مربعة خضرا فيها «ب» + ماسورة بنزين صغيرة
         const r = (big ? 9 : 6.5) * dpr;
+        reserved.push([sx,sz,r+3*dpr]);
         g.fillStyle = '#39d98a';
         g.beginPath();
-        if (g.roundRect) g.roundRect(x - r, z - r, r * 2, r * 2, r * 0.42);
-        else g.rect(x - r, z - r, r * 2, r * 2);
+        if (g.roundRect) g.roundRect(sx - r, sz - r, r * 2, r * 2, r * 0.42);
+        else g.rect(sx - r, sz - r, r * 2, r * 2);
         g.fill();
         g.fillStyle = '#04140c';
         g.font = '900 ' + Math.round(r * 1.5) + 'px system-ui,Tahoma';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('ب', x, z + 0.5 * dpr);
+        g.fillText('ب', sx, sz + 0.5 * dpr);
         if (big && i === nearI) {
           g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
           g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
@@ -223,25 +216,6 @@ export function createMinimap(opts) {
       }
     }
 
-    // All six idle passengers have the same icon. Never promote one to a navigation arrow.
-    const people=jobs?.waiting?.()||[];
-    const placedPeople=[];
-    for(const person of people){
-      const m=(big?10:7)*dpr;
-      const x=Math.min(W-m,Math.max(m,px(person.walk.x))), y=Math.min(H-m,Math.max(m,pz(person.walk.z)));
-      const r=(big?5:3.7)*dpr, gap=r*2+3*dpr;
-      let xx=x, yy=y;
-      if(placedPeople.some(a=>Math.hypot(a[0]-xx,a[1]-yy)<gap)){
-        for(let k=1;k<=12;k++){
-          const candidates=[[x+gap*k,y],[x-gap*k,y],[x,y+gap*k],[x,y-gap*k]];
-          const good=candidates.find(a=>a[0]>=m&&a[0]<=W-m&&a[1]>=m&&a[1]<=H-m&&placedPeople.every(b=>Math.hypot(a[0]-b[0],a[1]-b[1])>=gap));
-          if(good){[xx,yy]=good;break;}
-        }
-      }
-      placedPeople.push([xx,yy]);
-      g.fillStyle='#f5df85';g.strokeStyle='#111923';g.lineWidth=1.4*dpr;
-      g.beginPath();g.arc(xx,yy,r,0,Math.PI*2);g.fill();g.stroke();
-    }
     // الهدف
     const goal = jobs && jobs.goal ? jobs.goal() : null;
     if (goal) {
@@ -284,6 +258,26 @@ export function createMinimap(opts) {
     g.lineTo(-s0 * 0.8, -s0 * 0.9);
     g.closePath(); g.fill();
     g.restore();
+
+    // All six idle passengers have the same icon. Never promote one to a navigation arrow.
+    const people=jobs?.waiting?.()||[];
+    const placedPeople=reserved.slice();
+    for(const person of people){
+      const m=(big?24:7)*dpr;
+      const x=Math.min(W-m,Math.max(m,px(person.walk.x))), y=Math.min(H-m,Math.max(m,pz(person.walk.z)));
+      const r=(big?5:3.7)*dpr, gap=r*2+3*dpr;
+      let xx=x, yy=y;
+      if(placedPeople.some(a=>Math.hypot(a[0]-xx,a[1]-yy)<a[2]+r)){
+        for(let k=1;k<=12;k++){
+          const candidates=[[x+gap*k,y],[x-gap*k,y],[x,y+gap*k],[x,y-gap*k]];
+          const good=candidates.find(a=>a[0]>=m&&a[0]<=W-m&&a[1]>=m&&a[1]<=H-m&&placedPeople.every(b=>Math.hypot(a[0]-b[0],a[1]-b[1])>=b[2]+r));
+          if(good){[xx,yy]=good;break;}
+        }
+      }
+      placedPeople.push([xx,yy,r+3*dpr]);
+      g.fillStyle='#f5df85';g.strokeStyle='#111923';g.lineWidth=1.4*dpr;
+      g.beginPath();g.arc(xx,yy,r,0,Math.PI*2);g.fill();g.stroke();
+    }
 
     // الاسم الحالي في الوضع الكبير
     if (big) {

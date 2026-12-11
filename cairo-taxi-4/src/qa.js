@@ -120,13 +120,13 @@ export function initQA(ctx, opts) {
   // الهدف اللي اللعبة مستنياه دلوقتي
   qa.goal = () => (ctx.jobs && ctx.jobs.goal ? ctx.jobs.goal() : null);
 
-  qa.teleport = (x, z, v, yaw) => {
+  qa.teleport = (x, z, v, yaw, y=1.2) => {
     const b = ctx.taxi.body;
     if (typeof yaw === 'number') {
       const h = yaw / 2;
       b.setRotation({ x: 0, y: Math.sin(h), z: 0, w: Math.cos(h) }, true);
     }
-    b.setTranslation({ x, y: 1.2, z }, true);
+    b.setTranslation({ x, y, z }, true);
     b.setLinvel({ x: 0, y: 0, z: 0 }, true);
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (v) b.setLinvel({ x: 0, y: 0, z: v }, true);
