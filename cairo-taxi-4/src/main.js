@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b155';
+const BUILD = 'b156';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -649,7 +649,7 @@ function setZoomable(on) {
   try {
     const m = document.querySelector('meta[name="viewport"]');
     if (m) m.setAttribute('content', on
-      ? 'width=device-width,initial-scale=1,viewport-fit=cover'
+      ? 'width=device-width,initial-scale=1,maximum-scale=3,viewport-fit=cover'   // القوائم: تكبير لحد 3× وبس
       : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
     // الميتا لوحدها مش كفاية: touch-action:none على html/body/#game/الأزرار بيبلع الـpinch،
     // والقيمة الفعّالة هي تقاطع السلسلة كلها لحد html. فبنكتبها inline على السلسلة كلها.
