@@ -12,7 +12,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex, streetShopWindows } from './tex.js';
+import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex, streetShopWindows, lineWearTex } from './tex.js';
 
 // ---------- الشبكة ----------
 export const GRID = { n: 11, sp: 90, g0: -450, edge: 470 };
@@ -348,6 +348,8 @@ export function buildCity(scene, q, opts = {}) {
   const groundMat = mat('groundMat', scene, groundTex, { roughness: 1.0, metallic: 0.0, env: 0.18 });
   groundMat.backFaceCulling = false;
   const lineMat = new StandardMaterial('lineMat', scene);
+  // دهان باهت ومتآكل بدل لون سادة — نفس الميش ونفس الـdraw call
+  lineMat.diffuseTexture = lineWearTex(scene, 128);
   lineMat.diffuseColor = new Color3(0.93, 0.93, 0.9); lineMat.emissiveColor = new Color3(0.22, 0.22, 0.2);
   lineMat.specularColor = new Color3(0, 0, 0);
   lineMat.backFaceCulling = false;
