@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b197';
+const BUILD = 'b198';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1001,8 +1001,9 @@ function loop() {
   }
   if (map) {
     map.update(dt);
-    guideAcc += dt;
-    if (guideAcc > 0.35) { guideAcc = 0; if (hud.setGuide) hud.setGuide(map.guidance()); }
+    // سطر التعليمات الطاير فوق الأسفلت اتشال: مكانه شاشة البداية وزرار «؟».
+    // أي حد بياخد سكرين شوت في أول ٥ ثواني كان بيشوف صندوق فوق العربية.
+    guideAcc = 0;
   }
   if (jobs) jobs.update(dt);
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
