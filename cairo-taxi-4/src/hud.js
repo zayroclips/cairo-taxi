@@ -562,8 +562,7 @@ export function createHUD(opts) {
       statsAcc = 0;
       const c = engine.getRenderingCanvas();
       const am = taxi.scene.getActiveMeshes();
-      let tri = 0;
-      for (let i = 0; i < am.length; i++) { const me = am.data[i]; if (me) tri += me.getTotalIndices() / 3; }
+      const tri = perf.triangles || 0;
       stats.textContent = fpsTxt + ' FPS\n' + dc + ' dc (max ' + perf.max + ')\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
     }
   };

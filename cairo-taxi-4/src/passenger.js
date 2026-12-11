@@ -1,3 +1,4 @@
+import { humanActor } from './character-asset.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -68,6 +69,9 @@ export function createPassenger(scene) {
 
   // ---------- الهيكل ----------
   const hips = node('paxHips', 0, 0.94, 0);
+  const realistic = humanActor(scene);
+  realistic.root.parent=root;
+  realistic.loaded.then(ok=>{if(ok)hips.setEnabled(false);});
   const pelvis = capsule('paxPelvis', 0.145, 0.34, M('#2b3440'), hips, 0.72);
   pelvis.position.y = -0.02;
   const torso = capsule('paxTorso', 0.165, 0.62, M('#d8dde3'), hips, 0.66);
@@ -104,6 +108,7 @@ export function createPassenger(scene) {
 
   function look(seed) {
     const n = Math.abs(Math.floor(seed || Math.random() * 1e6));
+    realistic.tone(n);
     const skin = SKIN[n % SKIN.length], shirt = SHIRT[(n >> 2) % SHIRT.length];
     const pants = PANTS[(n >> 4) % PANTS.length], hairC = HAIR[(n >> 6) % HAIR.length];
     const shoeC = SHOE[(n >> 8) % SHOE.length];
@@ -119,8 +124,8 @@ export function createPassenger(scene) {
     return { skin, shirt, pants, hair: hairC };
   }
 
-  function show() { root.setEnabled(true); }
-  function hide() { root.setEnabled(false); }
+  function show() { root.setEnabled(true); realistic.show(true); realistic.play('idle'); }
+  function hide() { root.setEnabled(false); realistic.show(false); }
   function visible() { return root.isEnabled(); }
   function place(x, z, yaw) {
     root.position.set(x, 0, z);
@@ -128,10 +133,11 @@ export function createPassenger(scene) {
   }
   function walkTo(x, z, speed) {
     S.tx = x; S.tz = z; S.speed = speed || 2.6; S.mode = 'walk';
+    realistic.play('walk', Math.min(1.9,S.speed/1.6));
   }
   // الركوب: قعدة سريعة وبعدها يختفي جوه العربية
   function sit(dur, done) {
-    S.mode = 'sit'; S.sitT = 0; S.sitDur = dur || 0.7; S.onArrive = done || null;
+    S.mode = 'sit'; S.sitT = 0; realistic.play('idle'); S.sitDur = dur || 0.7; S.onArrive = done || null;
   }
   function mode() { return S.mode; }
 
@@ -149,7 +155,7 @@ export function createPassenger(scene) {
     if (S.mode === 'walk') {
       const dx = S.tx - root.position.x, dz = S.tz - root.position.z;
       const d = Math.hypot(dx, dz);
-      if (d < 0.18) { S.mode = 'idle'; setPose(0, 0, 0, 0); return; }
+      if (d < 0.18) { S.mode = 'idle'; realistic.play('idle'); setPose(0, 0, 0, 0); return; }
       const step = Math.min(d, S.speed * dt);
       root.position.x += (dx / d) * step;
       root.position.z += (dz / d) * step;
@@ -164,10 +170,13 @@ export function createPassenger(scene) {
       S.sitT += dt;
       const k = Math.min(1, S.sitT / S.sitDur);
       // قعدة: الرجلين بتتقدم والجسم بينزل — وبعدها يختفي
+      realistic.root.position.y=-0.58*k;
+      realistic.root.rotation.x=0.25*k;
       setPose(-1.15 * k, 0.35 * k, 0.42 * k, -0.12 * k);
       if (k >= 1) {
         S.mode = 'idle';
         setPose(0, 0, 0, 0);
+        realistic.root.position.y=0; realistic.root.rotation.x=0;
         hide();
         if (S.onArrive) { const f = S.onArrive; S.onArrive = null; f(); }
       }

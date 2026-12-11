@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@babylonjs/core": "^7.54.3",
+    "@babylonjs/loaders": "7.54.3",
     "@babylonjs/materials": "^7.54.3",
     "@dimforge/rapier3d-compat": "^0.14.0",
     "esbuild": "^0.24.0"

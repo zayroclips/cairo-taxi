@@ -89,22 +89,28 @@ export class Pedestrians {
     this.count = Math.max(0, Math.min(n, this.max));
     for (let i = 0; i < this.max; i++) {
       const on = i < this.count;
+      this.peds[i].visible = on;
       for (const k in this.inst) this.inst[k][i].setEnabled(on);
     }
   }
 
-  update(dt, time) {
+  update(dt, time, viewer) {
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
       p.t += p.speed * dt;
       if (p.t > p.loop.len) p.t -= p.loop.len;
-      const s = p.t / 1;
       const pos = p.loop.at(p.t);
+      const near = !viewer || (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 <= 145 ** 2;
+      if (near !== p.visible) {
+        p.visible = near;
+        for (const k in this.inst) this.inst[k][i].setEnabled(near);
+      }
+      if (!near) continue;
       const heading = Math.atan2(pos.nx, pos.nz);
       const walk = Math.sin(time * 7.2 + p.phase);
       const bob = Math.abs(walk) * 0.02 * p.scale;
       const sc = p.scale;
-      const baseY = (onRoad(pos.x, pos.z) ? 0.03 : 0.18) + bob; // الرصيف ١٦ سم — على الأسفلت ينزل
+      const baseY = (onRoad(pos.x, pos.z) ? 0.03 : 0.06) + bob; // الرصيف ١٦ سم — على الأسفلت ينزل
       const setP = (mesh, lx, ly, lz, rx, rz) => {
         mesh.position.set(pos.x, 0, pos.z);
         mesh.rotation.set(0, heading, 0);

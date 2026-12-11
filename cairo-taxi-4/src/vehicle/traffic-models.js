@@ -513,10 +513,10 @@ function buildFiat() {
 }
 
 /** تاكسي القاهرة الأبيض: نفس الهيكل بلون ثابت + شريط أسود + لافتة على السقف */
-function buildTaxi() {
+function buildTaxi(red = false) {
   const body = makeGroup();
   const white = hex('#f0efe6');
-  push(body, white, loft(TAXI_BODY, 6));
+  push(body, red ? hex('#aa352b') : white, loft(TAXI_BODY, 6));
   push(body, white, loft(FIAT_CABIN, 6));
   addSedanGlass(body, FIAT_CABIN);
   addLamps(body, { width: 1.50, frontZ: 1.955, rearZ: -1.955, lampY: 0.605 });
@@ -540,7 +540,7 @@ function buildTaxi() {
   push(body, hex('#f7f5ea'), box(0, 1.408, 0.10, 0.42, 0.105, 0.19));
   addMirrors(body, FIAT_SPEC);
   addWheels(body, FIAT_SPEC);
-  return { spec: { ...FIAT_SPEC, id: 'taxi', ar: 'تاكسي أبيض' }, paint: null, trim: body };
+  return { spec: { ...FIAT_SPEC, id: red?'taxired':'taxi', ar: red?'تاكسي أحمر':'تاكسي أبيض', seats:4 }, paint: null, trim: body };
 }
 
 /* ------------------------------------------------------------------ */
@@ -663,7 +663,9 @@ function buildMicro() {
   addBumper(body, 0.575, -2.320, 0.81, -1);
   addMirrors(body, MICRO_SPEC);
   addWheels(body, MICRO_SPEC);
-  return { spec: MICRO_SPEC, paint: null, trim: body };
+  for(const side of [-1,1]) push(body,hex('#494f54'),box(side*0.56,2.10,-0.27,0.045,0.07,2));
+  for(const z of [-1.13,-0.68,-0.23,0.22,0.67]) push(body,hex('#62676b'),box(0,2.07,z,1.18,0.045,0.046));
+  return { spec: {...MICRO_SPEC,seats:14}, paint: null, trim: body };
 }
 
 /* ------------------------------------------------------------------ */
@@ -721,7 +723,44 @@ function buildTruck() {
 /* الواجهة                                                            */
 /* ------------------------------------------------------------------ */
 
-export const TRAFFIC_BUILDERS = [buildFiat, buildLada, buildTaxi, buildMicro, buildTruck];
+function simpleFleet(id,ar,length,width,height,seats,draw) {
+  const trim=makeGroup(); const b=(color,...dims)=>push(trim,hex(color),box(...dims));
+  const w=(x,z,r,t=0.17)=>push(trim,hex('#202328'),wheel(x,r,z,r,t,8,x<0?-1:1));
+  draw(b,w,trim);
+  return {spec:{id,ar,length,width,height,seats,collider:{hx:width/2,hy:height/2,hz:length/2}},paint:null,trim};
+}
+const hatch=()=>simpleFleet('hatch','هاتشباك',3.65,1.63,1.49,5,(b,w,g)=>{
+  const h=0.78, c='#526e97';
+  b(c,0,h-0.12,-0.05,1.57,0.64,3.5);b(c,0,1.14,-0.28,1.43,0.56,2.21);
+  b('#243741',0,1.22,0.838,1.16,0.31,0.025);b('#243741',0,1.23,-1.399,1.21,0.32,0.026);
+  for(const x of [-0.73,0.73]){b('#243741',x,1.16,-0.24,0.025,0.31,1.76);for(const z of [-1.12,1.09])w(x,z,0.27);}
+  addLamps(g,{width:1.63,frontZ:1.702,rearZ:-1.802,lampY:0.73});
+});
+const tuk=()=>simpleFleet('tuk','توك توك',2.63,1.26,1.77,3,(b,w)=>{
+  b('#31383b',0,0.38,-0.02,1.08,0.31,2.22);b('#e6ae29',0,1.64,-0.27,1.22,0.18,1.98);
+  b('#49544d',0,0.85,-0.73,1.06,0.61,0.95); b('#252b2c',0,0.9,0.77,0.38,0.45,0.50);
+  for(const x of [-0.54,0.54]){b('#20272a',x,1.19,0.56,0.052,0.86,0.052);b('#20272a',x,1.19,-0.96,0.052,0.86,0.052);w(x,-0.81,0.29,0.14);}w(0,0.98,0.28,0.13);
+  b('#f7df9b',0,0.93,1.035,0.17,0.13,0.04);
+});
+const bus=()=>simpleFleet('bus','أتوبيس هيئة النقل',9.5,2.48,3.07,33,(b,w,g)=>{
+  b('#35625a',0,1.27,0,2.42,1.65,9.4);b('#dfd7ba',0,2.49,0,2.42,1.12,9.4);
+  b('#23313c',0,2.39,4.71,2.13,0.85,0.026);b('#23313c',0,2.4,-4.71,2.04,0.70,0.026);
+  b('#22584f',0,2.975,4.725,1.18,0.17,0.04);
+  for(const x of [-1.22,1.22]){ for(let k=0;k<6;k++)b('#263c45',x,2.41,3.43-k*1.36,0.03,0.70,1.13);for(const z of [-2.8,2.85])w(x*0.92,z,0.48,0.26);}
+  addLamps(g,{width:2.45,frontZ:4.71,rearZ:-4.71,lampY:0.76});
+});
+function drawDeliveryRider(b){
+  b('#caa569',0,1.14,0.03,0.41,0.52,0.33);b('#24282d',0,1.55,0.17,0.275,0.29,0.28);
+  for(const x of [-0.24,0.24]){b('#b19461',x,1.17,0.21,0.11,0.13,0.40);b('#303943',x,0.7,-0.03,0.12,0.41,0.27);}
+  b('#bd8344',0,1.07,-0.63,0.46,0.43,0.48);b('#e8b065',0,1.28,-0.63,0.48,0.058,0.5);
+}
+export const deliveryRider=()=>simpleFleet('rider','عامل توصيل',2.08,0.77,1.75,1,drawDeliveryRider);
+const deliveryBike=()=>simpleFleet('deliverybike','موتوسيكل توصيل',2.08,0.77,1.75,1,(b,w)=>{
+  w(0,0.77,0.28,0.12);w(0,-0.74,0.29,0.14);
+  b('#315f4e',0,0.58,0.04,0.32,0.36,1.43);b('#232323',0,0.83,-0.07,0.31,0.105,0.59);
+  drawDeliveryRider(b);
+});
+export const TRAFFIC_BUILDERS = [buildFiat, buildLada, buildTaxi, buildMicro, buildTruck, hatch, tuk, bus, deliveryBike, ()=>buildTaxi(true)];
 
 /** الهندسة الخام لموديل: { spec, paint: buffers|null, trim: buffers } */
 export function modelGeometry(builder) {

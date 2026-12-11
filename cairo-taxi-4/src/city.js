@@ -12,7 +12,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex } from './tex.js';
+import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex } from './tex.js';
 
 // ---------- الشبكة ----------
 export const GRID = { n: 11, sp: 90, g0: -450, edge: 470 };
@@ -149,7 +149,7 @@ function floorMesh(name, rects, material, scene, root) {
     const x0 = r.x - hw, x1 = r.x + hw, z0 = r.z - hd, z1 = r.z + hd, y = r.y;
     const us = r.u || 1, vs = r.v || 1;
     const vx = [x0, x1, x1, x0], vz = [z0, z0, z1, z1];
-    const tu = [0, us, us, 0], tv = [0, 0, vs, vs];
+    const tu = r.swap ? [0,0,us,us] : [0,us,us,0], tv = r.swap ? [0,vs,vs,0] : [0,0,vs,vs];
     for (let i = 0; i < 4; i++) {
       pos[p++] = vx[i]; pos[p++] = y; pos[p++] = vz[i];
       nor[nn++] = 0; nor[nn++] = 1; nor[nn++] = 0;
@@ -251,7 +251,7 @@ const ARCH = [
   { id: 'shop3',  w: 26, d: 20, h: 13, floors: 4, bays: 6, seed: 127, cornice: true }
 ];
 
-function buildArchetype(scene, a, material) {
+function buildArchetype(scene, a, material, mobile) {
   const f = new Vector4(0, 0, 1, 1);
   const flat = new Vector4(0.5, 0.02, 0.54, 0.05);   // بقعة لون سادة من الواجهة
   const parts = [];
@@ -272,7 +272,7 @@ function buildArchetype(scene, a, material) {
   }
   if (a.balcony) {
     const fl = Math.max(2, Math.floor(a.floors * 0.7));
-    for (let k = 1; k <= fl; k++) {
+    for (let k = 1; k <= fl; k += mobile ? 2 : 1) {
       const y = (a.h / a.floors) * k + 0.2;
       flatBox(a.w * 0.94, 0.28, 1.1, 0, y, a.d / 2 + 0.55);
       flatBox(a.w * 0.94, 0.9, 0.12, 0, y + 0.55, a.d / 2 + 1.05);
@@ -327,8 +327,8 @@ export function buildCity(scene, q, opts = {}) {
   lineMat.specularColor = new Color3(0, 0, 0);
   lineMat.backFaceCulling = false;
   const glassMat = new StandardMaterial('glassFront', scene);
-  glassMat.diffuseColor = new Color3(0.09, 0.12, 0.14);
-  glassMat.emissiveColor = new Color3(0.05, 0.06, 0.07);
+  glassMat.diffuseColor = new Color3(0.22, 0.28, 0.32);
+  glassMat.emissiveColor = new Color3(0.16, 0.20, 0.23);
   glassMat.specularColor = new Color3(0.35, 0.35, 0.35);
   glassMat.backFaceCulling = false;
 
@@ -467,28 +467,27 @@ export function buildCity(scene, q, opts = {}) {
   marks.receiveShadows = false;
 
   // ---------- الأرصفة (instancing) ----------
-  const swMesh = MeshBuilder.CreateBox('swUnit', { width: 1, height: 0.06, depth: 1 }, scene);
-  swMesh.material = paveMat;
-  swMesh.isPickable = false; swMesh.receiveShadows = true; swMesh.parent = root;
-  const swInst = new Map();
-  const SW = 4;
-  for (let i = 0; i < 10; i++) {
-    for (let j = 0; j < 10; j++) {
-      const b = blockRect(i, j);
-      BLOCKS.push(b);
-      const push = (x0, z0, x1, z1) => {
-        const w = x1 - x0, d = z1 - z0;
-        if (w <= 0 || d <= 0) return;
-        addInst(swInst, 'sw', Matrix.Compose(new Vector3(w, 1, d), Quaternion.Identity(), new Vector3((x0 + x1) / 2, 0.03, (z0 + z1) / 2)));
-      };
-      push(b.x0, b.z0, b.x1, b.z0 + SW);
-      push(b.x0, b.z1 - SW, b.x1, b.z1);
-      push(b.x0, b.z0 + SW, b.x0 + SW, b.z1 - SW);
-      push(b.x1 - SW, b.z0 + SW, b.x1, b.z1 - SW);
-    }
+  const sidewalkRects=[],curbRects=[];
+  const swMat=mat('sidewalkTiles',scene,streetPavementTex(scene),{roughness:0.95});
+  const curbPaint = mat('curbPaint',scene,streetPavementTex(scene,true),{roughness:0.9});
+  const SW=4;
+  function pavement(x0,z0,x1,z1) {
+    const w=x1-x0,d=z1-z0;
+    sidewalkRects.push({x:(x0+x1)/2,z:(z0+z1)/2,w,d,y:0.06,u:w/3.2,v:d/3.2});
   }
-  flushInst(swInst, new Map([['sw', swMesh]]));
-  swMesh.freezeWorldMatrix();
+  function curb(x,z,w,d) {curbRects.push({x,z,w,d,y:0.067,u:Math.max(w,d)/2.2,v:1,swap:d>w});}
+  for(let i=0;i<10;i++) for(let j=0;j<10;j++){
+    const b=blockRect(i,j);b.skip=!!blockSkip(i,j);BLOCKS.push(b);
+    if(blockSkip(i,j)==='square')continue;
+    pavement(b.x0,b.z0,b.x1,b.z0+SW);pavement(b.x0,b.z1-SW,b.x1,b.z1);
+    pavement(b.x0,b.z0+SW,b.x0+SW,b.z1-SW);pavement(b.x1-SW,b.z0+SW,b.x1,b.z1-SW);
+    curb((b.x0+b.x1)/2,b.z0+0.13,b.x1-b.x0,0.26);
+    curb((b.x0+b.x1)/2,b.z1-0.13,b.x1-b.x0,0.26);
+    curb(b.x0+0.13,(b.z0+b.z1)/2,0.26,b.z1-b.z0-0.52);
+    curb(b.x1-0.13,(b.z0+b.z1)/2,0.26,b.z1-b.z0-0.52);
+  }
+  floorMesh('tileSidewalk',sidewalkRects,swMat,scene,root);
+  floorMesh('paintedKerbs',curbRects,curbPaint,scene,root);
 
   // ---------- ميدان التحرير ----------
   floorMesh('plaza', [{
@@ -525,7 +524,7 @@ export function buildCity(scene, q, opts = {}) {
   flag.material = flagMat; flag.parent = root;
   // الجزيرة الوسطى: الرصيف المرئي ٣٠ سم، لكن الحاجز الفيزيائي أعلى (٠٫٩ م)
   // عشان العربية ما تطلعش فوقها على ١٠٠ كم/س (كانت بتعديها بعد ما قلّلنا الارتداد)
-  colliders.push({ x: SQUARE.cx, y: 0.45, z: SQUARE.cz, hw: 23, hh: 0.45, hd: 14 });
+  colliders.push({ name: 'plaza island', x: SQUARE.cx, y: 0.45, z: SQUARE.cz, hw: 23, hh: 0.45, hd: 14 });
 
   // ---------- النيل ----------
   const waterTex = concreteTex(scene, 128);
@@ -561,7 +560,7 @@ export function buildCity(scene, q, opts = {}) {
   musSignMat.diffuseTexture = museumMat.albedoTexture; musSignMat.diffuseColor = new Color3(1, 1, 1);
   musSignMat.emissiveColor = new Color3(0.25, 0.25, 0.25);
   musSign.material = musSignMat; musSign.parent = root;
-  colliders.push({ x: MX, y: 8, z: MZ + 12, hw: 31, hh: 8, hd: 26 });
+  colliders.push({ name: 'museum', x: MX, y: 8, z: MZ + 12, hw: 31, hh: 8, hd: 26 });
 
   // ---------- مجمع التحرير (جنوب الميدان) ----------
   const MGX = 46, MGZ = 225;
@@ -571,7 +570,7 @@ export function buildCity(scene, q, opts = {}) {
   mog.material = mat('mogMat', scene, mogFac, { color: '#cfd0c8', roughness: 0.9 });
   mog.receiveShadows = true; mog.parent = root;
   shadowCasters.push(mog);
-  colliders.push({ x: MGX, y: 14, z: MGZ, hw: 31, hh: 14, hd: 17 });
+  colliders.push({ name: 'Mogamma', x: MGX, y: 14, z: MGZ, hw: 31, hh: 14, hd: 17 });
 
   // ---------- المباني: ١٢ archetype × instancing ----------
   const facadePx = mobile ? 176 : (q.key === 'medium' ? 256 : 320);
@@ -581,14 +580,14 @@ export function buildCity(scene, q, opts = {}) {
     const t = facadeTex(scene, { seed: a.seed, floors: a.floors, bays: a.bays, px: facadePx, aspect: a.w / a.h });
     t.anisotropicFilteringLevel = mobile ? 2 : 4;
     const material = mat('bm_' + a.id, scene, t, { roughness: 0.88 });
-    const m = buildArchetype(scene, a, material);
+    const m = buildArchetype(scene, a, material, mobile);
     m.parent = root;
     m.name = 'arch_' + a.id;
     archMeshes.set(a.id, m);
     shadowCasters.push(m);
   });
   const rand = lcg(20261210);
-  const shopAtlas = shopSignAtlasTex(scene, SHOPS);
+  const shopAtlas = shopSignAtlasTex(scene, SHOPS, { mobile });
   const shopAtlasMat = new StandardMaterial('shmAtlas', scene);
   shopAtlasMat.diffuseTexture = shopAtlas.tex; shopAtlasMat.diffuseColor = new Color3(0, 0, 0);
   shopAtlasMat.emissiveTexture = shopAtlas.tex; shopAtlasMat.emissiveColor = new Color3(1, 1, 1);
@@ -633,14 +632,14 @@ export function buildCity(scene, q, opts = {}) {
       // تكييف على الحيطة فوق اللافتة (+ واحد تاني لو المحل عريض)
       addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.34, 4.62, z + nz * 0.34)));
-      if (seg > 7) addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+      if (!mobile && seg > 7) addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.34 + dx * (seg * 0.26), 6.05, z + nz * 0.34 + dz * (seg * 0.26))));
       // باب المحل: قايمة غامقة جنب الشباك
       doorQuads.push({ x: x + nx * 0.09 + dx * (Math.min(seg - 1.4, 5.6) * 0.5), y: 1.2, z: z + nz * 0.09 + dz * (Math.min(seg - 1.4, 5.6) * 0.5), w: 1.05, h: 2.4, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
       // ---- تفاصيل إسكندرية بصفر draw call: كلها instances على ميشات موجودة ----
       const r1 = rand(), r2 = rand(), r3 = rand();
       // كراسي وترابيزات قهوة على الرصيف (نفس ميش التكييف بمقاسات مختلفة)
-      if (r1 < 0.18) {
+      if (r1 < (mobile ? 0.06 : 0.18)) {
         const fx = x + nx * 1.9, fz = z + nz * 1.9;
         addInst(acInst, 'ac', Matrix.Compose(new Vector3(1.5, 1.6, 1.5), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(fx, 0.42, fz)));
         addInst(acInst, 'ac', Matrix.Compose(new Vector3(0.9, 2.2, 0.9), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(fx + dx * 1.1, 0.34, fz + dz * 1.1)));
@@ -792,15 +791,19 @@ export function buildCity(scene, q, opts = {}) {
   const leafMat = mat('leafMat', scene, null, { color: '#3f6b2f', roughness: 0.9 });
   const trunkUnit = MeshBuilder.CreateCylinder('trunkUnit', { height: 7, diameterTop: 0.28, diameterBottom: 0.5, tessellation: 6 }, scene);
   trunkUnit.material = trunkMat; trunkUnit.isPickable = false; trunkUnit.parent = root;
-  const leafParts = [];
-  for (let i = 0; i < 6; i++) {
-    const leaf = MeshBuilder.CreateBox('leaf', { width: 0.42, height: 0.06, depth: 3.0 }, scene);
-    const a = (i / 6) * Math.PI * 2;
-    leaf.position.set(Math.cos(a) * 1.05, 6.98, Math.sin(a) * 1.05);
-    leaf.rotation.y = -a + Math.PI / 2; leaf.rotation.z = 0.52;
-    leafParts.push(leaf);
+  // Narrow curved silhouettes are opaque mesh, not rectangular alpha cards.
+  const lp=[], li=[];
+  for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4, dx=Math.cos(a),dz=Math.sin(a);
+    const id=lp.length/3;
+    for(const [r,h,w] of [[0,7.05,0.04],[0.9,7.67,0.30],[1.8,7.42,0.23],[2.7,6.77,0.015]]) {
+      lp.push(r*dx-dz*w,h,r*dz+dx*w,r*dx,h+0.10,r*dz,r*dx+dz*w,h,r*dz-dx*w);
+    }
+    for(let j=0;j<3;j++) for(let k=0;k<2;k++){const v=id+j*3+k;li.push(v,v+1,v+3,v+1,v+4,v+3);}
   }
-  const leafUnit = Mesh.MergeMeshes(leafParts, true, true, undefined, false, false);
+  const leafUnit=new Mesh('palmFronds',scene), leafData=new VertexData(), ln=[];
+  VertexData.ComputeNormals(lp,li,ln);leafData.positions=lp;leafData.indices=li;leafData.normals=ln;
+  leafData.applyToMesh(leafUnit,false);leafMat.backFaceCulling=false;
   leafUnit.material = leafMat; leafUnit.isPickable = false; leafUnit.parent = root;
   const palmInst = new Map();
   const crownInst = new Map();
@@ -891,12 +894,16 @@ export function buildCity(scene, q, opts = {}) {
 
   const bbMats = [];
   const addBillboard = (x, y, z, w, h, yaw, cfg) => {
+    if (!cfg?.ar?.trim()) return;
     const t = billboardTex(scene, cfg);
     const m = new StandardMaterial('bbm' + bbMats.length, scene);
-    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(0.55, 0.55, 0.55);
+    m.disableLighting=true; m.diffuseColor.set(0,0,0);
+    m.emissiveTexture=t; m.emissiveColor.set(0.85,0.85,0.85);
     m.specularColor = new Color3(0.05, 0.05, 0.05); m.backFaceCulling = false;
     bbMats.push(m); signMats.push(m);
-    wallMesh('bb' + bbMats.length, [{ x, y, z, w, h, yaw, u0: 0, v0: 0, u1: 1, v1: 1 }], m, scene, root);
+    const panel=wallMesh('bb' + bbMats.length,[{x,y,z,w,h,yaw,u0:0,v0:0,u1:1,v1:1}],m,scene,root);
+    panel.setEnabled(t.isReady());
+    if(!t.isReady())t.onLoadObservable.addOnce(()=>panel.setEnabled(true));
   };
   // مسار مشي على الرصيف: كل ضلع من المستطيل بيتزحزح لنص رصيف شارعه
   // (نص الأسفلت + نصف عرض الرصيف)، فالضلع الشمالي والجنوبي على رصيف شارعين مختلفين
@@ -907,6 +914,68 @@ export function buildCity(scene, q, opts = {}) {
     const x0 = Math.max(gx(i0) - ox0, NILE_X + SW / 2 + 0.6);
     return [x0, gz(j0) - oz0, gx(i1) + ox1, gz(j1) + oz1];
   }
+
+  // Modular steel barriers: two shared meshes and one Arabic/English sign texture.
+  const barrierZones = new Map(), barrierMeshes = new Map(), darkParts = [], yellowParts = [];
+  function rail(parts, w,h,d,x,y,z,tilt=0) {
+    const m=MeshBuilder.CreateBox('barrierPart',{width:w,height:h,depth:d},scene);
+    m.position.set(x,y,z);m.rotation.z=tilt;parts.push(m);
+  }
+  for (const x of [-0.95,0.95]) {
+    rail(darkParts,0.055,1.08,0.055,x,0.59,0);
+    rail(darkParts,0.075,0.055,0.72,x,0.055,0);
+    rail(yellowParts,0.062,0.21,0.062,x,0.68,0);
+    rail(darkParts,0.18,0.06,0.055,x*0.95,1.11,0,x>0?-0.55:0.55);
+  }
+  for (const y of [0.24,1.17]) rail(darkParts,1.79,0.055,0.055,0,y,0);
+  for (const x of [-0.62,-0.31,0,0.31,0.62]) rail(darkParts,0.025,0.92,0.025,x,0.7,0);
+  for (const x of [-0.62,0.62]) rail(yellowParts,0.31,0.06,0.065,x,1.17,0);
+  for (const [key,parts,color] of [['steel',darkParts,'#172330'],['stripe',yellowParts,'#ffc526']]) {
+    const mesh=Mesh.MergeMeshes(parts,true,true,undefined,false,false);
+    mesh.name='barrier_'+key;mesh.material=mat(key,scene,null,{color,roughness:0.7});mesh.parent=root;mesh.isPickable=false;
+    barrierMeshes.set(key,mesh);
+  }
+  const corParts=[];
+  rail(corParts,2.8,0.07,0.07,0,1.02,0);
+  rail(corParts,2.8,0.06,0.06,0,0.40,0);
+  for(let o=-1.33;o<=1.34;o+=0.32)rail(corParts,0.035,0.72,0.045,o,0.67,0);
+  const corRail=Mesh.MergeMeshes(corParts,true,true,undefined,false,false), cr=new Map();
+  corRail.name='cornicheRail';corRail.material=mat('cornicheIron',scene,null,{color:'#29333e',metallic:0.5});corRail.parent=root;
+  for(let z=-459;z<=459;z+=2.8)addInst(cr,'cornicheRail',Matrix.Compose(new Vector3(1,1,1),Quaternion.RotationYawPitchRoll(Math.PI/2,0,0),new Vector3(NILE_X+0.25,0,z)));
+  flushInst(cr,new Map([['cornicheRail',corRail]]));corRail.freezeWorldMatrix();
+  colliders.push({name:'Corniche rail',x:NILE_X+0.25,y:0.58,z:0,hw:0.09,hh:0.58,hd:460});
+  const badge=MeshBuilder.CreatePlane('barrierBadge',{width:1.43,height:0.43,sideOrientation:Mesh.DOUBLESIDE},scene);
+  badge.position.y=0.71;badge.position.z=0.039;badge.bakeCurrentTransformIntoVertices();badge.parent=root;badge.isPickable=false;
+  const badgeMat=new StandardMaterial('barrierBadgeMat',scene);
+  badgeMat.emissiveTexture=shopSignTex(scene,{ar:'إدارة مرور مصر',en:'Egypt Traffic Department',bg:'#111c26',fg:'#ffe087',accent:'#ce9e28',flip:false});
+  badgeMat.diffuseColor.set(0,0,0);badgeMat.disableLighting=true;badge.material=badgeMat;
+  barrierMeshes.set('badge',badge);
+  function barrierRow(x,z,width,vertical,name,solid=true) {
+    const n=Math.ceil(width/2.06), gap=width/n;
+    const zone = vertical ? 'east'+Math.floor((z+450)/270) : (z<0?'north':'south')+Math.floor((x+450)/270);
+    let batch=barrierZones.get(zone);
+    if(!batch){batch={x,z,matrices:new Map()};barrierZones.set(zone,batch);}
+    for(let i=0;i<n;i++) {
+      const o=(i-(n-1)/2)*gap;
+      const m=Matrix.Compose(new Vector3(gap/2.06,1,1),Quaternion.RotationYawPitchRoll(vertical?Math.PI/2:0,0,0),new Vector3(x+(vertical?0:o),0,z+(vertical?o:0)));
+      for (const k of barrierMeshes.keys()) addInst(batch.matrices,k,m);
+    }
+    if(solid) colliders.push({name,x,y:0.55,z,hw:vertical?0.22:width/2,hd:vertical?width/2:0.22,hh:0.55});
+  }
+  // North/south ends and east roads. The Corniche continues north/south; the river is not an east-west road.
+  for(const st of STREETS) {
+    if(st.axis==='z') {barrierRow(st.c,-466,st.w,false,'north road barrier');barrierRow(st.c,466,st.w,false,'south road barrier');}
+    else barrierRow(466,st.c,st.w,true,'east road barrier');
+  }
+  for (const [zone,batch] of barrierZones) {
+    const meshes=new Map();
+    for(const [key,base] of barrierMeshes) {
+      const clone=base.clone(base.name+'_'+zone,root); meshes.set(key,clone);
+    }
+    flushInst(batch.matrices,meshes);
+    for(const m of meshes.values()) m.freezeWorldMatrix();
+  }
+  for(const m of barrierMeshes.values()) m.dispose(false,false);
 
   // معبر: مستطيل رفيع عبر الشارع (من الرصيف للرصيف) — المشاة بيمشوا عليه ذهابًا وإيابًا
   // axis = اتجاه الشارع اللي بيتقطع: 'z' يعني بيقطع شارع شمال-جنوب
@@ -925,6 +994,22 @@ export function buildCity(scene, q, opts = {}) {
   // لوحات إعلانات على واجهات مبانٍ حقيقية (مش طايرة في الهوا)
   addBillboard(MX - 31.4, 9, MZ + 6, 11, 5.5, -Math.PI / 2, BILLBOARDS[0]);
   addBillboard(MGX + 31.4, 16, MGZ - 4, 12, 6, Math.PI / 2, BILLBOARDS[1]);
+
+  // Procedural street posters on posts on the landward Corniche pavement.
+  const posterMat = new StandardMaterial('cornichePoster',scene);
+  posterMat.disableLighting=true;posterMat.diffuseColor.set(0,0,0);
+  posterMat.emissiveColor.set(0.92,0.92,0.92);posterMat.backFaceCulling=false;
+  posterMat.emissiveTexture=billboardTex(scene,{ar:'ليالي وسط البلد',sub:'قهوة ومزيكا في قلب القاهرة',bg:'#8b3926',tag:'كل خميس'});
+  const posts=[],panels=[];
+  for(const z of [-321,-123,124,321]){
+    const x=-435.3;
+    const post=MeshBuilder.CreateCylinder('posterPost',{height:3.9,diameter:0.18,tessellation:6},scene);
+    post.position.set(x,1.95,z);posts.push(post);
+    panels.push({x:x-0.14,y:3.18,z,w:2.1,h:1.55,yaw:-Math.PI/2,u0:0,v0:0,u1:1,v1:1});
+  }
+  const posterPosts=Mesh.MergeMeshes(posts,true);posterPosts.parent=root;
+  posterPosts.material=mat('posterSteel',scene,null,{color:'#263039',metallic:0.43});
+  wallMesh('cornichePosters',panels,posterMat,scene,root);
 
   return {
     root, staticMeshes: [ground, roads, marks], signMats, glowMeshes, shadowCasters, trafficLights,
