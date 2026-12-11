@@ -3,7 +3,7 @@ import { saveKey } from './qa-mode.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { STREETS } from './city.js';
+import { STREETS,SQUARE } from './city.js';
 
 const KEY = 'cairo-taxi4.chal.v1';
 
@@ -30,10 +30,29 @@ export function createChallenges(scene, taxi, hud, jobs) {
     meshes = []; gates = [];
   }
 
-  function gatePos(i) {
-    const s = STREETS[i % STREETS.length];
-    const t = s.from + ((i * 0.29 + 0.18) % 1) * (s.to - s.from);
-    return s.axis === 'z' ? { x: s.c, z: t } : { x: t, z: s.c };
+  function routeFor(c){
+    const p=taxi.root.position, q=taxi.root.rotationQuaternion;
+    const fx=q?2*(q.x*q.z+q.w*q.y):0, fz=q?1-2*(q.x*q.x+q.y*q.y):1;
+    const span=c.gates===3?250:c.gates===4?325:400;
+    let best=null;
+    for(const s of STREETS){
+      const ns=s.axis==='z', along=ns?p.z:p.x, across=ns?p.x:p.z, forward=ns?fz:fx;
+      const lo=s.from+25,hi=s.to-25;
+      for(const dir of [-1,1]){
+        const first=Math.max(lo+(dir<0?span:0),Math.min(hi-(dir>0?span:0),along+dir*25));
+        const last=first+dir*span;
+        const crossIsland=ns?23:14,alongIsland=ns?14:23;
+        const islandAlong=ns?SQUARE.cz:SQUARE.cx,islandCross=ns?SQUARE.cx:SQUARE.cz;
+        if(Math.abs(s.c-islandCross)<crossIsland+8&&Math.min(first,last)<islandAlong+alongIsland+8&&Math.max(first,last)>islandAlong-alongIsland-8)continue;
+        const cost=Math.hypot(first-along,s.c-across)+(1-dir*forward)*10;
+        if(!best||cost<best.cost)best={cost,s,first,dir};
+      }
+    }
+    if(!best)return [];
+    return Array.from({length:c.gates},(_,i)=>{
+      const t=best.first+best.dir*span*i/(c.gates-1),s=best.s;
+      return s.axis==='z'?{x:s.c,z:t}:{x:t,z:s.c};
+    });
   }
 
   function start(id) {
@@ -42,8 +61,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
     dispose();
     st = { id, kind: c.kind, idx: 0, t0: performance.now(), score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
     if (c.kind === 'trial') {
-      for (let i = 0; i < c.gates; i++) {
-        const g = gatePos(i + 2);
+      for (const [i,g] of routeFor(c).entries()) {
         const ring = MeshBuilder.CreateTorus('chGate' + i, { diameter: 11, thickness: 0.6, tessellation: 24 }, scene);
         ring.rotation.x = Math.PI / 2; ring.position.set(g.x, 3.2, g.z);
         const mat = new StandardMaterial('chMat' + i, scene);
@@ -56,11 +74,16 @@ export function createChallenges(scene, taxi, hud, jobs) {
     if (box) box.hidden = true;
   }
 
-  function finish(ok, text) {
+  function finish(ok, text, elapsed) {
     const c = CHALLENGES.find((x) => x.id === st.id);
     if (ok) {
       jobs.addMoney(c.prize);
-      rec[c.id] = Math.max(rec[c.id] || 0, Math.round(st.score));
+      const previous=rec[c.id];
+      if(c.kind==='trial'){
+        // Old saves contain numeric zeros, not valid trial records.
+        const seconds=Math.max(.1,Math.round(elapsed*10)/10);
+        rec[c.id]={seconds:Number.isFinite(previous?.seconds)&&previous.seconds>0?Math.min(previous.seconds,seconds):seconds};
+      }else rec[c.id]=Math.max(Number.isFinite(previous)?previous:0,Math.round(st.score));
       writeRec(rec);
     }
     if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + (ok ? ' · +' + c.prize + ' ج.م' : ''));
@@ -77,12 +100,12 @@ export function createChallenges(scene, taxi, hud, jobs) {
 
     if (st.kind === 'trial') {
       const g = gates[st.idx];
-      if (!g) { finish(true, 'خلصت'); return; }
+      if(!g){finish(false,'المسار مش متاح');return;}
       const d = Math.hypot(g.x - p.x, g.z - p.z);
       if (d < 7) {
         g.mat.emissiveColor = new Color3(0.3, 0.4, 0.4);
         st.idx++;
-        if (st.idx >= gates.length) { finish(secs <= c.target, secs.toFixed(1) + ' ث'); return; }
+        if (st.idx >= gates.length) { finish(secs<=c.target,secs.toFixed(1)+' ث',secs); return; }
       }
       const left = Math.max(0, Math.round(c.target - secs));
       if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · بوابة ' + (st.idx + 1) + '/' + gates.length + ' · فاضل ' + left + ' ث');
@@ -114,7 +137,10 @@ export function createChallenges(scene, taxi, hud, jobs) {
   function render() {
     if (!list) return;
     const html = CHALLENGES.map((c) => {
-      const best = rec[c.id] ? '<span class="cbest">أفضل ' + rec[c.id] + '</span>' : '';
+      const r=rec[c.id];
+      const bestText=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1)+' ث':''):
+        Number.isFinite(r)&&r>0?r+(c.kind==='drift'?' نقطة':' م'):'';
+      const best=bestText?'<span class="cbest">أفضل '+bestText+'</span>':'';
       return '<button class="crow" data-ch="' + c.id + '"><b>' + c.icon + ' ' + c.name + '</b>' +
         '<span>' + c.desc + '</span>' + best + '<i>+' + c.prize + ' ج.م</i></button>';
     }).join('');
