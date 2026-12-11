@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b165';
+  var B = 'b166';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -538,8 +538,11 @@ function ct4Load() {
     var s = document.createElement('script');
     s.src = bundleSrc();
     s.async = false;
-    /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل */
-    s.onerror = function () { showRetry('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
+    /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل.
+       أهم حالة: زائر عنده صفحة قديمة في الكاش — الصفحة القديمة بتطلب باندل قديم اتشال من
+       السيرفر، فبيرجع 404 والباندل عمره ما بيتنفّذ. هنا بنعمل تعافي مرة واحدة أوتوماتيك:
+       بنمسح كاشات ct4-* ونفصل الـservice worker ونعيد التحميل من الشبكة. */
+    s.onerror = function () { ct4Recover('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
     (document.body || document.documentElement).appendChild(s);
   }
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
@@ -550,6 +553,41 @@ function ct4Load() {
     if (n && msg) { n.textContent = msg; n.className = 'note on'; }
     if (r) r.className = 'retry on';
   }
+  /* تعافي أوتوماتيك لزائر بكاش قديم: مرة واحدة بس في الجلسة، عشان مفيش لوب.
+     بيمسح كاشات اللعبة (ct4-*) بس — كاشات الموقع التاني (zayro-clips-*) مش بتتلمس — ويفصل
+     الـservice worker بتاعنا ويعيد التحميل من الشبكة بلينك جديد. */
+  function ct4Recover(msg) {
+    var done = false;
+    try { done = sessionStorage.getItem('ct4rec') === '1'; } catch (e) {}
+    if (done) { showRetry(msg); return; }
+    try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
+    showRetry('بنحدّث نسخة اللعبة… ثانية واحدة');
+    var go = function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('r', String(Date.now()));
+        location.replace(u.toString());
+      } catch (e) { location.reload(); }
+    };
+    var jobs = [];
+    try {
+      if (window.caches && caches.keys) {
+        jobs.push(caches.keys().then(function (ns) {
+          return Promise.all(ns.filter(function (n) { return n.indexOf('ct4-') === 0; }).map(function (n) { return caches.delete(n); }));
+        }).catch(function () {}));
+      }
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+          return Promise.all(rs.map(function (r) { return r.unregister(); }));
+        }).catch(function () {}));
+      }
+    } catch (e) {}
+    Promise.all(jobs).then(go, go);
+    setTimeout(go, 1500);
+  }
+  window.ct4Recover = ct4Recover;
   function retry() {
     try {
       var u = new URL(location.href);
@@ -591,6 +629,9 @@ function ct4Load() {
         try {
           var u = new URL(location.href);
           if (u.searchParams.get('v') !== j.build) { u.searchParams.set('v', j.build); location.replace(u.toString()); return; }
+          /* اللينك بيقول أحدث بيلد والصفحة نفسها لسه قديمة (كاش): نعيد التحميل من الشبكة */
+          ct4Recover('بنجهّز أحدث نسخة… ثانية واحدة');
+          return;
         } catch (e) {}
       }
       start();
@@ -613,7 +654,10 @@ function ct4Load() {
       if (s !== last) { last = s; lastAt = Date.now(); return; }
       if (Date.now() - lastAt >= STALL_MS) {
         warned = true; clearInterval(iv);
-        showRetry('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
+        /* الشريط واقف 13 ث = التحميل اتعلّق فعلًا (مش بطء). بنعمل تعافي مرة واحدة
+           بدل ما نسيب الزائر على شاشة التحميل: نمسح كاشات ct4-*، نفصل الـworker،
+           ونعيد التحميل من الشبكة من غير أي اعتراض في الطريق. */
+        ct4Recover('التحميل واقف مش بيتقدّم. بنجهّز نسخة جديدة…');
       }
     }, TICK);
   })();

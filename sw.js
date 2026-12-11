@@ -3,7 +3,7 @@
    - ملفات البيلد (bundle.bNN.js) أسماءها متغيّرة، فبتتخزن للأبد في كاش نسخة معيّنة.
    - كل بيلد بيغيّر V، والتفعيل بيمسح أي كاش قديم + clients.claim + skipWaiting. */
 'use strict';
-const V = 'ct4-b165';
+const V = 'ct4-b166';
 const CACHE = V;
 const SHELL = ['./', './index.html'];
 
@@ -41,7 +41,10 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html')) {
     e.respondWith((async () => {
       try {
-        const fresh = await fetch(req, { cache: 'no-store' });
+        const fresh = await Promise.race([
+          fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' })),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('sw-nav-timeout')), 12000))
+        ]);
         const c = await caches.open(CACHE);
         try { await c.put('./index.html', fresh.clone()); } catch (err) {}
         return fresh;
@@ -59,7 +62,14 @@ self.addEventListener('fetch', (e) => {
     const c = await caches.open(CACHE);
     const hit = await c.match(req);
     if (hit) return hit;
-    const res = await fetch(req);
+    /* fetch(req) على الطلب المستولّى نفسه خطر: الصفحة بتعمل preload لنفس الباندل
+       قبل ما تعمل script، ولو الاتنين عدّوا على الـworker ممكن المتصفح يدمج طلبنا
+       مع الطلب المعلّق اللي إحنا المفروض نرد عليه، فالطلب يفضل معلّق للأبد.
+       فبنعمل طلب جديد مستقل بمود كاش مختلف، وبنسابقه بمؤقت يفشل بدل ما يعلّق. */
+    const res = await Promise.race([
+      fetch(new Request(req.url, { cache: 'reload', credentials: 'same-origin' })),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('sw-fetch-timeout')), 10000))
+    ]);
     try { if (res.ok) c.put(req, res.clone()); } catch (err) {}
     return res;
   })());
