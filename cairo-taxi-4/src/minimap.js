@@ -6,8 +6,17 @@ export function createMinimap(opts) {
   const { taxi, jobs, eco } = opts;
   const cv = document.createElement('canvas');
   cv.id = 'ct4map';
-  const g = cv.getContext('2d');
+  let g = cv.getContext('2d');
   let big = false, lastDraw = 0, dpr = 1;
+  // خريطة ثابتة متخزّنة: الشوارع والميدان وأسماء الشوارع بتترسم مرة واحدة في
+  // كانفس منفصل، وكل إطار = drawImage واحد + العناصر المتحركة فوقه
+  const stCv = document.createElement('canvas');
+  const stx = stCv.getContext('2d');
+  let stale = true;
+  const withCtx = (ctx, fn) => { const prev = g; g = ctx; try { fn(); } finally { g = prev; } };
+  // view: مركز الكادر بالعالم + زوم (0.75× = الخريطة كلها)
+  let zoom = 1, viewX = null, viewZ = null;
+  const ZOOM_MIN = 0.75, ZOOM_MAX = 3;
   const MAP_TOP = 62;   // تحت سهم اتجاه الهدف اللي في الركن الشمال
 
   cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;' +
@@ -44,11 +53,12 @@ export function createMinimap(opts) {
 
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
-    const s = big ? Math.round(vw * 0.96) : (window.innerWidth < 520 ? 116 : 150);
+    const s = big ? Math.round(vw * 0.88) : (window.innerWidth < 520 ? 92 : 128);
     return s;
   }
 
   function resize() {
+    stale = true;
     const s = sizeFor();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(s * dpr); cv.height = Math.round(s * dpr);
@@ -77,6 +87,8 @@ export function createMinimap(opts) {
 
   function toggle(v) {
     big = typeof v === 'boolean' ? v : !big;
+    if (big) { viewX = null; viewZ = null; zoom = 1; }
+    stale = true;
     resize();
     draw(true);
     // اللعبة بتوقف وهي مفتوحة، وبتكمل لما تتقفل
@@ -89,15 +101,29 @@ export function createMinimap(opts) {
   function fit() {
     W = cv.width; H = cv.height;
     const pad = big ? 20 * dpr : 3 * dpr;
-    // صغير: نافذة حوالي العربية (~190م) — كبير: البلد كلها
-    const span = big ? Math.max(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) : 190;
-    const k = Math.min((W - pad * 2) / span, (H - pad * 2) / span);
-    const p = taxi.root.position;
-    const cx = big ? (AREA.x0 + AREA.x1) / 2 : p.x;
-    const cz = big ? (AREA.z0 + AREA.z1) / 2 : p.z;
+    if (!big) {
+      const k = Math.min((W - pad * 2) / 190, (H - pad * 2) / 190);
+      const p = taxi.root.position;
+      sx = k; sz = k;
+      ox = W / 2 - p.x * k;
+      oz = H / 2 - p.z * k;
+      return;
+    }
+    // كبير: الخريطة كلها عند زوم 0.75، والكادر بيتحرك حوالين مركز محصور جوه حدود الخريطة
+    const spanX = AREA.x1 - AREA.x0, spanZ = AREA.z1 - AREA.z0;
+    const k0 = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanZ);
+    const k = k0 * zoom;
     sx = k; sz = k;
-    ox = W / 2 - cx * k;
-    oz = H / 2 - cz * k;
+    const cx0 = (AREA.x0 + AREA.x1) / 2, cz0 = (AREA.z0 + AREA.z1) / 2;
+    if (viewX === null) viewX = cx0;
+    if (viewZ === null) viewZ = cz0;
+    const halfW = W / (2 * k), halfH = H / (2 * k);
+    const minX = AREA.x0 + halfW, maxX = AREA.x1 - halfW;
+    const minZ = AREA.z0 + halfH, maxZ = AREA.z1 - halfH;
+    viewX = minX > maxX ? cx0 : Math.max(minX, Math.min(maxX, viewX));
+    viewZ = minZ > maxZ ? cz0 : Math.max(minZ, Math.min(maxZ, viewZ));
+    ox = W / 2 - viewX * k;
+    oz = H / 2 - viewZ * k;
   }
   const px = (x) => ox + x * sx;
   const pz = (z) => oz + z * sz;
@@ -109,13 +135,7 @@ export function createMinimap(opts) {
     else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
   }
 
-  function draw(force) {
-    const now = performance.now();
-    if (!force && now - lastDraw < 120) return;
-    lastDraw = now;
-    fit();
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, W, H);
+  function drawStatic() {
     // خلفية
     g.fillStyle = 'rgba(6,14,20,.9)';
     g.fillRect(0, 0, W, H);
@@ -170,6 +190,9 @@ export function createMinimap(opts) {
       }
     }
 
+  }
+
+  function drawDynamic() {
     const reserved=[];
     // محطات البنزين: شارة «ب» حتى على الحافة، مش سهم زبون
     if (eco && eco.stations && eco.stations.length) {
@@ -291,6 +314,28 @@ export function createMinimap(opts) {
     }
   }
 
+  function draw(force) {
+    const now = performance.now();
+    if (!force && now - lastDraw < 120) return;
+    lastDraw = now;
+    fit();
+    if (!big) {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, W, H);
+      drawStatic(); drawDynamic();
+      return;
+    }
+    if (stale) {
+      stCv.width = W; stCv.height = H;
+      withCtx(stx, () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); drawStatic(); });
+      stale = false;
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.drawImage(stCv, 0, 0);
+    drawDynamic();
+  }
+
   // إرشاد ناحية الهدف: على طول / لف يمين / لف شمال + اسم الشارع
   function guidance() {
     const goal = jobs && jobs.goal ? jobs.goal() : null;
@@ -313,12 +358,61 @@ export function createMinimap(opts) {
     return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
   }
 
+  function setZoom(z) {
+    const nz = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    if (Math.abs(nz - zoom) < 0.001) return;
+    zoom = nz; stale = true; draw(true);
+  }
+
+  // تحريك وزوم بالماوس واللمس — على الخريطة الكبيرة بس عشان ما يتعارضش مع السواقة
+  const pointers = new Map();
+  let drag = null, pinch = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (!big) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, vx: viewX, vz: viewZ };
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom };
+      drag = null;
+    }
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!big || !pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch.d > 0) setZoom(pinch.z * (d / pinch.d));
+      return;
+    }
+    if (!drag) return;
+    viewX = drag.vx - (e.clientX - drag.x) * dpr / sx;
+    viewZ = drag.vz - (e.clientY - drag.y) * dpr / sz;
+    stale = true; draw(true);
+  });
+  const endPointer = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) drag = null;
+  };
+  cv.addEventListener('pointerup', endPointer);
+  cv.addEventListener('pointercancel', endPointer);
+  cv.addEventListener('wheel', (e) => {
+    if (!big) return;
+    e.preventDefault();
+    setZoom(zoom * (e.deltaY > 0 ? 0.88 : 1.14));
+  }, { passive: false });
+  cv.addEventListener('dblclick', () => { if (!big) return; viewX = null; viewZ = null; zoom = 1; stale = true; draw(true); });
+
   addEventListener('resize', () => { resize(); draw(true); });
   resize();
 
   return {
     update: (dt) => draw(false),
     draw, toggle, guidance,
+    view: () => ({ zoom, viewX, viewZ, min: ZOOM_MIN, max: ZOOM_MAX }),
     isBig: () => big,
     streets: () => STREETS,
     el: cv
