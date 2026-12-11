@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b171';
+  var B = 'b172';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -556,25 +556,38 @@ function ct4Load() {
   /* تعافي أوتوماتيك لزائر بكاش قديم: مرة واحدة بس في الجلسة، عشان مفيش لوب.
      بيمسح كاشات اللعبة (ct4-*) بس — كاشات الموقع التاني (zayro-clips-*) مش بتتلمس — ويفصل
      الـservice worker بتاعنا ويعيد التحميل من الشبكة بلينك جديد. */
+  /* reload واحد بالكتير في الدقيقة: المحاولة نفسها مش reload */
+  function reloadOnce() {
+    var last = 0;
+    try { last = Number(sessionStorage.getItem('ct4rl') || 0); } catch (e) {}
+    if (Date.now() - last < 60000) return;
+    try { sessionStorage.setItem('ct4rl', String(Date.now())); } catch (e) {}
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('r', String(Date.now()));
+      location.replace(u.toString());
+    } catch (e) { location.reload(); }
+  }
   function ct4Recover(msg) {
     var done = false;
     try { done = sessionStorage.getItem('ct4rec') === '1'; } catch (e) {}
     if (done) {
       /* التعافي التلقائي اتاستهلك مرة في الجلسة دي، فمش نوعد اللاعب بحاجة مش هتحصل.
-         بس بنفضل نحاول: كل ٣ ث (٢٠ محاولة) بنسأل الشبكة؛ أول ما ترد بنعيد التحميل
-         لوحدنا بدل ما نسيب الزائر واقف لحد ما يدوس بنفسه. */
+         بنحاول تاني بس من غير ما نعمل reload في كل محاولة: بنسأل عن الباندل نفسه
+         (هو اللي فشل، مش version.json اللي بيرد عادي حتى والشبكة مقطوعة)، بـbackoff
+         متزايد، وبـreload واحد بس أول ما ينجح. */
       showRetry(msg);
-      var tries = 0;
-      var iv = setInterval(function () {
-        if (++tries > 20) { clearInterval(iv); return; }
-        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-          if (!r || !r.ok) return;
-          clearInterval(iv);
-          var u = new URL(location.href);
-          u.searchParams.set('r', String(Date.now()));
-          location.replace(u.toString());
-        }).catch(function () {});
-      }, 3000);
+      var delays = [3000, 6000, 12000, 24000], step = 0;
+      var probe = function () {
+        if (step >= delays.length) return;
+        var wait = delays[step++];
+        setTimeout(function () {
+          fetch(bundleSrc() + '?probe=' + Date.now(), { cache: 'no-store', method: 'HEAD' })
+            .then(function (r) { if (r && r.ok) reloadOnce(); else probe(); })
+            .catch(function () { probe(); });
+        }, wait);
+      };
+      probe();
       return;
     }
     try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
