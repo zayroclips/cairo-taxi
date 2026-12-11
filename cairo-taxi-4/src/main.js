@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b157';
+const BUILD = 'b158';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -451,6 +451,8 @@ async function boot() {
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     hud: () => hud,
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
+    hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
+    openModals: () => modalList().filter((l) => l.on()).map((l) => l.n),
     lobbyOpen: () => { if (lobby) lobby.open(); },
     lobbyClose: () => { if (lobby) lobby.close(); },
     nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
@@ -663,6 +665,16 @@ function setZoomable(on) {
   } catch (e) {}
 }
 function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
+// الزوم مسموح على أي شاشة قوائم: أي مودال مفتوح (حتى اللي مابيوقفش اللعبة زي شاشة السباق)
+// أو لوحة الإعدادات. الخريطة الكبيرة مستثناة لأن عندها pinch خاص بيها للخريطة نفسها.
+function zoomMenuOpen() {
+  // الخريطة الكبيرة عندها pinch خاص بيها للخريطة نفسها — صفحة الزوم بتعارضه
+  if (map && map.isBig && map.isBig()) return false;
+  if (isPaused()) return true;
+  const skip = { map: 1 };
+  if (modalList().some((l) => l.on() && !skip[l.n])) return true;
+  return !!(hud && hud.panelOpen && hud.panelOpen());
+}
 // سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
 let autoOn = false;
 function qaActive(){return QA_REQUESTED;}
@@ -852,7 +864,7 @@ function loop() {
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
-  setZoomable(isPaused());
+  setZoomable(zoomMenuOpen());
   if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
