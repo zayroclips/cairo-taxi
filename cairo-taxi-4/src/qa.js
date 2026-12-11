@@ -1,4 +1,4 @@
-import RAPIER from '@dimforge/rapier3d-compat';
+import * as RAPIER from '@dimforge/rapier3d';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 // وضع الفحص (نفس فكرة js/qa.js في 3.1.0): بيتفعّل بـ ?qa=1 وبس.
 // بيسقّف الجرافيك، بيفصل الرسم عن المحاكاة، وبيسمح للفحص يقدّم المحاكاة خطوة بخطوة
