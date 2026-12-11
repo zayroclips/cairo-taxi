@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b168';
+  var B = 'b170';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -559,7 +559,24 @@ function ct4Load() {
   function ct4Recover(msg) {
     var done = false;
     try { done = sessionStorage.getItem('ct4rec') === '1'; } catch (e) {}
-    if (done) { showRetry(msg); return; }
+    if (done) {
+      /* التعافي التلقائي اتاستهلك مرة في الجلسة دي، فمش نوعد اللاعب بحاجة مش هتحصل.
+         بس بنفضل نحاول: كل ٣ ث (٢٠ محاولة) بنسأل الشبكة؛ أول ما ترد بنعيد التحميل
+         لوحدنا بدل ما نسيب الزائر واقف لحد ما يدوس بنفسه. */
+      showRetry(msg);
+      var tries = 0;
+      var iv = setInterval(function () {
+        if (++tries > 20) { clearInterval(iv); return; }
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+          if (!r || !r.ok) return;
+          clearInterval(iv);
+          var u = new URL(location.href);
+          u.searchParams.set('r', String(Date.now()));
+          location.replace(u.toString());
+        }).catch(function () {});
+      }, 3000);
+      return;
+    }
     try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
     showRetry('بنحدّث نسخة اللعبة… ثانية واحدة');
     var go = function () {
@@ -657,7 +674,7 @@ function ct4Load() {
         /* الشريط واقف 13 ث = التحميل اتعلّق فعلًا (مش بطء). بنعمل تعافي مرة واحدة
            بدل ما نسيب الزائر على شاشة التحميل: نمسح كاشات ct4-*، نفصل الـworker،
            ونعيد التحميل من الشبكة من غير أي اعتراض في الطريق. */
-        ct4Recover('التحميل واقف مش بيتقدّم. بنجهّز نسخة جديدة…');
+        ct4Recover('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
       }
     }, TICK);
   })();
