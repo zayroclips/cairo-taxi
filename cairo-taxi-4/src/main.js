@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b147';
+const BUILD = 'b149';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -355,7 +355,8 @@ async function boot() {
   if (QA_REQUESTED && new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
   if (QA_REQUESTED && new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
-  try { document.title = 'Cairo Taxi ' + BUILD; } catch (e) {}
+  // رقم البيلد في العنوان على مسار الفحص بس؛ اللاعب بيشوف اسم اللعبة
+  try { document.title = QA_REQUESTED ? 'Cairo Taxi ' + BUILD : 'تاكسي القاهرة 4.0'; } catch (e) {}
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،

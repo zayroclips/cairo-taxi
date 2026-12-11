@@ -4,10 +4,10 @@
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>تاكسي القاهرة 4.0 — النموذج التقني</title>
+<title>تاكسي القاهرة 4.0</title>
   <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="pragma" content="no-cache">
 
@@ -498,12 +498,12 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   </div>
 </div>
 <div id="boot">
-  <h1>تاكسي القاهرة<small>CAIRO TAXI 4.0 · TECHNICAL PROTOTYPE</small></h1>
+  <h1>تاكسي القاهرة<small>CAIRO TAXI 4.0</small></h1>
   <div class="bar"><i id="bar"></i></div>
   <div class="msg" id="bmsg">جاري التحميل…</div>
-  <div class="note" id="bootNote">التحميل بياخد وقت أطول من المعتاد. جرّب إعادة المحاولة.</div>
+  <div class="note on" id="bootNote">بنحمّل المدينة… استنى ثانية</div>
   <button class="retry" id="bootRetry" type="button">إعادة المحاولة</button>
-  <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
+  <div class="hint">ميدان التحرير ووسط البلد</div>
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
 <div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
@@ -513,15 +513,15 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 <div id="err"></div>
 <div id="gate" hidden>
   <div class="dot"></div>
-  <h1>قيد التطوير</h1>
-  <p>نسخة جديدة من تاكسي القاهرة لسه تحت التطوير ومش متاحة للاستخدام دلوقتي.</p>
+  <h1>نسخة الديف</h1>
+  <p>دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi</p>
 </div>
 <script>
 /* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b147';
+  var B = 'b149';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -540,6 +540,7 @@ function ct4Load() {
   }
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
   function showRetry(msg) {
+    window.__ct4Failed = true;
     var b = document.getElementById('boot'), r = document.getElementById('bootRetry'), n = document.getElementById('bootNote');
     if (b) { b.style.display = 'flex'; b.style.opacity = '1'; }
     if (n && msg) { n.textContent = msg; n.className = 'note on'; }
@@ -553,6 +554,23 @@ function ct4Load() {
     } catch (e) { location.reload(); }
   }
   window.ct4BootFail = function () { showRetry('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.'); };
+  /* تلميحات قصيرة بتتبدل أثناء التحميل — بدل رسالة تحذير ثابتة.
+     أول ما يبقى فيه فشل حقيقي showRetry بيكتب نص الخطأ فوقها. */
+  (function () {
+    var TIPS = [
+      'بنحمّل المدينة… استنى ثانية',
+      'نصيحة: الزبون المستني على الرصيف عنده حلقة على الأرض',
+      'نصيحة: الرادار بيحاسب الحارة اللي جمبه بس، وباتجاه واحد',
+      'نصيحة: خد بالك من البنزين قبل المشوار الطويل',
+      'نصيحة: الخريطة بتتفتح بـ«خريطة» وبـM، وبتتسحب بالإصبع'
+    ];
+    var n = document.getElementById('bootNote'), i = 0;
+    var iv = setInterval(function () {
+      var b = document.getElementById('boot');
+      if (!n || !b || b.style.display === 'none' || window.__ct4Failed) { clearInterval(iv); return; }
+      i = (i + 1) % TIPS.length; n.textContent = TIPS[i];
+    }, 2600);
+  })();
   var rb = document.getElementById('bootRetry');
   if (rb) rb.addEventListener('click', retry);
   /* تنزيل الباندل يبدأ بالتوازي مع فحص النسخة، بدل ما يستنى الفحص يخلص */
@@ -609,7 +627,7 @@ function ct4Load() {
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
-    document.title = 'قيد التطوير';
+    document.title = 'نسخة الديف — تاكسي القاهرة';
   }
 })();
 </script>
