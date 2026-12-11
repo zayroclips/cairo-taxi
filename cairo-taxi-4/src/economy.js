@@ -146,7 +146,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const lateral=c.axis==='z'?px-c.laneCenter:pz-c.laneCenter;
     const sp=Math.hypot(vx,vz);
     const dot=sp>0.5?(vx*c.hx+vz*c.hz)/sp:0;
-    const sameLane=Math.abs(lateral)<=c.laneW;
+    // نص عرض الحارة: من خط الرصيف لخط المنتصف بالظبط — مش عرض الشارع كله
+    const sameLane=Math.abs(lateral)<=c.laneW/2;
     const sameDirection=dot>0.5;
     return {lateral,dot,sameLane,sameDirection,eligible:sameLane&&sameDirection};
   };
@@ -377,12 +378,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       // lateral = بُعد العربية عن مركز حارة اللجنة (متر)، dot = جيب الزاوية بين
       // اتجاه العربية واتجاه اللجنة. الافتراضي: في نفس الحارة ونفس الاتجاه.
       const lateral=opts.lateral??0, dot=opts.dot??1;
-      const sameLane=!!c&&Math.abs(lateral)<=c.laneW;
+      const sameLane=!!c&&Math.abs(lateral)<=c.laneW/2;
       const sameDirection=dot>0.5;
       const violation=!!c&&sameLane&&sameDirection&&radarViolation(distanceM,speed,0);
       return {requestedKmh:kmh,measuredKmh:+(speed*3.6).toFixed(1),distanceM,
         limitKmh:+(CFG.radarSpeed*3.6).toFixed(1),
         lateralM:+lateral.toFixed(2),laneWidthM:c?+c.laneW.toFixed(2):null,
+        laneHalfM:c?+(c.laneW/2).toFixed(2):null,
+        laneFromM:c?+(c.laneCenter-c.laneW/2).toFixed(2):null,
+        laneToM:c?+(c.laneCenter+c.laneW/2).toFixed(2):null,
         laneCenter:c?+c.laneCenter.toFixed(2):null,axis:c?c.axis:null,
         headingDot:+dot.toFixed(2),sameLane,sameDirection,
         violation,fine:violation?CFG.violFine:0,charged:0,dryRun:true};

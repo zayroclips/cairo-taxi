@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b136';
+const BUILD = 'b137';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -441,7 +441,7 @@ async function boot() {
     rescue: () => (rescue ? rescue.rescue('manual') : null),
     rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
     turbo: () => (turbo ? turbo.state() : null),
-    map: () => (map ? { big: map.isBig(), guide: map.guidance() } : null),
+    map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),
