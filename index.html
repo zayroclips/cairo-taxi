@@ -521,7 +521,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b132';
+  var B = 'b133';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -575,11 +575,26 @@ function ct4Load() {
     }).catch(start);
   } catch (e) { start(); }
   setTimeout(start, 1200);   // مفيش نت أو الفيتش اتعلق: منستناش أكتر من كده
-  setTimeout(function () {
-    var b = document.getElementById('boot');
-    if (!b || b.style.display === 'none') return;
-    showRetry('التحميل بياخد وقت أطول من المعتاد. جرّب إعادة المحاولة.');
-  }, 15000);
+  /* حارس التعليق: التحذير بيظهر لما الشريط يقف عن التقدّم فعلًا، مش بعد وقت ثابت.
+     جهاز بطيء بياخد وقته والشريط بيمشي = مفيش تحذير. الشريط وقف 13 ث = تحذير. */
+  (function () {
+    var STALL_MS = 13000, TICK = 500;
+    var last = null, lastAt = Date.now(), warned = false;
+    function sig() {
+      var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
+      return (bar ? bar.style.width : '') + '|' + (msg ? msg.textContent : '');
+    }
+    var iv = setInterval(function () {
+      var b = document.getElementById('boot');
+      if (!b || b.style.display === 'none' || warned) { clearInterval(iv); return; }
+      var s = sig();
+      if (s !== last) { last = s; lastAt = Date.now(); return; }
+      if (Date.now() - lastAt >= STALL_MS) {
+        warned = true; clearInterval(iv);
+        showRetry('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
+      }
+    }, TICK);
+  })();
 }
 </script>
 <script>
