@@ -578,8 +578,10 @@ export function buildCity(scene, q, opts = {}) {
   const facadePx = mobile ? 128 : (q.key === 'medium' ? 256 : 320);
   const archMeshes = new Map();
   const inst = new Map();
-  ARCH.forEach((a) => {
-    const t = facadeTex(scene, { seed: a.seed, floors: a.floors, bays: a.bays, px: facadePx, aspect: a.w / a.h });
+  ARCH.forEach((a, ai) => {
+    // كل archetype بياخد درجة لون مختلفة (بدون أي draw call زيادة) — التنويع
+    // في الشارع جاي من هنا، مش من عدد الميشات
+    const t = facadeTex(scene, { seed: a.seed, floors: a.floors, bays: a.bays, px: facadePx, aspect: a.w / a.h, tone: ai % 15 });
     t.anisotropicFilteringLevel = mobile ? 2 : 4;
     const material = mat('bm_' + a.id, scene, t, { roughness: 0.88 });
     const m = buildArchetype(scene, a, material, mobile);
