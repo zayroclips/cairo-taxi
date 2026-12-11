@@ -2,9 +2,9 @@
 // مفيش أي ملف صوت أو أصل خارجي — كله أرقام وحالة.
 export function createTurbo(opts) {
   const { taxi, hud } = opts;
-  const DRAIN = 0.42;    // المقياس بيفضى في ~2.4 ثانية استخدام متصل
+  const DRAIN = 0.40;    // المقياس بيفضى في ~2.5 ثانية — الدفعة محددة بالمدة دي
   const REGEN = 0.16;    // وبيرجع لوحده في ~6 ثواني
-  const BOOST = 1.62;    // مضاعف قوة الموتور (كان 1.38 — جرجس طلب تربو أقوى)
+  const BOOST = 2.2;     // مضاعف قوة الموتور (دفعة محسوسة — جرجس: «أسرع من كده»)
   const MIN_START = 0.12;
   const st = { meter: 1, active: false, used: 0 };
 
@@ -19,6 +19,7 @@ export function createTurbo(opts) {
       st.meter = Math.min(1, st.meter + dt * REGEN);
     }
     taxi.boost = st.active ? BOOST : 1;
+    taxi.boostCeil = st.active ? 1.35 : 1;   // والسقف نفسه +25% وقت الدفعة
     if (hud && hud.setTurbo) hud.setTurbo(st.meter, st.active);
   }
 

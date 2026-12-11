@@ -1411,6 +1411,38 @@ export function initQA(ctx, opts) {
     return out;
   };
 
+  // فحص الخبطة: حكة خفيفة بالحيطة = صفر خبطة، وخبطة مباشرة = خبطة واحدة
+  qa.crashProbe = () => {
+    const S = ctx.streets || [];
+    const st = S.find((x) => x.id === 'ns6') || S[6];
+    const edge = st.c + st.w / 2;          // حرف الأسفلت، الحاجز على edge+4
+    const wall = edge + 4;
+    const run = (label, kmh, angle) => {
+      // angle = الزاوية من الحيطة: 0 = بيلف عليها بالطول، 90 = خبطة عمودية
+      const a = angle * Math.PI / 180;
+      const vx = Math.sin(a) * kmh / 3.6, vz = Math.cos(a) * kmh / 3.6;
+      const yaw = Math.atan2(vx, vz);
+      qa.teleport(wall - 9, 200, 0, yaw);
+      qa.step(6, 16.7);
+      const eco = ctx.eco;
+      const v0 = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+      ctx.taxi.body.setLinvel({ x: vx, y: 0, z: vz }, true);
+      const inp = ctx.input;
+      inp.keys.up = true;
+      let kmhMin = 1e9;
+      for (let i = 0; i < 150; i++) {
+        qa.step(1, 16.7);
+        const k = Math.abs(ctx.taxi.speed) * 3.6;
+        if (k < kmhMin) kmhMin = k;
+      }
+      inp.keys.up = false;
+      const v1 = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+      return { label, kmhIn: kmh, angleFromWall: angle, violDelta: v1 - v0,
+        hit: eco.hitInfo ? eco.hitInfo() : null, kmhMin: Math.round(kmhMin) };
+    };
+    return { graze: run('graze', 35, 12), headOn: run('headOn', 65, 75) };
+  };
+
   // قياس FPS حقيقي (رسم شغال) — بيقيس إطارات في مدة محددة
   qa.fpsProbe = (frames) => {
     frames = frames || 90;
@@ -2138,6 +2170,7 @@ export function initQA(ctx, opts) {
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
           if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
+          if (new URLSearchParams(location.search).has('crashprobe')) out.crash = qa.crashProbe();
           if (new URLSearchParams(location.search).has('pavement')) out.pavement = qa.pavementProbe(Number(new URLSearchParams(location.search).get('pavement')) || 25);
           if (new URLSearchParams(location.search).has('fpsprobe')) out.fps = qa.fpsProbe(Number(new URLSearchParams(location.search).get('fpsprobe')) || 90);
           if (new URLSearchParams(location.search).has('stationprobe')) out.station = qa.stationProbe();

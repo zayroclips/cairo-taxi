@@ -284,6 +284,7 @@ export function shopSignAtlasTex(scene, list, opts = {}) {
 export function billboardTex(scene, opt) {
   const { ar, sub, bg = '#c0392b', fg = '#ffffff', tag = '' } = opt;
   const W = 512, H = 256, c = cv(W, H), x = c.getContext('2d');
+  const draw = () => {
   const g = x.createLinearGradient(0, 0, W, H);
   g.addColorStop(0, bg); g.addColorStop(1, '#1b1f26');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -294,8 +295,17 @@ export function billboardTex(scene, opt) {
   x.fillText(ar, W / 2, H * 0.42, W - 40);
   if (sub) { x.font = '400 34px Cairo, sans-serif'; x.fillStyle = 'rgba(255,255,255,.9)'; x.fillText(sub, W / 2, H * 0.66, W - 40); }
   if (tag) { x.font = '700 26px Cairo, sans-serif'; x.fillStyle = '#ffd166'; x.fillText(tag, W / 2, H * 0.86, W - 40); }
+  };
+  draw();
   const t = new DynamicTexture('billboard', { width: W, height: H }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false);
+  // لو خط القاهرة لسه بيحمّل وقت بناء المدينة، النص بيطلع فاضي وبيبان مستطيل أسود.
+  // بنعيد الرسم أول ما الخط يخلص.
+  try {
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { try { draw(); t.getContext().drawImage(c, 0, 0); t.update(false); } catch (e) {} });
+    }
+  } catch (e) {}
   return t;
 }
 

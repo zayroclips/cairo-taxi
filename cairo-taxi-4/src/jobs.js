@@ -263,7 +263,7 @@ export function createJobs(scene, taxi, hud) {
 
   function finish(ok) {
     if (hud && hud.setTimer) hud.setTimer(null);
-    const base = Math.round(12 + J.meters * 0.045);
+    const base = Math.round(20 + J.meters * 0.045);
     const secs = (performance.now() - J.t0) / 1000;
     const inTime = secs <= J.limit;
     let mult = 1;
@@ -352,7 +352,7 @@ export function createJobs(scene, taxi, hud) {
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
-      J.fare = Math.round(12 + J.meters * 0.045);
+      J.fare = Math.round(20 + J.meters * 0.045);
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
       if (J.legsCopy) {
         let bad = false;
