@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b130';
+const BUILD = 'b131';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -63,10 +63,16 @@ function fail(e) {
   console.error(e);
   errEl.style.display = 'block';
   errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
+  // شاشة التحميل لازم تفضل فيها طريقة للخروج: زرار إعادة المحاولة
+  try { if (window.ct4BootFail) window.ct4BootFail(e); } catch (x) {}
 }
 addEventListener('error', (ev) => fail(ev.error || ev.message));
 addEventListener('unhandledrejection', (ev) => fail(ev.reason));
 const progress = (p, msg) => { barEl.style.width = Math.round(p * 100) + '%'; if (msg) bmsgEl.textContent = msg; };
+// التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
+const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
+async function stage(p, msg) { progress(p, msg); await nextPaint(); }
+const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
   morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0014, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
@@ -90,16 +96,16 @@ let physAcc = 0, perchedT = 0;
 const FIXED = 1 / 60;
 
 async function boot() {
-  progress(0.05, 'تحميل الخطوط…');
+  await stage(0.05, 'تحميل الخطوط…');
   try {
-    await Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]);
-    await document.fonts.ready;
+    // الخطوط مش شرط للعب: لو التحميل اتعلّق منكملش نستنى (كان ممكن يقف على «جاري التحميل» للأبد)
+    await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
   } catch (e) { console.warn('font', e); }
 
-  progress(0.15, 'تشغيل محرك الفيزياء Rapier…');
-  await RAPIER.init();
+  await stage(0.12, 'تشغيل محرك الفيزياء Rapier…');
+  await withTimeout(RAPIER.init(), 15000, 'Rapier init');
 
-  progress(0.3, 'بناء محرك العرض Babylon.js…');
+  await stage(0.22, 'بناء محرك العرض Babylon.js…');
   engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
   engine.setHardwareScalingLevel(q.scaling);
   scene = new Scene(engine);
@@ -114,7 +120,7 @@ async function boot() {
   cam.inertia = 0; cam.speed = 0;
   scene.activeCamera = cam;
 
-  progress(0.4, 'تحميل بيئة الإضاءة…');
+  await stage(0.3, 'تحميل بيئة الإضاءة…');
   try {
     envTex = CubeTexture.CreateFromPrefilteredData('env.b1.env', scene);
     scene.environmentTexture = envTex;
@@ -144,7 +150,7 @@ async function boot() {
     shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
   }
 
-  progress(0.5, 'بناء وسط البلد وميدان التحرير…');
+  await stage(0.42, 'بناء وسط البلد وميدان التحرير…');
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
   const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
@@ -153,6 +159,7 @@ async function boot() {
 
   city = buildCity(scene, q, {});
   palmCamera=palmCameraIndex(city.palms);
+  await stage(0.58, 'تجهيز الشوارع والحواجز…');
   // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
   // (طلب جرجس: «خليني أقدر أمشي على الرصيف عادي»). قبل كده كان البلوك كله جسم صلب
   // فالعربية كانت بتتوقف على حرف الأسفلت.
@@ -180,7 +187,7 @@ async function boot() {
   // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
   for (const c of (city.colliders || [])) addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd, c.name || 'city obstacle');
 
-  progress(0.72, 'التاكسي والمشاة…');
+  await stage(0.7, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
   snapCamera();
   applySpotCam();
@@ -199,6 +206,7 @@ async function boot() {
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
   peds = new Pedestrians(scene, 80, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
+  await stage(0.8, 'تجهيز الإضاءة والجو…');
 
   setupPipeline();
   ensureGlow();
@@ -272,6 +280,7 @@ async function boot() {
     onPauseChange: () => {}
   });
   // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
+  await stage(0.94, 'تجهيز القائمة…');
   lobby = createLobby({
     onScreen: (n) => { if (screens) screens.open(n); },
     screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),

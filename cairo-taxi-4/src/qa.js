@@ -1277,6 +1277,7 @@ export function initQA(ctx, opts) {
   };
 
   qa.chalState=()=>test?ctx.chals?.snapshot()??null:null;
+  qa.chalReset=(id)=>test?(ctx.chals?.resetForQA(id)??null):null;
   qa.chalFinish=(id,values)=>{
     if(!test)return null;
     if(ctx.isPaused())return {error:'Close the open menu before finishing a challenge'};
