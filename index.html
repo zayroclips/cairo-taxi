@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b173';
+  var B = 'b174';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -577,10 +577,13 @@ function ct4Load() {
          (هو اللي فشل، مش version.json اللي بيرد عادي حتى والشبكة مقطوعة)، بـbackoff
          متزايد، وبـreload واحد بس أول ما ينجح. */
       showRetry(msg);
+      /* سلم سريع في الأول، وبعد كده محاولة كل ٣٠ ث بلا سقف: المحاولة fetch صغير
+         (HEAD) مش reload، فتكلفتها صفر تقريبًا، وأحسن من إن الزائر يفضل واقف للأبد
+         لو الشبكة رجعت بعد دقيقة. الـreload نفسه لسه محدود مرة في الدقيقة. */
       var delays = [3000, 6000, 12000, 24000], step = 0;
       var probe = function () {
-        if (step >= delays.length) return;
-        var wait = delays[step++];
+        var wait = delays[step] !== undefined ? delays[step] : 30000;
+        step++;
         setTimeout(function () {
           fetch(bundleSrc() + '?probe=' + Date.now(), { cache: 'no-store', method: 'HEAD' })
             .then(function (r) { if (r && r.ok) reloadOnce(); else probe(); })
