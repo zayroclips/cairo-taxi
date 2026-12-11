@@ -619,26 +619,27 @@ export function buildCity(scene, q, opts = {}) {
     const seg = len / n;
     for (let k = 0; k < n; k++) {
       if (rand() < 0.16) continue;
+      const skipShop = mobile && (k & 1) === 1;   // موبايل: محل من كل اتنين
       const t = (k + 0.5) * seg;
       const x = ax + dx * t + nx * 0.06;
       const z = az + dz * t + nz * 0.06;
       const shop = SHOPS[shopN++ % SHOPS.length];
       const r = shopAtlas.uv.get(shop.ar), pane=(shopN%4)*.25;
-      glassQuads.push({ x, y: 1.45, z, w: Math.min(seg - 0.9, 6.4), h: 2.7, yaw, u0:pane+.003,v0:1,u1:pane+.247,v1:0 });
+      if (!skipShop) glassQuads.push({ x, y: 1.45, z, w: Math.min(seg - 0.9, 6.4), h: 2.7, yaw, u0:pane+.003,v0:1,u1:pane+.247,v1:0 });
       // The storefront faces out. Map the atlas so both lines read upright from the street.
-      if (r) signQuads.push({ x: x + nx * 0.12, y: 3.3, z: z + nz * 0.12, w: Math.min(seg - 1.4, 5.0), h: 1.5, yaw, streetFacing:true, u0:r.u1,v0:r.v1,u1:r.u0,v1:r.v0 });
-      addInst(awnInst, 'awn' + (shopN % 3), Matrix.Compose(
+      if (r && !skipShop) signQuads.push({ x: x + nx * 0.12, y: 3.3, z: z + nz * 0.12, w: Math.min(seg - 1.4, 5.0), h: 1.5, yaw, streetFacing:true, u0:r.u1,v0:r.v1,u1:r.u0,v1:r.v0 });
+      if (!skipShop) addInst(awnInst, 'awn' + (shopN % 3), Matrix.Compose(
         new Vector3(Math.min(seg - 1.5, 4.6), 1, 1.25),
         Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.72, 2.75, z + nz * 0.72)
       ));
       // تكييف على الحيطة فوق اللافتة (+ واحد تاني لو المحل عريض)
-      addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+      if (!skipShop) addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.34, 4.62, z + nz * 0.34)));
       if (!mobile && seg > 7) addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0),
         new Vector3(x + nx * 0.34 + dx * (seg * 0.26), 6.05, z + nz * 0.34 + dz * (seg * 0.26))));
       // باب المحل: قايمة غامقة جنب الشباك
-      doorQuads.push({ x: x + nx * 0.09 + dx * (Math.min(seg - 1.4, 5.6) * 0.5), y: 1.2, z: z + nz * 0.09 + dz * (Math.min(seg - 1.4, 5.6) * 0.5), w: 1.05, h: 2.4, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
+      if (!skipShop) doorQuads.push({ x: x + nx * 0.09 + dx * (Math.min(seg - 1.4, 5.6) * 0.5), y: 1.2, z: z + nz * 0.09 + dz * (Math.min(seg - 1.4, 5.6) * 0.5), w: 1.05, h: 2.4, yaw, u0: 0, v0: 0, u1: 1, v1: 1 });
       // ---- تفاصيل إسكندرية بصفر draw call: كلها instances على ميشات موجودة ----
       const r1 = rand(), r2 = rand(), r3 = rand();
       // كراسي وترابيزات قهوة على الرصيف (نفس ميش التكييف بمقاسات مختلفة)
@@ -722,10 +723,12 @@ export function buildCity(scene, q, opts = {}) {
             const hy = a.h * sy;
             const n = 1 + (rand() < 0.5 ? 1 : 0);
             for (let t2 = 0; t2 < n; t2++) {
-              addInst(tanks, 'tank', Matrix.Compose(
+              const tankMtx = Matrix.Compose(
                 new Vector3(1.1, 1.1, 1.1), Quaternion.Identity(),
                 new Vector3(cx + (t2 - 0.5) * cw * 0.3, hy + 0.85, cz + (rand() - 0.5) * cd * 0.3)
-              ));
+              );
+              // موبايل: خزانات السطح مش بتترسم (مش باينة من الشارع) — نفس نداء rand() عشان الخريطة تفضل هي هي
+              if (!mobile) addInst(tanks, 'tank', tankMtx);
             }
           }
         }
@@ -775,7 +778,7 @@ export function buildCity(scene, q, opts = {}) {
   headUnit.material = bulbMat; headUnit.isPickable = false; headUnit.parent = root;
   const postInst = new Map(), headInst = new Map();
   for (const s of STREETS) {
-    const step = 30;
+    const step = mobile ? 60 : 30;   // موبايل: عمود نور كل ٦٠ م بدل ٣٠
     for (let t = -GRID.edge + 15; t < GRID.edge - 10; t += step) {
       for (const sgn of [-1, 1]) {
         const off = sgn * (s.w / 2 + 1.7);
