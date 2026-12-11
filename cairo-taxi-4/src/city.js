@@ -268,27 +268,27 @@ function buildArchetype(scene, a, material, mobile) {
   };
   if (a.cornice) {
     flatBox(a.w + 1.2, 0.7, a.d + 1.2, 0, a.h - 0.15, 0);
-    flatBox(a.w + 0.5, 0.35, a.d + 0.5, 0, a.h * 0.62, 0);
+    if(!mobile)flatBox(a.w + 0.5, 0.35, a.d + 0.5, 0, a.h * 0.62, 0);
   }
   if (a.balcony) {
     const fl = Math.max(2, Math.floor(a.floors * 0.7));
-    for (let k = 1; k <= fl; k += mobile ? 2 : 1) {
+    for (let k = 1; k <= fl; k += mobile ? 3 : 1) {
       const y = (a.h / a.floors) * k + 0.2;
       flatBox(a.w * 0.94, 0.28, 1.1, 0, y, a.d / 2 + 0.55);
       flatBox(a.w * 0.94, 0.9, 0.12, 0, y + 0.55, a.d / 2 + 1.05);
     }
   }
   if (a.arcade) {
-    const n = Math.max(3, Math.round(a.w / 5));
+    const n=mobile?3:Math.max(3,Math.round(a.w/5));
     for (let k = 0; k < n; k++) {
       const x = -a.w / 2 + (k + 0.5) * (a.w / n);
-      const col = MeshBuilder.CreateCylinder('c', { height: 4.2, diameter: 1.0, tessellation: 8 }, scene);
+      const col = MeshBuilder.CreateCylinder('c', { height: 4.2, diameter: 1.0, tessellation: mobile?5:8 }, scene);
       col.position.set(x, 2.1, a.d / 2 - 0.4);
       parts.push(col);
     }
     flatBox(a.w, 0.6, a.d, 0, 4.5, 0);
   }
-  if (a.fins) {
+  if (a.fins && !mobile) {
     for (let k = 0; k < 4; k++) {
       const x = -a.w / 2 + (k + 0.5) * (a.w / 4);
       flatBox(0.5, a.h * 0.92, 0.7, x, a.h * 0.5, a.d / 2 + 0.3);
@@ -575,7 +575,7 @@ export function buildCity(scene, q, opts = {}) {
   colliders.push({ name: 'Mogamma', x: MGX, y: 14, z: MGZ, hw: 31, hh: 14, hd: 17 });
 
   // ---------- المباني: ١٢ archetype × instancing ----------
-  const facadePx = mobile ? 176 : (q.key === 'medium' ? 256 : 320);
+  const facadePx = mobile ? 128 : (q.key === 'medium' ? 256 : 320);
   const archMeshes = new Map();
   const inst = new Map();
   ARCH.forEach((a) => {

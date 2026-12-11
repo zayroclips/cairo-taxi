@@ -44,7 +44,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b119';
+const BUILD = 'b120';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -99,7 +99,7 @@ async function boot() {
   await RAPIER.init();
 
   progress(0.3, 'بناء محرك العرض Babylon.js…');
-  engine = new Engine(canvas, true, { stencil: true, antialias: true, powerPreference: 'high-performance' }, true);
+  engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
   engine.setHardwareScalingLevel(q.scaling);
   scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
@@ -275,7 +275,7 @@ async function boot() {
     onScreen: (n) => { if (screens) screens.open(n); },
     screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
     onMode: (m) => {
-      if (m === 'ride') { if (jobs) jobs.start(); }
+      if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       else if (m === 'race') { if (race) race.start(2); }
       else if (m === 'chals') { if (chals) chals.open(); }
       else if (m === 'garage') { if (garage) garage.open(); }
@@ -506,6 +506,12 @@ const TOD_HOURS = { morning: 7.5, noon: 13, sunset: 17.6, dusk: 19.3, night: 22.
 const FXP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return { has: () => false }; } })();
 function setupPipeline() {
   if (pipeline) { pipeline.dispose(); pipeline = null; }
+  if(q.key==='mobile'){
+    const image=scene.imageProcessingConfiguration;
+    image.applyByPostProcess=false;image.toneMappingEnabled=!FXP.has('notonemap');
+    image.toneMappingType=1;image.exposure=TOD[timeKey].exposure;image.contrast=1.1;image.vignetteEnabled=false;
+    return;
+  }
   pipeline = new DefaultRenderingPipeline('pipe', q.fxaa, scene, [scene.activeCamera]);
   pipeline.fxaaEnabled = !!q.fxaa && !FXP.has('nofxaa');
   pipeline.bloomEnabled = !!q.bloom && !FXP.has('nobloom');
@@ -533,7 +539,7 @@ function applyTime(k) {
   if (sun) { sun.direction = t.sunDir.clone(); sun.intensity = t.sunI; sun.diffuse = Color3.FromHexString(t.sun); }
   if (scene) { scene.fogColor = Color3.FromHexString(t.fog); scene.fogDensity = t.fogD; }
   if (ambLight) ambLight.intensity = t.amb;
-  if (pipeline && pipeline.imageProcessing) pipeline.imageProcessing.exposure = t.exposure;
+  if (scene)scene.imageProcessingConfiguration.exposure=t.exposure;
   if (glowLayer) glowLayer.intensity = t.glow;
   if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : k === 'dusk' ? 0.45 : 0.9;
   if (city) {
