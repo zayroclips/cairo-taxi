@@ -21,7 +21,7 @@ export function createMinimap(opts) {
 
   cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;box-sizing:border-box;' +
     'background:rgba(6,14,20,.97);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
-    'pointer-events:none;transition:width .18s,height .18s,top .18s,right .18s';
+    'pointer-events:none;touch-action:none;transition:width .18s,height .18s,top .18s,right .18s';
   document.body.appendChild(cv);
 
   // زرار الفتح/القفل: جوّه لوحة الأزرار تحت (مش عايم فوق الخريطة أو على العدّاد)
@@ -98,6 +98,42 @@ export function createMinimap(opts) {
 
   // حدود العالم → إحداثيات الكانفس
   let sx = 1, sz = 1, ox = 0, oz = 0, W = 0, H = 0;
+  let settle = null;
+  const OVER_FRAC = 0.55;   // تجاوز مسموح أثناء السحب = ٥٥% من عرض اللوحة (سحب ١٥٠px ١:١ برضه)
+  function mapBounds(k) {
+    const halfW = W / (2 * k), halfH = H / (2 * k);
+    return {
+      halfW, halfH,
+      cx0: (AREA.x0 + AREA.x1) / 2, cz0: (AREA.z0 + AREA.z1) / 2,
+      minX: AREA.x0 + halfW, maxX: AREA.x1 - halfW,
+      minZ: AREA.z0 + halfH, maxZ: AREA.z1 - halfH,
+      fitsX: (AREA.x0 + halfW) > (AREA.x1 - halfW),
+      fitsZ: (AREA.z0 + halfH) > (AREA.z1 - halfH)
+    };
+  }
+  function clampView(b, allowOver) {
+    const mx = allowOver ? (W / sx) * OVER_FRAC : 0;
+    const mz = allowOver ? (H / sz) * OVER_FRAC : 0;
+    const x = b.fitsX ? Math.max(b.cx0 - mx, Math.min(b.cx0 + mx, viewX)) : Math.max(b.minX - mx, Math.min(b.maxX + mx, viewX));
+    const z = b.fitsZ ? Math.max(b.cz0 - mz, Math.min(b.cz0 + mz, viewZ)) : Math.max(b.minZ - mz, Math.min(b.maxZ + mz, viewZ));
+    return { x, z };
+  }
+  // رجوع ناعم جوه الحدود بعد ما تسيب السحب
+  function beginSettle() {
+    const b = mapBounds(sx);
+    const t = clampView(b, false);
+    if (Math.abs(t.x - viewX) < 0.01 && Math.abs(t.z - viewZ) < 0.01) { settle = null; return; }
+    const x0 = viewX, z0 = viewZ, t0 = performance.now();
+    if (settle && settle.iv) clearInterval(settle.iv);
+    const iv = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 200);
+      const e = 1 - Math.pow(1 - k, 3);
+      viewX = x0 + (t.x - x0) * e; viewZ = z0 + (t.z - z0) * e;
+      stale = true; draw(true);
+      if (k >= 1) { clearInterval(iv); settle = null; viewX = t.x; viewZ = t.z; stale = true; draw(true); }
+    }, 16);
+    settle = { iv };
+  }
   function fit() {
     W = cv.width; H = cv.height;
     const pad = big ? 20 * dpr : 3 * dpr;
@@ -117,11 +153,15 @@ export function createMinimap(opts) {
     const cx0 = (AREA.x0 + AREA.x1) / 2, cz0 = (AREA.z0 + AREA.z1) / 2;
     if (viewX === null) viewX = cx0;
     if (viewZ === null) viewZ = cz0;
-    const halfW = W / (2 * k), halfH = H / (2 * k);
-    const minX = AREA.x0 + halfW, maxX = AREA.x1 - halfW;
-    const minZ = AREA.z0 + halfH, maxZ = AREA.z1 - halfH;
-    viewX = minX > maxX ? cx0 : Math.max(minX, Math.min(maxX, viewX));
-    viewZ = minZ > maxZ ? cz0 : Math.max(minZ, Math.min(maxZ, viewZ));
+    // السحب 1:1 مع الماوس: العرض بيتحرك بنفس مسافة المؤشر بالظبط.
+    // عشان ده يفضل صح عند حدود الخريطة كمان، أثناء السحب بنسمح بتجاوز (rubber band)
+    // بمقدار ٥٥% من عرض اللوحة، وأول ما تسيب بيتزحلق راجع جوه الحدود.
+    const b = mapBounds(k);
+    if (!settle) {
+      const allow = pointers.size > 0;
+      const t = clampView(b, allow);
+      viewX = t.x; viewZ = t.z;
+    }
     ox = W / 2 - viewX * k;
     oz = H / 2 - viewZ * k;
   }
@@ -400,7 +440,7 @@ export function createMinimap(opts) {
   const endPointer = (e) => {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
-    if (!pointers.size) drag = null;
+    if (!pointers.size) { drag = null; beginSettle(); }
   };
   cv.addEventListener('pointerup', endPointer);
   cv.addEventListener('pointercancel', endPointer);
@@ -417,7 +457,9 @@ export function createMinimap(opts) {
   return {
     update: (dt) => draw(false),
     draw, toggle, guidance,
-    view: () => ({ zoom, viewX, viewZ, min: ZOOM_MIN, max: ZOOM_MAX }),
+    // sx = بكسل الكانفس لكل متر عالم، dpr = بكسلات الكانفس لكل بكسل CSS.
+    // 1:1 مع الماوس معناه إن حركة العرض بالعالم = حركة الماوس CSS × dpr / sx.
+    view: () => ({ zoom, viewX, viewZ, min: ZOOM_MIN, max: ZOOM_MAX, sx, sz, dpr, W, H, big, settling: !!settle, inBounds: (() => { const b = mapBounds(sx); const t = clampView(b, false); return Math.abs(t.x - viewX) < 0.02 && Math.abs(t.z - viewZ) < 0.02; })() }),
     isBig: () => big,
     streets: () => STREETS,
     el: cv
