@@ -5,6 +5,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { STREETS, AREA } from './city.js';
+import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
@@ -86,14 +87,8 @@ export function createJobs(scene, taxi, hud) {
   pinMat.emissiveColor = new Color3(1, 0.78, 0.15); pinMat.diffuseColor = new Color3(0, 0, 0);
   pinMat.disableLighting = true; pin.material = pinMat; pin.isPickable = false;
 
-  // ---------- الراكب / الشحنة ----------
-  const body = MeshBuilder.CreateBox('paxBody', { width: 0.55, height: 1.15, depth: 0.34 }, scene);
-  const bodyMat = new StandardMaterial('paxMat', scene);
-  bodyMat.diffuseColor = new Color3(0.25, 0.35, 0.6); body.material = bodyMat; body.isPickable = false;
-  const head = MeshBuilder.CreateSphere('paxHead', { diameter: 0.4, segments: 8 }, scene);
-  const headMat = new StandardMaterial('paxHeadMat', scene);
-  headMat.diffuseColor = new Color3(0.72, 0.55, 0.42); head.material = headMat; head.isPickable = false;
-  const pax = [body, head];
+  // ---------- الراكب (موديل بشري + أنيميشن ركوب/نزول) ----------
+  const paxModel = createPassenger(scene);
   let walkAway = null;   // الراكب اللي نزل ومشي (لما الوقت يخلص)
 
   // ---------- عربية الهروب (المطاردة) ----------
@@ -139,10 +134,14 @@ export function createJobs(scene, taxi, hud) {
       from = s;
     }
     const hidePax = kind === 'delivery';
-    body.setEnabled(!hidePax); head.setEnabled(!hidePax);
     const wp = J.pick.walk || { x: J.pick.x, z: J.pick.z };
-    body.position.set(wp.x, 0.62, wp.z);
-    head.position.set(wp.x, 1.45, wp.z);
+    if (hidePax) paxModel.hide();
+    else {
+      paxModel.look(Math.floor(Math.random() * 1e6));
+      // باصص ناحية العربية وهو مستني
+      paxModel.place(wp.x, wp.z, Math.atan2(p.x - wp.x, p.z - wp.z));
+      paxModel.show();
+    }
     markAt(J.pick, false);
     if (aud && aud.say) aud.say(kind === 'delivery' ? 'الشحنة هنا لو سمحت' : ('على ' + J.pick.s.ar + ' لو سمحت'));
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
@@ -176,7 +175,14 @@ export function createJobs(scene, taxi, hud) {
     if (J.legs.length === 1) { try { Object.freeze(J.legs); } catch (e) {} }
     J.destLocked = { x: J.legs[0].x, z: J.legs[0].z, place: J.legs[0].place };
     J.announceUntil = 0;
-    body.setEnabled(false); head.setEnabled(false);
+    // الركوب بقى متحرك: الراكب بيمشي ناحية باب العربية، يقعد، ويختفي جواها
+    if (paxModel.visible()) {
+      const p = pos(); const f = fwdOf();
+      const doorX = p.x - f.z * 1.35 - f.x * 0.2, doorZ = p.z + f.x * 1.35 - f.z * 0.2;
+      paxModel.walkTo(doorX, doorZ, 3.4);
+      const t0 = performance.now();
+      J.boardWatch = { doorX, doorZ, t0 };
+    }
     const d0 = J.legs[0];
     markAt(d0, true);
     J.t0 = performance.now();
@@ -199,10 +205,12 @@ export function createJobs(scene, taxi, hud) {
   // الوقت خلص: الراكب بينزل ويمشي، العداد بيقف، ومفيش أجرة — والحياة بتكمل بمشوار جديد
   function leavePax() {
     const p = pos(); const f = fwdOf();
-    const sx = p.x - f.z * 2.4, sz = p.z + f.x * 2.4;
-    body.position.set(sx, 0.62, sz); head.position.set(sx, 1.45, sz);
-    body.setEnabled(true); head.setEnabled(true);
-    walkAway = { x: sx, z: sz, dx: -f.z * 1.5, dz: f.x * 1.5, t: 0, dur: 3.4 };
+    const sx = p.x - f.z * 1.9, sz = p.z + f.x * 1.9;
+    paxModel.place(sx, sz, Math.atan2(f.x, f.z));
+    paxModel.show();
+    // بينزل ويبعد عن العربية مشي حقيقي
+    walkAway = { x: sx, z: sz, dx: -f.z * 1.35, dz: f.x * 1.35, t: 0, dur: 3.4 };
+    paxModel.walkTo(sx + walkAway.dx * 3.4, sz + walkAway.dz * 3.4, 1.35);
   }
 
   // اللاعب ساب المشوار في النص: الراكب بينزل بنفسه، المشوار بيتلغى برسالة واضحة، ومفيش أجرة
@@ -275,6 +283,8 @@ export function createJobs(scene, taxi, hud) {
     money += total; writeMoney(money); J.trips++; J.paid = total;
     if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
+    // النزول: الراكب بيظهر جنب العربية ويمشي بعيد (كان بيختفي فجأة قبل كده)
+    if (ok !== false) leavePax();
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م');
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
@@ -314,14 +324,16 @@ export function createJobs(scene, taxi, hud) {
     pin.rotation.y += dt * 1.6;
     if (walkAway) {
       walkAway.t += dt;
-      walkAway.x += walkAway.dx * dt; walkAway.z += walkAway.dz * dt;
-      body.position.set(walkAway.x, 0.62, walkAway.z);
-      head.position.set(walkAway.x, 1.45, walkAway.z);
-      head.rotation.y += dt * 2.2;
-      if (walkAway.t >= walkAway.dur) {
-        walkAway = null; body.setEnabled(false); head.setEnabled(false);
-      }
+      if (walkAway.t >= walkAway.dur) { walkAway = null; paxModel.hide(); }
     }
+    // متابعة الركوب: لما يوصل الباب (أو تعدّي ١٫٤ ث) بيقعد ويختفي
+    if (J.boardWatch) {
+      const bw = J.boardWatch;
+      const near = Math.hypot(bw.doorX - paxModel.root.position.x, bw.doorZ - paxModel.root.position.z) < 0.4;
+      if ((near || performance.now() - bw.t0 > 1400) && paxModel.mode() !== 'sit') { paxModel.sit(0.7); J.boardWatch = null; }
+      else if (performance.now() - bw.t0 > 2600) { paxModel.hide(); J.boardWatch = null; }
+    }
+    paxModel.update(dt);
     const stopped = Math.abs(taxi.speed) < 1.4;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
@@ -440,56 +452,53 @@ export function createJobs(scene, taxi, hud) {
       const m = Math.max(60, Math.min(1500, Number(meters) || 400));
       resetJob('ride', null);
       const p = pos();
-      // الوجهة في اتجاه وش العربية الأول (من غير لفّة ١٨٠°)، والاتجاه التاني بديل
       const fw = fwdOf();
-      let drop = null, bd = 1e9, sd = 0;
+      // أقرب شارع للعربية (حتى لو واقفة على الرصيف أو جنب الأسفلت) — الوجهة عليه،
+      // في اتجاه وش العربية. قبل كده لو العربية مش على الأسفلت بالظبط كان بيروح
+      // لنقطة عشوائية بعيدة والعربية تلف في مكانها (شكوى مينا: 500/600/900 م).
+      let st = null, best = 1e9;
       for (const s of STREETS) {
         const across = s.axis === 'z' ? Math.abs(p.x - s.c) : Math.abs(p.z - s.c);
-        if (across > s.w / 2 - 0.6) continue;              // العربية مش على الشارع ده
-        const along = s.axis === 'z' ? p.z : p.x;
-        const ahead = (s.axis === 'z' ? fw.z : fw.x) >= 0 ? [1, -1] : [-1, 1];
-        // حدود الشارع + حدود SAFE (٦٠ م من حدود الخريطة وشرق النيل)
-        const lo = s.axis === 'z' ? Math.max(s.from + 10, SAFE.z0) : Math.max(s.from + 10, SAFE.x0);
-        const hi = s.axis === 'z' ? Math.min(s.to - 10, SAFE.z1) : Math.min(s.to - 10, SAFE.x1);
-        for (const sg of ahead) {
-          // لو المسافة المطلوبة أطول من الشارع: بناخد أطول مسافة متاحة على نفس الخط
-          // (سواقة مستقيمة أهم من الرقم بالظبط) — والفرق بيظهر في straight وclamped
-          const t = Math.max(lo, Math.min(hi, along + sg * m));
-          const d = Math.abs(t - along);
-          if (d < 20) continue;
-          if (Math.abs(d - m) < bd) { bd = Math.abs(d - m); sd = d; drop = s.axis === 'z' ? { x: p.x, z: t } : { x: t, z: p.z }; }
-        }
+        if (across < best) { best = across; st = s; }
       }
-      if (!drop) {
-        // مش على شارع: أقرب نقطة على شبكة الشوارع على بعد ~m
-        let best = null;
-        for (let i = 0; i < 800; i++) {
-          const sp = spotOnStreet(null, 0, 0);
-          const d = Math.hypot(sp.x - p.x, sp.z - p.z);
-          if (Math.abs(d - m) < bd) { bd = Math.abs(d - m); best = sp; }
-          if (bd <= m * 0.05) break;
+      let drop = null, sd = 0;
+      if (st) {
+        const lo = st.axis === 'z' ? Math.max(st.from + 10, SAFE.z0) : Math.max(st.from + 10, SAFE.x0);
+        const hi = st.axis === 'z' ? Math.min(st.to - 10, SAFE.z1) : Math.min(st.to - 10, SAFE.x1);
+        const along = st.axis === 'z' ? p.z : p.x;
+        const fwdComp = st.axis === 'z' ? fw.z : fw.x;
+        // اتجاه وش العربية الأول. لو العربية عامودية على الشارع، الاتجاه الأطول.
+        let sign = fwdComp >= 0 ? 1 : -1;
+        if (Math.abs(fwdComp) < 0.35) {
+          const a = Math.abs(Math.max(lo, Math.min(hi, along + m)) - along);
+          const b2 = Math.abs(Math.max(lo, Math.min(hi, along - m)) - along);
+          sign = a >= b2 ? 1 : -1;
         }
-        drop = { x: best.x, z: best.z }; sd = Math.hypot(best.x - p.x, best.z - p.z);
+        const t = Math.max(lo, Math.min(hi, along + sign * m));
+        sd = Math.abs(t - along);
+        if (sd < 20) {   // الشارع قصير في الاتجاه ده: نجرب التاني
+          const t2 = Math.max(lo, Math.min(hi, along - sign * m));
+          if (Math.abs(t2 - along) > sd) { sd = Math.abs(t2 - along); drop = st.axis === 'z' ? { x: p.x, z: t2 } : { x: t2, z: p.z }; }
+        }
+        if (!drop) drop = st.axis === 'z' ? { x: p.x, z: t } : { x: t, z: p.z };
+        // نقطة الوجهة جوّه أسفلت الشارع (مش على الرصيف)
+        if (st.axis === 'z') drop.x = Math.max(st.c - st.w / 2 + 1.5, Math.min(st.c + st.w / 2 - 1.5, drop.x));
+        else drop.z = Math.max(st.c - st.w / 2 + 1.5, Math.min(st.c + st.w / 2 - 1.5, drop.z));
+        sd = Math.hypot(drop.x - p.x, drop.z - p.z);
+      } else {
+        const sp = spotOnStreet(p, m * 0.8, m * 1.2) || spotOnStreet(null, 0, 0);
+        drop = { x: sp.x, z: sp.z };
+        sd = Math.hypot(drop.x - p.x, drop.z - p.z);
       }
       J.pick = { x: p.x, z: p.z, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
       J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];
-      body.position.set(p.x + 2, 0.62, p.z); head.position.set(p.x + 2, 1.45, p.z);
+      paxModel.look(Math.floor(Math.random() * 1e6));
+      paxModel.place(p.x + 1.6, p.z, Math.atan2(-1.6, 0));
+      paxModel.show();
       markAt(J.pick, false);
       const clamped = sd < m - 1;
       return { requested: m, straight: Math.round(sd), clamped, why: clamped ? 'الشارع/حدود الخريطة أقصر من المسافة المطلوبة' : null,
-        drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
-    },
-    // للفحص (?qa=1 بس): عيّنات من مولّد نقاط المشاوير الحقيقي — للتأكد إنه مبيختارش
-    // نقطة على المية أو على حد الخريطة (اللي بتخلي المشوار يتلغي فورًا).
-    sampleSpots(n) {
-      const out = [], p = pos();
-      for (let i = 0; i < (n || 200); i++) {
-        const a = spotOnStreet(null, 0, 0);
-        const b = spotOnStreet(p, 150, 600);
-        const c = spotOnStreet(p, 450, 1500);
-        out.push([Math.round(a.x), Math.round(a.z), Math.round(b.x), Math.round(b.z), Math.round(c.x), Math.round(c.z)]);
-      }
-      return out;
+        street: st ? st.id : null, drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
     },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
