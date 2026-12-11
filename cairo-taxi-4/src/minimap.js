@@ -288,7 +288,10 @@ export function createMinimap(opts) {
     for(const person of people){
       const m=(big?24:7)*dpr;
       const x=Math.min(W-m,Math.max(m,px(person.walk.x))), y=Math.min(H-m,Math.max(m,pz(person.walk.z)));
-      const r=(big?5:3.7)*dpr, gap=r*2+3*dpr;
+      // علامة الزبون: أكبر من نقطة، لون مختلف عن سهم اللاعب والهدف والمحطات،
+      // ونبضة خفيفة بالحجم (حسابات بس، مفيش ميش جديد)
+      const pulse=1+0.16*Math.sin(performance.now()/380 + (person.id||0));
+      const r=(big?8:5.6)*dpr*pulse, gap=r*2+3*dpr;
       let xx=x, yy=y;
       if(placedPeople.some(a=>Math.hypot(a[0]-xx,a[1]-yy)<a[2]+r)){
         for(let k=1;k<=12;k++){
@@ -298,8 +301,10 @@ export function createMinimap(opts) {
         }
       }
       placedPeople.push([xx,yy,r+3*dpr]);
-      g.fillStyle='#f5df85';g.strokeStyle='#111923';g.lineWidth=1.4*dpr;
+      g.fillStyle='#5ce1ff';g.strokeStyle='#08222c';g.lineWidth=2*dpr;
       g.beginPath();g.arc(xx,yy,r,0,Math.PI*2);g.fill();g.stroke();
+      g.fillStyle='#ffffff';
+      g.beginPath();g.arc(xx,yy,r*0.34,0,Math.PI*2);g.fill();
     }
 
     // الاسم الحالي في الوضع الكبير

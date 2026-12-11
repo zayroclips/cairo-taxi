@@ -83,7 +83,8 @@ export function createJobs(scene, taxi, hud) {
   const ring = MeshBuilder.CreateTorus('jobRing', { diameter: 9, thickness: 0.5, tessellation: 24 }, scene);
   const ringMat = new StandardMaterial('jobRingMat', scene);
   ringMat.emissiveColor = new Color3(1, 0.78, 0.15); ringMat.diffuseColor = new Color3(0, 0, 0);
-  ringMat.disableLighting = true; ring.material = ringMat; ring.isPickable = false;
+  ringMat.disableLighting = true; ringMat.zOffset = -2;   // ما يتعاركش مع الأسفلت
+  ring.material = ringMat; ring.isPickable = false;
   const pin = MeshBuilder.CreateBox('jobPin', { width: 0.7, height: 2.4, depth: 0.7 }, scene);
   const pinMat = new StandardMaterial('jobPinMat', scene);
   pinMat.emissiveColor = new Color3(1, 0.78, 0.15); pinMat.diffuseColor = new Color3(0, 0, 0);
@@ -118,6 +119,15 @@ export function createJobs(scene, taxi, hud) {
     actor.loaded.then(()=>showWaiting());
     waiting.push({id:i, pieces, actor});
   }
+  // حلقة أرضية تحت كل زبون مستني: بتفضل مع السهم فوق دماغه، مش بدله
+  const waitRing = MeshBuilder.CreateTorus('waitRingT', { diameter: 2.9, thickness: 0.22, tessellation: 20 }, scene);
+  const waitRingMat = new StandardMaterial('waitRingMat', scene);
+  waitRingMat.emissiveColor = Color3.FromHexString('#ffcd49'); waitRingMat.diffuseColor = new Color3(0, 0, 0);
+  waitRingMat.disableLighting = true; waitRingMat.zOffset = -2; waitRingMat.alpha = 0.85;
+  waitRingMat.backFaceCulling = false;
+  waitRing.material = waitRingMat; waitRing.isVisible = false; waitRing.isPickable = false;
+  for (const w of waiting) { w.ring = waitRing.createInstance('waitRing' + w.id); w.ring.isPickable = false; w.ring.setEnabled(false); }
+
   function restock(slot, near) {
     const options = [];
     for (const st of STREETS) for (const side of [-1, 1]) for (let i=0;i<GRID.n-1;i++) {
@@ -141,6 +151,7 @@ export function createJobs(scene, taxi, hud) {
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
     slot.actor.tone(slot.id+(slot.generation||0));
     slot.generation=(slot.generation||0)+1;
+    if (slot.ring) { slot.ring.position.set(p.walk.x, 0.07, p.walk.z); slot.ring.setEnabled(true); }
     for (const {node,x,y} of slot.pieces) {
       node.position.set(p.walk.x + x*Math.cos(yaw), y + 0.06, p.walk.z - x*Math.sin(yaw));
       node.rotation.y=yaw;
@@ -153,6 +164,7 @@ export function createJobs(scene, taxi, hud) {
       const realistic=w.actor.ready();
       if (w.visible !== on || w.realistic !== realistic) {
         w.visible=on; w.realistic=realistic; w.actor.show(on);
+        if (w.ring) w.ring.setEnabled(on);
         for (const {node} of w.pieces) node.setEnabled(on&&(node.name.startsWith('waitPin')||!realistic));
       }
     }
