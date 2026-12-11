@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b165';
+  var B = 'b166';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -654,7 +654,10 @@ function ct4Load() {
       if (s !== last) { last = s; lastAt = Date.now(); return; }
       if (Date.now() - lastAt >= STALL_MS) {
         warned = true; clearInterval(iv);
-        showRetry('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
+        /* الشريط واقف 13 ث = التحميل اتعلّق فعلًا (مش بطء). بنعمل تعافي مرة واحدة
+           بدل ما نسيب الزائر على شاشة التحميل: نمسح كاشات ct4-*، نفصل الـworker،
+           ونعيد التحميل من الشبكة من غير أي اعتراض في الطريق. */
+        ct4Recover('التحميل واقف مش بيتقدّم. بنجهّز نسخة جديدة…');
       }
     }, TICK);
   })();
