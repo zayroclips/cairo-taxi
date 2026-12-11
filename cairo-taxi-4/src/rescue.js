@@ -84,6 +84,7 @@ export function createRescue(opts) {
   }
 
   function rescue(reason) {
+    if(reason==='auto'&&opts.isPaused?.())return null;
     const p = taxi.root.position;
     const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
     const fareOn = !!(opts.inFare && opts.inFare());
@@ -109,7 +110,7 @@ export function createRescue(opts) {
              moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
     log.push(last); if (log.length > 30) log.shift();
     if (hud && hud.toast) {
-      hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn');
+      hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn', 'rescue');
     }
     return last;
   }
@@ -124,6 +125,7 @@ export function createRescue(opts) {
   }
 
   function update(dt, inp) {
+    if(opts.isPaused?.())return;
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3) { flipT = 0; rescue('auto'); return; }

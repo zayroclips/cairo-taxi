@@ -1275,6 +1275,25 @@ export function initQA(ctx, opts) {
     return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
   };
 
+  // Estimate from allocated scene textures, not active meshes or downloaded file sizes.
+  qa.texProbe=()=>{
+    if(!test)return null;
+    const textures=ctx.scene.textures,seen=new Set();
+    const data={entries:textures.length,unique:0,rawBytes:0,mipBytes:0,mipCubeBytes:0,mipTextures:0,cubeTextures:0,estimated:true};
+    for(const t of textures){
+      const i=t.getInternalTexture();
+      if(!i||seen.has(i)||i.width<=0||i.height<=0)continue;
+      seen.add(i);data.unique++;
+      const raw=i.width*i.height*(i.type===1?16:i.type===2?8:4);
+      const mip=i.generateMipMaps?raw*4/3:raw;
+      data.rawBytes+=raw;data.mipBytes+=mip;data.mipCubeBytes+=mip*(i.isCube?6:1);
+      if(i.generateMipMaps)data.mipTextures++;
+      if(i.isCube)data.cubeTextures++;
+    }
+    data.mipBytes=Math.round(data.mipBytes);data.mipCubeBytes=Math.round(data.mipCubeBytes);
+    return data;
+  };
+
   // Inject an exact radar reading without moving the car, ticking physics, or changing the save.
   qa.radarProbe=(kmh)=>{
     if(!test)return null;
