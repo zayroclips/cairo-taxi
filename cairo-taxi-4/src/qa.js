@@ -1423,6 +1423,61 @@ export function initQA(ctx, opts) {
       clamps: t.revYawClamps || 0, minUpY: +minUp.toFixed(3), series };
   };
   // الزوم: هل اللمس مسموح دلوقتي ولا مقفول
+  // المرجع المتفق عليه للتوجيه: ساعة محاكاة ثابتة، طريق فاضي (الـpad)، سرعة دخول ثابتة،
+  // وبنثبّت السرعة كل خطوة فالناتج = تغيّر الاتجاه في الثانية عند سرعة معيّنة، مش انطباع.
+  qa.steerReference = (kmh, seconds, dir) => {
+    if (!test) return null;
+    const t = ctx.taxi, inp = ctx.input;
+    const DT = 16.7, SPEED = (kmh || 60) / 3.6, SECS = seconds || 2;
+    const pad = ctx.scene.getMeshByName('qaPad');
+    const onPad = !!(pad && pad.isEnabled());
+    const cx = onPad ? 500 : -176, cz = onPad ? 0 : -320;
+    const stopKeys = () => { inp.keys.up = inp.keys.down = inp.keys.left = inp.keys.right = false; };
+    const yawOf = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
+    const runOne = (label, sign, reverse) => {
+      stopKeys();
+      qa.teleport(cx, cz, 0, reverse ? Math.PI : 0);
+      t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      const fwd = reverse ? -SPEED : SPEED;
+      t.body.setLinvel({ x: 0, y: 0, z: fwd }, true);
+      qa.step(6, DT);
+      const y0 = yawOf();
+      let last = y0, accum = 0, peak = 0;
+      if (sign < 0) inp.keys.left = true; else inp.keys.right = true;
+      if (reverse) inp.keys.down = true; else inp.keys.up = true;
+      const steps = Math.round(SECS * 1000 / DT);
+      for (let i = 0; i < steps; i++) {
+        // ثبّت السرعة الطولية على سرعة الدخول (بدون تغيير في الاتجاه)
+        const r = t.body.rotation();
+        const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y);
+        const v = t.body.linvel();
+        const along = v.x * fx + v.z * fz;
+        const want = reverse ? -SPEED : SPEED;
+        const k = want - along;
+        t.body.setLinvel({ x: v.x + fx * k, y: v.y, z: v.z + fz * k }, true);
+        qa.step(1, DT);
+        const y = yawOf();
+        let d = y - last; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+        accum += d; last = y;
+        const av = t.body.angvel(); if (Math.abs(av.y) > peak) peak = Math.abs(av.y);
+      }
+      stopKeys();
+      const deg = accum * 180 / Math.PI;
+      return { label, entryKmh: +(SPEED * 3.6).toFixed(1), seconds: SECS,
+        headingDeg: +deg.toFixed(1), degPerSec: +(deg / SECS).toFixed(1),
+        peakYawDegPerSec: +(peak * 180 / Math.PI).toFixed(1),
+        radiusM: Math.abs(deg) > 1 ? +(SPEED / (Math.abs(deg) * Math.PI / 180 / SECS)).toFixed(1) : null };
+    };
+    const out = {
+      onPad, entryKmh: SPEED * 3.6, seconds: SECS,
+      forwardLeft: runOne('forwardLeft', -1, false),
+      forwardRight: runOne('forwardRight', 1, false),
+      reverseLeft: runOne('reverseLeft', -1, true),
+      reverseRight: runOne('reverseRight', 1, true)
+    };
+    stopKeys();
+    return out;
+  };
   // مقاسات لافتات العدادات: النص وscrollWidth مقابل clientWidth (هل اتقص؟)
   qa.gaugeProbe = () => {
     const out = [];
