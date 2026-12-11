@@ -2106,6 +2106,54 @@ export function initQA(ctx, opts) {
   };
 
   // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس
+  // فحص السرعات: خط مستقيم للسقف، رجوع للسقف، فرملة من السقف، واستقرار (NaN/اختراق أرض)
+  qa.speedProbe = () => {
+    if (!test) return null;
+    const t = ctx.taxi, inp = ctx.input;
+    const kmh = () => Math.abs(t.speed) * 3.6;
+    let nan = false, minY = Infinity;
+    const sample = () => {
+      const p = t.body.translation(), v = t.body.linvel();
+      if (![p.x, p.y, p.z, v.x, v.y, v.z].every(Number.isFinite)) nan = true;
+      if (p.y < minY) minY = p.y;
+    };
+    const reset = () => {
+      qa.teleport(-176, -320, 0, 0);
+      t.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      inp.keys.up = inp.keys.down = false;
+      qa.step(3, 16.7);
+    };
+    reset(); inp.keys.up = true;
+    let top = 0, tTop = 0;
+    for (let i = 0; i < 60 * 45; i++) {
+      qa.step(1, 16.7); sample();
+      if (kmh() > top) { top = kmh(); tTop = i / 60; }
+      if (kmh() >= 149.5) break;
+    }
+    inp.keys.up = false;
+    const p0 = t.body.translation(); const sx = p0.x, sz = p0.z;
+    inp.keys.down = true;
+    let brakeDist = 0;
+    for (let i = 0; i < 60 * 25; i++) {
+      qa.step(1, 16.7); sample();
+      const p = t.body.translation(); brakeDist = Math.hypot(p.x - sx, p.z - sz);
+      if (Math.abs(t.speed) < 0.4) break;
+    }
+    inp.keys.down = false;
+    reset(); inp.keys.down = true;
+    let rev = 0;
+    for (let i = 0; i < 60 * 45; i++) {
+      qa.step(1, 16.7); sample();
+      if (kmh() > rev) rev = kmh();
+      if (kmh() >= 99.5) break;
+    }
+    inp.keys.down = false;
+    return { topKmh: +top.toFixed(1), timeToTopS: +tTop.toFixed(1), reverseKmh: +rev.toFixed(1),
+      brakeFromTopM: +brakeDist.toFixed(1), nan, minY: +minY.toFixed(2),
+      capKmh: +(t.maxSpeed * 3.6).toFixed(1) };
+  };
+
   qa.reverseTest = () => {
     const inp = ctx.input;
     const clear = () => {
