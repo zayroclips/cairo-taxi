@@ -178,8 +178,8 @@ function wallMesh(name, quads, material, scene, root) {
       nor[nn++] = sn; nor[nn++] = 0; nor[nn++] = c;
       uv[u++] = tu[i]; uv[u++] = tv[i];
     }
-    idx[q++] = k * 4; idx[q++] = k * 4 + 2; idx[q++] = k * 4 + 1;
-    idx[q++] = k * 4; idx[q++] = k * 4 + 3; idx[q++] = k * 4 + 2;
+    idx[q++] = k*4; idx[q++] = k*4+(s.streetFacing?1:2); idx[q++] = k*4+(s.streetFacing?2:1);
+    idx[q++] = k*4; idx[q++] = k*4+(s.streetFacing?2:3); idx[q++] = k*4+(s.streetFacing?3:2);
   }
   return _mkMesh(name, pos, nor, uv, idx, material, scene, root);
 }
@@ -625,7 +625,8 @@ export function buildCity(scene, q, opts = {}) {
       const shop = SHOPS[shopN++ % SHOPS.length];
       const r = shopAtlas.uv.get(shop.ar), pane=(shopN%4)*.25;
       glassQuads.push({ x, y: 1.45, z, w: Math.min(seg - 0.9, 6.4), h: 2.7, yaw, u0:pane+.003,v0:1,u1:pane+.247,v1:0 });
-      if (r) signQuads.push({ x: x + nx * 0.12, y: 3.3, z: z + nz * 0.12, w: Math.min(seg - 1.4, 5.0), h: 1.5, yaw, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
+      // The storefront faces out. Map the atlas so both lines read upright from the street.
+      if (r) signQuads.push({ x: x + nx * 0.12, y: 3.3, z: z + nz * 0.12, w: Math.min(seg - 1.4, 5.0), h: 1.5, yaw, streetFacing:true, u0:r.u1,v0:r.v1,u1:r.u0,v1:r.v0 });
       addInst(awnInst, 'awn' + (shopN % 3), Matrix.Compose(
         new Vector3(Math.min(seg - 1.5, 4.6), 1, 1.25),
         Quaternion.RotationYawPitchRoll(yaw, 0, 0),
