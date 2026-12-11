@@ -1373,39 +1373,42 @@ export function initQA(ctx, opts) {
       dmg: ctx.eco.state().dmg, maxY: Math.round(maxY * 100) / 100 };
   };
 
-  // المشي على الرصيف مسموح (طلب جرجس): العربية بتطلع الرصيف، بتتقدم عليه، ومفيش مخالفة
+  // المشي على الرصيف مسموح (طلب جرجس): العربية بتطلع الرصيف من الناحيتين، ومفيش مخالفة
   qa.pavementProbe = (kmh) => {
     const S = ctx.streets || [];
     const st = S.find((x) => x.id === 'ns6') || S[6];
-    const edge = st.c + st.w / 2;                 // حرف الأسفلت = أول الرصيف
-    // مكان فاضي من المرور: أقرب عربية لازم تبقى بعيدة ٣٥ م على الأقل
     const cars = (window.__ct4traffic && window.__ct4traffic.cars) || [];
-    let z = 120;
-    for (let tries = 0; tries < 40; tries++) {
-      const cand = 120 + tries * 17;
-      let clear = true;
-      for (const c of cars) { if (Math.hypot(c.node.position.x - edge, c.node.position.z - cand) < 35) { clear = false; break; } }
-      if (clear) { z = cand; break; }
+    const out = {};
+    for (const side of [1, -1]) {
+      const edge = st.c + side * (st.w / 2);          // حرف الأسفلت من الناحية دي = أول الرصيف
+      let z = 120;
+      for (let tries = 0; tries < 40; tries++) {
+        const cand = 120 + tries * 17;
+        let clear = true;
+        for (const c of cars) { if (Math.hypot(c.node.position.x - edge, c.node.position.z - cand) < 35) { clear = false; break; } }
+        if (clear) { z = cand; break; }
+      }
+      qa.teleport(edge - side * 14, z, 0, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      qa.step(4, 16.7);
+      const before = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+      const bump0 = ctx.hud.bumpCount ? ctx.hud.bumpCount() : -1;
+      const inp = ctx.input;
+      ctx.taxi.body.setLinvel({ x: side * (kmh || 25) / 3.6, y: 0, z: 0 }, true);
+      inp.keys.up = true;
+      let deepest = 0;
+      for (let i = 0; i < 160; i++) {
+        qa.step(1, 16.7);
+        const p = ctx.taxi.root.position;
+        const d = (p.x - edge) * side;
+        if (d > deepest) deepest = d;
+      }
+      inp.keys.up = false;
+      const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
+      const bump1 = ctx.hud.bumpCount ? ctx.hud.bumpCount() : -1;
+      out[side > 0 ? 'right' : 'left'] = { edgeX: Math.round(edge * 10) / 10, depth: Math.round(deepest * 10) / 10,
+        ontoPavement: deepest > 1.2, kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6), violDelta: after - before, bumpDelta: bump1 - bump0 };
     }
-    qa.teleport(edge - 14, z, 0, Math.PI / 2);    // وشها +x ناحية الرصيف
-    qa.step(4, 16.7);
-    const before = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
-    const inp = ctx.input;
-    ctx.taxi.body.setLinvel({ x: (kmh || 25) / 3.6, y: 0, z: 0 }, true);
-    inp.keys.up = true;
-    let maxX = -1e9;
-    for (let i = 0; i < 160; i++) {
-      qa.step(1, 16.7);
-      const p = ctx.taxi.root.position;
-      if (p.x > maxX) maxX = p.x;
-    }
-    inp.keys.up = false;
-    const p = ctx.taxi.root.position;
-    const after = ctx.hud.peekViolsCount ? ctx.hud.peekViolsCount() : -1;
-    return { z: Math.round(z), edgeX: Math.round(edge * 10) / 10, maxX: Math.round(maxX * 10) / 10,
-      ontoPavement: maxX > edge + 1.2, depth: Math.round((maxX - edge) * 10) / 10,
-      endX: Math.round(p.x * 10) / 10, y: Math.round(p.y * 100) / 100,
-      kmh: Math.round(Math.abs(ctx.taxi.speed) * 3.6), violDelta: after - before };
+    return out;
   };
 
   // قياس FPS حقيقي (رسم شغال) — بيقيس إطارات في مدة محددة
