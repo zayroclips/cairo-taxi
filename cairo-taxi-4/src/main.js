@@ -45,7 +45,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b156';
+const BUILD = 'b157';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -122,7 +122,8 @@ async function boot() {
 
   await stage(0.3, 'تحميل بيئة الإضاءة…');
   try {
-    envTex = CubeTexture.CreateFromPrefilteredData('env.b1.env', scene);
+    // اسم الملف اللي build.mjs بيشحنه فعلاً — كان 'env.b1.env' فالماب عمره ما اتحمّل (404 كل مرة)
+    envTex = CubeTexture.CreateFromPrefilteredData('environmentSpecular.env', scene);
     scene.environmentTexture = envTex;
   } catch (e) { console.warn('env', e); }
 
