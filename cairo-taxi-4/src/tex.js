@@ -223,7 +223,7 @@ export function streetPlateTex(scene, ar, en) {
 
 // ---------- لوحة محل ----------
 // بنرسم اللافتة في كانفس مستقل بمقاس مرن (عشان الأطلس يستخدم نفس الكود)
-function signCanvas(opt, W, H) {
+function signCanvas(opt, W, H, storefront = false) {
   const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b' } = opt;
   const c = cv(W, H), x = c.getContext('2d');
   const s = W / 640;
@@ -234,7 +234,7 @@ function signCanvas(opt, W, H) {
   x.font = '700 ' + Math.round(86 * s) + 'px Cairo, sans-serif'; x.direction = 'rtl';
   x.lineWidth = 8 * s; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(ar, W / 2, arY, W - 40 * s);
   x.fillStyle = fg; x.fillText(ar, W / 2, arY, W - 40 * s);
-  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 ' + Math.round(38 * s) + 'px Cairo, sans-serif'; x.direction = 'ltr';
+  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = (storefront?'800 ':'700 ') + Math.round((storefront?46:38)*s) + (storefront?'px system-ui, sans-serif':'px Cairo, sans-serif'); x.direction = 'ltr';
     x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50 * s);
     x.fillText(en, W / 2, enY, W - 50 * s); }
   return c;
@@ -265,9 +265,8 @@ export function shopSignAtlasTex(scene, list, opts = {}) {
   const pad = 2;
   list.forEach((s, i) => {
     const cx = (i % cols) * TW, cy = Math.floor(i / cols) * TH;
-    const tile = signCanvas(s, TW, TH);
-    // نفس لفّ 180° بتاع shopSignTex: الضهر بيقلب أفقيًا فبنعوّض
-    // الوش الأمامي بيقلب الصورة رأسيًا (V مقلوبة في المستوى)، فبنقلبها هنا
+    const tile = signCanvas(s, TW, TH, true);
+    // Keep the atlas tile orientation paired with the street-facing UVs in city.js.
     x.save(); x.translate(cx, cy + TH); x.scale(1, -1); x.drawImage(tile, 0, 0); x.restore();
     uv.set(s.ar, {
       u0: (cx + pad) / W, u1: (cx + TW - pad) / W,
