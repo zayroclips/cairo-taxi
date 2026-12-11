@@ -1,5 +1,5 @@
 // تاكسي القاهرة: هيكل بصري + فيزياء Rapier raycast (4 عجلات مستقلة + تعليق)
-import RAPIER from '@dimforge/rapier3d-compat';
+import * as RAPIER from '@dimforge/rapier3d';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';

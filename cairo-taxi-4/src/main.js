@@ -21,7 +21,8 @@ import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
 import { makeWeather } from './weather.js';
 
-import RAPIER from '@dimforge/rapier3d-compat';
+import * as RAPIER from '@dimforge/rapier3d';
+import { initRapierWasm } from './rapier-wasm.js';
 
 import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
@@ -45,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b158';
+const BUILD = 'b159';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -103,7 +104,7 @@ async function boot() {
   } catch (e) { console.warn('font', e); }
 
   await stage(0.12, 'تشغيل محرك الفيزياء Rapier…');
-  await withTimeout(RAPIER.init(), 15000, 'Rapier init');
+  await withTimeout(initRapierWasm(), 15000, 'Rapier init');
 
   await stage(0.22, 'بناء محرك العرض Babylon.js…');
   engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
