@@ -16,7 +16,7 @@ const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial
 
 const WHEEL_R = 0.31, WHEEL_W = 0.22;
 const WHEEL_X = 0.76, WHEEL_Z = 1.34;
-const REVERSE_CAP = 50 / 3.6;
+const REVERSE_CAP = 100 / 3.6;   // 100 كم/س للخلف (كان 50)
 
 export class Taxi {
   constructor(scene, world, quality, start = { x: -8, z: 70, yaw: Math.PI }) {
@@ -96,8 +96,8 @@ export class Taxi {
     }
     this.reverseSuspensionSpec=SUS;
     this.reverseSuspensionBlend=-1;
-    this.baseMaxSpeed = 33.3333; // م/ث = 120 كم/س بالظبط (كان 39 = 140 فالعربية كانت تعدي السقف)
-    this.maxSpeed = 33.3333;
+    this.baseMaxSpeed = 150 / 3.6; // 150 كم/س (كان 120)
+    this.maxSpeed = this.baseMaxSpeed;
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
     this.prevSpeed = 0; this.dive = 0;
@@ -219,7 +219,8 @@ export class Taxi {
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
     const maxSteer = Math.min(0.62, Math.max(0.14, 0.62 / (1 + spd * 0.045)));
-    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*5.0/Math.max(1,spd*spd))):maxSteer;
+    const revLat=reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):5;
+    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revLat/Math.max(1,spd*spd))):maxSteer;
     const target = inp.steer * reverseSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
@@ -242,7 +243,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L2 = 2.30;
       const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
-      const cap2 = Math.min(Math.abs(want), (reverseAssist?5:25.3) / Math.abs(spd)) * Math.sign(want || 1);
+      const cap2 = Math.min(Math.abs(want), (reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):25.3) / Math.abs(spd)) * Math.sign(want || 1);
       const cur2 = this.body.angvel();
       const k2 = Math.min(1, dt * 22);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
@@ -267,7 +268,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = reverseAssist?5:25.3;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
+      const aLatMax = reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):25.3;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
       const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
