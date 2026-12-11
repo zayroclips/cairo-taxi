@@ -3,9 +3,9 @@ import { copyFileSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSy
 const out = 'dist';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-await build({
+for(const qa of [false,true])await build({
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife',
-  target: ['es2020'], outfile: `${out}/bundle.b126.js`, legalComments: 'none', logLevel: 'warning'
+  target: ['es2020'], outfile: `${out}/bundle.b127${qa?'.qa':''}.js`, define:{__CT4_QA_BUILD__:String(qa)}, legalComments: 'none', logLevel: 'warning'
 });
 copyFileSync('public/index.html', `${out}/index.html`);
 for (const f of readdirSync('public/assets/fonts')) copyFileSync('public/assets/fonts/' + f, `${out}/${f}`);
@@ -34,25 +34,30 @@ writeFileSync('../index.html', rootPage);
 const check = (file) => {
   const h = readFileSync(file, 'utf8');
   if (styleOf(h) !== styleOf(pageSrc)) throw new Error('stylesheet drift: ' + file);
-  if (!h.includes("var B = 'b126'")) throw new Error('bundle ref missing: ' + file);
+  if (!h.includes("var B = 'b127'")) throw new Error('bundle ref missing: ' + file);
   return true;
 };
 check('index.html'); check('../index.html');
-if (!readFileSync('../index.html', 'utf8').includes("var B = 'b126'")) throw new Error('root page bundle ref');
+if (!readFileSync('../index.html', 'utf8').includes("var B = 'b127'")) throw new Error('root page bundle ref');
 if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
 if (!readFileSync('index.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
 console.log('pages ok: dev + public generated from public/index.html');
-// 4) تحقق: الهوكس موجودة في البيلد نفسه — مفيش بيلد يطلع من غيرها
-const btxt = readFileSync(`${out}/bundle.b126.js`, 'utf8');
-for (const hk of ['__qa', '__ct4', 'boardTest']) if (!btxt.includes(hk)) throw new Error('QA hook missing in bundle: ' + hk);
-console.log('hooks ok: __qa + __ct4 + boardTest in bundle');
+// QA-only source must not leak into the production artifact.
+const btxt=readFileSync(`${out}/bundle.b127.js`,'utf8');
+const qtxt=readFileSync(`${out}/bundle.b127.qa.js`,'utf8');
+for(const hk of ['boardTest','fineProbe','raceFinish','texProbe','__ct4traffic']){
+  if(btxt.includes(hk)||!qtxt.includes(hk))throw new Error('QA bundle separation failed: '+hk);
+}
+copyFileSync(`${out}/bundle.b127.qa.js`,'bundle.b127.qa.js');
+copyFileSync(`${out}/bundle.b127.qa.js`,'../bundle.b127.qa.js');
+console.log('QA hooks verified only in opt-in bundle');
 // 5) رقم البيلد المنشور: الصفحة بتقارن نفسها بيه وبتحدّث لو كانت قديمة
-const ver = JSON.stringify({ build: 'b126', at: new Date().toISOString() });
+const ver = JSON.stringify({ build: 'b127', at: new Date().toISOString() });
 for (const f of [`${out}/version.json`, 'version.json', '../version.json']) writeFileSync(f, ver);
 console.log('version.json ok: ' + ver);
 // 6) رقم البيلد لازم يكون واحد في كل مكان
 {
-  const tag = 'b126';
+  const tag = 'b127';
   const mainJs = readFileSync('src/main.js', 'utf8');
   if (!mainJs.includes("const BUILD = '" + tag + "'")) throw new Error('BUILD tag mismatch in src/main.js');
   const sw = readFileSync('../sw.js', 'utf8');

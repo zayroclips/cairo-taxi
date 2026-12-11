@@ -6,6 +6,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 export function initQA(ctx, opts) {
   // الهوكس بتتحط في كل بيلد (مش بتتفعّل غير بالفلاج) — عشان أي حد يقدر يقيس
   // من غير ما يحتاج بيلد خاص، وبدون أي تأثير على اللعب العادي
+  if(new URLSearchParams(location.search).get('qa')!=='1')return;
   const test = !!(opts && opts.test);
   const errors = [];
   const qa = { active: test };

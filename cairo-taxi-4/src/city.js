@@ -907,7 +907,7 @@ export function buildCity(scene, q, opts = {}) {
     }
   }
   // عربيات فاكهة على الرصيف — instances على ميش الكشك (صفر dc)
-  try { if (typeof window !== 'undefined') window.__ct4carts = cartSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 })); } catch (e) {}
+  try { if (__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1') window.__ct4carts = cartSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 })); } catch (e) {}
   for (const c of cartSpots) {
     addInst(kioskInst, 'k', Matrix.Compose(new Vector3(0.62, 0.5, 0.72), Quaternion.RotationYawPitchRoll(c.yaw, 0, 0), new Vector3(c.x, 0.6, c.z)));
   }

@@ -1,3 +1,4 @@
+import { saveKey } from './qa-mode.js';
 // الجراج والتقدّم: 8 عربيات + 3 خطوط تعديل × 3 مستويات + 5 طبقات سمعة (من 3.1.0)
 const KEY = 'cairo-taxi4.garage.v1';
 
@@ -28,12 +29,12 @@ export const UPG = [
 
 const read = () => {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    const v = JSON.parse(localStorage.getItem(saveKey(KEY)) || 'null');
     if (v && v.owned) return v;
   } catch (e) {}
   return { owned: { lada: 1 }, car: 'lada', upg: { engine: 0, gearbox: 0, grip: 0 }, rep: 0 };
 };
-const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+const write = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
 
 export function createGarage(taxi, jobs, hud) {
   const box = document.getElementById('garage');

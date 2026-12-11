@@ -1,3 +1,4 @@
+import { saveKey } from './qa-mode.js';
 // السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -12,8 +13,8 @@ export function createRace(scene, taxi, hud, jobs) {
   const sub = box && box.querySelector('.rsub');
   let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = readBest();
 
-  function readBest() { try { const saved=localStorage.getItem(BEST_KEY); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
-  function writeBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
+  function readBest() { try { const saved=localStorage.getItem(saveKey(BEST_KEY)); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
+  function writeBest(v) { try { localStorage.setItem(saveKey(BEST_KEY), String(v)); } catch (e) {} }
 
   function gateAt(i) {
     // بوابات على شبكة الشوارع، كل واحدة بعيدة عن اللي قبلها

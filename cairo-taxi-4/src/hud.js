@@ -388,7 +388,7 @@ export function createHUD(opts) {
   }
 
   try {
-    const qs0 = new URLSearchParams(location.search);
+    const qs0 = new URLSearchParams(__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' ? location.search : '');
     if (qs0.has('card')) {
       setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: 'لجنة 2 · خبطة 1' }), 900);
     }
