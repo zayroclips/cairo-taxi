@@ -227,6 +227,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     E.dmg = Math.min(1, E.dmg + Math.min(0.35, h.dv * 0.012));
     E.combo = 0; violTrip = true;
     if (hud && hud.violTick) hud.violTick('خبطة');
+    // إحساس فوري في لحظة الخبطة: رسالة قصيرة + نسبة الضرر (الصوت بيتشغل في main)
+    if (hud && hud.toast) hud.toast('خبطة! الضرر ' + Math.round(E.dmg * 100) + '%', 2200, 'danger');
     hitLog.push(lastHit);
     if (hitLog.length > 120) hitLog.shift();
     return true;
