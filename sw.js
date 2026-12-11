@@ -3,7 +3,7 @@
    - ملفات البيلد (bundle.bNN.js) أسماءها متغيّرة، فبتتخزن للأبد في كاش نسخة معيّنة.
    - كل بيلد بيغيّر V، والتفعيل بيمسح أي كاش قديم + clients.claim + skipWaiting. */
 'use strict';
-const V = 'ct4-b166';
+const V = 'ct4-b167';
 const CACHE = V;
 const SHELL = ['./', './index.html'];
 
@@ -59,6 +59,9 @@ self.addEventListener('fetch', (e) => {
   }
   // ملفات البيلد والأصول: من الكاش لو موجودة (أسماؤها متغيّرة فمفيش خطر نسخة قديمة)
   e.respondWith((async () => {
+    /* أي حاجة في طبقة الكاش (فتح كاش وقت ما بيمسح، أو تعليق) ماينفعش توقف الرد:
+       بنلفها كلها في مسابقة مع مؤقت، ولو المؤقت كسب بنروح على الشبكة على طول. */
+    const work = (async () => {
     const c = await caches.open(CACHE);
     const hit = await c.match(req);
     if (hit) return hit;
@@ -72,5 +75,13 @@ self.addEventListener('fetch', (e) => {
     ]);
     try { if (res.ok) c.put(req, res.clone()); } catch (err) {}
     return res;
+    })();
+    try {
+      return await Promise.race([work, new Promise((_, rej) => setTimeout(() => rej(new Error('sw-guard')), 12000))]);
+    } catch (err) {
+      /* خطة بديلة: الشبكة من غير أي كاش */
+      try { return await fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' })); }
+      catch (e2) { return Response.error(); }
+    }
   })());
 });
