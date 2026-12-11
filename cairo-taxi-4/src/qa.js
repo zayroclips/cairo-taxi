@@ -1261,6 +1261,13 @@ export function initQA(ctx, opts) {
     return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
   };
 
+  // Inject an exact radar reading without moving the car, ticking physics, or changing the save.
+  qa.radarProbe=(kmh)=>{
+    if(!test)return null;
+    if(typeof kmh!=='number'||!Number.isFinite(kmh)||kmh<0||kmh>300)return {error:'Expected speed in km/h from 0 to 300'};
+    return ctx.eco.sampleRadar(kmh);
+  };
+
   // غرامة اللجنة بالمتاح: المخالفة تتسجل، الخصم لحد الصفر، والتوست دايمًا
   qa.fineProbe = (money) => {
     const eco = ctx.eco, cs = eco.committees || [];

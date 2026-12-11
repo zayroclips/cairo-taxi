@@ -138,6 +138,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stations.push({ x: p.x, z: p.z, ring });
   }
 
+  // The same measured-speed rule feeds gameplay and the read-only QA probe.
+  const radarViolation=(distance,speed,cooldown)=>distance<=CFG.radarHit&&speed>CFG.radarSpeed&&cooldown<=0;
   // ---------- لجان/رادار ----------
   const committees = [];
   const boothSkin = boothTex(scene, 256);
@@ -289,7 +291,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (c.cool > 0) c.cool -= dt;
       if (d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
       if (d > CFG.radarWarn) c.warn = 0;
-      if (d <= CFG.radarHit && v > CFG.radarSpeed && c.cool <= 0) {
+      if (radarViolation(d,v,c.cool)) {
         c.cool = 12;
         // المخالفة بتتسجل دايمًا، والخصم بالمتاح، والتوست مستقل عن نتيجة الخصم
         const paidV = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.violFine) : (pay(CFG.violFine) ? CFG.violFine : 0);
@@ -328,6 +330,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
     state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
+    sampleRadar(kmh){
+      const distanceM=CFG.radarHit-1,speed=kmh/3.6;
+      const violation=radarViolation(distanceM,speed,0);
+      return {requestedKmh:kmh,measuredKmh:speed*3.6,distanceM,limitKmh:CFG.radarSpeed*3.6,violation,fine:violation?CFG.violFine:0,charged:0,dryRun:true};
+    },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
     impact,
