@@ -292,12 +292,14 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #street{max-width:none;}
 #street .ar{font-size:14px;}
 #street .en{font-size:9px;}
-#job{position:fixed;left:10px;right:10px;top:auto;bottom:calc(152px + env(safe-area-inset-bottom));
+#job{position:fixed;left:10px;right:10px;top:auto;bottom:calc(176px + env(safe-area-inset-bottom));
   max-width:none;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-align:center;z-index:22;padding:6px 12px;}
 #job .ar{max-width:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;}
 #menu{position:fixed;left:10px;top:152px;flex-direction:column;align-items:flex-start;gap:6px;z-index:23;max-width:160px;}
-#menu button{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;}
+#menu button{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;
+  background:rgba(10,17,26,.92);border-color:rgba(140,200,255,.42);box-shadow:0 4px 14px rgba(0,0,0,.45);}
+#menu #panelBtn{font-size:16px;line-height:1;padding:6px 10px;}
 #menu button{min-height:34px;min-width:34px;padding:4px 8px;font-size:11px;border-radius:9px;opacity:.92;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -562,7 +564,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b193';
+  var B = 'b194';
   var started = false;
   function bundleSrc() {
     var qa = false;

@@ -259,7 +259,13 @@ export function createJobs(scene, taxi, hud) {
       const first = !(J.trips > 0);
       const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, first ? 150 : 450, first ? 300 : 1500);
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
+      if (s.relaxed) J.shortLeg = Math.round(Math.hypot(s.x - from.x, s.z - from.z));
       from = s;
+    }
+    // المشوار اتقصّ؟ اللاعب لازم يعرف، مش يتفاجئ بأجرة ووقت على مسافة أصغر
+    if (J.shortLeg) {
+      if (hud && hud.toast) hud.toast('المشوار أقصر من المعتاد · ' + J.shortLeg + ' م', 3600, 'warn');
+      say('المشوار أقصر من المعتاد · ' + J.shortLeg + ' م');
     }
     const hidePax = kind === 'delivery';
     const wp = J.pick.walk || { x: J.pick.x, z: J.pick.z };
