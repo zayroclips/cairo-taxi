@@ -98,8 +98,21 @@ export function createChallenges(scene, taxi, hud, jobs) {
     if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + tail);
     st.id = null; st.kind = null;
     dispose();
-    return {id:c.id,ok,reward,walletBefore,walletAfter:jobs.money(),best:bestFor(c),paid:!!readPaid()[c.id]};
+    // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
+    return {id:c.id,ok,reward,walletBefore,walletAfter:jobs.money(),best:bestFor(c),paidNow:reward>0,alreadyPaid:reward===0&&!!readPaid()[c.id]};
   }
+
+  // ترحيل حفظ قديم: أفضل نتيجة محفوظة من غير علامة دفع معناها إن الجايزة اتقبضت قبل ما العلامة توجد
+  (function migratePaid(){
+    const paid=readPaid(); let changed=false;
+    for (const c of CHALLENGES) {
+      if (paid[c.id]) continue;
+      const r=rec[c.id];
+      const hasBest = c.kind==='trial' ? (Number.isFinite(r?.seconds)&&r.seconds>0) : (Number.isFinite(r)&&r>0);
+      if (hasBest) { paid[c.id]=true; changed=true; }
+    }
+    if (changed) writePaid(paid);
+  })();
 
   const bestFor=c=>{
     const r=rec[c.id];
