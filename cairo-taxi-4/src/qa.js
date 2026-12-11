@@ -1485,6 +1485,54 @@ export function initQA(ctx, opts) {
     stopKeys();
     return out;
   };
+  // سحب إيدك من الدركسيون وإنت راجع بسرعة: لازم اللف يهدى، مش يقفش ولا يلف العربية.
+  qa.reverseRelease = (kmh, holdSecs, afterSecs) => {
+    if (!test) return null;
+    const t = ctx.taxi, inp = ctx.input;
+    const DT = 16.7, SPEED = (kmh || 100) / 3.6;
+    const pad = ctx.scene.getMeshByName('qaPad');
+    const onPad = !!(pad && pad.isEnabled());
+    const cx = onPad ? 500 : -176, cz = onPad ? 0 : -320;
+    const stopKeys = () => { inp.keys.up = inp.keys.down = inp.keys.left = inp.keys.right = false; };
+    const yawOf = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
+    stopKeys();
+    qa.teleport(cx, cz, 0, Math.PI);
+    t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    t.body.setLinvel({ x: 0, y: 0, z: -SPEED }, true);
+    qa.step(6, DT);
+    const y0 = yawOf();
+    inp.keys.down = true; inp.keys.left = true;
+    let peak = 0, minUp = 1;
+    for (let i = 0; i < Math.round((holdSecs || 1.2) * 1000 / DT); i++) {
+      qa.step(1, DT);
+      const av = t.body.angvel(); if (Math.abs(av.y) > peak) peak = Math.abs(av.y);
+      const r = t.body.rotation(); const uy = 1 - 2 * (r.x * r.x + r.z * r.z); if (uy < minUp) minUp = uy;
+    }
+    const yHold = yawOf();
+    inp.keys.left = false;
+    const yRel0 = yawOf();
+    let relPeak = 0, minUp2 = 1;
+    for (let i = 0; i < Math.round((afterSecs || 1.5) * 1000 / DT); i++) {
+      qa.step(1, DT);
+      const av = t.body.angvel(); if (Math.abs(av.y) > relPeak) relPeak = Math.abs(av.y);
+      const r = t.body.rotation(); const uy = 1 - 2 * (r.x * r.x + r.z * r.z); if (uy < minUp2) minUp2 = uy;
+    }
+    const yEnd = yawOf();
+    const rr = t.body.rotation();
+    const fx = 2 * (rr.x * rr.z + rr.w * rr.y), fz = 1 - 2 * (rr.x * rr.x + rr.y * rr.y);
+    const vv = t.body.linvel();
+    stopKeys();
+    const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+    return {
+      onPad, entryKmh: +(SPEED * 3.6).toFixed(1), holdSecs: holdSecs || 1.2, afterSecs: afterSecs || 1.5,
+      holdDeg: +(wrap(yHold - y0) * 180 / Math.PI).toFixed(1),
+      releaseDeg: +(wrap(yEnd - yRel0) * 180 / Math.PI).toFixed(1),
+      holdPeakDegPerSec: +(peak * 180 / Math.PI).toFixed(1),
+      releasePeakDegPerSec: +(relPeak * 180 / Math.PI).toFixed(1),
+      minUpY: +Math.min(minUp, minUp2).toFixed(3),
+      endKmh: +((vv.x * fx + vv.z * fz) * 3.6).toFixed(1)
+    };
+  };
   // مقاسات لافتات العدادات: النص وscrollWidth مقابل clientWidth (هل اتقص؟)
   qa.gaugeProbe = () => {
     const out = [];
