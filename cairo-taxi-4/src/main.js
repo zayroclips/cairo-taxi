@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b160';
+const BUILD = 'b161';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -279,7 +279,7 @@ async function boot() {
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
-    onPauseChange: () => {}
+    onPauseChange: () => setZoomable(zoomMenuOpen())   // فورًا مع فتح/قفل شاشة، مش الفريم اللي بعده
   });
   // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
   await stage(0.94, 'تجهيز القائمة…');
@@ -310,6 +310,19 @@ async function boot() {
     wxHudAcc += dt;
     if (wxHudAcc > 0.5) { wxHudAcc = 0; if (hud) hud.setWeather(weather.state()); }
   });
+  // الزوم لازم يتحدّث في نفس اللحظة اللي الشاشة بتفتح/تقفل فيها، مش الفريم اللي بعده —
+  // أي حد بيقرا الميتا فورًا بعد فتح شاشة كان بيشوف حالة السواقة (مقفول) قبل التحديث.
+  (function wireZoomObserver() {
+    const ids = ['lobby', 'panel', 'screen', 'chals', 'garage', 'dlg', 'race'];
+    const sync = () => setZoomable(zoomMenuOpen());
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && window.MutationObserver) {
+        try { new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) {}
+      }
+    }
+    sync();
+  })();
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
