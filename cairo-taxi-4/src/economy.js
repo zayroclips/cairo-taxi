@@ -166,15 +166,32 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothSkin); booth.isPickable = false;
     const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);
     lamp.position.set(p.x, 2.5, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
+    // الأقماع على طول الشارع (مش دايمًا على محور z) وعلى ناحية الأسفلت
+    const ax = st.axis === 'x' ? 1 : 0, az = st.axis === 'z' ? 1 : 0;
     for (let k = 0; k < 3; k++) {
       const cone = MeshBuilder.CreateCylinder('cmCone' + i + k, { diameterTop: 0.06, diameterBottom: 0.42, height: 0.7 }, scene);
-      cone.position.set(p.x + (k - 1) * 1.6, 0.35, p.z + 2.4); cone.material = matGlow('#ff8a1e'); cone.isPickable = false;
+      const off = (k - 1) * 1.6;
+      cone.position.set(p.x + ax * off - side * ax * 2.4, 0.35, p.z + az * off - side * az * 2.4);
+      cone.material = matGlow('#ff8a1e'); cone.isPickable = false;
     }
     // الحارة اللي اللجنة بتراقبها: الحارة الملاصقة للرصيف اللي واقفة عليه،
     // واتجاهها هو اتجاه سير الحارة دي (اللجنة بتراقب اللي ماشي معاها بس)
     const laneW = st.w / 2;                        // الشارع حارتين، فالحارة نص عرضه
     const laneCenter = st.c + side * (st.w / 4);
     const laneDir = st.axis === 'z' ? -side : side;
+    // علامة أرضية خفيفة على أسفلت الحارة اللي الرادار بيغطيها بس: خط رفيع +
+    // عتبة عند اللجنة. نفس هندسة الحارة اللي الفحص بيستخدمها، فاللي شايفه هو اللي بيتحاسب.
+    const markMat = new StandardMaterial('cmMark' + i, scene);
+    markMat.disableLighting = true; markMat.emissiveColor = Color3.FromHexString('#ffb43c');
+    markMat.diffuseColor = new Color3(0, 0, 0); markMat.alpha = 0.42; markMat.backFaceCulling = false;
+    const laneLen = 44;
+    const line = MeshBuilder.CreateBox('cmLaneLine' + i, { width: st.axis === 'z' ? 0.5 : laneLen, height: 0.02, depth: st.axis === 'z' ? laneLen : 0.5 }, scene);
+    line.material = markMat; line.isPickable = false;
+    line.position.set(st.axis === 'z' ? laneCenter : p.x - laneDir * laneLen / 2, 0.06,
+      st.axis === 'z' ? p.z - laneDir * laneLen / 2 : laneCenter);
+    const gate = MeshBuilder.CreateBox('cmLaneGate' + i, { width: st.axis === 'z' ? st.w / 2 : 0.6, height: 0.02, depth: st.axis === 'z' ? 0.6 : st.w / 2 }, scene);
+    gate.material = markMat; gate.isPickable = false;
+    gate.position.set(st.axis === 'z' ? laneCenter : p.x, 0.06, st.axis === 'z' ? p.z : laneCenter);
     committees.push({
       x: p.x, z: p.z, warn: 0, cool: 0, lamp,
       axis: st.axis, laneCenter, laneW, laneDir,
