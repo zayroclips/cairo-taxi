@@ -22,7 +22,7 @@ const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringif
 export function createChallenges(scene, taxi, hud, jobs) {
   const box = document.getElementById('chals');
   const list = box && box.querySelector('.clist');
-  let meshes = [], gates = [], st = { id: null, kind: null, idx: 0, t0: 0, score: 0, damage: 0, lastSpeed: 0 };
+  let meshes = [], gates = [], st = { id: null, kind: null, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: 0 };
   let rec = readRec();
 
   function dispose() {
@@ -59,7 +59,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
     const c = CHALLENGES.find((x) => x.id === id);
     if (!c) return;
     dispose();
-    st = { id, kind: c.kind, idx: 0, t0: performance.now(), score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
+    st = { id, kind: c.kind, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
     if (c.kind === 'trial') {
       for (const [i,g] of routeFor(c).entries()) {
         const ring = MeshBuilder.CreateTorus('chGate' + i, { diameter: 11, thickness: 0.6, tessellation: 24 }, scene);
@@ -96,7 +96,9 @@ export function createChallenges(scene, taxi, hud, jobs) {
     const c = CHALLENGES.find((x) => x.id === st.id);
     const p = taxi.root.position;
     const sp = Math.abs(taxi.speed);
-    const secs = (performance.now() - st.t0) / 1000;
+    // update() only runs on unpaused gameplay frames. Keep the timer on that same clock.
+    st.elapsed+=dt;
+    const secs=st.elapsed;
 
     if (st.kind === 'trial') {
       const g = gates[st.idx];
