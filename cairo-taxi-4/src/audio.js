@@ -235,19 +235,26 @@ export function createAudio() {
 
   // ---------- كلام الزبون: speechSynthesis عربي، ولو مش متاح همهمة ----------
   let voice = null, speechOk = false;
+  // في أجهزة كتير (منها المتصفح السحابي) مفيهاش ولا صوت عربي: الكود كان بينطق
+  // النص العربي بصوت إنجليزي، وده أسوأ من الهمهمة. لازم نلاقي صوت ar فعلاً.
+  const pick = () => {
+    try {
+      const vs = window.speechSynthesis.getVoices() || [];
+      voice = vs.find((v) => /^ar/i.test(v.lang) || /^ar[-_]/i.test(v.lang)) || null;
+    } catch (e) { voice = null; }
+    return voice;
+  };
   try {
     speechOk = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
-    const pick = () => {
-      const vs = window.speechSynthesis.getVoices() || [];
-      voice = vs.find((v) => /ar/i.test(v.lang)) || null;
-    };
     pick();
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = pick;
   } catch (e) { speechOk = false; }
   function say(text) {
     if (!text) return false;
     duck(true);
-    if (speechOk) {
+    // الأصوات بتحمّل متأخر على بعض المتصفحات: بنحاول تاني قبل ما نستسلم
+    if (speechOk && !voice) pick();
+    if (speechOk && voice) {
       try {
         const u = new SpeechSynthesisUtterance(String(text));
         if (voice) u.voice = voice;
