@@ -95,6 +95,7 @@ export function createJobs(scene, taxi, hud) {
   let aud = null, simMs = 0;
   // قياس الوقفات: «١٨ وقفة» لوحدها مش بتقول المشوار كان مستحيل ولا عادي —
   // المهم الوقت الضايع في الوقوف كنسبة من زمن المشوار.
+  let stopLatch = false;
   const stall = { active: false, t: 0, seg: 0, segX: 0, segZ: 0, points: [], total: 0, tripT: 0, last: null };
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
@@ -556,7 +557,13 @@ export function createJobs(scene, taxi, hud) {
       else if (simMs - bw.t0 > 2600) { paxModel.hide(); J.boardWatch = null; }
     }
     paxModel.update(dt);
-    const stopped = Math.abs(taxi.speed) < 1.4;
+    // hysteresis: يدخل «واقف» عند ١٫٤ م/ث ومايطلعش غير فوق ٢٫٥ — من غير كده أي
+    // ارتداد بسيط كان بيخلي عدّاد الراكب يختفي ويرجع في نفس الثانية.
+    {
+      const sp = Math.abs(taxi.speed);
+      if (stopLatch) { if (sp > 2.5) stopLatch = false; } else if (sp < 1.4) stopLatch = true;
+    }
+    const stopped = stopLatch;
     if (J.state === 'pickup') {
       const d = dist(J.pick);
       // الاستلام بمرور بطيء (≤20 كم/س) مش وقوف تام — النص على الشاشة لازم يطابق الشرط
