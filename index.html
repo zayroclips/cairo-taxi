@@ -159,6 +159,10 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #boot .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#2b7fd4,#8fd3ff);transition:width .25s;}
 #boot .msg{font-size:12px;color:#8ea6bd;min-height:16px;text-align:center;padding:0 20px;}
 #boot .hint{font-size:11px;color:#5f7park;color:#5f7488;max-width:300px;text-align:center;line-height:1.6;}
+#boot .retry{display:none;margin-top:2px;border:1px solid rgba(120,190,255,.45);background:rgba(120,190,255,.14);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13.5px;font-weight:700;padding:10px 20px;border-radius:12px;}
+#boot .retry.on{display:block;}
+#boot .note{display:none;font-size:11.5px;color:#a8bccf;max-width:290px;text-align:center;line-height:1.6;}
+#boot .note.on{display:block;}
 #err{position:fixed;inset:auto 10px 10px 10px;background:#3a1016;border:1px solid #a33;border-radius:10px;padding:10px;font-size:11px;direction:ltr;display:none;z-index:99;max-height:35%;overflow:auto;font-family:monospace;white-space:pre-wrap;}
 #gate{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(circle at 50% 38%,#152235,#070b10 70%);}
 #gate[hidden]{display:none;}
@@ -497,6 +501,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <h1>تاكسي القاهرة<small>CAIRO TAXI 4.0 · TECHNICAL PROTOTYPE</small></h1>
   <div class="bar"><i id="bar"></i></div>
   <div class="msg" id="bmsg">جاري التحميل…</div>
+  <div class="note" id="bootNote">التحميل بياخد وقت أطول من المعتاد. جرّب إعادة المحاولة.</div>
+  <button class="retry" id="bootRetry" type="button">إعادة المحاولة</button>
   <div class="hint">منطقة واحدة متقنة: ميدان التحرير ووسط البلد — Babylon.js + Rapier</div>
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
@@ -515,17 +521,46 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b130';
+  var B = 'b131';
   var started = false;
+  function bundleSrc() {
+    var qa = false;
+    try { qa = new URLSearchParams(location.search).get('qa') === '1'; } catch (e) {}
+    return 'bundle.' + B + (qa ? '.qa' : '') + '.js';
+  }
   function start() {
     if (started) return;
     started = true;
     var s = document.createElement('script');
-    var qa = new URLSearchParams(location.search).get('qa') === '1';
-    s.src = 'bundle.' + B + (qa ? '.qa' : '') + '.js';
+    s.src = bundleSrc();
     s.async = false;
+    /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل */
+    s.onerror = function () { showRetry('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
     (document.body || document.documentElement).appendChild(s);
   }
+  /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
+  function showRetry(msg) {
+    var b = document.getElementById('boot'), r = document.getElementById('bootRetry'), n = document.getElementById('bootNote');
+    if (b) { b.style.display = 'flex'; b.style.opacity = '1'; }
+    if (n && msg) { n.textContent = msg; n.className = 'note on'; }
+    if (r) r.className = 'retry on';
+  }
+  function retry() {
+    try {
+      var u = new URL(location.href);
+      u.searchParams.set('r', String(Date.now()));
+      location.replace(u.toString());
+    } catch (e) { location.reload(); }
+  }
+  window.ct4BootFail = function () { showRetry('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.'); };
+  var rb = document.getElementById('bootRetry');
+  if (rb) rb.addEventListener('click', retry);
+  /* تنزيل الباندل يبدأ بالتوازي مع فحص النسخة، بدل ما يستنى الفحص يخلص */
+  try {
+    var pl = document.createElement('link');
+    pl.rel = 'preload'; pl.as = 'script'; pl.href = bundleSrc();
+    document.head.appendChild(pl);
+  } catch (e) {}
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
@@ -540,6 +575,11 @@ function ct4Load() {
     }).catch(start);
   } catch (e) { start(); }
   setTimeout(start, 1200);   // مفيش نت أو الفيتش اتعلق: منستناش أكتر من كده
+  setTimeout(function () {
+    var b = document.getElementById('boot');
+    if (!b || b.style.display === 'none') return;
+    showRetry('التحميل بياخد وقت أطول من المعتاد. جرّب إعادة المحاولة.');
+  }, 15000);
 }
 </script>
 <script>

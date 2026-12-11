@@ -17,6 +17,10 @@ export const CHALLENGES = [
 ];
 
 const readRec = () => { try { return JSON.parse(localStorage.getItem(saveKey(KEY)) || '{}') || {}; } catch (e) { return {}; } };
+// الجايزة بتتقبض مرة واحدة لكل تحدي — العلامة دي بتتعاش في نفس مساحة الحفظ (ct4.qa في وضع الفحص)
+const PAID = KEY + '.paid';
+const readPaid = () => { try { return JSON.parse(localStorage.getItem(saveKey(PAID)) || '{}') || {}; } catch (e) { return {}; } };
+const writePaid = (v) => { try { localStorage.setItem(saveKey(PAID), JSON.stringify(v)); } catch (e) {} };
 const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
 
 export function createChallenges(scene, taxi, hud, jobs) {
@@ -77,8 +81,11 @@ export function createChallenges(scene, taxi, hud, jobs) {
   function finish(ok, text, elapsed) {
     const c = CHALLENGES.find((x) => x.id === st.id);
     const walletBefore=jobs.money();
+    let reward=0;
     if (ok) {
-      jobs.addMoney(c.prize);
+      // الفلوس مرة واحدة بس؛ أفضل نتيجة بتتسجل كل مرة
+      const paid=readPaid();
+      if (!paid[c.id]) { jobs.addMoney(c.prize); paid[c.id]=true; writePaid(paid); reward=c.prize; }
       const previous=rec[c.id];
       if(c.kind==='trial'){
         // Old saves contain numeric zeros, not valid trial records.
@@ -87,10 +94,11 @@ export function createChallenges(scene, taxi, hud, jobs) {
       }else rec[c.id]=Math.max(Number.isFinite(previous)?previous:0,Math.round(st.score));
       writeRec(rec);
     }
-    if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + (ok ? ' · +' + c.prize + ' ج.م' : ''));
+    const tail = ok ? (reward ? ' · +' + reward + ' ج.م' : ' · الجايزة اتقبضت قبل كده') : '';
+    if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + tail);
     st.id = null; st.kind = null;
     dispose();
-    return {id:c.id,ok,reward:ok?c.prize:0,walletBefore,walletAfter:jobs.money(),best:bestFor(c)};
+    return {id:c.id,ok,reward,walletBefore,walletAfter:jobs.money(),best:bestFor(c),paid:!!readPaid()[c.id]};
   }
 
   const bestFor=c=>{
@@ -114,6 +122,13 @@ export function createChallenges(scene, taxi, hud, jobs) {
       return finishDrift(c);
     }
     return {error:'Probe supports timed and drift challenges'};
+  }
+  function resetForQA(id){
+    if(!CHALLENGES.some(x=>x.id===id))return {error:'Unknown challenge'};
+    const paid=readPaid(); delete paid[id]; writePaid(paid);
+    delete rec[id]; writeRec(rec);
+    if(st.id===id){ st.id=null; st.kind=null; dispose(); }
+    return {id,cleared:true};
   }
   function snapshot(){
     const c=CHALLENGES.find(x=>x.id===st.id);
@@ -172,12 +187,13 @@ export function createChallenges(scene, taxi, hud, jobs) {
       const r=rec[c.id],unit=c.kind==='trial'?'ث':c.kind==='drift'?'نقطة':'متر';
       const best=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1):null):
         Number.isFinite(r)&&r>0?String(r):null;
+      const paid=readPaid()[c.id];
       const goal=c.kind==='drift'?`${c.target} نقطة في ${c.duration} ث`:
         c.kind==='nodamage'?`${c.target} متر من غير خدش`:`${c.target} ث`;
       return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+c.name+'</b>'+
         '<span>'+c.desc+'</span><div class="cmeta"><span class="cgoal">الهدف '+goal+'</span>'+
         '<span class="cbest">أفضل '+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
-        '<i>الجايزة +'+c.prize+' ج.م</i></div></button>';
+        '<i>'+(paid?'الجايزة اتقبضت ✓':'الجايزة +'+c.prize+' ج.م')+'</i></div></button>';
     }).join('');
     list.innerHTML = html;
   }
@@ -192,7 +208,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
   return {
     open() { rec=readRec();render(); if (box) box.hidden = false; },
     close() { if (box) box.hidden = true; },
-    start, update, finishForQA, snapshot,
+    start, update, finishForQA, resetForQA, snapshot,
     active: () => st.id
   };
 }
