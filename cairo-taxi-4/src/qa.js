@@ -1370,6 +1370,77 @@ export function initQA(ctx, opts) {
       ratioX: rX, ratioZ: rZ
     };
   };
+  // توجيه الرجوع بالسواقة الحقيقية: بنرجع لسرعة الهدف وبعدين نمسك شمال ونسجّل
+  // اللفّ كل 0.167 ث — مع الـyaw قبل القصّ وبعده عشان نعرف السقف شغال ولا لأ.
+  qa.revSteerProbe = (targetKmh, dtms, street) => {
+    if (!test) return null;
+    const t = ctx.taxi, inp = ctx.input;
+    const DT = dtms || 16.7;
+    if (street && window.__ct4 && window.__ct4.pad) window.__ct4.pad(false);
+    const pad = ctx.scene.getMeshByName('qaPad');
+    const onPad = !!(pad && pad.isEnabled());
+    const cx = onPad ? 500 : -176, cz = onPad ? 0 : -320;
+    const stopKeys = () => { inp.keys.up = inp.keys.down = inp.keys.left = inp.keys.right = false; };
+    const kmh = () => Math.abs(t.speed) * 3.6;
+    const yawOf = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
+    stopKeys();
+    qa.teleport(cx, cz + 100, 0, Math.PI);
+    t.body.setAngvel({ x: 0, y: 0, z: 0 }, true); t.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    qa.step(4, 16.7);
+    inp.keys.down = true;
+    let guard = 0;
+    while (kmh() < (targetKmh || 95) && guard++ < 1500) qa.step(1, DT);
+    const y0 = yawOf();
+    let maxRaw = 0, maxApp = 0, minUp = 1, prevYaw = y0, accum = 0, lastYaw = y0;
+    const series = [];
+    inp.keys.left = true;
+    for (let i = 0; i < Math.round(3500 / DT); i++) {
+      qa.step(1, DT);
+      const raw = t.yawRawAfterStep || 0, app = t.yawAfterStep || 0;
+      if (Math.abs(raw) > maxRaw) maxRaw = Math.abs(raw);
+      if (Math.abs(app) > maxApp) maxApp = Math.abs(app);
+      const r = t.body.rotation(); const uy = 1 - 2 * (r.x * r.x + r.z * r.z); if (uy < minUp) minUp = uy;
+      {
+        const yNow = yawOf();
+        let dY = yNow - lastYaw;
+        while (dY > Math.PI) dY -= Math.PI * 2;
+        while (dY < -Math.PI) dY += Math.PI * 2;
+        accum += dY; lastYaw = yNow;
+      }
+      if (i % 10 === 9) {
+        const y = yawOf();
+        series.push({ t: +(((i + 1) * DT) / 1000).toFixed(2), kmh: +kmh().toFixed(1),
+          steerDeg: +(t.steerAngle * 180 / Math.PI).toFixed(1),
+          yawRateDegS: +(app * 180 / Math.PI).toFixed(1), rawYawRateDegS: +(raw * 180 / Math.PI).toFixed(1),
+          dYawDeg: +((y - prevYaw) * 180 / Math.PI).toFixed(1),
+          latG: +(Math.abs(t.speed * app) / 9.81).toFixed(2), upY: +uy.toFixed(3) });
+        prevYaw = y;
+      }
+    }
+    stopKeys();
+    return { onPad, dtms: DT, targetKmh: targetKmh || 95, totalDeg: +(accum * 180 / Math.PI).toFixed(1),
+      peakYawDegS: +(maxApp * 180 / Math.PI).toFixed(1), rawPeakYawDegS: +(maxRaw * 180 / Math.PI).toFixed(1),
+      clamps: t.revYawClamps || 0, minUpY: +minUp.toFixed(3), series };
+  };
+  // الزوم: هل اللمس مسموح دلوقتي ولا مقفول
+  // مقاسات لافتات العدادات: النص وscrollWidth مقابل clientWidth (هل اتقص؟)
+  qa.gaugeProbe = () => {
+    const out = [];
+    document.querySelectorAll('#eco .eb b').forEach((b) => {
+      const eb = b.parentElement;
+      const cs = getComputedStyle(b);
+      out.push({ text: (b.textContent || '').trim(), fontSize: cs.fontSize,
+        labelW: Math.round(b.scrollWidth), labelBoxW: Math.round(b.clientWidth),
+        barW: Math.round(eb.getBoundingClientRect().width),
+        clipped: b.scrollWidth > b.clientWidth + 1 || eb.scrollWidth > eb.clientWidth + 1 });
+    });
+    return { labels: out, zoom: +((window.visualViewport && window.visualViewport.scale) || 0).toFixed(2),
+      anyClipped: out.some((o) => o.clipped) };
+  };
+  qa.zoomProbe = () => ({ meta: (document.querySelector('meta[name="viewport"]') || {}).content,
+    scale: +((window.visualViewport && window.visualViewport.scale) || 0).toFixed(2),
+    paused: ctx.isPaused ? !!ctx.isPaused() : null });
+
   qa.mapProbe = () => {
     const el = document.getElementById('ct4map');
     if (!el) return { error: 'no #ct4map' };
