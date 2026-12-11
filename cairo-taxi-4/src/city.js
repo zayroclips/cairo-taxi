@@ -812,9 +812,14 @@ export function buildCity(scene, q, opts = {}) {
   VertexData.ComputeNormals(lp,li,ln);leafData.positions=lp;leafData.indices=li;leafData.normals=ln;
   leafData.applyToMesh(leafUnit,false);leafMat.backFaceCulling=false;
   leafUnit.material = leafMat; leafUnit.isPickable = false; leafUnit.parent = root;
-  const palmInst = new Map();
+  const palmInst = new Map(), palms=[];
   const crownInst = new Map();
   const addPalm = (x, z, h) => {
+    const scale=(h-.15)/7.05, id=palms.length;
+    // Keep the view origin below/away from the spread of the close foreground fronds.
+    palms.push({id,x,z,h,
+      trunk:{id,part:'trunk',x,z,radius:.25,bottom:0,top:h},
+      crown:{id,part:'crown',x,z,radius:2.71,leafBottom:6.77*scale-.15,bottom:Math.min(6.77*scale-.15,4.72),top:7.77*scale-.15}});
     addInst(palmInst, 'palm', Matrix.Compose(new Vector3(1, h / 7, 1), Quaternion.Identity(), new Vector3(x, (h / 7) * 3.5, z)));
     // القمة بتترسم فوق جذعها بالظبط: أوراق الميش الأصلي على ارتفاع ٧٫٠٥ فبنظبط المقياس على ارتفاع النخلة
     // القمة ملزوقة في أعلى الجذع بالظبط (من غير فجوة)
@@ -1029,7 +1034,7 @@ export function buildCity(scene, q, opts = {}) {
 
   return {
     root, staticMeshes: [ground, roads, marks], signMats, glowMeshes, shadowCasters, trafficLights,
-    grassMat, groundMat, paveMat, roadMat, lamps: [], BLOCKS, colliders,
+    grassMat, groundMat, paveMat, roadMat, lamps: [], BLOCKS, colliders, palms,
     sidewalk: () => {},
     loops: [
       walkRect(1, 1, 3, 3),
