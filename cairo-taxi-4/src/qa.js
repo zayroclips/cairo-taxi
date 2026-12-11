@@ -1275,6 +1275,14 @@ export function initQA(ctx, opts) {
     return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
   };
 
+  qa.raceState=()=>test?ctx.race?.snapshot()??null:null;
+  qa.raceFinish=(seconds)=>{
+    if(!test)return null;
+    if(typeof seconds!=='number'||!Number.isFinite(seconds)||seconds<0)return {error:'Expected a nonnegative time in seconds'};
+    if(ctx.isPaused())return {error:'Close the open menu before finishing a race'};
+    return ctx.race?.finishForQA(seconds)??{error:'Start a race and wait for its countdown'};
+  };
+
   // Estimate from allocated scene textures, not active meshes or downloaded file sizes.
   qa.texProbe=()=>{
     if(!test)return null;
