@@ -256,7 +256,7 @@ export function shopSignTex(scene, opt) {
 
 // أطلس لكل لافتات المحلات في تكستشر واحد: 20 لافتة = 20 draw call قبل كده
 export function shopSignAtlasTex(scene, list, opts = {}) {
-  const TW = opts.mobile ? 320 : 512, TH = opts.mobile ? 110 : 176, cols = 4;
+  const TW = opts.mobile ? 256 : 512, TH = opts.mobile ? 88 : 176, cols = 4;
   const rows = Math.max(1, Math.ceil(list.length / cols));
   const W = TW * cols, H = TH * rows;
   const c = cv(W, H), x = c.getContext('2d');
