@@ -560,10 +560,12 @@ export function buildCity(scene, q, opts = {}) {
     const ang = Math.atan2(top, run);
     const plate = Math.hypot(top, run) / 2;
     colliders.push({ name: 'plaza island', x: SQUARE.cx, y: top / 2, z: SQUARE.cz, hw: hw - run, hh: top / 2, hd: hd - run });
-    colliders.push({ name: 'plaza ramp S', x: SQUARE.cx, y: top / 2, z: SQUARE.cz - hd + run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: ang });
-    colliders.push({ name: 'plaza ramp N', x: SQUARE.cx, y: top / 2, z: SQUARE.cz + hd - run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: -ang });
-    colliders.push({ name: 'plaza ramp W', x: SQUARE.cx - hw + run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: -ang });
-    colliders.push({ name: 'plaza ramp E', x: SQUARE.cx + hw - run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: ang });
+    // إشارة الدوران: البلاطة لازم تطلع من الحرف الخارجي (y=0) ناحية الجزيرة (y=0.9).
+    // الدوران بالسالب حول X بيرفع الطرف اللي ناحية +z، فالحنوب سالب والشمال موجب.
+    colliders.push({ name: 'plaza ramp S', x: SQUARE.cx, y: top / 2, z: SQUARE.cz - hd + run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: -ang });
+    colliders.push({ name: 'plaza ramp N', x: SQUARE.cx, y: top / 2, z: SQUARE.cz + hd - run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: ang });
+    colliders.push({ name: 'plaza ramp W', x: SQUARE.cx - hw + run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: ang });
+    colliders.push({ name: 'plaza ramp E', x: SQUARE.cx + hw - run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: -ang });
   }
 
   // ---------- النيل ----------
