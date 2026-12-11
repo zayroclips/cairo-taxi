@@ -1,3 +1,4 @@
+import { palmCameraIndex } from './camera-palms.js';
 // CAIRO TAXI 4.0 — النموذج التقني: المحرك والكاميرا والمشهد
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
@@ -43,7 +44,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b118';
+const BUILD = 'b119';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -150,6 +151,7 @@ async function boot() {
   colliderNames.set(groundCol.handle, 'ground');
 
   city = buildCity(scene, q, {});
+  palmCamera=palmCameraIndex(city.palms);
   // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
   // (طلب جرجس: «خليني أقدر أمشي على الرصيف عادي»). قبل كده كان البلوك كله جسم صلب
   // فالعربية كانت بتتوقف على حرف الأسفلت.
@@ -394,6 +396,8 @@ async function boot() {
       return kmh;
     },
     hitLog: () => qaActive() ? eco.hitLog() : null,
+    palms: (x,z,r=35) => qaActive() ? city.palms.filter(p=>Math.hypot(p.x-x,p.z-z)<=r) : null,
+    cameraState: () => qaActive() ? ({mode:camMode,pos:cam.position.asArray(),speed:taxi.speed,insidePalms:palmCamera.at(cam.position).map(o=>({id:o.id,part:o.part})),constrained:cameraPalmId}) : null,
     collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
     physNear: (x, z, r) => {
       const out = [];
@@ -902,16 +906,37 @@ function loop() {
 }
 
 const _tmpTarget = new Vector3();
-let cameraProbe;
+let cameraProbe, palmCamera, cameraPalmId=null;
+function cameraWorldHit(origin,v){
+  return world.castShape(origin,{x:0,y:0,z:0,w:1},v,cameraProbe,0,1,true,RAPIER.QueryFilterFlags.ONLY_FIXED,undefined,taxi.collider,taxi.body,c=>c.handle!==groundColliderHandle)?.time_of_impact??1;
+}
 function clearCameraPosition(p, desired) {
   if (!world || !taxi) return desired;
   cameraProbe ||= new RAPIER.Ball(0.34);
-  const origin={x:p.x,y:p.y+1.3,z:p.z};
-  const v={x:desired.x-origin.x,y:desired.y-origin.y,z:desired.z-origin.z};
-  const hit=world.castShape(origin,{x:0,y:0,z:0,w:1},v,cameraProbe,0,1,true,RAPIER.QueryFilterFlags.ONLY_FIXED,undefined,taxi.collider,taxi.body,c=>c.handle!==groundColliderHandle);
-  if (!hit) return desired;
-  const d=Math.hypot(v.x,v.y,v.z), f=Math.max(0,hit.time_of_impact-0.23/Math.max(0.23,d));
-  return new Vector3(origin.x+v.x*f,origin.y+v.y*f,origin.z+v.z*f);
+  const origin=new Vector3(p.x,p.y+1.3,p.z);
+  let palm=palmCamera?.cast(origin,desired);
+  // If the car parks directly by a trunk, start the camera on the desired side
+  // rather than placing its center inside the trunk at a zero-length cast.
+  if(palm?.t===0){
+    const o=palm.o,d=Math.hypot(desired.x-o.x,desired.z-o.z);
+    if(d>.01){
+      const r=o.radius+.60;
+      const shifted=new Vector3(o.x+(desired.x-o.x)*r/d,origin.y,o.z+(desired.z-o.z)*r/d);
+      if(!palmCamera.at(shifted).length&&cameraWorldHit(origin,shifted.subtract(origin))>=.999)origin.copyFrom(shifted);
+      palm=palmCamera.cast(origin,desired);
+    }
+  }
+  const v=desired.subtract(origin), fixed=cameraWorldHit(origin,v);
+  const t=Math.min(fixed,palm?.t??1);
+  cameraPalmId=palm&&palm.t<=fixed?palm.o.id:null;
+  if(t>=1&&!palmCamera?.at(desired).length)return desired;
+  const f=Math.max(0,t-.23/Math.max(.23,v.length()));
+  const result=origin.add(v.scale(f));
+  if(!palmCamera?.at(result).length)return result;
+  const y=Math.max(...palmCamera.at(result).map(o=>o.top))+.61;
+  const raised=new Vector3(result.x,y,result.z);
+  if(!palmCamera.at(raised).length&&cameraWorldHit(result,raised.subtract(result))>=.999)return raised;
+  return result;
 }
 function snapCamera() {
   const p = taxi.root.position;
