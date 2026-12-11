@@ -1,3 +1,4 @@
+import { saveKey } from './qa-mode.js';
 // القصة: شباتر بحوارات وأهداف — المحتوى منقول من 3.1.0 (story-data.js)
 import { CHAPTERS } from './story-data.js';
 
@@ -8,8 +9,8 @@ export function createStory(scene, taxi, hud, jobs) {
   const who = box && box.querySelector('.who');
   const txt = box && box.querySelector('.txt');
   let lines = [], i = 0, after = null, busy = false;
-  const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v.ch === 'number' ? v : { ch: 0, m: 0 }; } catch (e) { return { ch: 0, m: 0 }; } };
-  const write = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+  const read = () => { try { const v = JSON.parse(localStorage.getItem(saveKey(KEY)) || 'null'); return v && typeof v.ch === 'number' ? v : { ch: 0, m: 0 }; } catch (e) { return { ch: 0, m: 0 }; } };
+  const write = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
   let prog = read();
 
   function playLines(arr, done) {

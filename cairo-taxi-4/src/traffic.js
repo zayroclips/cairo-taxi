@@ -18,7 +18,7 @@ const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliveryb
 export function createTraffic(scene, world, RAPIER, taxi, count) {
   const compact = count <= 48;
   const detail = createTrafficAssets(scene,compact);
-  const near = (() => { try { return new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
+  const near = (() => { try { return __CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' && new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
 
   // مادة واحدة لكل عربيات المرور: اللون بييجي من الڤيرتكس (التفاصيل) ومن
   // instanceColor (البودي)، فالمادة نفسها مش بتتغير ومفيش نسخ.

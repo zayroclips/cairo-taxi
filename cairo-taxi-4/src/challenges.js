@@ -1,3 +1,4 @@
+import { saveKey } from './qa-mode.js';
 // التحديات: بوابات بعدّاد / بدون خدش / دريفت (من 3.1.0: modules/challenges.js)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -15,8 +16,8 @@ export const CHALLENGES = [
   { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '٥ بوابات على أطول شارع.' }
 ];
 
-const readRec = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
-const writeRec = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} };
+const readRec = () => { try { return JSON.parse(localStorage.getItem(saveKey(KEY)) || '{}') || {}; } catch (e) { return {}; } };
+const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
 
 export function createChallenges(scene, taxi, hud, jobs) {
   const box = document.getElementById('chals');

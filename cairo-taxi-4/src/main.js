@@ -42,9 +42,10 @@ import { createScreens } from './screens.js';
 import { createLobby } from './lobby.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
+import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b126';
+const BUILD = 'b127';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -72,7 +73,7 @@ const TOD = {
   noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0012, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
   sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0018, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
   dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
-  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1260', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
+  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1270', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
@@ -300,14 +301,8 @@ async function boot() {
   });
   engine.runRenderLoop(loop);
   addEventListener('resize', () => engine.resize());
-  // الفحص بيتفعّل بـ?qa=1 أو بأي فلاج فحص لوحده (?qatest، ?steertest ...) —
-  // قبل كده ?qatest لوحده كان بيرجع فاضي من غير أي رسالة.
-  {
-    const QP = new URLSearchParams(location.search);
-    const anyTest = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest',
-      'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'dcbreak',
-      'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
-      'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'revtrace', 'revstab', 'braketrace', 'gastrace', 'topspeed', 'turnroll', 'signaudit', 'dumpsign', 'dctest', 'shopdetail', 'pavement', 'radiusat', 'turntrace', 'radiushold', 'scrubtest', 'near', 'pickat', 'blocksat', 'camprobe', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'rescueprobe', 'resetprobe', 'latetest'].some((k) => QP.has(k));
+  // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
+  if (__CT4_QA_BUILD__ && QA_REQUESTED) {
     initQA({
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
@@ -317,16 +312,13 @@ async function boot() {
       perf,
       setSkipRender: (v) => { qaSkipRender = !!v; },
       isSkipRender: () => qaSkipRender
-    }, { test: anyTest });
+    }, {test:true});
   }
   progress(1, 'جاهز');
-  // اللوبي بيظهر عند الفتح، ومش بيظهر في أوضاع الفحص (?qa=1 وأخواتها) ولا مع ?nolobby
-  { const QP2 = new URLSearchParams(location.search); const testFlag = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'signaudit', 'kerblane', 'turnroll', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'resetprobe', 'latetest'].some((k) => QP2.has(k)); if (lobby && !testFlag && !QP2.has('nolobby')) lobby.open(); }
-  // بعد ما كل فلاج قُرأ، اللينك بيتنضّف — ريلود يدوي بعد كده بيبدأ من غير وضع الفحص
-  // (مش بنلمس فلاجات اللينك — الريلود بيرجع بنفس الفلاجات زي ما الطالب طلب)
+  if(lobby&&!QA_REQUESTED)lobby.open();
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
-  if (new URLSearchParams(location.search).has('acclive')) {
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
     const N = Number(new URLSearchParams(location.search).get('acclive')) || 100;
     setTimeout(() => {
       const t0 = performance.now(); let done = false; let n = 0; let lastT = t0;
@@ -348,17 +340,19 @@ async function boot() {
     }, 2500);
   }
   // اختبار سالب: حدث ضياع كونتكست وهمي — المفروض الشاشة متظهرش لأن isContextLost=false
-  if (new URLSearchParams(location.search).has('lostfake')) {
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('lostfake')) {
     setTimeout(() => { try { dispatchEvent(new Event('webglcontextlost')); } catch (e) {} }, 2200);
   }
-  if (new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
-  if (new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
   try { document.title = 'Cairo Taxi ' + BUILD; } catch (e) {}
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
+  window.__ct4=Object.freeze({build:BUILD});
+  if (__CT4_QA_BUILD__ && QA_REQUESTED) {
   window.__ct4 = {
     build: BUILD,
     pad: (on) => {
@@ -480,6 +474,7 @@ async function boot() {
     DBG.z = parseFloat(sp.get('z') || '0'); DBG.yaw = parseFloat(sp.get('yaw') || '0');
     camMode = 5;
   }
+  }
 }
 
 
@@ -503,7 +498,7 @@ function applyWeather(p, W) {
 const TOD_HOURS = { morning: 7.5, noon: 13, sunset: 17.6, dusk: 19.3, night: 22.5 };
 
 // مفاتيح لتحديد سبب بطء الرسم: ?nobloom=1 ?nofxaa=1 ?novignette=1 ?notonemap=1
-const FXP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return { has: () => false }; } })();
+const FXP = (() => { try { return new URLSearchParams(QA_REQUESTED?location.search:''); } catch (e) { return { has: () => false }; } })();
 function setupPipeline() {
   if (pipeline) { pipeline.dispose(); pipeline = null; }
   if(q.key==='mobile'){
@@ -575,6 +570,7 @@ const SPOTS = {
 };
 // ?at=x,z — تنقل العربية لنقطة محددة (للمراجعة بالعين والفحص)
 function atPoint() {
+  if(!QA_REQUESTED)return null;
   try {
     const v = new URLSearchParams(location.search).get('at');
     if (!v) return null;
@@ -585,6 +581,7 @@ function atPoint() {
 }
 
 function spotKey() {
+  if(!QA_REQUESTED)return '';
   try { return new URLSearchParams(location.search).get('spot') || ''; } catch (e) { return ''; }
 }
 function spawnPose() {
@@ -595,6 +592,7 @@ function spawnPose() {
 }
 let dbgLook = null;
 function applySpotCam() {
+  if(!QA_REQUESTED)return;
   const lk = new URLSearchParams(location.search).get('look');
   if (lk) {
     const n = lk.split(',').map(Number);
@@ -612,7 +610,7 @@ function setQuality(k) {
   engine.setHardwareScalingLevel(q.scaling);
   if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
-  if (new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
   if (shadowGen) shadowGen.dispose();
   if (q.shadow > 0) {
     shadowGen = new ShadowGenerator(q.shadow, sun);
@@ -635,7 +633,7 @@ let qaPaused = false;
 function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
 // سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
 let autoOn = false;
-function qaActive() { try { return !!(window.__qa && window.__qa.active); } catch (e) { return false; } }
+function qaActive(){return QA_REQUESTED;}
 function autoPilot(inp) {
   // خلص المشوار؟ السواقة الأوتوماتيك بتقف لوحدها — مش هتلعب بدل اللاعب بعد الكارت
   const jst = jobs && jobs.state ? jobs.state().state : null;
@@ -679,7 +677,7 @@ try {
       return ch ? u.pathname + (u.search || '') + (u.hash || '') : null;
     } catch (e) { return null; }
   };
-  window.__ct4clean = () => {
+  if(__CT4_QA_BUILD__&&QA_REQUESTED)window.__ct4clean = () => {
     const h = cleanHref();
     if (h) { try { history.replaceState(null, '', h); } catch (e) {} }
     try { document.documentElement.dataset.ct4url = location.search; } catch (e) {}
@@ -717,7 +715,7 @@ try {
   });
   // اختبار: ?losttest=1 بيفقد الـcontext صناعيًا عشان نتأكد إن الرسالة بتظهر
   try {
-    if (new URLSearchParams(location.search).has('losttest')) {
+    if (QA_REQUESTED && new URLSearchParams(location.search).has('losttest')) {
       setTimeout(() => {
         try {
           const gl = cv0 && (cv0.getContext('webgl2') || cv0.getContext('webgl'));

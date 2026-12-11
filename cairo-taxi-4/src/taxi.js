@@ -78,7 +78,7 @@ export class Taxi {
       this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(-1, 0, 0), 0.34, WHEEL_R);
     }
     // ضبط التعليق (قابل للتجربة من الـURL: ?susp=front,rear,travel,comp,relax)
-    const _sp = new URLSearchParams(location.search).get('susp');
+    const _sp = __CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' && new URLSearchParams(location.search).get('susp');
     const _c = _sp ? _sp.split(',').map(Number) : [];
     const _n = (i, d) => (isFinite(_c[i]) ? _c[i] : d);
     const SUS = { f: _n(0, 120), r: _n(1, 90), trav: _n(2, 0.25), comp: _n(3, 2.8), relax: _n(4, 3.2), maxF: _n(5, 7000) };
