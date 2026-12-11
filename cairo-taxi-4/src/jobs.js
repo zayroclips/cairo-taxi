@@ -603,9 +603,9 @@ export function createJobs(scene, taxi, hud) {
       if(stopped&&d>60){
         J.idleT=(J.idleT||0)+dt;
         const leftAb=Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT));
-        if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery',leftAb<=15);
+        if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery',leftAb<=30);
         // تحذير قبل الإلغاء: اللاعب لازم يسمع إن الراكب زهق قبل ما ينزل
-        if(leftAb<=15&&!J.abandonWarned){
+        if(leftAb<=30&&!J.abandonWarned){
           J.abandonWarned=true;
           if(hud&&hud.toast)hud.toast('الراكب زهق — يلا بينا',4200,'warn');
           if(aud&&aud.say)aud.say('يلا بينا، أنا مستعجل');

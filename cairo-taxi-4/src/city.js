@@ -226,16 +226,21 @@ function flushInst(map, meshes) {
 
 // درجة لون لكل مبنى على حدة — hash من موضعه في الشبكة، مش من مولّد الحظ،
 // عشان الخريطة تفضل هي هي بالحرف
-const TINT_ARCH = new Set(['apt']);
+// ألوان القاهرة: رملي، أوكر (أصفر ترابي)، طوبي باهت، رمادي فاتح، وأبيض مائل.
+// مضروبة في درجة الواجهة الأصلية بتاعة كل شكل، فالنتيجة مبنى مبنى مختلف
+// لكن نفس المبنى بنفس اللون في كل تحميل (hash من موضعه، مفيش عشوائية وقت التشغيل).
+const TINTS = [
+  [1.06, 1.00, 0.90],
+  [1.10, 0.97, 0.80],
+  [1.02, 0.88, 0.82],
+  [0.97, 0.99, 1.03],
+  [1.12, 1.12, 1.10]
+];
 function tintFor(i, j, c, r2) {
   const h = (i * 131 + j * 37 + c * 11 + r2 * 7 + 5) % 997;
-  const bright = 0.90 + (h % 100) / 100 * 0.25;
-  const warm = ((Math.floor(h / 100) % 10) / 9) - 0.5;
-  return [
-    Math.min(1.16, bright * (1 + warm * 0.12)),
-    bright * (1 - Math.abs(warm) * 0.03),
-    Math.max(0.72, Math.min(1.16, bright * (1 - warm * 0.14)))
-  ];
+  const base = TINTS[h % TINTS.length];
+  const jitter = 0.94 + ((Math.floor(h / 7) % 100) / 100) * 0.14;
+  return [base[0] * jitter, base[1] * jitter, base[2] * jitter];
 }
 
 // مولّد عشوائي ثابت (نفس المدينة كل مرة)
@@ -747,7 +752,7 @@ export function buildCity(scene, q, opts = {}) {
             Quaternion.RotationYawPitchRoll(yaw, 0, 0),
             new Vector3(cx, 0, cz)
           );
-          addInst(inst, a.id, mtx, TINT_ARCH.has(a.id) ? tintFor(i, j, c, r2) : null);
+          addInst(inst, a.id, mtx, tintFor(i, j, c, r2));
           bCount++;
           // محلات الدور الأرضي على الواجهات اللي على الشارع
           const fw = cw - gap, fd = cd - gap, hw2 = fw / 2, hd2 = fd / 2;

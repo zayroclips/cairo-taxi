@@ -485,8 +485,9 @@ export function createHUD(opts) {
       // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
       // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
       abandonEl.textContent=warn
-        ? (delivery?'الشحنة زهقت — يلا بينا · ':'الراكب زهق — يلا بينا · ')+n+' ث'
+        ? (delivery?'الشحنة هتتلغي بعد ':'الراكب هينزل بعد ')+n+' ث'
         : (delivery?'الشحنة مستنية: ':'الراكب مستني: ')+n+' ث';
+      abandonEl.style.font = warn ? '900 16px system-ui,Tahoma,sans-serif' : '800 14px system-ui,Tahoma,sans-serif';
       abandonEl.style.background=warn||sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
     },
     // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)
