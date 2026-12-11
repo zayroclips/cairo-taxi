@@ -620,7 +620,7 @@ export function initQA(ctx, opts) {
       // بنجرّب مهمة تانية، عشان فحص السرعة العالية ما يفشلش لسبب مكان الراكب
       for (; tries < 8; tries++) {
         clear();
-        if (ctx.jobs.start) ctx.jobs.start();
+        ctx.jobs.startMission({ kind: 'ride' });
         g = qa.goal();
         if (!g) continue;
         qa.teleport(g.x, g.z + 2, kmh / 3.6, Math.PI);
@@ -971,17 +971,22 @@ export function initQA(ctx, opts) {
     const api = window.__ct4 || {};
     if (!api.setTrip) return { error: 'no setTrip hook' };
     const t = api.setTrip(meters, true);
-    qa.step(4, 16.7);
+    if (!t || t.error) return { trip: t, error: t?.error || 'setTrip refused' };
+    ctx.eco.clearHits();
+    const STEP_MS = 1000 / 60;
+    qa.step(4, STEP_MS);
     const boarded = st() === 'drop';
     const mBefore = J.state().money;
+    // خطوة ثابتة 1/60 وسقف بالثواني (مش بالفريمات) عشان النتايج تبقى قابلة للتكرار
     let n = 0;
-    while (st() !== 'done' && n < 6000) { qa.step(5, 16.7); n += 5; }
+    const MAX_S = 300;
+    while (st() !== 'done' && n < MAX_S * 60) { qa.step(1, STEP_MS); n++; }
     if (api.autoDrive) api.autoDrive(false);
     const dbg = J.debug ? J.debug() : {};
     const mAfter = J.state().money;
     const cardTxt = (document.getElementById('ct4card') || {}).textContent || '';
     const cardNum = (cardTxt.match(/\+(\d+)\s*ج\.م/) || [])[1];
-    return { trip: t, boarded, state: st(), frames: n, fare: dbg.fare, meters: dbg.meters,
+    return { trip: t, boarded, state: st(), frames: n, secs: Math.round(n / 60), timedOut: st() !== 'done', hits: ctx.eco.hitLog(), fare: dbg.fare, meters: dbg.meters,
       moneyDelta: mAfter - mBefore, cardTotal: cardNum == null ? null : Number(cardNum),
       cardMatch: cardNum != null && Number(cardNum) === (mAfter - mBefore) };
   };

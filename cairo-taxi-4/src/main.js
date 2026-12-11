@@ -43,7 +43,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b115';
+const BUILD = 'b116';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -53,7 +53,9 @@ const bootEl = document.getElementById('boot');
 const barEl = document.getElementById('bar');
 const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
-const perf = { draws: 0, max: 0 };
+const colliderNames = new Map();
+const boundaryWalls = [];
+const perf = { draws: 0, max: 0, triangles: 0 };
 
 function fail(e) {
   console.error(e);
@@ -72,7 +74,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1220', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -143,26 +145,37 @@ async function boot() {
   progress(0.5, 'بناء وسط البلد وميدان التحرير…');
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
+  const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
+  groundColliderHandle = groundCol.handle;
+  colliderNames.set(groundCol.handle, 'ground');
 
   city = buildCity(scene, q, {});
   // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
   // (طلب جرجس: «خليني أقدر أمشي على الرصيف عادي»). قبل كده كان البلوك كله جسم صلب
   // فالعربية كانت بتتوقف على حرف الأسفلت.
   for (const b of city.BLOCKS) {
+    // الميدان والمتحف والمجمع مش بلوكات سكنية: الميدان لازم يبقى مفتوح للعربية
+    // (كان بيقف على حيطة مش ظاهرة عند حرفه)، والمتحف/المجمع لهم كولايدرز خاصة بيهم.
+    if (b.skip) continue;
     const SW = 4;   // عرض الرصيف — لازم يطابق SW في city.js
     const x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
     const w = x1 - x0, d = z1 - z0;
     if (w < 2 || d < 2) continue;
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 9, (z0 + z1) / 2));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb);
+    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb).handle, 'city block');
   }
-  const addBoxCollider = (cx, cy, cz, hw, hh, hd) => {
+  const addBoxCollider = (cx, cy, cz, hw, hh, hd, name) => {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(hw, hh, hd), rb);
+    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hw, hh, hd), rb).handle, name);
   };
+  // Physical perimeter is independent of the visual reset, including after very fast impacts.
+  for (const [x,z,hx,hz] of [[467.5,0,0.7,500],[-469,0,0.7,500],[0,467.5,510,0.7],[0,-467.5,510,0.7]]) {
+    const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,3,z));
+    const c=world.createCollider(RAPIER.ColliderDesc.cuboid(hx,3,hz),rb);
+    colliderNames.set(c.handle,'map perimeter'); boundaryWalls.push(c);
+  }
   // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
-  for (const c of (city.colliders || [])) addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd);
+  for (const c of (city.colliders || [])) addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd, c.name || 'city obstacle');
 
   progress(0.72, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
@@ -180,6 +193,7 @@ async function boot() {
   // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
+  for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
   peds = new Pedestrians(scene, 80, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
 
@@ -209,24 +223,14 @@ async function boot() {
     }
   } });
   hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
-  // عدّاد نداءات الرسم الحقيقي: بنلف drawElementsType/drawArraysType بنفسه
-  // عشان الرقم يطابق اللي أي أداة برّه بتقيسه (المشهد + تمريرة الظل + البارتكلز)
-  if (typeof engine.drawElementsType === 'function') {
-    const _de = engine.drawElementsType.bind(engine);
-    engine.drawElementsType = function (...a) { perf.draws++; return _de(...a); };
-  }
-  if (typeof engine.drawArraysType === 'function') {
-    const _da = engine.drawArraysType.bind(engine);
-    engine.drawArraysType = function (...a) { perf.draws++; return _da(...a); };
-  }
-  // نداءات الرسم المتكررة (عربيات المرور والمشاة) بتمر من هنا ومكانتش بتتحسب
-  if (typeof engine.drawElementsInstancedType === 'function') {
-    const _di = engine.drawElementsInstancedType.bind(engine);
-    engine.drawElementsInstancedType = function (...a) { perf.draws++; return _di(...a); };
-  }
-  if (typeof engine.drawArraysInstancedType === 'function') {
-    const _dai = engine.drawArraysInstancedType.bind(engine);
-    engine.drawArraysInstancedType = function (...a) { perf.draws++; return _dai(...a); };
+  // Babylon passes instance counts to these same two draw calls.
+  for (const name of ['drawElementsType', 'drawArraysType']) {
+    const draw = engine[name].bind(engine);
+    engine[name] = function (mode, start, count, instances) {
+      perf.draws++;
+      if (mode === 0) perf.triangles += (count / 3) * (instances || 1);
+      return draw(mode, start, count, instances);
+    };
   }
   hud.setQuality(qualityKey); hud.setTime(timeKey);
   jobs = createJobs(scene, taxi, hud);
@@ -236,11 +240,11 @@ async function boot() {
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
-  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, blocks: city.BLOCKS,
+  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, blocks: city.BLOCKS, inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  rescue = createRescue({ taxi, hud, snapCamera, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
-  map = createMinimap({ taxi, jobs, eco, hud, onOpen: (b) => { paused = !!b; } });
+  map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
     audio,
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
@@ -250,7 +254,7 @@ async function boot() {
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
       if (rescue) rescue.rescue('manual'); else taxi.reset();
-      if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
+      if (jobs) jobs.start();
     },
     onRescue: () => { if (rescue) rescue.rescue('manual'); },
     onMute: () => toggleMute(),
@@ -262,14 +266,14 @@ async function boot() {
     onStory: () => story && story.startNext(),
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
-    onPauseChange: (v) => { paused = v; }
+    onPauseChange: () => {}
   });
   // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
-  const lobby = createLobby({
+  lobby = createLobby({
     onScreen: (n) => { if (screens) screens.open(n); },
     screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
     onMode: (m) => {
-      if (m === 'ride') { if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' }); }
+      if (m === 'ride') { if (jobs) jobs.start(); }
       else if (m === 'race') { if (race) race.start(2); }
       else if (m === 'chals') { if (chals) chals.open(); }
       else if (m === 'garage') { if (garage) garage.open(); }
@@ -306,8 +310,8 @@ async function boot() {
       engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
       setQuality: (k) => setQuality(k),
-      isPaused: () => paused,
-      setPaused: (v) => { paused = v; },
+      isPaused: isPaused,
+      setPaused: (v) => { qaPaused = !!v; },
       perf,
       setSkipRender: (v) => { qaSkipRender = !!v; },
       isSkipRender: () => qaSkipRender
@@ -315,7 +319,7 @@ async function boot() {
   }
   progress(1, 'جاهز');
   // اللوبي بيظهر عند الفتح، ومش بيظهر في أوضاع الفحص (?qa=1 وأخواتها) ولا مع ?nolobby
-  { const QP2 = new URLSearchParams(location.search); const testFlag = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'signaudit', 'kerblane', 'turnroll', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'resetprobe', 'latetest'].some((k) => QP2.has(k)); if (lobby && !testFlag && !QP2.has('nolobby')) setTimeout(() => lobby.open(), 600); }
+  { const QP2 = new URLSearchParams(location.search); const testFlag = ['qa', 'qatest', 'steertest', 'reversetest', 'speedtest', 'turbotest', 'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest', 'garagetest', 'pedtest', 'braketest', 'boardtest', 'cleanstoptest', 'signaudit', 'kerblane', 'turnroll', 'stackprobe', 'escprobe', 'pocketprobe', 'stuckprobe', 'hooks', 'resetprobe', 'latetest'].some((k) => QP2.has(k)); if (lobby && !testFlag && !QP2.has('nolobby')) lobby.open(); }
   // بعد ما كل فلاج قُرأ، اللينك بيتنضّف — ريلود يدوي بعد كده بيبدأ من غير وضع الفحص
   // (مش بنلمس فلاجات اللينك — الريلود بيرجع بنفس الفلاجات زي ما الطالب طلب)
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
@@ -356,7 +360,9 @@ async function boot() {
   window.__ct4 = {
     build: BUILD,
     pad: (on) => {
+      if (!qaActive()) return null;
       padOn = on !== false;
+      for (const c of boundaryWalls) c.setEnabled(!padOn);
       if (padOn && !padMesh) {
         padMesh = MeshBuilder.CreateGround('qaPad', { width: 260, height: 260 }, scene);
         const pm = new StandardMaterial('qaPadMat', scene);
@@ -379,19 +385,28 @@ async function boot() {
     },
     autoDrive: (on) => { if (!qaActive()) return null; autoOn = on !== false; return autoOn; },
     sampleSpots: (n) => ((qaActive() && jobs && jobs.sampleSpots) ? jobs.sampleSpots(n) : null),
-    collidersNear: (x, z, r) => (city.colliders || []).filter((c) => Math.abs(c.x - x) < (r || 8) && Math.abs(c.z - z) < (r || 8)),
+    trafficLights: () => qaActive() ? traffic.lightState() : null,
+    waiting: () => qaActive() ? jobs.waiting() : null,
+    qaLaunch: (kmh) => {
+      if (!qaActive()) return null;
+      const h=window.__ct4.vehicle.heading(),v=kmh/3.6;
+      taxi.body.setLinvel({x:Math.sin(h)*v,y:0,z:Math.cos(h)*v},true);
+      return kmh;
+    },
+    hitLog: () => qaActive() ? eco.hitLog() : null,
+    collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
     physNear: (x, z, r) => {
       const out = [];
       r = r || 8;
       world.forEachCollider ? world.forEachCollider((c) => {
         const t = c.translation();
-        if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r) out.push({ x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10, shape: c.shape && c.shape.type, half: c.shape && c.shape.halfExtents ? [c.shape.halfExtents.x, c.shape.halfExtents.y, c.shape.halfExtents.z] : null });
+        const h = c.halfExtents();
+        if (Math.abs(t.x - x) <= r + (h ? h.x : 0) && Math.abs(t.z - z) <= r + (h ? h.z : 0)) out.push({ name: colliderNames.get(c.handle) || 'taxi', handle: c.handle, x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10, shape: c.shape && c.shape.type, half: c.shape && c.shape.halfExtents ? [c.shape.halfExtents.x, c.shape.halfExtents.y, c.shape.halfExtents.z] : null });
       }) : null;
       return out.slice(0, 40);
     },
     onPad: () => padOn,
     garageOpen: () => (garage ? garage.open() : null),
-    engine, scene,
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
       speed: () => {
@@ -408,13 +423,13 @@ async function boot() {
         // lastValid بتاعة الـrescue بس (العربية علقت جوه بلوك).
         taxi.reset();
         snapCamera();
-        if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
+        if (jobs) jobs.start();
       },
     camMode: () => camMode
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
-    perf: () => ({ dc: perf.draws, max: perf.max, active: scene.getActiveMeshes().length }),
+    perf: () => ({ dc: perf.draws, triangles: Math.round(perf.triangles), max: perf.max, active: scene.getActiveMeshes().length }),
     eco: () => eco.state(),
     rescue: () => (rescue ? rescue.rescue('manual') : null),
     rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
@@ -594,14 +609,15 @@ function setQuality(k) {
     shadowGen.usePercentageCloserFiltering = true;
     shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
     for (const m of taxi.meshes) shadowGen.addShadowCaster(m);
-    for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+    // Match boot: do not add all city geometry to the shadow pass.
   }
   setupPipeline();
   ensureGlow();
   if (hud) hud.setQuality(k);
 }
 
-let paused = false;
+let qaPaused = false;
+function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
 // سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
 let autoOn = false;
 function qaActive() { try { return !!(window.__qa && window.__qa.active); } catch (e) { return false; } }
@@ -706,7 +722,7 @@ try {
 let padOn = false, padMesh = null;
 let qaSkipRender = false;
 let guideAcc = 0;
-let prevSpd = 0;
+let physicsTime = 0, groundColliderHandle;
 let turboWas = false;
 function doHorn() {
   if (!audio) return;
@@ -770,8 +786,6 @@ function modalTick() {
   } else {
     modalTop = on.length ? on[0].n : null;
   }
-  const any = on.some((l) => l.pauses !== false);
-  if (any !== paused) paused = any;
 }
 function anyOverlay() {
   for (const id of ['garage', 'chals', 'ct4card']) {
@@ -780,24 +794,51 @@ function anyOverlay() {
   }
   return false;
 }
+function renderFrame() {
+  if (qaSkipRender) return;
+  perf.draws = perf.triangles = 0;
+  scene.render();
+  perf.max = Math.max(perf.draws, perf.max);
+}
 function loop() {
   modalTick();
   // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
   // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
-  // حرس: لو مفيش أي طبقة مفتوحة، اللعبة مش متوقفة — حتى لو paused علق من شاشة اتقفلت غلط
-  if (paused && !openModals().length) paused = false;
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
-  if (paused) { if (map && map.update) { try { map.update(dt); } catch (e) {} } scene.render(); return; }
+  if (isPaused()) { if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
-  if (autoOn && qaActive()) autoPilot(inp);
   if (traffic) traffic.update(dt);
   physAcc += dt;
   let steps = 0;
   while (physAcc >= FIXED && steps < 15) {
+    if (autoOn && qaActive()) autoPilot(inp);
     taxi.update(FIXED, inp);
+    const v0 = taxi.body.linvel();
     world.step();
+    physicsTime += FIXED;
+    if (autoOn && qaActive()) taxi.syncVisual();
+    if (eco) {
+      const v1 = taxi.body.linvel();
+      // Contact impulse, not frame-to-frame speed loss (braking and governors aren't crashes).
+      if (Math.hypot(v1.x - v0.x, v1.z - v0.z) >= 2) {
+        let best = null;
+        world.contactPairsWith(taxi.collider, (other) => {
+          if (other.handle === groundColliderHandle) return;
+          let impulse = 0;
+          world.contactPair(taxi.collider, other, (m) => {
+            const normal = m.normal();
+            for (let i = 0; i < m.numContacts(); i++) impulse += Math.abs(m.contactImpulse(i)) * Math.hypot(normal.x, normal.z);
+          });
+          if (!best || impulse > best.impulse) best = { impulse, other };
+        });
+        if (best) {
+          const dv = best.impulse / taxi.body.mass();
+          if (eco.impact({ t: physicsTime, dv, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+        }
+      }
+    }
     physAcc -= FIXED; steps++;
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
@@ -815,7 +856,7 @@ function loop() {
     // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
     // الأرقام القديمة (196/166) كانت أصغر من شبكة الشوارع (±470) فكانت
     // بتقفل العربية قبل ما توصل لشوارع زي كورنيش النيل والجمهورية.
-    const BX = AREA.x1 - 6, BX0 = AREA.x0 + 6, BZ = AREA.z1 - 6, BZ0 = AREA.z0 + 6;
+    const BX = AREA.x1 - 0.5, BX0 = -470, BZ = AREA.z1 - 0.5, BZ0 = AREA.z0 + 0.5;
     const pp = taxi.root.position;
     if (!padOn && (pp.x > BX || pp.x < BX0 || pp.z > BZ || pp.z < BZ0)) {
       const cx = Math.max(BX0, Math.min(BX, pp.x));
@@ -825,13 +866,6 @@ function loop() {
       taxi.syncVisual();
       hud.warn('bounds', 'خارج حدود المدينة — رجّعتك جوّه', 6000, 'warn');
     }
-  }
-  // صوت الخبط: هبوط مفاجئ في السرعة = تصادم، وبقوة حسب الفرق
-  {
-    const spd = Math.abs(taxi.speed || 0);
-    const drop = prevSpd - spd;
-    if (audio && drop > 6) audio.crash(Math.min(1, drop / 18));
-    prevSpd = spd;
   }
   if (rescue) rescue.update(dt, inp);
   if (turbo) {
@@ -856,13 +890,9 @@ function loop() {
   if (race) race.update(dt);
   if (audio) audio.update(taxi, inp);
   if (chals) chals.update(dt, inp);
-  peds.update(dt, performance.now() / 1000);
+  peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
   updateCamera(dt);
-  if (!qaSkipRender) {
-    perf.draws = 0;
-    scene.render();
-    if (perf.draws > perf.max) perf.max = perf.draws;
-  }
+  renderFrame();
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();
@@ -872,11 +902,23 @@ function loop() {
 }
 
 const _tmpTarget = new Vector3();
+let cameraProbe;
+function clearCameraPosition(p, desired) {
+  if (!world || !taxi) return desired;
+  cameraProbe ||= new RAPIER.Ball(0.34);
+  const origin={x:p.x,y:p.y+1.3,z:p.z};
+  const v={x:desired.x-origin.x,y:desired.y-origin.y,z:desired.z-origin.z};
+  const hit=world.castShape(origin,{x:0,y:0,z:0,w:1},v,cameraProbe,0,1,true,RAPIER.QueryFilterFlags.ONLY_FIXED,undefined,taxi.collider,taxi.body,c=>c.handle!==groundColliderHandle);
+  if (!hit) return desired;
+  const d=Math.hypot(v.x,v.y,v.z), f=Math.max(0,hit.time_of_impact-0.23/Math.max(0.23,d));
+  return new Vector3(origin.x+v.x*f,origin.y+v.y*f,origin.z+v.z*f);
+}
 function snapCamera() {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
   camPos = new Vector3(p.x - fwd.x * 11.8, p.y + 5.0, p.z - fwd.z * 11.8);
+  camPos = clearCameraPosition(p,camPos);
   cam.position.copyFrom(camPos);
   camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
   cam.setTarget(camLook);
@@ -888,7 +930,7 @@ function updateCamera(dt) {
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
   const speedF = Math.min(1, Math.abs(taxi.speed) / 26);
   if (camMode === 3) {
-    cam.position.set(p.x + 11, p.y + 4.2, p.z + 9);
+    cam.position.copyFrom(clearCameraPosition(p,new Vector3(p.x+11,p.y+4.2,p.z+9)));
     cam.setTarget(new Vector3(p.x, p.y + 0.9, p.z));
     camPos.copyFrom(cam.position); return;
   }
@@ -910,7 +952,7 @@ function updateCamera(dt) {
   if (camMode === 2) {
     const a = performance.now() / 6000;
     const r = 12;
-    cam.position.set(p.x + Math.cos(a) * r, p.y + 5.5, p.z + Math.sin(a) * r);
+    cam.position.copyFrom(clearCameraPosition(p,new Vector3(p.x+Math.cos(a)*r,p.y+5.5,p.z+Math.sin(a)*r)));
     cam.setTarget(new Vector3(p.x, p.y + 1.0, p.z));
     camPos.copyFrom(cam.position);
     return;
@@ -921,9 +963,10 @@ function updateCamera(dt) {
   const height = camMode === 1 ? 1.65 : 5.0 + speedF * 0.4;
   const desired = new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back);
   const lerp = 1 - Math.pow(0.0016, dt);
-  camPos = Vector3.Lerp(camPos, desired, lerp);
+  camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
   cam.position.copyFrom(camPos);
-  _tmpTarget.set(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
+  const lookAhead = Math.min(7,Math.max(0,Vector3.Distance(p,camPos)-4)*0.8);
+  _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.pow(0.0009, dt));
   cam.setTarget(camLook);
 }

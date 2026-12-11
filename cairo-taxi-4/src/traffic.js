@@ -1,3 +1,4 @@
+import { createTrafficAssets } from './traffic-assets.js';
 // المرور: عربيات ماشية على محاور الشوارع بجسم كينماتيكي بيتصادم مع التاكسي.
 //
 // كل موديل بيتبني مرة واحدة (traffic-models.js) وبعدها بيتكرر بالـinstancing:
@@ -8,13 +9,15 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS } from './vehicle/traffic-models.js';
+import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './vehicle/traffic-models.js';
 import { STREETS, GRID } from './city.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
-const PATTERN = ['fiat', 'taxi', 'lada', 'micro', 'fiat', 'taxi', 'truck', 'lada', 'taxi', 'fiat'];
+const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','hatch','lada','bus','micro','taxi','deliverybike','hatch','fiat','lada','taxired','truck'];
 
 export function createTraffic(scene, world, RAPIER, taxi, count) {
+  const compact = count <= 48;
+  const detail = createTrafficAssets(scene,compact);
   const near = (() => { try { return new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
 
   // مادة واحدة لكل عربيات المرور: اللون بييجي من الڤيرتكس (التفاصيل) ومن
@@ -59,6 +62,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return m;
   });
 
+  const riderMesh=makeMesh('deliveryRiderTemplate',modelGeometry(deliveryRider).trim);
+
   // ٢) أسطول: كل عربية instance، ولون البودي من instanceColor
   const cars = [];
   // عدّاد لون لكل موديل: (i*3+1)%6 على بالِت ٦ ألوان بيدي لونين بس (١ و٤)
@@ -79,7 +84,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       palN[id] = (palN[id] || 0) + 1;
       root.instancedBuffers.color = Color3.FromHexString(pal[(palN[id] - 1) % pal.length]);
     }
-    cars.push({ model: id, spec: m.spec, node: root, trimNode, color: 0 });
+    const rider=id==='deliverybike'?riderMesh.createInstance('deliveryRider'+i):null;
+    if(rider){rider.isPickable=false;rider.setEnabled(false);}
+    cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0 });
   }
 
   // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
@@ -91,8 +98,12 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return s.axis === 'z' ? -dir * (s.w / 4) : dir * (s.w / 4);
   }
 
+  function routes(c, candidates) {
+    const filtered=candidates.filter(s=>c.model==='bus'||c.model==='micro'?s.major:c.model==='tuk'?!s.major:true);
+    return filtered.length?filtered:(c.model==='bus'||c.model==='micro'?STREETS.filter(s=>s.major):c.model==='tuk'?STREETS.filter(s=>!s.major):candidates);
+  }
   function setupCar(c, i) {
-    const s = STREETS[i % STREETS.length];
+    const pool=routes(c,STREETS), s=pool[i%pool.length];
     const dir = i % 2 ? 1 : -1;
     c.s = s;
     c.axis = s.axis;
@@ -100,7 +111,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     c.lane = laneOffset(s, dir);
     c.base = 7.4 + (i % 5) * 1.35;
     c.speed = c.base;
-    c.t = s.from + ((i * 0.137 + 0.1) % 1) * (s.to - s.from);
+    const span = tRange(s);
+    c.t = span.from + ((i * 0.137 + 0.1) % 1) * (span.to - span.from);
     c.hy = c.spec.collider.hy;
     const p0 = taxi.root.position;
     const base = s.axis === 'z' ? p0.z : p0.x;
@@ -111,7 +123,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const ry = heading(c);
     c.node.rotation.y = ry;
     if (c.trimNode) c.trimNode.rotation.y = ry;
-    c.rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, c.hy, pos.z));
+    c.rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, c.hy, pos.z).setRotation({x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)}));
     const col = c.spec.collider;
     world.createCollider(RAPIER.ColliderDesc.cuboid(col.hx, col.hy, col.hz).setFriction(0.6), c.rb);
   }
@@ -136,7 +148,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   function relocate(c) {
     const p = taxi.root.position;
-    const pool = Math.random() < 0.50 ? streetsNear(p) : STREETS;
+    const pool = routes(c,Math.random() < 0.50 ? streetsNear(p) : STREETS);
     const s = pool[(Math.random() * pool.length) | 0];
     c.s = s; c.axis = s.axis;
     c.dir = Math.random() < 0.5 ? 1 : -1;
@@ -175,7 +187,11 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const ry = heading(c);
     c.node.rotation.y = ry;
     if (c.trimNode) c.trimNode.rotation.y = ry;
-    if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
+    if (c.rb) {
+      const p3={x:pos.x,y:c.hy,z:pos.z},rot={x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)};
+      c.rb.setTranslation(p3,true);c.rb.setRotation(rot,true);
+      c.rb.setNextKinematicTranslation(p3);c.rb.setNextKinematicRotation(rot);
+    }
     return c.t;
   }
 
@@ -183,7 +199,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   // بتمشي آخر ٨ متر على المية (حد الشارع -٤٧٠ والنهر بيبدأ من -٤٦٢).
   const NILE_BANK = Math.min(...STREETS.filter((x) => x.axis === 'z').map((x) => x.c - x.w / 2));
   const T_RANGE = new Map(STREETS.map((x) => [x.id, x.axis === 'x'
-    ? { from: Math.max(x.from, NILE_BANK + 1.5), to: x.to } : { from: x.from, to: x.to }]));
+    ? { from: Math.max(x.from, NILE_BANK + 2.5), to: x.to - 9 } : { from: x.from + 9, to: x.to - 9 }]));
   const tRange = (x) => T_RANGE.get(x.id);
 
   for (let i = 0; i < count; i++) setupCar(cars[i], i);
@@ -203,7 +219,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     for (const o of cars) {
       if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
       const gap = (o.t - c.t) * c.dir;
-      if (gap > 0 && gap < 26) target = Math.min(target, vFor(gap - 6.5, 7.5));
+      if (gap > 0 && gap < 26) target = Math.min(target, vFor(gap - Math.max(6.5,c.spec.collider.hz+o.spec.collider.hz+2.2), 7.5));
     }
     // التاكسي لو واقف/ماشي في الحارة
     const p = taxi.root.position;
@@ -236,6 +252,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   // إشارات المرور: دورة ١٤ ثانية (٧ شمال-جنوب و٧ شرق-غرب)، والعربيات بتحترمها
   let matNS = null, matEW = null;
   const CYCLE = 14, HALF = 7;
+  let signalNow = 0;
   const LENS_GREEN = new Color3(0.2, 1, 0.3), LENS_RED = new Color3(1, 0.2, 0.15);
   function lightPhase(now) {
     if (!matNS) { matNS = scene.getMaterialByName('tlLensNS'); matEW = scene.getMaterialByName('tlLensEW'); }
@@ -254,7 +271,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     // خط الوقوف عند حد الشارع نفسه (نص العرض + الرصيف) مش رقم ثابت: ١٠٫٥ م
     // كانت بتخلي العربية تقف جوّه التقاطع على شوارع ٢٤ م، وكمان كانت بتتأخر
     // عن الفرملة فبتتزحلق لحد نص التقاطع
-    const stopAt = c.s.w / 2 + 3.5;
+    const stopAt = c.s.w / 2 + Math.max(3.5,c.spec.collider.hz + 1.0);
     const brake = (c.speed * c.speed) / 15 + 1.5; // فرملة ٧٫٥ م/ث²
     let bd = 1e9;
     for (let k = 0; k < GRID.n; k++) {
@@ -289,7 +306,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   }
 
   function update(dt) {
-    const nsGreen = lightPhase(performance.now());
+    signalNow += dt;
+    const nsGreen = lightPhase(signalNow * 1000);
     if (first) {
       first = false;
       for (const c of cars) relocate(c);
@@ -308,16 +326,29 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       }
     }
     separate();
+    const viewpoint=taxi.root.position;
     for (const c of cars) {
       const pos = worldPos(c);
+      const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 150**2;
+      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
       if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
     }
+    detail.update(cars,viewpoint,dt);
   }
 
   return {
     update,
+    detailCount: detail.detailCount,
+    detailUpdate: detail.update,
+    lightState: () => {
+      const p = signalNow % CYCLE, nsGreen=p<HALF;
+      const ns=nsGreen?'green':'red', ew=nsGreen?'red':'green', remainingSeconds=+( (nsGreen?HALF:CYCLE)-p ).toFixed(3);
+      const intersections=[];
+      for(let i=0;i<GRID.n;i++) for(let j=0;j<GRID.n;j++) intersections.push({x:GRID.g0+i*GRID.sp,z:GRID.g0+j*GRID.sp,ns,ew,greenDirection:nsGreen?'NS':'EW',remainingSeconds});
+      return { cycleSeconds:CYCLE, phaseSeconds:HALF, intersections };
+    },
     count: cars.length,
     cars,
     models: modelList.map((m) => m.id),

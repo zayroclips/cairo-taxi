@@ -256,7 +256,7 @@ export function shopSignTex(scene, opt) {
 
 // أطلس لكل لافتات المحلات في تكستشر واحد: 20 لافتة = 20 draw call قبل كده
 export function shopSignAtlasTex(scene, list, opts = {}) {
-  const TW = 512, TH = 176, cols = 4;
+  const TW = opts.mobile ? 320 : 512, TH = opts.mobile ? 110 : 176, cols = 4;
   const rows = Math.max(1, Math.ceil(list.length / cols));
   const W = TW * cols, H = TH * rows;
   const c = cv(W, H), x = c.getContext('2d');
@@ -485,6 +485,19 @@ export function kerbTex(scene, w = 256, h = 64) {
   const t = new DynamicTexture('kerbTex', { width: w, height: h }, scene, true);
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
+}
+
+export function streetPavementTex(scene, curb = false) {
+  const w=128,h=curb?16:128;
+  const t=new DynamicTexture(curb?'curbPaint':'sidewalkPavers',{width:w,height:h},scene,true);
+  const g=t.getContext();g.fillStyle='#665c57';g.fillRect(0,0,w,h);
+  if(curb){g.fillStyle='#23252b';g.fillRect(0,0,64,h);g.fillStyle='#cfa323';g.fillRect(64,0,64,h);}
+  else for(let y=0;y<8;y++) for(let x=-1;x<8;x++){
+    const colors=['#a45849','#a96151','#8b8581','#ad9b92'];
+    g.fillStyle=colors[((x+1)*7+y*11)%4];
+    g.fillRect(x*16+(y%2)*8+1,y*16+1,15,15);
+  }
+  t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.update(false);return t;
 }
 
 // ---------- أطلس لوحات أسماء الشوارع: كل الأسماء في تكستشر واحد ----------

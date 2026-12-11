@@ -48,7 +48,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   let solidN = 0;
   const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false };
   let lastTrips = jobs ? jobs.state().trips : 0, comboHook = false;
-  let violTrip = false, prevV = 0, deadT = 0, hudAcc = 0;
+  let violTrip = false, deadT = 0, hudAcc = 0;
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
 
   const matLit = (hex, tex) => {
@@ -64,6 +64,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
   // ---------- محطات البنزين ----------
   const stations = [];
+  const signTex = shopSignTex(scene, { ar: 'بنزين', en: 'FUEL · 24H', bg: '#123c2a', fg: '#ffffff', accent: '#38e08a' });
+  const priceTex = shopSignTex(scene, { ar: '١٫٢ ج.م / وحدة', en: '1.2 EGP / UNIT', bg: '#0f2233', fg: '#ffffff', accent: '#39d98a' });
   const sIdx = [1, 6, 11];
   for (let i = 0; i < sIdx.length; i++) {
     const st = STREETS[sIdx[i] % STREETS.length];
@@ -96,7 +98,6 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       hose.material = matLit('#20262e'); hose.isPickable = false;
     }
     // لافتة «بنزين / FUEL» على عمودين — بتقرا من الطريق
-    const signTex = shopSignTex(scene, { ar: 'بنزين', en: 'FUEL · 24H', bg: '#123c2a', fg: '#ffffff', accent: '#38e08a' });
     const signMat = new StandardMaterial('stSignMat' + i, scene);
     signMat.diffuseTexture = signTex; signMat.emissiveColor = new Color3(0.55, 0.55, 0.55); signMat.disableLighting = false;
     signMat.backFaceCulling = false;
@@ -109,7 +110,6 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       post.position.set(p.x + sgn * 3.2, 3.2, p.z); post.material = matLit('#8d99a8'); post.isPickable = false;
     }
     // لوحة السعر: اللاعب لازم يعرف التمن قبل ما يفول
-    const priceTex = shopSignTex(scene, { ar: '١٫٢ ج.م / وحدة', en: '1.2 EGP / UNIT', bg: '#0f2233', fg: '#ffffff', accent: '#39d98a' });
     const priceMat = new StandardMaterial('stPriceMat' + i, scene);
     priceMat.diffuseTexture = priceTex; priceMat.emissiveTexture = priceTex;
     priceMat.emissiveColor = new Color3(0.45, 0.45, 0.45); priceMat.backFaceCulling = false;
@@ -124,7 +124,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const R = opts.RAPIER, w = opts.world;
       const solid = (cx, cy, cz, hx, hy, hz) => {
         const rb = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
-        w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), rb);
+        const col = w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), rb);
+        if (opts.colliderNames) opts.colliderNames.set(col.handle, 'fuel station ' + (i + 1));
         solidN++;
       };
       for (let c = 0; c < 4; c++) {
@@ -139,6 +140,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
   // ---------- لجان/رادار ----------
   const committees = [];
+  const boothSkin = boothTex(scene, 256);
   const cIdx = [3, 8, 14];
   for (let i = 0; i < cIdx.length; i++) {
     const st = STREETS[cIdx[i] % STREETS.length];
@@ -149,7 +151,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       ? { x: st.c + side * (st.w * 0.5 - 1.4), z: st.from + (st.to - st.from) * tt }
       : { x: st.from + (st.to - st.from) * tt, z: st.c + side * (st.w * 0.5 - 1.4) };
     const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
-    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothTex(scene, 256)); booth.isPickable = false;
+    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothSkin); booth.isPickable = false;
     const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);
     lamp.position.set(p.x, 2.5, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
     for (let k = 0; k < 3; k++) {
@@ -174,9 +176,20 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const pay = (n) => (jobs && jobs.spend ? jobs.spend(n) : false);
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
-  let priceSaid = 0, curbT = 0, vPeak = 0, vPeakT = 0;
-  const vHist = [];
-  let lastHit = null;
+  let priceSaid = 0, lastHit = null, lastHitT = -Infinity;
+  const hitLog = [];
+  function impact(h) {
+    const counted = h.dv >= 5.5 && h.t - lastHitT >= 0.45;
+    lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
+    if (!counted) return false;
+    lastHitT = h.t;
+    E.dmg = Math.min(1, E.dmg + Math.min(0.35, h.dv * 0.012));
+    E.combo = 0; violTrip = true;
+    if (hud && hud.violTick) hud.violTick('خبطة');
+    hitLog.push(lastHit);
+    if (hitLog.length > 120) hitLog.shift();
+    return true;
+  }
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
   function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
 
@@ -242,34 +255,6 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }
 
-    // الضرر من الخبطات (فرق سرعة كبير في فريم)
-    const drop = prevV - v; prevV = v;
-    // الرصيف مسموح: مفيش مخالفة رصيف ولا احتكاك (طلب جرجس — اللاعب عايز يمشي على الرصيف)
-    // الخبطة بتتقاس على أعلى سرعة في آخر ٠٫٤ ث: الحاجز بيمتص السرعة على كام فريم،
-    // ففرق فريم واحد كان بيطلع ضرر صغير (٠٫٢ على ١٠٠ كم/س)
-    if (v >= (vPeak || 0)) { vPeak = v; vPeakT = now; }
-    else if (now - (vPeakT || 0) > 400) { vPeak = v; vPeakT = now; }
-    // الخبطة بقت على فرق السرعة لحظة التلامس مش على التلامس نفسه:
-    // لازم هبوط مفاجئ — فرق ≥ ٥٫٥ م/ث (٢٠ كم/س) في ≤ ٠٫١٥ ث (تباطؤ ≥ ٣٧ م/ث²).
-    // الحكة البسيطة بالحيطة بتنزّل السرعة بالراحة فمش بتتحسب (طلب جرجس).
-    vHist.push({ t: now, v });
-    while (vHist.length > 2 && now - vHist[0].t > 160) vHist.shift();
-    let sharp = 0, sharpDt = 0;
-    for (let i = vHist.length - 1; i >= 0; i--) {
-      const h = vHist[i];
-      const dtH = (now - h.t) / 1000;
-      if (dtH <= 0.15 + 1e-3 && h.v > v) { const d = h.v - v; if (d > sharp) { sharp = d; sharpDt = dtH; } }
-    }
-    const IMPACT_V = 5.5;      // م/ث = ٢٠ كم/س
-    const IMPACT_A = 37;       // م/ث²
-    if (sharp >= IMPACT_V && (sharpDt > 0 ? sharp / Math.max(0.02, sharpDt) >= IMPACT_A : true)) {
-      E.dmg = Math.min(1, E.dmg + Math.min(0.35, sharp * 0.012));
-      E.combo = 0; violTrip = true;
-      if (hud && hud.violTick) hud.violTick('خبطة');
-      vHist.length = 0;
-    }
-    // للفحص: آخر خبطة اتقاست بكام
-    lastHit = { dv: Math.round(sharp * 100) / 100, dt: Math.round(sharpDt * 1000) / 1000, counted: sharp >= IMPACT_V };
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
 
@@ -345,7 +330,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stations, committees,
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
+    impact,
     hitInfo: () => lastHit,
+    hitLog: () => hitLog.slice(),
+    clearHits: () => { hitLog.length = 0; },
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

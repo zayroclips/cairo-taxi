@@ -1,16 +1,16 @@
+import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
-import { STREETS, AREA } from './city.js';
+import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
-const KINDS = ['ride', 'timed', 'delivery', 'multi'];
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(KEY) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(KEY, String(v)); } catch (e) {} };
@@ -66,7 +66,7 @@ export function createJobs(scene, taxi, hud) {
   const test = (() => { try { return new URLSearchParams(location.search).has('jobtest'); } catch (e) { return false; } })();
   let money = readMoney();
   let bonusHook = null;   // economy بيحسب مكافأة الكومبو جوه المشوار عشان الكارت = فرق الرصيد
-  let aud = null;
+  let aud = null, simMs = 0;
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
     kind: 'ride',
@@ -88,6 +88,73 @@ export function createJobs(scene, taxi, hud) {
   pinMat.disableLighting = true; pin.material = pinMat; pin.isPickable = false;
 
   // ---------- الراكب (موديل بشري + أنيميشن ركوب/نزول) ----------
+  // Six independently selectable passengers use five shared instance batches.
+  const waiting = [];
+  const templates = [];
+  function waitingPart(mesh, color, y, x = 0) {
+    const m = new StandardMaterial(mesh.name + 'Mat', scene);
+    m.diffuseColor = Color3.FromHexString(color);
+    m.specularColor.set(0.03, 0.03, 0.03);
+    if (y > 2) { m.disableLighting = true; m.emissiveColor = Color3.FromHexString(color); }
+    mesh.material = m; mesh.isVisible = false; mesh.isPickable = false;
+    templates.push({ mesh, x, y });
+  }
+  waitingPart(MeshBuilder.CreateCapsule('waitTorso', {height:0.68,radius:0.17,tessellation:8}, scene), '#57728b', 1.13);
+  waitingPart(MeshBuilder.CreateSphere('waitHead', {diameter:0.22,segments:8}, scene), '#b87a4f', 1.65);
+  const legs = MeshBuilder.CreateCapsule('waitLegs', {height:0.81,radius:0.073,tessellation:6}, scene);
+  waitingPart(legs, '#28313b', 0.47,0.086);
+  const arms = MeshBuilder.CreateCapsule('waitArms', {height:0.56,radius:0.055,tessellation:6}, scene);
+  waitingPart(arms, '#57728b', 1.08, 0.22);
+  const marker = MeshBuilder.CreateCylinder('waitPin', {height:0.76,diameterTop:0.7,diameterBottom:0,tessellation:4}, scene);
+  waitingPart(marker, '#ffcd49', 2.75);
+  for (let i=0; i<6; i++) {
+    const pieces = templates.map(({mesh,y,x}) => ({node:mesh.createInstance(mesh.name+i),y,x}));
+    pieces.push({node:arms.createInstance('waitArmOther'+i), y:1.08,x:-0.22});
+    pieces.push({node:legs.createInstance('waitLegOther'+i), y:0.47,x:-0.086});
+    for (const {node} of pieces) {node.isPickable=false;node.setEnabled(false);}
+    const actor=humanActor(scene);
+    actor.loaded.then(()=>showWaiting());
+    waiting.push({id:i, pieces, actor});
+  }
+  function restock(slot, near) {
+    const options = [];
+    for (const st of STREETS) for (const side of [-1, 1]) for (let i=0;i<GRID.n-1;i++) {
+      const t = GRID.g0 + (i + 0.5) * GRID.sp;
+      const stop = st.w/2 - 1.5, pavement = st.w/2 + 1.9;
+      const p = st.axis === 'z' ? {x:st.c+side*stop,z:t,walk:{x:st.c+side*pavement,z:t}} : {x:t,z:st.c+side*stop,walk:{x:t,z:st.c+side*pavement}};
+      if (!safeSpot(p.x,p.z) || !safeSpot(p.walk.x,p.walk.z)) continue;
+      if (p.x > 10 && p.x < 170 && p.z > 10 && p.z < 170) continue;
+      if (Math.hypot(p.x-near.x,p.z-near.z) < 36) continue;
+      if (slot.pick && Math.hypot(p.x-slot.pick.x,p.z-slot.pick.z)<45) continue;
+      if (waiting.some(w=> w!==slot && w.pick && Math.hypot(w.pick.x-p.x,w.pick.z-p.z)<75)) continue;
+      options.push({...p,s:st,side});
+    }
+    if (!options.length) return;
+    options.sort((a,b)=>Math.hypot(a.x-near.x,a.z-near.z)-Math.hypot(b.x-near.x,b.z-near.z));
+    const local = options.filter(p=>Math.hypot(p.x-near.x,p.z-near.z)<245);
+    const pool = local.length ? local : options.slice(0,10);
+    slot.pick=pool[Math.floor(Math.random()*pool.length)];
+    slot.taken=false;
+    const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
+    slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
+    slot.actor.tone(slot.id*7+Math.floor(Math.random()*6));
+    for (const {node,x,y} of slot.pieces) {
+      node.position.set(p.walk.x + x*Math.cos(yaw), y + 0.06, p.walk.z - x*Math.sin(yaw));
+      node.rotation.y=yaw;
+    }
+  }
+  function showWaiting() {
+    const p=pos();
+    for (const w of waiting) {
+      const on=!!(w.pick && !w.taken && Math.hypot(w.pick.x-p.x,w.pick.z-p.z) < 215);
+      const realistic=w.actor.ready();
+      if (w.visible !== on || w.realistic !== realistic) {
+        w.visible=on; w.realistic=realistic; w.actor.show(on);
+        for (const {node} of w.pieces) node.setEnabled(on&&(node.name.startsWith('waitPin')||!realistic));
+      }
+    }
+  }
+  let selected = null;
   const paxModel = createPassenger(scene);
   let walkAway = null;   // الراكب اللي نزل ومشي (لما الوقت يخلص)
 
@@ -116,14 +183,14 @@ export function createJobs(scene, taxi, hud) {
     ring.setEnabled(true); pin.setEnabled(true);
   }
 
-  function resetJob(kind, spec) {
+  function resetJob(kind, spec, pickup) {
     const p = pos();
     J.kind = kind;
     J.spec = spec || null;
     J.name = NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
-    J.pick = test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600);
+    J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600));
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
@@ -142,20 +209,27 @@ export function createJobs(scene, taxi, hud) {
       paxModel.place(wp.x, wp.z, Math.atan2(p.x - wp.x, p.z - wp.z));
       paxModel.show();
     }
+    if (pickup) return;
     markAt(J.pick, false);
     if (aud && aud.say) aud.say(kind === 'delivery' ? 'الشحنة هنا لو سمحت' : ('على ' + J.pick.s.ar + ' لو سمحت'));
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
     say(label + ' في ' + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');
   }
 
-  function newJob(first) {
-    resetJob(first ? 'ride' : KINDS[(Math.random() * KINDS.length) | 0], null);
+  function newJob() {
+    if (selected) { restock(selected, pos()); selected = null; }
+    for (const w of waiting) if (!w.pick) restock(w, pos());
+    J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null;
+    walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
+    for (const m of chase) m.setEnabled(false);
+    say('اختار زبون من الشارع ووقّف التاكسي جنبه');
+    showWaiting();
   }
 
   function beginChase(spec) {
     const p = pos(); const f = fwdOf();
     J.kind = 'chase'; J.spec = spec || null; J.state = 'chase'; J.fare = 0; J.meters = 0;
-    J.t0 = performance.now();
+    J.t0 = simMs;
     J.chase = { x: p.x + f.x * 34, z: p.z + f.z * 34, vx: f.x * 12, vz: f.z * 12 };
     chaseBody.position.set(J.chase.x, 0.75, J.chase.z);
     chaseRoof.position.set(J.chase.x, 1.45, J.chase.z);
@@ -180,12 +254,12 @@ export function createJobs(scene, taxi, hud) {
       const p = pos(); const f = fwdOf();
       const doorX = p.x - f.z * 1.35 - f.x * 0.2, doorZ = p.z + f.x * 1.35 - f.z * 0.2;
       paxModel.walkTo(doorX, doorZ, 3.4);
-      const t0 = performance.now();
+      const t0 = simMs;
       J.boardWatch = { doorX, doorZ, t0 };
     }
     const d0 = J.legs[0];
     markAt(d0, true);
-    J.t0 = performance.now();
+    J.t0 = simMs;
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += Math.hypot(l.x - from.x, l.z - from.z); from = l; }
     // ميزانية الوقت: سواقة محترمة بمتوسط 20-25 كم/س (5.5-6.9 م/ث) توصل
@@ -225,7 +299,7 @@ export function createJobs(scene, taxi, hud) {
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
-      hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((performance.now() - J.t0) / 1000),
+      hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((simMs - J.t0) / 1000),
         viols, violDetail, reason: 'الراكب نزل — المشوار اتلغى' });
     }
     J.state = 'done'; J.wait = 2.6; J.idleT = 0;
@@ -241,7 +315,7 @@ export function createJobs(scene, taxi, hud) {
     J.failed = true;
     const meters = Math.round(J.meters);
     const fare = Math.round(J.fare);
-    const secs = Math.round((performance.now() - J.t0) / 1000);
+    const secs = Math.round((simMs - J.t0) / 1000);
     if (aud && aud.say) aud.say('لا لا، أنا نازل هنا. اتأخرت عليّا');
     if (hud && hud.toast) hud.toast('خلص الوقت — ' + J.name + ' نزل ومشي', 5200, 'danger');
     say('خلص الوقت · ' + J.name + ' نزل · العداد وقف عند ' + fare + ' ج.م');
@@ -264,7 +338,7 @@ export function createJobs(scene, taxi, hud) {
   function finish(ok) {
     if (hud && hud.setTimer) hud.setTimer(null);
     const base = Math.round(20 + J.meters * 0.045);
-    const secs = (performance.now() - J.t0) / 1000;
+    const secs = (simMs - J.t0) / 1000;
     const inTime = secs <= J.limit;
     let mult = 1;
     if (J.kind === 'timed') mult = inTime ? 1.5 : 0.6;
@@ -281,10 +355,11 @@ export function createJobs(scene, taxi, hud) {
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
     money += total; writeMoney(money); J.trips++; J.paid = total;
-    if (hud.setCash) hud.setCash(money);
+    newJob();
+  if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
     // النزول: الراكب بيظهر جنب العربية ويمشي بعيد (كان بيختفي فجأة قبل كده)
-    if (ok !== false) leavePax();
+    if (ok !== false && J.kind !== 'delivery' && J.kind !== 'chase') leavePax();
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
     say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م');
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
@@ -296,7 +371,7 @@ export function createJobs(scene, taxi, hud) {
         base, mult, bonus: fare - base
       });
     }
-    J.state = 'done'; J.wait = 2.6;
+    J.state = 'done'; J.wait = 3.5;
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
     const spec = J.spec; J.spec = null;
@@ -320,7 +395,24 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function update(dt) {
-    if (!J.pick && J.state !== 'chase') { newJob(true); return; }
+    simMs += dt * 1000;
+    if (J.state === 'idle') {
+      if (!waiting[0].pick) newJob();
+      showWaiting();
+      if (Math.abs(taxi.speed) < 1.4) {
+        let best = null, d0 = 4.5;
+        for (const w of waiting) if (w.pick && !w.taken) {
+          const d=dist(w.pick);
+          if (d<d0) {best=w; d0=d;}
+        }
+        if (best) {
+          selected=best; best.taken=true;
+          resetJob('ride',null,best.pick); board(); showWaiting();
+        }
+      }
+      return;
+    }
+    showWaiting();
     pin.rotation.y += dt * 1.6;
     if (walkAway) {
       walkAway.t += dt;
@@ -330,8 +422,8 @@ export function createJobs(scene, taxi, hud) {
     if (J.boardWatch) {
       const bw = J.boardWatch;
       const near = Math.hypot(bw.doorX - paxModel.root.position.x, bw.doorZ - paxModel.root.position.z) < 0.4;
-      if ((near || performance.now() - bw.t0 > 1400) && paxModel.mode() !== 'sit') { paxModel.sit(0.7); J.boardWatch = null; }
-      else if (performance.now() - bw.t0 > 2600) { paxModel.hide(); J.boardWatch = null; }
+      if ((near || simMs - bw.t0 > 1400) && paxModel.mode() !== 'sit') { paxModel.sit(0.7); J.boardWatch = null; }
+      else if (simMs - bw.t0 > 2600) { paxModel.hide(); J.boardWatch = null; }
     }
     paxModel.update(dt);
     const stopped = Math.abs(taxi.speed) < 1.4;
@@ -372,7 +464,7 @@ export function createJobs(scene, taxi, hud) {
       }
       const leg = J.legs[J.leg];
       const d = dist(leg);
-      const left = Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000));
+      const left = Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000));
       if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : left);
       // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
       if (stopped && d > 60) { J.idleT = (J.idleT || 0) + dt; } else { J.idleT = 0; }
@@ -382,7 +474,7 @@ export function createJobs(scene, taxi, hud) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
           J.leg++; markAt(J.legs[J.leg], true);
           J.limit += 20;
-          J.announceUntil = performance.now() + 4500;
+          J.announceUntil = simMs + 4500;
           if (hud && hud.toast) hud.toast('وقفة جديدة · ' + J.legs[J.leg].place + ' · +٢٠ ثانية', 4200, 'good');
           if (aud && aud.say) aud.say('خدني ' + J.legs[J.leg].place + ' كمان');
           say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + ' · +٢٠ ث');
@@ -390,7 +482,7 @@ export function createJobs(scene, taxi, hud) {
       } else if (left <= 0) {
         // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد
         failLate();
-      } else if (performance.now() >= (J.announceUntil || 0)) {
+      } else if (simMs >= (J.announceUntil || 0)) {
         say('ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + leg.place +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }
@@ -402,6 +494,7 @@ export function createJobs(scene, taxi, hud) {
     }
   }
 
+  newJob();
   if (hud.setCash) hud.setCash(money);
 
   return {
@@ -440,10 +533,13 @@ export function createJobs(scene, taxi, hud) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },
     startMission(spec) {
+      if (selected) { restock(selected, pos()); selected = null; }
+      walkAway = null; J.boardWatch = null; paxModel.hide();
       J.pick = null; J.state = 'idle';
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
     },
+    waiting: () => waiting.filter(w=>w.pick && !w.taken).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},visible:w.visible,modelReady:w.actor.ready()})),
     ring, pin,
     // للفحص (?qa=1 بس من main.js): مشوار راكب جديد وجهته على بعد ~meters من مكان العربية.
     // لو العربية على شارع: الوجهة على نفس الشارع في خط مستقيم (سواقة من غير لفّ).
@@ -518,9 +614,9 @@ export function createJobs(scene, taxi, hud) {
     // للفحص: خلّي وقت المشوار الحالي ثانية واحدة
     hurry(sec) {
       if (J.state !== 'drop') return null;
-      J.t0 = performance.now() - (J.limit - (sec == null ? 1 : sec)) * 1000;
-      return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000)) };
+      J.t0 = simMs - (J.limit - (sec == null ? 1 : sec)) * 1000;
+      return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) };
     },
-    debug: () => ({ state: J.state, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (performance.now() - J.t0) / 1000)) })
+    debug: () => ({ state: J.state, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) })
   };
 }
