@@ -1425,10 +1425,11 @@ export function initQA(ctx, opts) {
   // الزوم: هل اللمس مسموح دلوقتي ولا مقفول
   // المرجع المتفق عليه للتوجيه: ساعة محاكاة ثابتة، طريق فاضي (الـpad)، سرعة دخول ثابتة،
   // وبنثبّت السرعة كل خطوة فالناتج = تغيّر الاتجاه في الثانية عند سرعة معيّنة، مش انطباع.
-  qa.steerReference = (kmh, seconds, dir) => {
+  qa.steerReference = (kmh, seconds, dir, pin) => {
     if (!test) return null;
     const t = ctx.taxi, inp = ctx.input;
     const DT = 16.7, SPEED = (kmh || 60) / 3.6, SECS = seconds || 2;
+    const PIN = pin !== false;   // pin=false: نسيب السرعة تتصرف طبيعي عشان نشوف التكلفة
     const pad = ctx.scene.getMeshByName('qaPad');
     const onPad = !!(pad && pad.isEnabled());
     const cx = onPad ? 500 : -176, cz = onPad ? 0 : -320;
@@ -1450,11 +1451,13 @@ export function initQA(ctx, opts) {
         // ثبّت السرعة الطولية على سرعة الدخول (بدون تغيير في الاتجاه)
         const r = t.body.rotation();
         const fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y);
-        const v = t.body.linvel();
-        const along = v.x * fx + v.z * fz;
-        const want = reverse ? -SPEED : SPEED;
-        const k = want - along;
-        t.body.setLinvel({ x: v.x + fx * k, y: v.y, z: v.z + fz * k }, true);
+        if (PIN) {
+          const v0 = t.body.linvel();
+          const along0 = v0.x * fx + v0.z * fz;
+          const want0 = reverse ? -SPEED : SPEED;
+          const k0 = want0 - along0;
+          t.body.setLinvel({ x: v0.x + fx * k0, y: v0.y, z: v0.z + fz * k0 }, true);
+        }
         qa.step(1, DT);
         const y = yawOf();
         let d = y - last; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
@@ -1463,13 +1466,17 @@ export function initQA(ctx, opts) {
       }
       stopKeys();
       const deg = accum * 180 / Math.PI;
-      return { label, entryKmh: +(SPEED * 3.6).toFixed(1), seconds: SECS,
+      const rr = t.body.rotation();
+      const fxn = 2 * (rr.x * rr.z + rr.w * rr.y), fzn = 1 - 2 * (rr.x * rr.x + rr.y * rr.y);
+      const vv = t.body.linvel();
+      const endKmh = +((vv.x * fxn + vv.z * fzn) * 3.6).toFixed(1);
+      return { label, pin: PIN, entryKmh: +(SPEED * 3.6).toFixed(1), endKmh, speedDropKmh: +(Math.abs(SPEED * 3.6) - Math.abs(endKmh)).toFixed(1), seconds: SECS,
         headingDeg: +deg.toFixed(1), degPerSec: +(deg / SECS).toFixed(1),
         peakYawDegPerSec: +(peak * 180 / Math.PI).toFixed(1),
         radiusM: Math.abs(deg) > 1 ? +(SPEED / (Math.abs(deg) * Math.PI / 180 / SECS)).toFixed(1) : null };
     };
     const out = {
-      onPad, entryKmh: SPEED * 3.6, seconds: SECS,
+      onPad, pin: PIN, entryKmh: SPEED * 3.6, seconds: SECS,
       forwardLeft: runOne('forwardLeft', -1, false),
       forwardRight: runOne('forwardRight', 1, false),
       reverseLeft: runOne('reverseLeft', -1, true),
