@@ -450,9 +450,11 @@ export function createHUD(opts) {
     cardOpen: () => !!cardEl,
     closeCard() { if (cardEl) { cardEl.remove(); cardEl = null; } },
     violTick(kind) {
-      tripViols++;
       const k = kind || 'مخالفة';
       tripKinds[k] = (tripKinds[k] || 0) + 1;
+      // الخبطة ليها عدّادها لوحده (bumpCount). كانت بتزوّد عدّاد المخالفات
+      // فخبطة والعربية واقفة كانت بتتحسب مخالفة مرورية.
+      if (k !== 'خبطة') tripViols++;
     },
     takeViols() { const v = tripViols; tripViols = 0; tripKinds = {}; return v; },
     peekViolsCount: () => tripViols,
