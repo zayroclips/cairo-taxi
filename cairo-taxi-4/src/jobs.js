@@ -9,7 +9,7 @@ import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
-const PICKUP_RANGE=4.5, ROAD_EDGE_BUFFER=.35, ABANDON_SECONDS=20;
+const PICKUP_RANGE=4.5, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=20;
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -121,7 +121,7 @@ export function createJobs(scene, taxi, hud) {
     const options = [];
     for (const st of STREETS) for (const side of [-1, 1]) for (let i=0;i<GRID.n-1;i++) {
       const t = GRID.g0 + (i + 0.5) * GRID.sp;
-      const stop = st.w/2 - 1.5, pavement = st.w/2 + 1.9;
+      const stop = st.w/2 - 1.5, pavement = st.w/2 + STREET_PASSENGER_SETBACK;
       const p = st.axis === 'z' ? {x:st.c+side*stop,z:t,walk:{x:st.c+side*pavement,z:t}} : {x:t,z:st.c+side*stop,walk:{x:t,z:st.c+side*pavement}};
       if (!safeSpot(p.x,p.z) || !safeSpot(p.walk.x,p.walk.z)) continue;
       if (p.x > 10 && p.x < 170 && p.z > 10 && p.z < 170) continue;
@@ -132,10 +132,10 @@ export function createJobs(scene, taxi, hud) {
     }
     if (!options.length) return;
     options.sort((a,b)=>Math.hypot(a.x-near.x,a.z-near.z)-Math.hypot(b.x-near.x,b.z-near.z));
-    const local = options.filter(p=>Math.hypot(p.x-near.x,p.z-near.z)<245);
+    const local = options.filter(p=>Math.hypot(p.x-near.x,p.z-near.z)<202);
     const pool = local.length ? local : options;
     const generation=slot.generation||0;
-    slot.pick=pool[Math.min(pool.length-1,(slot.id*3+generation*5)%12)];
+    slot.pick=pool[Math.min(pool.length-1,(slot.id*2+generation*5)%9)];
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
     slot.actor.tone(slot.id+(slot.generation||0));
@@ -148,7 +148,7 @@ export function createJobs(scene, taxi, hud) {
   function showWaiting() {
     const p=pos();
     for (const w of waiting) {
-      const on=!!(w.pick && Math.hypot(w.pick.x-p.x,w.pick.z-p.z) < 215);
+      const on=!!(w.pick && Math.hypot(w.pick.x-p.x,w.pick.z-p.z) < 245);
       const realistic=w.actor.ready();
       if (w.visible !== on || w.realistic !== realistic) {
         w.visible=on; w.realistic=realistic; w.actor.show(on);
@@ -180,6 +180,18 @@ export function createJobs(scene, taxi, hud) {
     const along=s.axis==='z'?p.z:p.x, cross=s.axis==='z'?p.x:p.z;
     return along>=s.from&&along<=s.to&&Math.abs(cross-s.c)<=s.w/2+ROAD_EDGE_BUFFER;
   };
+  function streetPickupRoad(p,pick){
+    const s=pick.s;
+    if(!s?.axis)return false;
+    const along=s.axis==='z'?p.z:p.x;
+    if(along<s.from||along>s.to)return false;
+    const cross=s.axis==='z'?p.x:p.z;
+    const q=taxi.body.rotation(),fx=2*(q.x*q.z+q.w*q.y),fz=1-2*(q.x*q.x+q.y*q.y);
+    const across=s.axis==='z'?Math.abs(fx):Math.abs(fz);
+    // Center on asphalt or one side of the body still over the road edge.
+    const overlap=Math.min(1.15,.82*Math.sqrt(Math.max(0,1-across*across))+1.25*across);
+    return Math.abs(cross-s.c)<=s.w/2+overlap&&p.y<.50;
+  }
   const onPickupRoad=(p,pick)=>pick?.qaFixture||onStreetEdge(p,pick?.s)||(!pick?.s?.axis&&STREETS.some(s=>onStreetEdge(p,s)));
 
   function markAt(p, green) {
@@ -229,7 +241,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
-    say('اختار زبون من الشارع ووقّف التاكسي جنبه');
+    say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
     showWaiting();
   }
 
@@ -410,19 +422,20 @@ export function createJobs(scene, taxi, hud) {
     if (J.state === 'idle') {
       if (!waiting[0].pick) newJob();
       showWaiting();
-      if (Math.abs(taxi.speed) < 1.4) {
-        let best=null,d0=PICKUP_RANGE;
-        const p=pos();
-        for(const w of waiting)if(w.pick&&onPickupRoad(p,w.pick)){
-          const d=dist(w.pick.walk);
-          if(d<=d0){best=w;d0=d;}
-        }
-        if(best){
-          const pickup=best.pick;
-          resetJob('ride',null,pickup);board();
-          // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
-          restock(best,p);showWaiting();
-        }
+      let best=null,d0=PICKUP_RANGE+PICKUP_EPS;
+      const p=pos(),velocity=taxi.body.linvel(),speed=Math.hypot(velocity.x,velocity.z);
+      for(const w of waiting)if(w.pick){
+        const d=Math.min(dist(w.pick.walk),dist(w.pick));
+        if(d<=d0){best=w;d0=d;}
+      }
+      if(!best)say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
+      else if(!streetPickupRoad(p,best.pick))say('قرّب ناحية الأسفلت عشان الراكب يركب');
+      else if(speed>BOARD_SPEED)say('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');
+      else {
+        const pickup=best.pick;
+        resetJob('ride',null,pickup);board();
+        // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
+        restock(best,p);showWaiting();
       }
       return;
     }
