@@ -230,8 +230,13 @@ export class Taxi {
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
     const maxSteer = Math.min(0.62, Math.max(0.14, 0.62 / (1 + spd * 0.045)));
-    const revLat=reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):5;
-    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revLat/Math.max(1,spd*spd))):maxSteer;
+    // الرجوع: سقف تسارع جانبي + سقف مطلق لمعدل اللف.
+    // السقف الجانبي لوحده بيتحوّل لحلقة تغذية راجعة في الرجوع: اللفة بتاكل سرعة،
+    // والسرعة الأقل بتسمح بلفة أسرع، فالعربية بتلف حوالين نفسها وتقف. السقف
+    // المطلق 45°/ث بيقطع الحلقة دي. الاتجاه لقدام زي ما هو بالحرف.
+    const REV_YAW_MAX = 45 * Math.PI / 180;   // راد/ث
+    const revOmegaCap = reverseAssist ? Math.min(Math.min(16.0, 3.0 + spd * 0.45) / Math.max(0.5, spd), REV_YAW_MAX) : 0;
+    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revOmegaCap/Math.max(1,spd))):maxSteer;
     const target = inp.steer * reverseSteer;
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
@@ -254,7 +259,7 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L2 = 2.30;
       const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
-      const cap2 = Math.min(Math.abs(want), (reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):25.3) / Math.abs(spd)) * Math.sign(want || 1);
+      const cap2 = Math.min(Math.abs(want), (reverseAssist ? revOmegaCap : 25.3 / Math.abs(spd))) * Math.sign(want || 1);
       const cur2 = this.body.angvel();
       const k2 = Math.min(1, dt * 22);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
@@ -280,8 +285,8 @@ export class Taxi {
     if (Math.abs(spd) > 1 && !this.airborne) {
       const L = 2.30;
       const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
-      const aLatMax = reverseAssist?Math.min(6.5,3.0+Math.abs(spd)*0.13):25.3;                        // ~2 g: لازم عشان نصف القطر 6/12/22 م؛ التقليب بيتعالج بمركز الثقل الواطي
-      const omegaCap = Math.min(Math.abs(omegaWant), aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
+      const aLatMax = reverseAssist?Math.min(16.0,3.0+spd*0.45):25.3;   // ~2 g لقدام: لازم عشان نصف القطر 6/12/22 م
+      const omegaCap = Math.min(Math.abs(omegaWant), reverseAssist ? revOmegaCap : aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
       const k = Math.min(1, dt * 40);
       const ny = cur.y + (omegaCap - cur.y) * k;

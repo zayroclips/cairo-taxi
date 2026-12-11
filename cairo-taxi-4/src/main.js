@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b163';
+const BUILD = 'b164';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -279,7 +279,7 @@ async function boot() {
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
-    onPauseChange: () => setZoomable(zoomMenuOpen())   // فورًا مع فتح/قفل شاشة، مش الفريم اللي بعده
+    onPauseChange: () => setZoomable(zoomMenuOpen(), true)   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
   });
   // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
   await stage(0.94, 'تجهيز القائمة…');
@@ -314,7 +314,7 @@ async function boot() {
   // أي حد بيقرا الميتا فورًا بعد فتح شاشة كان بيشوف حالة السواقة (مقفول) قبل التحديث.
   (function wireZoomObserver() {
     const ids = ['lobby', 'panel', 'screen', 'chals', 'garage', 'dlg', 'race'];
-    const sync = () => setZoomable(zoomMenuOpen());
+    const sync = () => setZoomable(zoomMenuOpen(), true);   // كل انتقال شاشة بيثبّت حالة السواقة، مش بس التغيير
     for (const id of ids) {
       const el = document.getElementById(id);
       if (el && window.MutationObserver) {
@@ -660,14 +660,52 @@ let qaPaused = false;
 // الزوم باللمس مسموح في الشاشات (اللوبي/الإعدادات/التحكم/عن اللعبة) ومقفول جوّه السواقة،
 // لأن زوم الصفحة بيبعّد الـHUD عن الكانفس واللاعب مش هيعرف يسوق.
 let zoomAllowed = null;
-function setZoomable(on) {
-  if (zoomAllowed === on) return;
+const ZOOM_META = {
+  on: 'width=device-width,initial-scale=1,maximum-scale=3,viewport-fit=cover',        // القوائم: تكبير لحد 3× وبس
+  off: 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover'
+};
+// كتابة الميتا مش كفاية لما الصفحة متزوّمة فعلًا: الزوم الحالي بيفضل شغال ومفيش
+// إعادة تقييم للفيو بورت. فبنستبدل عنصر الميتا نفسه (ده اللي بيجبر إعادة التقييم)
+// وبنقرأ layout بعدها، وبنشوف visualViewport.scale رجع 1 فعلًا ولا لأ.
+function applyViewportMeta(content) {
+  const head = document.head || document.documentElement;
+  const m = document.createElement('meta');
+  m.setAttribute('name', 'viewport');
+  m.setAttribute('content', content);
+  const old = document.querySelector('meta[name="viewport"]');
+  if (old && old.parentNode) old.parentNode.replaceChild(m, old); else head.appendChild(m);
+  void document.documentElement.offsetWidth;   // فرض layout عشان التغيير يتطبق
+  return m;
+}
+function zoomDomOk(on) {
+  const m = document.querySelector('meta[name="viewport"]');
+  return !!m && m.getAttribute('content') === (on ? ZOOM_META.on : ZOOM_META.off)
+    && document.body.classList.contains('zoomok') === on
+    && document.documentElement.style.touchAction === (on ? 'pinch-zoom' : 'none');
+}
+// الزوم لازم يرجع 1 مع دخول السواقة، مهما كانت الشاشة اللي قبلها كانت متزوّمة.
+// بنقيس على visualViewport مش على نص الميتا، وبنجرّب تاني لو ما رجعش.
+let zoomRetry = 0;
+function assertZoomLocked() {
+  const vv = window.visualViewport;
+  if (!vv || !(vv.scale > 1.01) || zoomRetry >= 4) return;
+  zoomRetry++;
+  setTimeout(() => {
+    const v2 = window.visualViewport;
+    if (!v2 || !(v2.scale > 1.01)) { zoomRetry = 0; return; }
+    applyViewportMeta(ZOOM_META.off);
+    const old = document.querySelector('meta[name="viewport"]');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    applyViewportMeta(ZOOM_META.off);
+    void document.body.offsetHeight;
+    assertZoomLocked();
+  }, 70);
+}
+function setZoomable(on, force) {
+  if (!force && zoomAllowed === on && zoomDomOk(on)) return;
   zoomAllowed = on;
   try {
-    const m = document.querySelector('meta[name="viewport"]');
-    if (m) m.setAttribute('content', on
-      ? 'width=device-width,initial-scale=1,maximum-scale=3,viewport-fit=cover'   // القوائم: تكبير لحد 3× وبس
-      : 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
+    applyViewportMeta(on ? ZOOM_META.on : ZOOM_META.off);
     // الميتا لوحدها مش كفاية: touch-action:none على html/body/#game/الأزرار بيبلع الـpinch،
     // والقيمة الفعّالة هي تقاطع السلسلة كلها لحد html. فبنكتبها inline على السلسلة كلها.
     document.body.classList.toggle('zoomok', on);
@@ -676,6 +714,7 @@ function setZoomable(on) {
       if (el) el.style.touchAction = ta;
     }
     document.querySelectorAll('button, .k, [data-mode]').forEach((b) => { b.style.touchAction = on ? 'manipulation' : 'none'; });
+    if (!on) assertZoomLocked();
   } catch (e) {}
 }
 function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }

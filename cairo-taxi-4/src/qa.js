@@ -1437,10 +1437,16 @@ export function initQA(ctx, opts) {
     const yawOf = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
     const runOne = (label, sign, reverse) => {
       stopKeys();
+      // تصفير حالة العربية المتراكمة من الجولة اللي قبلها (دركسيون/عدّاد رجوع/تعليق)
+      // عشان كل جولة تبدأ من نفس الحالة بالظبط، والفرق بين بيلد وبيلد يبان في الفيزيا بس
+      t.steerAngle = 0; t.revHold = 0; t.reverseSuspensionBlend = 0; t.yawCapTarget = 0;
       qa.teleport(cx, cz, 0, reverse ? Math.PI : 0);
       t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      const fwd = reverse ? -SPEED : SPEED;
-      t.body.setLinvel({ x: 0, y: 0, z: fwd }, true);
+      // السرعة بتتحقن على محور العربية نفسه: للخلف = عكس اتجاه المقدمة.
+      const r0 = t.body.rotation();
+      const fx0 = 2 * (r0.x * r0.z + r0.w * r0.y), fz0 = 1 - 2 * (r0.x * r0.x + r0.y * r0.y);
+      const along0v = reverse ? -SPEED : SPEED;
+      t.body.setLinvel({ x: fx0 * along0v, y: 0, z: fz0 * along0v }, true);
       qa.step(6, DT);
       const y0 = yawOf();
       let last = y0, accum = 0, peak = 0;
@@ -1496,9 +1502,12 @@ export function initQA(ctx, opts) {
     const stopKeys = () => { inp.keys.up = inp.keys.down = inp.keys.left = inp.keys.right = false; };
     const yawOf = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
     stopKeys();
+    t.steerAngle = 0; t.revHold = 0; t.reverseSuspensionBlend = 0; t.yawCapTarget = 0;
     qa.teleport(cx, cz, 0, Math.PI);
     t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    t.body.setLinvel({ x: 0, y: 0, z: -SPEED }, true);
+    { const r0 = t.body.rotation();
+      const fx0 = 2 * (r0.x * r0.z + r0.w * r0.y), fz0 = 1 - 2 * (r0.x * r0.x + r0.y * r0.y);
+      t.body.setLinvel({ x: -fx0 * SPEED, y: 0, z: -fz0 * SPEED }, true); }
     qa.step(6, DT);
     const y0 = yawOf();
     inp.keys.down = true; inp.keys.left = true;
