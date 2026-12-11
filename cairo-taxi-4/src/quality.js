@@ -47,6 +47,7 @@ export function loadQuality() {
     const qp = new URLSearchParams(location.search).get('q');
     if (qp && PRESETS[qp]) return qp;
   } catch (e) {}
+  if(isPhone())return 'mobile';
   try { const s = localStorage.getItem('ct4.quality'); if (s && PRESETS[s]) return s; } catch(e){}
   return detectPreset();
 }
