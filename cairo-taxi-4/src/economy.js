@@ -372,8 +372,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
     radarGate,
+    committeeList: () => committees.map((c,i)=>({index:i,axis:c.axis,x:+c.x.toFixed(2),z:+c.z.toFixed(2),
+      laneCenter:+c.laneCenter.toFixed(2),laneHalfM:+(c.laneW/2).toFixed(2),
+      laneFromM:+(c.laneCenter-c.laneW/2).toFixed(2),laneToM:+(c.laneCenter+c.laneW/2).toFixed(2),laneDir:c.laneDir})),
     sampleRadar(kmh,opts={}){
-      const c=committees[0];
+      const ci=Number.isInteger(opts.committee)?Math.max(0,Math.min(committees.length-1,opts.committee)):0;
+      const c=committees[ci];
       const distanceM=opts.distanceM??(CFG.radarHit-1),speed=kmh/3.6;
       // lateral = بُعد العربية عن مركز حارة اللجنة (متر)، dot = جيب الزاوية بين
       // اتجاه العربية واتجاه اللجنة. الافتراضي: في نفس الحارة ونفس الاتجاه.
@@ -381,7 +385,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const sameLane=!!c&&Math.abs(lateral)<=c.laneW/2;
       const sameDirection=dot>0.5;
       const violation=!!c&&sameLane&&sameDirection&&radarViolation(distanceM,speed,0);
-      return {requestedKmh:kmh,measuredKmh:+(speed*3.6).toFixed(1),distanceM,
+      return {committeeIndex:ci,committeeCount:committees.length,
+        committeeX:c?+c.x.toFixed(2):null,committeeZ:c?+c.z.toFixed(2):null,laneDir:c?c.laneDir:null,
+        requestedKmh:kmh,measuredKmh:+(speed*3.6).toFixed(1),distanceM,
         limitKmh:+(CFG.radarSpeed*3.6).toFixed(1),
         lateralM:+lateral.toFixed(2),laneWidthM:c?+c.laneW.toFixed(2):null,
         laneHalfM:c?+(c.laneW/2).toFixed(2):null,

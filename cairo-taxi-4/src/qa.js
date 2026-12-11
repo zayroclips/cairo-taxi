@@ -1326,10 +1326,29 @@ export function initQA(ctx, opts) {
   qa.radarProbe=(kmh,opts)=>{
     if(!test)return null;
     // يقبل رقم (سرعة بس) أو كائن {kmh, lateral, dot} لفحص الحارة والاتجاه
-    const o=(kmh&&typeof kmh==='object')?kmh:(opts&&typeof opts==='object'?Object.assign({kmh},opts):{kmh});
+    // opts ممكن يكون كائن أو رقم = رقم اللجنة، عشان ينفع نفحص شارع محور x
+    const o=(kmh&&typeof kmh==='object')?kmh:(typeof opts==='number'?{kmh,committee:opts}:(opts&&typeof opts==='object'?Object.assign({kmh},opts):{kmh}));
     const k=o.kmh;
     if(typeof k!=='number'||!Number.isFinite(k)||k<0||k>300)return {error:'Expected speed in km/h from 0 to 300'};
-    return ctx.eco.sampleRadar(k,{lateral:o.lateral,dot:o.dot,distanceM:o.distanceM});
+    return ctx.eco.sampleRadar(k,{lateral:o.lateral,dot:o.dot,distanceM:o.distanceM,committee:o.committee});
+  };
+  // كل اللجان: المحور وحدود الحارة — عشان الفحص يختار لجنة محور x بالاسم مش بالحظ
+  qa.committeeList = () => (ctx.eco.committeeList ? ctx.eco.committeeList() : null);
+  // مقاس الخريطة زي ما هو في الـDOM — رقم واحد يقدر أي حد يتأكد منه بسطر واحد
+  qa.mapProbe = () => {
+    const el = document.getElementById('ct4map');
+    if (!el) return { error: 'no #ct4map' };
+    const r = el.getBoundingClientRect();
+    const cs = getComputedStyle(el);
+    return {
+      cssWidth: el.style.width, cssHeight: el.style.height,
+      rectW: +r.width.toFixed(1), rectH: +r.height.toFixed(1),
+      offsetW: el.offsetWidth, offsetH: el.offsetHeight,
+      clientW: el.clientWidth, clientH: el.clientHeight,
+      backingW: el.width, backingH: el.height,
+      boxSizing: cs.boxSizing, dpr: +(window.devicePixelRatio || 1).toFixed(2),
+      innerW: window.innerWidth, innerH: window.innerHeight
+    };
   };
 
   // غرامة اللجنة بالمتاح: المخالفة تتسجل، الخصم لحد الصفر، والتوست دايمًا
@@ -2106,52 +2125,93 @@ export function initQA(ctx, opts) {
   };
 
   // فحص الرجوع الحتمي: من الثبات، دوس رجوع → لازم تتحرك في عكس وشها (−Z) وتوجيه معكوس
-  // فحص السرعات: خط مستقيم للسقف، رجوع للسقف، فرملة من السقف، واستقرار (NaN/اختراق أرض)
+  // فحص السرعات: السقف للأمام، السقف للرجوع، مسافة الفرملة، توجيه في الرجوع، واستقرار.
+  // بيشتغل على أرض الاختبار (__ct4.pad(true)) — 260×260 — فالعربية بتترجع لنقطة البداية
+  // بنفس سرعتها (recycle) بدل ما تنزل من على الحد، عشان نقيس تسارع حقيقي مش سقوط.
   qa.speedProbe = () => {
     if (!test) return null;
     const t = ctx.taxi, inp = ctx.input;
+    const pad = ctx.scene.getMeshByName('qaPad');
+    const onPad = !!(pad && pad.isEnabled());
+    const cx = onPad ? 500 : -176, cz = onPad ? 0 : -320;
     const kmh = () => Math.abs(t.speed) * 3.6;
-    let nan = false, minY = Infinity;
+    const stopKeys = () => { inp.keys.up = inp.keys.down = inp.keys.left = inp.keys.right = false; };
+    const yawNow = () => { const r = t.body.rotation(); return Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); };
+    let nan = false, minY = 9, offPad = false;
     const sample = () => {
       const p = t.body.translation(), v = t.body.linvel();
       if (![p.x, p.y, p.z, v.x, v.y, v.z].every(Number.isFinite)) nan = true;
       if (p.y < minY) minY = p.y;
+      if (onPad && (Math.abs(p.x - cx) > 125 || Math.abs(p.z - cz) > 125 || p.y < -1)) offPad = true;
     };
-    const reset = () => {
-      qa.teleport(-176, -320, 0, 0);
-      t.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    const place = (x, z, yaw, vz) => {
+      stopKeys();
+      qa.teleport(x, z, 0, yaw);
       t.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-      inp.keys.up = inp.keys.down = false;
+      t.body.setLinvel({ x: 0, y: 0, z: vz || 0 }, true);
       qa.step(3, 16.7);
     };
-    reset(); inp.keys.up = true;
-    let top = 0, tTop = 0;
-    for (let i = 0; i < 60 * 45; i++) {
-      qa.step(1, 16.7); sample();
-      if (kmh() > top) { top = kmh(); tTop = i / 60; }
-      if (kmh() >= 149.5) break;
+    const recycle = () => {
+      const p = t.body.translation();
+      if (Math.abs(p.z - cz) > 100 || Math.abs(p.x - cx) > 100) {
+        const v = t.body.linvel();
+        t.body.setTranslation({ x: cx, y: p.y, z: cz - 100 }, true);
+        t.body.setLinvel({ x: v.x, y: 0, z: v.z }, true);
+      }
+    };
+    // 1) السقف للأمام
+    place(cx, cz - 110, 0, 0);
+    inp.keys.up = true;
+    let top = 0, tTop = 0, flat = 0, prev = 0;
+    for (let i = 0; i < 2400; i++) {
+      qa.step(1, 16.7); recycle(); sample();
+      const k = kmh();
+      if (k > top) { top = k; tTop = i / 60; }
+      if (k - prev < 0.02) { flat++; if (flat > 90) break; } else flat = 0;
+      prev = k;
     }
-    inp.keys.up = false;
-    const p0 = t.body.translation(); const sx = p0.x, sz = p0.z;
+    const capKmh = +(t.maxSpeed * 3.6).toFixed(1);
+    // 2) مسافة الفرملة من السقف: نفس السرعة القصوى، فرملة لحد الوقوف
+    const vTop = t.maxSpeed;
+    place(cx, cz - 110, 0, vTop);
+    const sx = t.body.translation().x, sz = t.body.translation().z;
     inp.keys.down = true;
-    let brakeDist = 0;
-    for (let i = 0; i < 60 * 25; i++) {
+    let brake = 0;
+    for (let i = 0; i < 1200; i++) {
       qa.step(1, 16.7); sample();
-      const p = t.body.translation(); brakeDist = Math.hypot(p.x - sx, p.z - sz);
+      const p = t.body.translation(); brake = Math.hypot(p.x - sx, p.z - sz);
       if (Math.abs(t.speed) < 0.4) break;
     }
-    inp.keys.down = false;
-    reset(); inp.keys.down = true;
-    let rev = 0;
-    for (let i = 0; i < 60 * 45; i++) {
-      qa.step(1, 16.7); sample();
-      if (kmh() > rev) rev = kmh();
-      if (kmh() >= 99.5) break;
+    stopKeys();
+    // 3) السقف للرجوع
+    place(cx, cz + 110, Math.PI, 0);
+    inp.keys.down = true;
+    let rev = 0, rflat = 0, rprev = 0;
+    for (let i = 0; i < 2400; i++) {
+      qa.step(1, 16.7); recycle(); sample();
+      const k = kmh(); if (k > rev) rev = k;
+      if (k - rprev < 0.02) { rflat++; if (rflat > 90) break; } else rflat = 0;
+      rprev = k;
     }
-    inp.keys.down = false;
-    return { topKmh: +top.toFixed(1), timeToTopS: +tTop.toFixed(1), reverseKmh: +rev.toFixed(1),
-      brakeFromTopM: +brakeDist.toFixed(1), nan, minY: +minY.toFixed(2),
-      capKmh: +(t.maxSpeed * 3.6).toFixed(1) };
+    stopKeys();
+    // 4) التوجيه في الرجوع على 100: لازم يلف من غير ما يلف حول نفسه (minUpY قريب من 1)
+    place(cx, cz + 100, Math.PI, -26);
+    const y0 = yawNow();
+    inp.keys.down = true; inp.keys.left = true;
+    let maxRate = 0, minUp = 1;
+    for (let i = 0; i < 150; i++) {
+      qa.step(1, 16.7); recycle(); sample();
+      const av = t.body.angvel(); if (Math.abs(av.y) > maxRate) maxRate = Math.abs(av.y);
+      const r = t.body.rotation(); const uy = 1 - 2 * (r.x * r.x + r.z * r.z); if (uy < minUp) minUp = uy;
+    }
+    const revTurnDeg = (yawNow() - y0) * 180 / Math.PI;
+    stopKeys();
+    place(cx, cz - 110, 0, 0);
+    return {
+      onPad, topKmh: +top.toFixed(1), timeToTopS: +tTop.toFixed(1), reverseKmh: +rev.toFixed(1),
+      brakeFromTopM: +brake.toFixed(1), capKmh, nan, minY: +minY.toFixed(2), offPad,
+      revTurnDeg: +revTurnDeg.toFixed(1), revMaxYawRate: +maxRate.toFixed(2), revMinUpY: +minUp.toFixed(3)
+    };
   };
 
   qa.reverseTest = () => {
