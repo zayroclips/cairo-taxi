@@ -10,9 +10,9 @@ export function createRace(scene, taxi, hud, jobs) {
   const box = document.getElementById('race');
   const big = box && box.querySelector('.rbig');
   const sub = box && box.querySelector('.rsub');
-  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, best = readBest();
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = readBest();
 
-  function readBest() { try { return parseFloat(localStorage.getItem(BEST_KEY) || '0') || 0; } catch (e) { return 0; } }
+  function readBest() { try { const saved=localStorage.getItem(BEST_KEY); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
   function writeBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
 
   function gateAt(i) {
@@ -67,17 +67,20 @@ export function createRace(scene, taxi, hud, jobs) {
     if (hud.setJob) hud.setJob('استنى مشوار جديد…');
   }
 
-  function finish() {
-    const secs = (performance.now() - t0) / 1000;
+  function finish(secs=(performance.now()-t0)/1000) {
+    if(state!=='run')return null;
+    const walletBefore=jobs.money();
+    finishedSeconds=secs;
     const prize = 90 + Math.round(Math.max(0, 180 - secs) * 2);
     jobs.addMoney(prize);
-    const isBest = !best || secs < best;
+    const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     if (big) big.textContent = 'خلصت! ' + secs.toFixed(1) + ' ث';
     if (sub) sub.textContent = '+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث');
     if (hud.setJob) hud.setJob('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م');
     finishTimer=setTimeout(stop, 3500);
+    return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
 
   function update(dt) {
@@ -107,5 +110,8 @@ export function createRace(scene, taxi, hud, jobs) {
     if (hud.setJob) hud.setJob('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث');
   }
 
-  return { start, stop, update, state: () => state, best: () => best };
+  return {start,stop,update,state:()=>state,best:()=>best??0,
+    finishForQA:finish,
+    snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
+      gate:state==='idle'||state==='done'?null:idx+1,elapsed:state==='run'?(performance.now()-t0)/1000:state==='done'?finishedSeconds:0})};
 }
