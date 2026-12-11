@@ -1335,6 +1335,41 @@ export function initQA(ctx, opts) {
   // كل اللجان: المحور وحدود الحارة — عشان الفحص يختار لجنة محور x بالاسم مش بالحظ
   qa.committeeList = () => (ctx.eco.committeeList ? ctx.eco.committeeList() : null);
   // مقاس الخريطة زي ما هو في الـDOM — رقم واحد يقدر أي حد يتأكد منه بسطر واحد
+  // سحب الخريطة 1:1 مع الماوس: سحب صناعي بنفس مستمعات الـpointer الحقيقية،
+  // ومقارنة حركة العرض بالعالم مع اللي المفروض (بكسل الماوس × dpr / sx).
+  qa.mapPanTest = (dx, dy, zoomTo) => {
+    const el = document.getElementById('ct4map');
+    const A = window.__ct4;
+    if (!el || !A || !A.map) return { error: 'no map' };
+    const view = () => (A.map() || {}).view;
+    dx = dx == null ? 120 : dx; dy = dy == null ? 0 : dy;
+    if (!(A.map() || {}).big) A.toggleMap(true);
+    let guard = 0;
+    while (zoomTo != null && Math.abs(view().zoom - zoomTo) > 0.02 && guard++ < 60) {
+      el.dispatchEvent(new WheelEvent('wheel', { deltaY: zoomTo > view().zoom ? -1 : 1, bubbles: true, cancelable: true }));
+    }
+    const v0 = view();
+    const r = el.getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const ev = (type, cx, cy) => el.dispatchEvent(new PointerEvent(type, { clientX: cx, clientY: cy, pointerId: 1, bubbles: true, cancelable: true, isPrimary: true, pointerType: 'mouse' }));
+    ev('pointerdown', x, y);
+    ev('pointermove', x + dx / 2, y + dy / 2);
+    ev('pointermove', x + dx, y + dy);
+    ev('pointerup', x + dx, y + dy);
+    const v1 = view();
+    const expX = dx * v0.dpr / v0.sx, expZ = dy * v0.dpr / v0.sz;
+    const actX = v1.viewX - v0.viewX, actZ = v1.viewZ - v0.viewZ;
+    const rX = expX !== 0 ? +(-actX / expX).toFixed(3) : null;
+    const rZ = expZ !== 0 ? +(-actZ / expZ).toFixed(3) : null;
+    return {
+      zoom: +v0.zoom.toFixed(2), sx: +v0.sx.toFixed(4), dpr: v0.dpr, pointerPx: [dx, dy],
+      expectedWorldX: +expX.toFixed(2), actualWorldX: +(-actX).toFixed(2),
+      expectedWorldZ: +expZ.toFixed(2), actualWorldZ: +(-actZ).toFixed(2),
+      actualScreenX: expX !== 0 ? +(actX * v0.sx / v0.dpr).toFixed(1) : null,
+      actualScreenZ: expZ !== 0 ? +(actZ * v0.sz / v0.dpr).toFixed(1) : null,
+      ratioX: rX, ratioZ: rZ
+    };
+  };
   qa.mapProbe = () => {
     const el = document.getElementById('ct4map');
     if (!el) return { error: 'no #ct4map' };
