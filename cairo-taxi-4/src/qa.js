@@ -1323,10 +1323,13 @@ export function initQA(ctx, opts) {
   };
 
   // Inject an exact radar reading without moving the car, ticking physics, or changing the save.
-  qa.radarProbe=(kmh)=>{
+  qa.radarProbe=(kmh,opts)=>{
     if(!test)return null;
-    if(typeof kmh!=='number'||!Number.isFinite(kmh)||kmh<0||kmh>300)return {error:'Expected speed in km/h from 0 to 300'};
-    return ctx.eco.sampleRadar(kmh);
+    // يقبل رقم (سرعة بس) أو كائن {kmh, lateral, dot} لفحص الحارة والاتجاه
+    const o=(kmh&&typeof kmh==='object')?kmh:(opts&&typeof opts==='object'?Object.assign({kmh},opts):{kmh});
+    const k=o.kmh;
+    if(typeof k!=='number'||!Number.isFinite(k)||k<0||k>300)return {error:'Expected speed in km/h from 0 to 300'};
+    return ctx.eco.sampleRadar(k,{lateral:o.lateral,dot:o.dot,distanceM:o.distanceM});
   };
 
   // غرامة اللجنة بالمتاح: المخالفة تتسجل، الخصم لحد الصفر، والتوست دايمًا

@@ -140,6 +140,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
   // The same measured-speed rule feeds gameplay and the read-only QA probe.
   const radarViolation=(distance,speed,cooldown)=>distance<=CFG.radarHit&&speed>CFG.radarSpeed&&cooldown<=0;
+  // الرادار بيحاسب حارة واحدة بس (حارة اللجنة) واتجاه واحد بس (نفس اتجاه اللجنة).
+  // الحارة التانية — اللي جاية في وش اللاعب — مبتتحاسبش خالص مهما كانت سرعتها.
+  const radarGate=(c,px,pz,vx,vz)=>{
+    const lateral=c.axis==='z'?px-c.laneCenter:pz-c.laneCenter;
+    const sp=Math.hypot(vx,vz);
+    const dot=sp>0.5?(vx*c.hx+vz*c.hz)/sp:0;
+    const sameLane=Math.abs(lateral)<=c.laneW;
+    const sameDirection=dot>0.5;
+    return {lateral,dot,sameLane,sameDirection,eligible:sameLane&&sameDirection};
+  };
   // ---------- لجان/رادار ----------
   const committees = [];
   const boothSkin = boothTex(scene, 256);
@@ -160,7 +170,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const cone = MeshBuilder.CreateCylinder('cmCone' + i + k, { diameterTop: 0.06, diameterBottom: 0.42, height: 0.7 }, scene);
       cone.position.set(p.x + (k - 1) * 1.6, 0.35, p.z + 2.4); cone.material = matGlow('#ff8a1e'); cone.isPickable = false;
     }
-    committees.push({ x: p.x, z: p.z, warn: 0, cool: 0, lamp });
+    // الحارة اللي اللجنة بتراقبها: الحارة الملاصقة للرصيف اللي واقفة عليه،
+    // واتجاهها هو اتجاه سير الحارة دي (اللجنة بتراقب اللي ماشي معاها بس)
+    const laneW = st.w / 2;                        // الشارع حارتين، فالحارة نص عرضه
+    const laneCenter = st.c + side * (st.w / 4);
+    const laneDir = st.axis === 'z' ? -side : side;
+    committees.push({
+      x: p.x, z: p.z, warn: 0, cool: 0, lamp,
+      axis: st.axis, laneCenter, laneW, laneDir,
+      hx: st.axis === 'x' ? laneDir : 0, hz: st.axis === 'z' ? laneDir : 0
+    });
   }
 
   // الضرر بيتضاعف على التعديلات بدل ما يلغيها: بنلف setTuning وبنطبّق معامل الضرر فوق أي قيمة
@@ -286,12 +305,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     }
 
     // اللجان والرادار
+    const yaw = taxi.root.rotation.y;
+    const dirSign = taxi.speed >= 0 ? 1 : -1;
+    const tvx = Math.sin(yaw) * dirSign * v, tvz = Math.cos(yaw) * dirSign * v;
     for (const c of committees) {
       const d = Math.hypot(p.x - c.x, p.z - c.z);
+      const gate = radarGate(c, p.x, p.z, tvx, tvz);
       if (c.cool > 0) c.cool -= dt;
-      if (d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
-      if (d > CFG.radarWarn) c.warn = 0;
-      if (radarViolation(d,v,c.cool)) {
+      if (gate.eligible && d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
+      if (d > CFG.radarWarn || !gate.eligible) c.warn = 0;
+      if (gate.eligible && radarViolation(d,v,c.cool)) {
         c.cool = 12;
         // المخالفة بتتسجل دايمًا، والخصم بالمتاح، والتوست مستقل عن نتيجة الخصم
         const paidV = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.violFine) : (pay(CFG.violFine) ? CFG.violFine : 0);
@@ -330,10 +353,22 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
     state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
-    sampleRadar(kmh){
-      const distanceM=CFG.radarHit-1,speed=kmh/3.6;
-      const violation=radarViolation(distanceM,speed,0);
-      return {requestedKmh:kmh,measuredKmh:speed*3.6,distanceM,limitKmh:CFG.radarSpeed*3.6,violation,fine:violation?CFG.violFine:0,charged:0,dryRun:true};
+    radarGate,
+    sampleRadar(kmh,opts={}){
+      const c=committees[0];
+      const distanceM=opts.distanceM??(CFG.radarHit-1),speed=kmh/3.6;
+      // lateral = بُعد العربية عن مركز حارة اللجنة (متر)، dot = جيب الزاوية بين
+      // اتجاه العربية واتجاه اللجنة. الافتراضي: في نفس الحارة ونفس الاتجاه.
+      const lateral=opts.lateral??0, dot=opts.dot??1;
+      const sameLane=!!c&&Math.abs(lateral)<=c.laneW;
+      const sameDirection=dot>0.5;
+      const violation=!!c&&sameLane&&sameDirection&&radarViolation(distanceM,speed,0);
+      return {requestedKmh:kmh,measuredKmh:+(speed*3.6).toFixed(1),distanceM,
+        limitKmh:+(CFG.radarSpeed*3.6).toFixed(1),
+        lateralM:+lateral.toFixed(2),laneWidthM:c?+c.laneW.toFixed(2):null,
+        laneCenter:c?+c.laneCenter.toFixed(2):null,axis:c?c.axis:null,
+        headingDot:+dot.toFixed(2),sameLane,sameDirection,
+        violation,fine:violation?CFG.violFine:0,charged:0,dryRun:true};
     },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
