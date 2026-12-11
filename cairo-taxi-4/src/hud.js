@@ -29,6 +29,7 @@ export function createHUD(opts) {
     timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
     timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
   }
+  let guideTimer = 0;
   function setGuide(txt) {
     if (txt === guideTxt) return;
     guideTxt = txt;
@@ -42,6 +43,9 @@ export function createHUD(opts) {
     }
     guideEl.textContent = txt || '';
     guideEl.style.display = txt ? 'block' : 'none';
+    // سطر التعليمات مش يقعد فوق الأسفلت للأبد: بيظهر ٥ ثواني وبعدها يختفي
+    clearTimeout(guideTimer);
+    if (txt) guideTimer = setTimeout(function () { if (guideEl) guideEl.style.display = 'none'; }, 5000);
   }
   // ---------- سهم اتجاه الهدف (أعلى الشمال) ----------
   // بيلف مع اتجاه العربية: 0° = الهدف قدامك بالظبط، +90° = على يمينك

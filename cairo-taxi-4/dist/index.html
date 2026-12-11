@@ -287,6 +287,18 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   button.k{width:46px;height:46px;border-radius:12px;font-size:18px;}
   button.k.wide{height:44px;font-size:12px;}
 }
+
+/* ---- تخطيط الـHUD: الركن الشمال الشرقي للشارع بس، والرسالة تحت قريب من إيد اللاعب ---- */
+#street{max-width:none;}
+#street .ar{font-size:14px;}
+#street .en{font-size:9px;}
+#job{position:fixed;left:10px;right:10px;top:auto;bottom:calc(152px + env(safe-area-inset-bottom));
+  max-width:none;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:center;z-index:22;padding:6px 12px;}
+#job .ar{max-width:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;}
+#menu{position:fixed;left:10px;top:152px;flex-direction:column;align-items:flex-start;gap:6px;z-index:23;max-width:160px;}
+#menu button{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;}
+#menu button{min-height:34px;min-width:34px;padding:4px 8px;font-size:11px;border-radius:9px;opacity:.92;}
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -550,7 +562,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b191';
+  var B = 'b193';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -745,10 +757,10 @@ function ct4Load() {
       if (s !== last) { last = s; lastAt = Date.now(); return; }
       if (Date.now() - lastAt >= STALL_MS) {
         warned = true; clearInterval(iv);
-        /* الشريط واقف 13 ث = التحميل اتعلّق فعلًا (مش بطء). بنعمل تعافي مرة واحدة
-           بدل ما نسيب الزائر على شاشة التحميل: نمسح كاشات ct4-*، نفصل الـworker،
-           ونعيد التحميل من الشبكة من غير أي اعتراض في الطريق. */
-        ct4Recover('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
+        /* التحميل واقف فعلًا (مش بطء): رسالة وزرار «إعادة المحاولة» وبس.
+           مفيش probe ومفيش reload تلقائي — كان ده اللي بيحط &r= في اللينك
+           ويخلي الزائر على نت بطيء في لوب إعادة تحميل. */
+        showRetry('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
       }
     }, TICK);
   })();

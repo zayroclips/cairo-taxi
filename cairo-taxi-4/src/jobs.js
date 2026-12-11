@@ -63,6 +63,24 @@ function spotOnStreet(near, minD, maxD) {
       return { x: p.x, z: p.z, s, walk, side };
     }
   }
+  // مفيش نقطة في المدى المطلوب؟ بنوسّع المدى بالتدريج بدل ما نرجع نقطة قريبة
+  // أوي من غير ما اللاعب يعرف — ده اللي كان بيخلي مشوار ٤٠٠ م يطلع ٢١٧ م.
+  for (const relax of [0.65, 0.4]) {
+    for (let i = 0; i < 40; i++) {
+      const s2 = STREETS[(Math.random() * STREETS.length) | 0];
+      const t2 = s2.from + 6 + Math.random() * (s2.to - s2.from - 12);
+      const side2 = Math.random() < 0.5 ? -1 : 1;
+      const off2 = side2 * (s2.w / 2 - 1.5);
+      const p2 = s2.axis === 'z' ? { x: s2.c + off2, z: t2 } : { x: t2, z: s2.c + off2 };
+      if (!safeSpot(p2.x, p2.z)) continue;
+      const d2 = near ? Math.hypot(p2.x - near.x, p2.z - near.z) : 0;
+      if (!near || (d2 >= minD * relax && d2 <= maxD)) {
+        const wo2 = side2 * (s2.w / 2 + 1.9);
+        const walk2 = s2.axis === 'z' ? { x: s2.c + wo2, z: t2 } : { x: t2, z: s2.c + wo2 };
+        return { x: p2.x, z: p2.z, s: s2, walk: walk2, side: side2, relaxed: relax };
+      }
+    }
+  }
   // احتياطي: نص الشارع الطولاني اللي في نص المدينة (مضمون جوّه SAFE)
   const s = STREETS.filter((x) => x.axis === 'z').sort((a, b) => Math.abs(a.c) - Math.abs(b.c))[0];
   const side = 1, off = s.w / 2 - 1.5, wo = s.w / 2 + 1.9;
