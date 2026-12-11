@@ -10,7 +10,7 @@ export function createRace(scene, taxi, hud, jobs) {
   const box = document.getElementById('race');
   const big = box && box.querySelector('.rbig');
   const sub = box && box.querySelector('.rsub');
-  let gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, best = readBest();
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, best = readBest();
 
   function readBest() { try { return parseFloat(localStorage.getItem(BEST_KEY) || '0') || 0; } catch (e) { return 0; } }
   function writeBest(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} }
@@ -51,6 +51,7 @@ export function createRace(scene, taxi, hud, jobs) {
   }
 
   function start(nLaps) {
+    clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
     build(4);
     idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
@@ -60,6 +61,7 @@ export function createRace(scene, taxi, hud, jobs) {
   }
 
   function stop() {
+    clearTimeout(finishTimer);finishTimer=0;
     state = 'idle'; dispose();
     if (box) box.hidden = true;
     if (hud.setJob) hud.setJob('استنى مشوار جديد…');
@@ -75,7 +77,7 @@ export function createRace(scene, taxi, hud, jobs) {
     if (big) big.textContent = 'خلصت! ' + secs.toFixed(1) + ' ث';
     if (sub) sub.textContent = '+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث');
     if (hud.setJob) hud.setJob('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م');
-    setTimeout(stop, 3500);
+    finishTimer=setTimeout(stop, 3500);
   }
 
   function update(dt) {

@@ -234,12 +234,12 @@ export function createHUD(opts) {
     danger: 'background:#2a0d0f;border:1px solid #E5484D;color:#ffc2c4',
     success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
   };
-  function showToast(txt, ms, type) {
+  function showToast(txt, ms, type, group) {
     const now = performance.now();
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
     // على «شارك» كان بيطلع توستين متطابقين فوق بعض
     for (const s of TOASTS) {
-      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; return; }
+      if (s.until > now && s.el.textContent === txt && s.group===group) { s.until = now + ms; return; }
     }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {
@@ -260,6 +260,7 @@ export function createHUD(opts) {
       if (pri < TOASTS[slot].pri) return;
     } else if (busy(TOASTS[0])) slot = 1;
     const s = TOASTS[slot];
+    s.group=group;
     s.el.textContent = txt;
     s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;' +
       'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
@@ -519,7 +520,12 @@ export function createHUD(opts) {
       try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
       showToast(txt, ms); return true;
     },
-    toast(txt, ms, type) { showToast(txt, ms, type); },
+    toast(txt,ms,type,group){showToast(txt,ms,type,group);},
+    hideToastGroup(group){
+      for(const s of TOASTS)if(s.group===group&&s.until){
+        clearTimeout(s.timer);s.until=0;s.pri=-1;s.el.style.opacity='0';
+      }
+    },
     setGuide,
     setNav,
     setMuted(v) { if (muteBtn) muteBtn.classList.toggle('act', !!v); },

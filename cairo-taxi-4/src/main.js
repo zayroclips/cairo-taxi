@@ -224,7 +224,7 @@ async function boot() {
       if (screens) screens.esc();
     }
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: () => story && story.startNext(), onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -244,7 +244,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
@@ -265,7 +265,7 @@ async function boot() {
     onGarage: () => garage && garage.open(),
     onChallenges: () => chals && chals.open(),
     onRace: () => race && race.start(2),
-    onStory: () => story && story.startNext(),
+    onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
     onPauseChange: () => {}
@@ -279,7 +279,7 @@ async function boot() {
       else if (m === 'race') { if (race) race.start(2); }
       else if (m === 'chals') { if (chals) chals.open(); }
       else if (m === 'garage') { if (garage) garage.open(); }
-      else if (m === 'story') { if (story) story.startNext(); }
+      else if (m === 'story') startStoryMode();
       else if (m === 'map') { if (map) map.toggle(true); }
       // 'play' = اقفل اللوبي وكمّل من مكانك
     }
@@ -461,7 +461,7 @@ async function boot() {
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('stats')) document.body.classList.add('showstats');
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);
-  if (new URLSearchParams(location.search).has('story')) setTimeout(() => story && story.startNext(), 800);
+  if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
@@ -626,6 +626,11 @@ function setQuality(k) {
   if (hud) hud.setQuality(k);
 }
 
+function startStoryMode(){
+  if(!story)return;
+  if(race&&race.state()!=='idle')race.stop();
+  story.startNext();
+}
 let qaPaused = false;
 function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
 // سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
@@ -817,7 +822,7 @@ function loop() {
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
-  if (isPaused()) { if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (traffic) traffic.update(dt);
   physAcc += dt;
