@@ -266,6 +266,28 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return bd < stopAt + brake;
   }
 
+  // فاصل صلب بين العربيات في نفس الحارة: الفرملة لوحدها مش ضمان — لو الإطار
+  // طويل (اللعبة بتسمح بـ٠٫٢٥ ث على الأجهزة البطيئة) أو حارة بقت زحمة بعد
+  // ترسب، عربية ممكن تدخل جوّه اللي قدامها. الباص ده بيرجّعها لآخر نقطة آمنة
+  const laneBuckets = new Map();
+  for (const s of STREETS) for (const d of [-1, 1]) laneBuckets.set(s.id + ':' + d, []);
+  function separate() {
+    for (const a of laneBuckets.values()) a.length = 0;
+    for (const c of cars) laneBuckets.get(c.s.id + ':' + c.dir).push(c);
+    for (const a of laneBuckets.values()) {
+      if (a.length < 2) continue;
+      a.sort((x, y) => (y.t - x.t) * y.dir); // من قدام لورا
+      for (let i = 1; i < a.length; i++) {
+        const front = a[i - 1], back = a[i];
+        const need = front.spec.collider.hz + back.spec.collider.hz + 0.5;
+        if ((front.t - back.t) * back.dir < need) {
+          back.t = front.t - back.dir * need;
+          back.speed = 0;
+        }
+      }
+    }
+  }
+
   function update(dt) {
     const nsGreen = lightPhase(performance.now());
     if (first) {
@@ -284,6 +306,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
         c.t = relocate(c);
         c.speed = c.base * 0.6;
       }
+    }
+    separate();
+    for (const c of cars) {
       const pos = worldPos(c);
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);

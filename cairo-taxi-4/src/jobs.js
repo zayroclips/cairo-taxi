@@ -500,6 +500,17 @@ export function createJobs(scene, taxi, hud) {
       return { requested: m, straight: Math.round(sd), clamped, why: clamped ? 'الشارع/حدود الخريطة أقصر من المسافة المطلوبة' : null,
         street: st ? st.id : null, drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
     },
+    // للفحص (?qa=1 بس): عيّنات من مولّد نقاط المشاوير الحقيقي — النقطة النهائية بعد الفلترة
+    sampleSpots(n) {
+      const out = [], p = pos();
+      for (let i = 0; i < (n || 200); i++) {
+        const a = spotOnStreet(null, 0, 0);
+        const b = spotOnStreet(p, 150, 600);
+        const c = spotOnStreet(p, 450, 1500);
+        out.push([Math.round(a.x), Math.round(a.z), Math.round(b.x), Math.round(b.z), Math.round(c.x), Math.round(c.z)]);
+      }
+      return out;
+    },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },

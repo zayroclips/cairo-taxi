@@ -92,6 +92,38 @@ export function createHUD(opts) {
     qgrp.appendChild(b); qButtons[k] = b;
   }
   const sgrp = document.getElementById('sgrp');
+  // ---------- لوحة التحكم ----------
+  // كل القوايم اللي كانت سطر ممتد فوق الطريق بقت جوّه كارت صغير في النص،
+  // مقفول افتراضيًا وبيتفتح من زرار واحد. بيتقفل بأول اختيار أو بضغطة برّه.
+  const menuHost = document.getElementById('menu');
+  const panel = document.getElementById('panel');
+  let panelBtn = null;
+  function closePanel() { if (panel && !panel.hidden) { panel.hidden = true; if (panelBtn) panelBtn.classList.remove('act'); } }
+  function openPanel() { if (panel) { panel.hidden = false; if (panelBtn) panelBtn.classList.add('act'); } }
+  if (menuHost && panel) {
+    panelBtn = document.createElement('button');
+    panelBtn.id = 'panelBtn';
+    panelBtn.textContent = 'لوحة التحكم';
+    panelBtn.title = 'الجودة والوقت والصوت وأوضاع اللعب';
+    panelBtn.setAttribute('aria-label', 'لوحة التحكم');
+    panelBtn.onclick = (e) => { e.stopPropagation(); if (panel.hidden) openPanel(); else closePanel(); };
+    menuHost.appendChild(panelBtn);
+    // أي اختيار جوه الكارت بيقفله — ميفضلش مفتوح يحجب الطريق
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id === 'panelClose') { closePanel(); return; }
+      if (b.id === 'panelHome') { closePanel(); if (opts.onLobby) opts.onLobby(); return; }
+      closePanel();
+    });
+    // ضغطة برّه الكارت (أو على العربية نفسها) بتقفله
+    document.addEventListener('pointerdown', (e) => {
+      if (panel.hidden) return;
+      if (panel.contains(e.target) || e.target === panelBtn) return;
+      closePanel();
+    }, true);
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.code === 'Escape') closePanel(); });
+  }
   let muteBtn = null;
   // زراير أساسية (بتفضل على الشاشة في الموبايل) وزراير ثانوية (بتتنقل لقايمة الوقفة)
   const markSec = (b) => { b.classList.add('sec'); return b; };
@@ -136,8 +168,8 @@ export function createHUD(opts) {
     bp.textContent = '☰';
     bp.title = 'وقفة وقايمة';
     bp.setAttribute('aria-label', 'وقفة');
-    bp.onclick = () => opts.onPause();
-    sgrp.appendChild(bp);
+    bp.onclick = () => { closePanel(); opts.onPause(); };
+    (menuHost || sgrp).appendChild(bp);
   }
   // «؟» = شاشة الاختصارات، مفتوحة على طول من غير ما تعدي على الوقفة
   if (sgrp && opts.onControls) {
@@ -145,8 +177,8 @@ export function createHUD(opts) {
     bq.textContent = '؟';
     bq.title = 'الاختصارات والتحكم';
     bq.setAttribute('aria-label', 'الاختصارات');
-    bq.onclick = () => opts.onControls();
-    sgrp.appendChild(bq);
+    bq.onclick = () => { closePanel(); opts.onControls(); };
+    (menuHost || sgrp).appendChild(bq);
   }
   if (sgrp && opts.onChallenges) {
     const bc = document.createElement('button');
@@ -408,6 +440,9 @@ export function createHUD(opts) {
 
   return {
     tripResult, shareCard,
+    panelOpen: () => !!(panel && !panel.hidden),
+    togglePanel: () => { if (panel && panel.hidden) openPanel(); else closePanel(); return !!(panel && !panel.hidden); },
+    closePanel,
     cardOpen: () => !!cardEl,
     closeCard() { if (cardEl) { cardEl.remove(); cardEl = null; } },
     violTick(kind) {
