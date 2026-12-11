@@ -110,7 +110,7 @@ export function createHUD(opts) {
   if (menuHost && panel) {
     panelBtn = document.createElement('button');
     panelBtn.id = 'panelBtn';
-    panelBtn.textContent = 'لوحة التحكم';
+    panelBtn.textContent = '⚙';
     panelBtn.title = 'الجودة والوقت والصوت وأوضاع اللعب';
     panelBtn.setAttribute('aria-label', 'لوحة التحكم');
     panelBtn.onclick = (e) => { e.stopPropagation(); if (panel.hidden) openPanel(); else closePanel(); };
