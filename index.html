@@ -22,6 +22,27 @@ body.zoomok button,body.zoomok .k,body.zoomok [data-mode]{touch-action:manipulat
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font-family:'Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;color:#eaf2ff;}
 html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+/* شاشة أول تشغيل: ٣ سطور وزرار، مرة واحدة بس */
+#intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+  background:rgba(6,10,16,.72);backdrop-filter:blur(3px);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
+#intro[hidden]{display:none;}
+#intro .icard{width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
+  border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:20px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
+#intro .ititle{font-size:20px;font-weight:800;color:#eaf3ff;margin-bottom:4px;}
+#intro .isub{font-size:12px;color:#8fb3d6;margin-bottom:14px;}
+#intro .iline{display:flex;gap:9px;align-items:flex-start;color:#d7e6f7;font-size:14px;line-height:1.55;margin-bottom:10px;}
+#intro .inum{flex:0 0 20px;height:20px;border-radius:50%;background:rgba(90,170,255,.22);color:#bcdcff;
+  font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px;}
+#intro .ikeys{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px;}
+#intro .ikeys b{font-weight:700;font-size:12px;color:#cfe4ff;background:rgba(90,170,255,.16);
+  border:1px solid rgba(140,200,255,.3);border-radius:9px;padding:5px 9px;}
+#intro #istart{width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(180deg,#3ea0ff,#1f6fd0);
+  color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;}
+#intro #istart:active{transform:translateY(1px);}
+#ihelp{position:fixed;left:10px;top:96px;z-index:55;width:34px;height:34px;border-radius:50%;
+  border:1px solid rgba(140,200,255,.3);background:rgba(12,20,30,.6);color:#dbeaff;font-size:16px;
+  font-family:'Cairo',system-ui,sans-serif;display:none;align-items:center;justify-content:center;cursor:pointer;}
+#ihelp.on{display:flex;}
 #game{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none;}
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));}
 .row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}
@@ -525,7 +546,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b176';
+  var B = 'b177';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -734,6 +755,46 @@ ct4Load();
   }
   setTimeout(check, 1800);
   addEventListener('load', function () { setTimeout(check, 3000); });
+})();
+</script>
+<div id="intro" hidden>
+  <div class="icard">
+    <div class="ititle">تاكسي القاهرة</div>
+    <div class="isub">٣ حاجات وتبقى عارف تلعب</div>
+    <div class="iline"><span class="inum">١</span><span>وقّف جنب أي زبون على الأسفلت — هيركب لوحده.</span></div>
+    <div class="iline"><span class="inum">٢</span><span>وصّله لآخر الشارع. أسرع = فلوس أكتر.</span></div>
+    <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
+    <div class="ikeys"><b>بنزين</b><b>فرامل</b><b>يمين</b><b>شمال</b></div>
+    <button id="istart" type="button">ابدأ</button>
+  </div>
+</div>
+<button id="ihelp" type="button" aria-label="شرح اللعبة">؟</button>
+<script>
+/* أول تشغيل: شاشة قصيرة مرة واحدة. بعد كده زرار «؟» صغير بيرجّعها. */
+(function () {
+  var KEY = 'ct4intro';
+  var box = document.getElementById('intro');
+  var help = document.getElementById('ihelp');
+  var boot = document.getElementById('boot');
+  if (!box) return;
+  function show() { box.hidden = false; if (help) help.className = ''; }
+  function hide() {
+    box.hidden = true;
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    if (help) help.className = 'on';
+  }
+  var seen = false;
+  try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  var st = document.getElementById('istart');
+  if (st) st.onclick = hide;
+  if (help) { help.onclick = show; if (seen) help.className = 'on'; }
+  if (!seen) {
+    /* بعد ما شاشة التحميل تقفل، مش فوقها */
+    var iv = setInterval(function () {
+      if (!boot || boot.style.display === 'none' || boot.hidden) { clearInterval(iv); show(); }
+    }, 300);
+    setTimeout(function () { clearInterval(iv); if (box.hidden) show(); }, 15000);
+  }
 })();
 </script>
 <script>
