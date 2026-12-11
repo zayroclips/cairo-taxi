@@ -23,11 +23,24 @@ export function createHUD(opts) {
     if (!timerEl) return;
     const s = Math.max(0, Math.round((timerDeadline - performance.now()) / 1000));
     const clock = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
-    // عدّادين مختلفين في نفس الشاشة كانوا بيتلخبطوا: ده وقت المشوار الكلي،
-    // والتاني «الراكب مستني». التسمية بتفرّق بينهم.
-    timerEl.textContent = 'وقت المشوار ' + clock;
-    timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
-    timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
+    // عدّادين مختلفين في نفس الشاشة: ده وقت المشوار الكلي، والتاني «الراكب مستني».
+    // ونفس نمط التحذير على الاتنين: اللاعب مايخسرش مشوار من غير إنذار.
+    if (s <= 10) {
+      timerEl.textContent = 'فاضل ' + s + ' ث — استعجل!';
+      timerEl.style.background = 'rgba(190,20,26,.96)';
+      timerEl.style.borderColor = 'rgba(255,140,140,.75)';
+      timerEl.style.font = '900 19px system-ui,Tahoma,sans-serif';
+    } else if (s <= 30) {
+      timerEl.textContent = 'فاضل ' + s + ' ث — استعجل';
+      timerEl.style.background = 'rgba(150,70,10,.94)';
+      timerEl.style.borderColor = 'rgba(255,190,120,.6)';
+      timerEl.style.font = '900 17px system-ui,Tahoma,sans-serif';
+    } else {
+      timerEl.textContent = 'وقت المشوار ' + clock;
+      timerEl.style.background = 'rgba(6,20,26,.72)';
+      timerEl.style.borderColor = 'rgba(255,255,255,.16)';
+      timerEl.style.font = '800 17px system-ui,Tahoma,sans-serif';
+    }
   }
   let guideTimer = 0;
   function setGuide(txt) {
@@ -242,6 +255,8 @@ export function createHUD(opts) {
     success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
   };
   function showToast(txt, ms, type, group) {
+    // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
+    if (cardEl) return;
     const now = performance.now();
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
     // على «شارك» كان بيطلع توستين متطابقين فوق بعض
