@@ -22,7 +22,10 @@ export function createHUD(opts) {
   function paintTimer() {
     if (!timerEl) return;
     const s = Math.max(0, Math.round((timerDeadline - performance.now()) / 1000));
-    timerEl.textContent = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
+    const clock = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
+    // عدّادين مختلفين في نفس الشاشة كانوا بيتلخبطوا: ده وقت المشوار الكلي،
+    // والتاني «الراكب مستني». التسمية بتفرّق بينهم.
+    timerEl.textContent = 'وقت المشوار ' + clock;
     timerEl.style.background = s <= 20 ? 'rgba(229,72,77,.92)' : 'rgba(6,20,26,.72)';
     timerEl.style.borderColor = s <= 20 ? 'rgba(255,155,155,.55)' : 'rgba(255,255,255,.16)';
   }
@@ -462,9 +465,9 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
-    setAbandonTimer(sec,delivery=false){
+    setAbandonTimer(sec,delivery=false,warn=false){
       if(sec===null){if(abandonEl)abandonEl.hidden=true;abandonKey=null;return;}
-      const key=sec+':'+delivery;
+      const key=sec+':'+delivery+':'+warn;
       if(key===abandonKey)return;
       abandonKey=key;
       if(!abandonEl){
@@ -472,8 +475,13 @@ export function createHUD(opts) {
         abandonEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(176px,23vh);z-index:40;pointer-events:none;max-width:85vw;white-space:nowrap;padding:7px 12px;border-radius:9px;border:1px solid #ffb465;color:#fff4d9;background:#342017;font:800 14px system-ui,Tahoma,sans-serif;text-align:center';
         document.body.appendChild(abandonEl);
       }
-      abandonEl.textContent=(delivery?'الشحنة مستنية: ':'الراكب مستني: ')+new Intl.NumberFormat('ar-EG').format(sec)+' ث';
-      abandonEl.style.background=sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
+      const n=new Intl.NumberFormat('ar-EG').format(sec);
+      // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
+      // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
+      abandonEl.textContent=warn
+        ? (delivery?'الشحنة زهقت — يلا بينا · ':'الراكب زهق — يلا بينا · ')+n+' ث'
+        : (delivery?'الشحنة مستنية: ':'الراكب مستني: ')+n+' ث';
+      abandonEl.style.background=warn||sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
     },
     // عدّاد وقت المشوار — عنصر DOM خفيف (صفر draw call)
     // بيتحدّث من deadline بمؤقّت مستقل، فمش بيتجمّد لو الرسم اتأخر أو اتوقف

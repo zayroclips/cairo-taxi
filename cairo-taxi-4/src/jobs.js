@@ -41,6 +41,12 @@ const NILE_BANK = Math.min(...STREETS.filter((s) => s.axis === 'z').map((s) => s
 const SAFE = { x0: NILE_BANK + 2, x1: AREA.x1 - 60, z0: AREA.z0 + 60, z1: AREA.z1 - 60 };
 const safeSpot = (x, z) => x >= SAFE.x0 && x <= SAFE.x1 && z >= SAFE.z0 && z <= SAFE.z1;
 
+// مسافة الطريق المتوقعة على شبكة الشوارع (مانهاتن): دايمًا أطول من المستقيمة.
+// الوقت كان بيتحسب على المستقيمة، فأي مشوار فيه لفّات كان مستحيل يخلص.
+function roadDist(a, b) {
+  const dx = Math.abs(a.x - b.x), dz = Math.abs(a.z - b.z);
+  return (dx + dz) * 1.02;
+}
 function spotOnStreet(near, minD, maxD) {
   for (let i = 0; i < 40; i++) {
     const s = STREETS[(Math.random() * STREETS.length) | 0];
@@ -228,7 +234,9 @@ export function createJobs(scene, taxi, hud) {
     J.legs = [];
     let from = J.pick;
     for (let i = 0; i < n; i++) {
-      const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, 450, 1500);
+      // أول مشوار ١٥٠–٣٠٠ م: اللاعب يفهم اللعبة قبل مشوار طويل
+      const first = !(J.trips > 0);
+      const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, first ? 150 : 450, first ? 300 : 1500);
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       from = s;
     }
@@ -294,10 +302,11 @@ export function createJobs(scene, taxi, hud) {
     markAt(d0, true);
     J.t0 = simMs;
     let total = 0; let from = J.pick;
-    for (const l of J.legs) { total += Math.hypot(l.x - from.x, l.z - from.z); from = l; }
-    // ميزانية الوقت: سواقة محترمة بمتوسط 20-25 كم/س (5.5-6.9 م/ث) توصل
-    // وباقي معاها حوالي 25% + 12 ث لكل وقفة. المشوار بيفشل بس لو اللاعب ضيّع وقت.
-    J.limit = Math.round(total * 0.23 + 12 + 12 * (J.legs.length - 1));
+    for (const l of J.legs) { total += roadDist(from, l); from = l; }
+    J.roadTotal = total;
+    // ميزانية الوقت على مسافة الطريق مش المستقيمة، وهامش ١٫٧ فوقها:
+    // ٠٫٢٣ ث/م = متوسط ١٥٫٦ كم/س، والهامش بيغطي اللفّات والزحمة والوقفات.
+    J.limit = Math.round(total * 0.23 * 1.7 + 20 + 12 * (J.legs.length - 1));
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
     // إشعار ركوب واضح (مش سطر صغير بس): توست + صوت + عدّاد الوقت لو المشوار له وقت
@@ -368,7 +377,20 @@ export function createJobs(scene, taxi, hud) {
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
-    if (hud && hud.tripResult) {
+    // وصل ٧٠٪ من المشوار؟ بياخد أجرته نسبيًا — الصفر على ٥٨٦ من ٨١٠ ظلم
+    const prog = J.roadTotal > 0 ? Math.min(1, J.meters / J.roadTotal) : 0;
+    const partial = prog >= 0.7 ? Math.round((20 + J.meters * 0.045) * 0.55) : 0;
+    if (partial > 0) {
+      money += partial; writeMoney(money); J.paid = partial;
+      if (hud.setCash) hud.setCash(money);
+      if (hud && hud.tripResult) {
+        hud.tripResult({
+          grade: 'D', fare: partial, tip: 0, combo: 0, total: partial, meters, secs, viols, violDetail,
+          reason: 'خلص الوقت — ' + J.name + ' دفع ' + partial + ' ج.م عن ' + Math.round(prog * 100) + '% من المشوار'
+        });
+      }
+      say('خلص الوقت · ' + J.name + ' دفع ' + partial + ' ج.م · ' + Math.round(prog * 100) + '% من المشوار');
+    } else if (hud && hud.tripResult) {
       hud.tripResult({
         grade: 'F', fare: 0, tip: 0, total: 0, meters, secs, viols, violDetail,
         reason: 'خلص الوقت — ' + J.name + ' نزل ومشي من غير ما يدفع'
@@ -537,7 +559,7 @@ export function createJobs(scene, taxi, hud) {
       if(stopped&&d>60){
         J.idleT=(J.idleT||0)+dt;
         const leftAb=Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT));
-        if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery');
+        if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery',leftAb<=15);
         // تحذير قبل الإلغاء: اللاعب لازم يسمع إن الراكب زهق قبل ما ينزل
         if(leftAb<=15&&!J.abandonWarned){
           J.abandonWarned=true;
