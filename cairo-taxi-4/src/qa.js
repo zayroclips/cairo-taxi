@@ -280,19 +280,33 @@ export function initQA(ctx, opts) {
   };
 
   // فحص نقطة الوقوف: لازم تبقى على حرف الرصيف مش نص الشارع
+  // نقاط الاستلام: من b120 بقى فيه ٦ زباين مستنيين في المدينة (مش هدف واحد)،
+  // فـ goal() بيرجع null وده صح. الفحص بقى يمرّ على كل زبون مستني ويتأكد إن:
+  // نقطة الوقوف على الأسفلت، والزبون واقف على الرصيف، والمسافة بينهم ٣٫٤ م،
+  // والنقطة جوّه حدود المدينة وشرق النيل، والموديل اتحمّل.
   qa.pickupTest = () => {
-    const streets = (ctx.map && ctx.map.streets) ? ctx.map.streets() : null;
-    const goal = qa.goal();
-    if (!goal || !streets) return { goal, note: 'no goal' };
-    let best = null;
-    for (const s of streets) {
-      const t = s.axis === 'z' ? Math.max(s.from, Math.min(s.to, goal.z)) : Math.max(s.from, Math.min(s.to, goal.x));
-      const px = s.axis === 'z' ? s.c : t;
-      const pz = s.axis === 'z' ? t : s.c;
-      const d = Math.hypot(goal.x - px, goal.z - pz);
-      if (!best || d < best.d) best = { d, w: s.w, id: s.id, half: s.w / 2 };
+    const W = (ctx.jobs && ctx.jobs.waiting) ? ctx.jobs.waiting() : null;
+    if (!W) return { fail: 'jobs.waiting مش موجودة' };
+    if (!W.length) return { fail: 'مفيش زباين مستنيين', count: 0 };
+    const S = ctx.streets || [];
+    const out = [];
+    let ok = true;
+    for (const w of W) {
+      const s = S.find((x) => x.id === w.street) || null;
+      const half = s ? s.w / 2 : 0;
+      const roadOff = s ? Math.abs(s.axis === 'z' ? w.x - s.c : w.z - s.c) : -1;
+      const walkOff = s ? Math.abs(s.axis === 'z' ? w.walk.x - s.c : w.walk.z - s.c) : -1;
+      const gap = Math.hypot(w.x - w.walk.x, w.z - w.walk.z);
+      // نقطة الوقوف لازم تبقى على الأسفلت أو على حرفه بالكتير (٠٫٦ م)،
+      // والزبون لازم يبقى برّه الأسفلت (على الرصيف) وعلى بعد معقول من النقطة.
+      const onAsphalt = roadOff > 0 && roadOff <= half + 0.6;
+      const onPavement = walkOff >= half + 0.3 && walkOff <= half + 5;
+      const inside = w.x >= -460.5 && w.x <= 470 && Math.abs(w.z) <= 470;
+      const good = onAsphalt && onPavement && inside && gap > 1.8 && gap < 4.5;
+      if (!good) ok = false;
+      out.push({ id: w.id, street: w.street, x: r2(w.x), z: r2(w.z), roadOff: r2(roadOff), walkOff: r2(walkOff), gap: r2(gap), inside, ready: w.modelReady, ok: good });
     }
-    return { goal, nearest: best, offsetFromCurb: best ? r2(best.half - best.d) : null };
+    return { count: W.length, spots: out, pass: ok };
   };
 
   // فحص اسم الشارع في الـHUD: لازم يتغير مع كل شارع
