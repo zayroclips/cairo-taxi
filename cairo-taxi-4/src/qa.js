@@ -300,18 +300,26 @@ export function initQA(ctx, opts) {
       const el = document.querySelector('#street .ar');
       return el ? el.textContent.trim() : null;
     };
-    const spots = [
-      { name: 'tahrir', x: -8, z: 40, yaw: 0 },
-      { name: 'gomhoreya', x: 40, z: 84, yaw: Math.PI / 2 },
-      { name: 'kasr', x: 96, z: -30, yaw: 0 }
-    ];
+    const S = ctx.streets || [];
+    const pick = (axis, major) => S.find((x) => x.axis === axis && (major ? x.major : !x.major));
+    const mk = (s, tag) => {
+      if (!s) return null;
+      const t = s.from + (s.to - s.from) * 0.27;
+      return {
+        spot: tag + ':' + s.ar, want: s.ar,
+        x: s.axis === 'z' ? s.c : t, z: s.axis === 'z' ? t : s.c,
+        yaw: s.axis === 'z' ? 0 : Math.PI / 2
+      };
+    };
+    const spots = [mk(pick('z', true), 'ns-major'), mk(pick('x', true), 'ew-major'), mk(pick('z', false), 'ns-minor')].filter(Boolean);
     const out = [];
     for (const sp of spots) {
       qa.teleport(sp.x, sp.z, 0, sp.yaw);
       qa.step(20, 16.7);
-      out.push({ spot: sp.name, hud: read(), guide: ctx.map ? ctx.map.guidance() : null });
+      const hud = read();
+      out.push({ spot: sp.spot, want: sp.want, hud, guide: ctx.map ? ctx.map.guidance() : null, ok: hud === sp.want });
     }
-    return { spots: out, changes: new Set(out.map((o) => o.hud)).size };
+    return { spots: out, changes: new Set(out.map((o) => o.hud)).size, pass: out.length > 0 && out.every((o) => o.ok) };
   };
 
   // فحص التربو: عند سرعة عالية (مش من الثبات) التربو لازم يزود التسارع
@@ -372,14 +380,19 @@ export function initQA(ctx, opts) {
 
   // حدود المدينة: لو العربية خرجت برّه، لازم ترجع جوّه في أول فريم
   qa.boundsTest = () => {
-    qa.teleport(400, 400, 0, 0);
-    qa.step(12, 16.7);
-    const p = ctx.taxi.root.position;
-    const px = r2(p.x), pz = r2(p.z);
-    const inside = Math.abs(px) <= 197 && Math.abs(pz) <= 167;
+    const A = ctx.area || { x0: -197, x1: 197, z0: -167, z1: 167 };
+    const probes = [[A.x1 + 60, 0], [A.x0 - 60, 0], [0, A.z1 + 60], [0, A.z0 - 60]];
+    const out = [];
+    for (const [x, z] of probes) {
+      qa.teleport(x, z, 0, 0);
+      qa.step(12, 16.7);
+      const p = ctx.taxi.root.position;
+      const px = r2(p.x), pz = r2(p.z);
+      out.push({ from: [r2(x), r2(z)], x: px, z: pz, inside: px >= A.x0 - 1 && px <= A.x1 + 1 && pz >= A.z0 - 1 && pz <= A.z1 + 1 });
+    }
     qa.teleport(-8, 20, 0, 0);
     qa.step(4, 16.7);
-    return { x: px, z: pz, inside };
+    return { area: A, probes: out, pass: out.every((o) => o.inside) };
   };
 
   // تفصيل الـdraw calls: بنعدّ الميشات الشغالة حسب بادئة الاسم
