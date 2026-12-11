@@ -44,7 +44,7 @@ import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b124';
+const BUILD = 'b125';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -72,7 +72,7 @@ const TOD = {
   noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0012, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
   sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0018, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
   dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
-  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1240', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
+  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1250', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
