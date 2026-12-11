@@ -525,7 +525,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b175';
+  var B = 'b176';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -569,8 +569,13 @@ function ct4Load() {
     } catch (e) { location.reload(); }
   }
   function ct4Recover(msg) {
-    var done = false;
-    try { done = sessionStorage.getItem('ct4rec') === '1'; } catch (e) {}
+    /* الحارس بقى نافذة زمنية مش «مرة في الجلسة»: لو آخر reload كان من أقل من ٦٠ ث
+       بنحاول بالـfetch بس (عشان مفيش لوب)، ولو عدّت الستين بنعمل تعافي كامل تاني.
+       كده الفشل التاني بعد تعافٍ ناجح ليه مسار تعافي، بدل ما يفضل واقف للأبد. */
+    var lastReload = 0;
+    try { lastReload = Number(sessionStorage.getItem('ct4rl') || 0); } catch (e) {}
+    var done = Date.now() - lastReload < 60000;
+    try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
     if (done) {
       /* التعافي التلقائي اتاستهلك مرة في الجلسة دي، فمش نوعد اللاعب بحاجة مش هتحصل.
          بنحاول تاني بس من غير ما نعمل reload في كل محاولة: بنسأل عن الباندل نفسه
@@ -596,6 +601,8 @@ function ct4Load() {
     try { sessionStorage.setItem('ct4rec', '1'); } catch (e) {}
     showRetry('بنحدّث نسخة اللعبة… ثانية واحدة');
     var go = function () {
+      /* بنسجّل وقت الـreload قبل ما نعمله، عشان النافذة الزمنية تشتغل بعد كده */
+      try { sessionStorage.setItem('ct4rl', String(Date.now())); } catch (e) {}
       try {
         var u = new URL(location.href);
         u.searchParams.set('r', String(Date.now()));
