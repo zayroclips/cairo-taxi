@@ -264,7 +264,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .seg{display:flex;gap:5px;flex-wrap:wrap;}
 .seg button{border-radius:9px;border:1px solid rgba(140,200,255,.28);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 9px;}
 .seg button.on{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
-#eco{position:fixed;left:10px;bottom:200px;top:auto;width:106px;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
+#eco{position:fixed;left:10px;bottom:244px;top:auto;width:106px;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
 #eco .eb{position:relative;height:15px;border-radius:8px;background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);overflow:hidden;}
 #eco .eb i{position:absolute;left:0;top:0;bottom:0;width:100%;display:block;background:linear-gradient(90deg,#38e08a,#8fe3ff);}
 #eco .eb b{position:relative;font-size:10px;color:#f2f8ff;display:block;text-align:center;line-height:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8);}
@@ -564,7 +564,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b194';
+  var B = 'b196';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -789,11 +789,10 @@ ct4Load();
         return r.ok ? r.json() : null;
       }).then(function (j) {
         if (!j || !j.build || j.build === b) return;
-        try {
-          if (sessionStorage.getItem('ct4v') === j.build) return;
-          sessionStorage.setItem('ct4v', j.build);
-        } catch (e) {}
-        location.reload();
+        /* إصدار جديد نزل وإحنا بنلعب: بنخزنه للتحميل الجاي ومش بنعمل reload.
+           الـload event على نت بطيء بيوصل بعد ما اللعبة تبدأ، فالحارس ده كان
+           بيقفل المشوار على اللاعب في نص اللعب كل ما ننشر. */
+        try { sessionStorage.setItem('ct4next', j.build); } catch (e) {}
       }).catch(function () {});
     } catch (e) {}
   }
