@@ -785,10 +785,14 @@ ct4Load();
   /* مفيش إعادة تحميل تلقائية: لو الصفحة عملت reload واللاعب في نص مشوار
      ده بيضيّع المشوار ويبان كأن اللعبة بتقفل لوحدها. network-first كفاية —
      أول ما يفتح اللينك بياخد أحدث نسخة. */
+  /* مفيش تسجيل لعامل خدمة جديد: الـsw.js اللي منشور بيفصل نفسه، واللعبة بتحمّل
+     من الشبكة على طول. الـoffline fallback اتشال لأنه هو اللي كان بيعلّق الصفحة. */
   addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none', scope: './' }).then(function (r) {
-      try { r.update(); } catch (e) {}
-    }).catch(function () {});
+    try {
+      navigator.serviceWorker.getRegistrations().then(function (rs) {
+        rs.forEach(function (r) { try { r.unregister(); } catch (e) {} });
+      }).catch(function () {});
+    } catch (e) {}
   });
 })();
 </script>
