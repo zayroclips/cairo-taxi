@@ -47,7 +47,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b232';
+const BUILD = 'b233';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -503,6 +503,13 @@ async function boot() {
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     tripState: () => (jobs && jobs.state ? jobs.state() : null),
+    // ?qa=1 بس: تغيير المحفظة الحقيقية (مش شاشة الكاش) عشان يتجرّب الشراء فعليًا
+    setMoney: (n) => {
+      if (!qaActive() || !jobs || !jobs.addMoney || !jobs.money) return null;
+      const want = Math.max(0, Math.round(Number(n) || 0));
+      jobs.addMoney(want - jobs.money());
+      return jobs.money();
+    },
     // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
     jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
     kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
