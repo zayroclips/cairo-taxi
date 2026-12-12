@@ -21,7 +21,7 @@ export const CHALLENGES = [
   { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
 
   { id: 't11', ar: 'سرعة ١١٢ كم/س', en: 'Top speed 112 km/h', kind: 'speed', target: 112, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ١٢٢ كم/س', en: 'Top speed 122 km/h', kind: 'speed', target: 122, bonus: 240, gift: null },
+  { id: 't12', ar: 'سرعة ١٠٠ كم/س', en: 'Top speed 100 km/h', kind: 'speed', target: 100, bonus: 240, gift: null },
 
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
@@ -53,15 +53,22 @@ const dayKey = () => {
 const monthKey = () => dayKey().slice(0, 7);
 
 // اختيار تحدّي اليوم: ثابت طول اليوم، ومش بيتكرر في نفس الشهر
-function pickForToday() {
+// أهداف السرعة المطلقة: ١٠٠ · ١١٢ · ١٢٨ (سلّم مع التطوير).
+// تحدي سرعته أعلى من سقف العربية الحالية بيتشال من الاختيار — لاعب جديد على لادا (١٠٠)
+// ما ينفعش ياخد تحدي ١٢٨ ويحس إن اللعبة باظت. بيتحسب من capKmh وقت الاختيار.
+function reachable(capKmh) {
+  return CHALLENGES.filter((c) => c.kind !== 'speed' || c.target <= capKmh + 1);
+}
+function pickForToday(cap) {
   const mk = monthKey();
   const st = read(MONTH_KEY, null);
   const used = (st && st.month === mk) ? st.used : [];
-  if (used.length >= CHALLENGES.length) return { id: CHALLENGES[0].id, used: [] };
+  const pool = reachable(cap || 100);
+  if (used.length >= pool.length) return { id: pool[0].id, used: [] };
   const seed = dayKey().split('-').reduce((a, s) => a + parseInt(s, 10), 0);
-  let idx = seed % CHALLENGES.length;
-  for (let i = 0; i < CHALLENGES.length; i++) {
-    const cand = CHALLENGES[(idx + i) % CHALLENGES.length];
+  let idx = seed % pool.length;
+  for (let i = 0; i < pool.length; i++) {
+    const cand = pool[(idx + i) % pool.length];
     if (used.indexOf(cand.id) < 0) {
       used.push(cand.id);
       write(MONTH_KEY, { month: mk, used: used });
@@ -74,7 +81,7 @@ function pickForToday() {
 export function createChallenges(ctx) {
   const { jobs, eco, taxi, turbo, hud } = ctx;
   const today = () => {
-    const p = pickForToday();
+    const p = pickForToday(taxi && taxi.maxSpeed ? Math.round(taxi.maxSpeed * 3.6) : 100);
     return CHALLENGES.find((c) => c.id === p.id) || CHALLENGES[0];
   };
   let ch = today();

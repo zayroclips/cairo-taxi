@@ -1,6 +1,7 @@
 // خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
 // بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
 import { STREETS, AREA, SQUARE, streetAt } from './city.js';
+import { t } from './i18n.js';
 
 export function createMinimap(opts) {
   const { taxi, jobs, eco } = opts;
@@ -29,7 +30,7 @@ export function createMinimap(opts) {
   const btn = document.createElement('button');
   btn.id = 'ct4mapbtn';
   btn.className = 'k wide';
-  btn.textContent = 'خريطة';
+  btn.textContent = t(t('خريطة'));
   const padHost = document.querySelector('#controls .pad.right');
   if (padHost) padHost.appendChild(btn); else document.body.appendChild(btn);
   btn.onclick = () => toggle();
@@ -45,7 +46,7 @@ export function createMinimap(opts) {
   const closeX = document.createElement('button');
   closeX.id = 'ct4mapx';
   closeX.textContent = '✕';
-  closeX.setAttribute('aria-label', 'قفل الخريطة');
+  closeX.setAttribute('aria-label', t(t('قفل الخريطة')));
   closeX.style.cssText = 'position:fixed;z-index:24;display:none;width:46px;height:46px;border-radius:50%;' +
     'background:rgba(20,26,34,.96);border:2px solid rgba(255,255,255,.55);color:#fff;font:700 22px system-ui;' +
     'line-height:1;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer';
@@ -71,7 +72,7 @@ export function createMinimap(opts) {
       cv.style.top = top + 'px';
       cv.style.left = left + 'px';
       cv.style.pointerEvents = 'auto';       // اللمس على اللوحة نفسها ميقفلش
-      btn.textContent = 'قفل الخريطة';
+      btn.textContent = t(t('قفل الخريطة'));
       back.style.display = 'block';
       closeX.style.display = 'block';
       closeX.style.top = (top + 8) + 'px';
@@ -82,7 +83,7 @@ export function createMinimap(opts) {
       closeX.style.display = 'none';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = '10px';
-      btn.textContent = 'خريطة';
+      btn.textContent = t(t('خريطة'));
     }
   }
 
@@ -261,14 +262,14 @@ export function createMinimap(opts) {
         g.fillStyle = '#04140c';
         g.font = '900 ' + Math.round(r * 1.5) + 'px system-ui,Tahoma';
         g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('ب', sx, sz + 0.5 * dpr);
+        g.fillText(t(t('ب')), sx, sz + 0.5 * dpr);
         if (big && i === nearI) {
           g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
           g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
           const ly = z + r + 11 * dpr;
-          g.strokeText('محطة بنزين', x, ly);
+          g.strokeText(t(t('محطة بنزين')), x, ly);
           g.fillStyle = 'rgba(57,217,138,.98)';
-          g.fillText('محطة بنزين', x, ly);
+          g.fillText(t(t('محطة بنزين')), x, ly);
         }
       }
       // المسافة لأقرب محطة على الخريطة الكبيرة
@@ -276,7 +277,7 @@ export function createMinimap(opts) {
         g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
         g.fillStyle = 'rgba(57,217,138,.95)';
         g.textAlign = 'left'; g.textBaseline = 'top';
-        g.fillText('أقرب محطة ' + Math.round(nearD) + ' م', 8 * dpr, 8 * dpr);
+        g.fillText(t(t('أقرب محطة ')) + Math.round(nearD) + t(t(' م')), 8 * dpr, 8 * dpr);
       }
     }
 

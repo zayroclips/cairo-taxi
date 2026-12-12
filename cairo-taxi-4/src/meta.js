@@ -61,18 +61,21 @@ function workshopProgress(s) {
 // التأثيرات الحقيقية اللي اللعبة بتقراها
 export function metaEffects() {
   const s = state();
-  const v = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
+  // العربية اللي اللاعب بيسوقها بتيجي من قايمة المعرض (CLASSIC_CARS) — كانت بتتدوّر في
+  // VEHICLES القديمة اللي مالهاش علاقة بالمعرض، فما كانتش بتتلاقى أبدًا وبترجع
+  // «ملكي» ×1.00: يعني كل عربية في اللعبة كان سقفها 100 مهما كانت (فيرنا وكامري زي اللادا).
+  const c = carById(s.car || 'lada');
   const up = s.upgrades;
   return {
-    power: v.accel * (1 + 0.06 * up.engine),
-    speed: v.speed * (1 + 0.035 * up.engine),
-    grip: 1 + 0.02 * up.brakes,
+    power: c.power * (1 + 0.06 * up.engine),
+    speed: c.speed * (1 + 0.035 * up.engine),
+    grip: c.grip * (1 + 0.02 * up.brakes),
     nitroSec: 3 + 0.55 * up.nitro,
     nitroMul: 1 + 0.12 * up.nitro,
     brakeMul: 1 + 0.15 * up.brakes,
     damageMul: Math.max(0.25, 1 - 0.05 * up.chassis),
-    fareMul: v.fare,
-    vehicle: v.id,
+    fareMul: 1,
+    vehicle: c.id,
     car: s.car
   };
 }
@@ -234,7 +237,7 @@ export function createMeta(jobs, taxi, opts) {
         </div>
         <div class="body">
           <div class="nm">${getLang() === 'en'
-            ? `<span>${c.en}</span><em dir="rtl" style="unicode-bidi:isolate">${c.ar}</em>`
+            ? `<span>${c.en}</span>`   /* في الإنجليزي مفيش سطر عربي تحت الاسم (كان ١٢ اسم عربي ظاهر) */
             : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
 
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price

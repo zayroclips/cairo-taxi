@@ -109,6 +109,13 @@ export function createRescue(opts) {
     }
     // آخر حل: آخر نقطة صالحة كانت العربية واقفة عليها جوه الحدود
     if (!spot && lastValid) spot = { x: lastValid.x, z: lastValid.z, d: 0, axis: lastValid.axis, street: lastValid.street };
+    // آخر حل مضمون: أقرب طريق لمركز المدينة. من غير ده، عربية عالقة عند حرف الخريطة
+    // كان الإنقاذ بيرجع null كل مرة (مفيش نقطة جوه الحدود) فما كانش بيشتغل تاني أبدًا.
+    if (!spot) {
+      const cx = (AREA.x0 + AREA.x1) / 2, cz = (AREA.z0 + AREA.z1) / 2;
+      const c = nearestRoad(cx, cz);
+      if (c) spot = { x: Math.max(AREA.x0 + 6, Math.min(AREA.x1 - 6, c.x)), z: Math.max(AREA.z0 + 6, Math.min(AREA.z1 - 6, c.z)), d: c.d, axis: c.axis, street: c.street };
+    }
     if (!spot) return null;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
