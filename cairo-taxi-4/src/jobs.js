@@ -30,6 +30,11 @@ const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش 
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
+// عدد المشاوير المكتملة بيتحفظ لوحده (مفتاح بإصدار): منه طول المشوار في TRIP_RANGES،
+// فمن غيره اللاعب اللي بيرجع بيلاقي المشوار الأول قصير تاني كل مرة.
+const TRIPS_KEY = 'ct4.trips.v1';
+const readTrips = () => { try { const j = JSON.parse(localStorage.getItem(TRIPS_KEY) || 'null'); return (j && j.v === 1 && isFinite(j.trips)) ? Math.max(0, j.trips | 0) : 0; } catch (e) { return 0; } };
+const writeTrips = (v) => { try { localStorage.setItem(TRIPS_KEY, JSON.stringify({ v: 1, trips: v | 0 })); } catch (e) {} };
 
 // نقطة الوقوف على حرف الرصيف (مش نص الشارع) + مكان الزبون على الرصيف نفسه
 // قاعدة التقييم (مكتوبة عشان تبقى مرجع):
@@ -118,7 +123,7 @@ export function createJobs(scene, taxi, hud) {
     pick: null, legs: [], leg: 0,
     name: NAMES[0], place: PLACES[0],
     meters: 0, fare: 0, limit: 0, t0: 0, wait: 0,
-    paid: 0, trips: 0, failed: false,
+    paid: 0, trips: readTrips(), failed: false,
     spec: null, chase: null
   };
 
@@ -510,7 +515,7 @@ export function createJobs(scene, taxi, hud) {
     let combo = 0;
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
-    money += total; writeMoney(money); J.trips++; J.paid = total;
+    money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total;
     newJob();
   if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';

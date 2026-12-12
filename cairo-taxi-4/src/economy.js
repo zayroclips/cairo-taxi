@@ -8,11 +8,11 @@ import { boothTex, shopSignTex } from './tex.js';
 
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
-  refuelRate: 35, repairRate: 0.25, repairPrice: 160,
+  refuelRate: 35, repairRate: 0.25, repairFare: 0.5,
   towFine: 50, towRefill: 20,
   violFine: 150, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
-  comboMax: 6, comboBonus: 8   // سقف ٦ درجات: أقصى بونص ≈13% من أجرة المشوار (كان 8 درجات = 17–19%)
+  comboMax: 6, comboPct: 0.02   // بونص = نسبة من أجرة المشوار (2% لكل درجة، سقف 6 درجات = 12%)
 };
 
 function insideStreet(x, z) {
@@ -46,7 +46,23 @@ function pickSpot(st, t, side) {
 
 export function createEconomy(scene, taxi, hud, jobs, opts) {
   let solidN = 0;
-  const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false };
+  const E = { fuel: 100, dmg: 0, combo: 0, viols: 0, spent: 0, refuels: 0, repairs: 0, towed: 0, svc: 0, freeDone: false, towT: 0 };
+  // حفظ البنزين والضرر والكومبو: كان كل حاجة بترجع من الأول مع كل تحديث للصفحة.
+  // مفتاح بإصدار (v) عشان أي تغيير في الشكل يقدر يتجاهل القديم بدل ما يقرأ أرقام غلط.
+  const ECO_KEY = 'ct4.eco.v1';
+  const loadEco = () => {
+    try {
+      const j = JSON.parse(localStorage.getItem(ECO_KEY) || 'null');
+      if (!j || j.v !== 1) return;
+      if (isFinite(j.fuel)) E.fuel = Math.max(0, Math.min(100, j.fuel));
+      if (isFinite(j.dmg)) E.dmg = Math.max(0, Math.min(1, j.dmg));
+      if (isFinite(j.combo)) E.combo = Math.max(0, Math.min(CFG.comboMax, j.combo | 0));
+    } catch (e) {}
+  };
+  const saveEco = () => {
+    try { localStorage.setItem(ECO_KEY, JSON.stringify({ v: 1, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo })); } catch (e) {}
+  };
+  loadEco();
   // تحذير البنزين: كان بينزل من ١٠٠ لصفر من غير أي إشارة على الشاشة
   const fuelWarned = { 20: false, 10: false };
   let lastTrips = jobs ? jobs.state().trips : 0, comboHook = false;
@@ -234,7 +250,13 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     return true;
   }
   function fuelCost() { return Math.ceil(Math.max(0, 100 - E.fuel) * CFG.fuel.price); }
-  function repairCost() { return Math.ceil(Math.max(0, E.dmg) * CFG.repairPrice); }
+  // التصليح مربوط بأجرة المشوار: نص أجرة مشوار كامل عند ضرر ١٠٠% (كان رقم ثابت 160 جنيه
+  // فكان 56 ج على ضرر 35% في مشوار أجرته 42 — أغلى من المشوار نفسه)
+  function repairCost() {
+    const dmg = Math.max(0, E.dmg);
+    const ref = (jobs && jobs.state) ? (jobs.state().fare || 0) : 0;
+    return Math.round(ref * CFG.repairFare * dmg);
+  }
 
   function refuelNow() {
     const money = jobs.money();
@@ -291,21 +313,29 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         say('البنزين ' + th + ' في المية — فولّ من أقرب محطة');
       }
     }
-    if (E.fuel <= 0) {
+    if (E.fuel <= 0 && E.towT <= 0) {
       E.fuel = 0;
       if (v < 1) {
         // الونش بيحصل في الحالتين، والرسالة لازم تظهر في الحالتين
         const paid = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.towFine) : (pay(CFG.towFine) ? CFG.towFine : 0);
         E.towed++;
-        E.fuel = CFG.towRefill;
+        E.towT = 6;   // الونش بياخد ٦ ثواني يوصل — مش بنزين فوري
         if (hud && hud.toast) {
-          hud.toast('غرامة ' + CFG.towFine + ' ج.م · ونش (البنزين خلص)' + (paid < CFG.towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
+          hud.toast('غرامة ' + CFG.towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < CFG.towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
         }
-        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · ٢٠% بنزين');
+        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · جاي في ٦ ثواني');
       }
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }
 
+    if (E.towT > 0) {
+      E.towT -= dt;
+      if (E.towT <= 0) {
+        E.towT = 0; E.fuel = CFG.towRefill;
+        if (hud && hud.toast) hud.toast('الونش وصّل · البنزين ' + CFG.towRefill + '%', 3200, 'warn');
+        say('الونش وصّل · البنزين ' + CFG.towRefill + '%');
+      }
+    }
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
 
@@ -324,7 +354,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       jobs.setBonusHook(() => {
         if (violTrip) { E.combo = 0; say('الكومبو راح — خبطة أو مخالفة'); return 0; }
         E.combo = Math.min(CFG.comboMax, E.combo + 1);
-        const b = E.combo * CFG.comboBonus;
+        // نسبة من أجرة المشوار اللي لسه خلصانة، مش رقم ثابت (كان +8 على مشوار 30 ج = 27%)
+        const tripFare = (jobs.state().fare || 0);
+        const b = Math.round(tripFare * CFG.comboPct * E.combo);
         if (b) say('كومبو ×' + E.combo + ' · +' + b + ' ج.م');
         return b;
       });
@@ -370,7 +402,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say('البنزين قل. فيه محطة على الخريطة'); }
 
     hudAcc += dt;
-    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
+    if (hudAcc > 0.15) { hudAcc = 0; saveEco(); if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
   }
 
   if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });

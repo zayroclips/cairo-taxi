@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b215';
+const BUILD = 'b216';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -223,6 +223,8 @@ async function boot() {
   applyTime(timeKey, true);
 
   initInput({ onKey: (k) => {
+  // مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
+  let assistOff = false;
     if (window.__ct4) window.__ct4.lastKey = k;
     if (k === 'cam') camMode = (camMode + 1) % 3;
     // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
@@ -939,7 +941,6 @@ function loop() {
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
-  let assistOff = false;
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) traffic.update(dt);
