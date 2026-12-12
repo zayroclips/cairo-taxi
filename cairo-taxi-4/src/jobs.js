@@ -221,7 +221,14 @@ export function createJobs(scene, taxi, hud) {
     const pool = local.length ? local : options;
     const generation=slot.generation||0;
     slot.pick=pool[Math.min(pool.length-1,(slot.id*2+generation*5)%9)];
-    slot.pname=NAMES[(slot.id*7+generation*3+1)%NAMES.length];
+    // مفيش اسم بيتكرر في نفس الدفعة: القايمة كانت بتطلع «هدى» مرتين قدام اللاعب
+    {
+      const used=new Set();
+      for(const w of waiting) if(w!==slot && w.pname && w.id<activeWait()) used.add(w.pname);
+      let ni=(slot.id*7+generation*3+1)%NAMES.length;
+      for(let t=0;t<NAMES.length && used.has(NAMES[ni]);t++) ni=(ni+1)%NAMES.length;
+      slot.pname=NAMES[ni];
+    }
     slot.kind=kindOf(slot);
     try { const [lo, hi] = tripRange(J.trips); slot.dest=spotOnStreet(slot.pick, lo, hi); } catch(e) { slot.dest=null; }
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
