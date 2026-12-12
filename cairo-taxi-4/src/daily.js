@@ -20,8 +20,8 @@ export const CHALLENGES = [
   { id: 't9',  ar: 'كومبو ×٤', en: 'COMBO x4', kind: 'combo', target: 4, bonus: 200, gift: null },
   { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
 
-  { id: 't11', ar: 'سرعة ٩٥ كم/س', en: 'Top speed 95 km/h', kind: 'speed', target: 95, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ٩٨ كم/س', en: 'Top speed 98 km/h', kind: 'speed', target: 98, bonus: 240, gift: null },
+  { id: 't11', ar: 'سرعة ١١٢ كم/س', en: 'Top speed 112 km/h', kind: 'speed', target: 112, bonus: 160, gift: null },
+  { id: 't12', ar: 'سرعة ١٢٢ كم/س', en: 'Top speed 122 km/h', kind: 'speed', target: 122, bonus: 240, gift: null },
 
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
@@ -37,7 +37,7 @@ export const CHALLENGES = [
   { id: 't24', ar: '٤ مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
   { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
   { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
-  { id: 't27', ar: '٩٠ كم/س في المدينة', en: 'Top speed 90 km/h', kind: 'speed', target: 90, bonus: 200, gift: null },
+  { id: 't27', ar: '١٢٨ كم/س في المدينة', en: 'Top speed 128 km/h', kind: 'speed', target: 128, bonus: 200, gift: null },
   { id: 't28', ar: '٢٥٠ جنيه في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
   { id: 't29', ar: '٣ مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
   { id: 't30', ar: '١٢ ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }
@@ -78,14 +78,14 @@ export function createChallenges(ctx) {
     return CHALLENGES.find((c) => c.id === p.id) || CHALLENGES[0];
   };
   let ch = today();
-  // هدف السرعة نسبي لسقف العربية الحالية (بعد التطويرات) — الهدف الثابت كان بيكسر نفسه:
-  // على عربية ستوك كان على الشعرة، وعلى موتور مطوّر كان بيتحقق في ٣ ثواني.
-  // بيتحسب ويتخزن أول ما التحدي يتولّد، فما بيتحركش تحت اللاعب في نص اليوم.
+  // أهداف السرعة أرقام مطلقة فوق سقف الستوك (١٠٠) وفوق النيتروس (١١٠):
+  // ١١٢ يحتاج موتور ليفل ٤، ١٢٢ ليفل ٧، ١٢٨ ليفل ٩ (السقف ١٣١.٥). النسبة من السقف (٩٧%) كانت بتخلي الهدف بيتحقق على الستوك
+  // بالبنزين للآخر، وعلى المطوّرة برضو نسبة من سقف أعلى — فالتطوير كان بلا معنى.
   const capKmh = () => {
     try { return Math.max(60, Math.round((taxi && taxi.maxSpeed ? taxi.maxSpeed : 100 / 3.6) * 3.6)); }
     catch (e) { return 100; }
   };
-  const targetFor = (c) => (c && c.kind === 'speed' ? Math.round(capKmh() * 0.97) : (c ? c.target : 0));
+  const targetFor = (c) => (c ? c.target : 0);
   let st = read(KEY, null);
   if (!st || st.day !== dayKey() || st.id !== ch.id) {
     st = { day: dayKey(), id: ch.id, target: targetFor(ch), progress: 0, done: false, claimed: false, bonusDone: false, last: {} };
@@ -93,7 +93,14 @@ export function createChallenges(ctx) {
   }
   // تحديث من بيلد قديم: الهدف المخزّن مكانش موجود
   if (!st.target || typeof st.target !== 'number') { st.target = targetFor(ch); write(KEY, st); }
-  const target = () => (st.target || targetFor(ch));
+  const target = () => (ch.target || 0);
+  // اسم التحدي بلغته: تحدي السرعة رقمه هو الهدف المحسوب (نسبة من السقف) مش رقم الجدول
+  // اسم التحدي (title) — متسمّهاش label: جوه renderHud فيه const label للنص بتاع التقدّم
+  const title = (lg) => {
+    const L = lg || getLang();
+    if (ch.kind === 'speed') return L === 'en' ? ('Top speed ' + target() + ' km/h') : ('سرعة ' + target() + ' كم/س');
+    return L === 'en' ? ch.en : ch.ar;
+  };
   let last = { trips: null, dmg: null, fare: null, meters: 0, cleanStreak: 0, lastDmgAt: Date.now() };
   let hudEl = null;
   // الدهان المكسوب من تحدي سابق بيفضل على العربية بعد ما اللعبة تقفل وتفتح
@@ -121,9 +128,7 @@ export function createChallenges(ctx) {
     const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : (v + ' / ' + tg);
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
-    const nm = ch.kind === 'speed'
-      ? (getLang() === 'en' ? ('Top speed ' + tg + ' km/h') : ('سرعة ' + tg + ' كم/س'))
-      : (getLang() === 'en' ? ch.en : ch.ar);
+    const nm = title();
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + nm + '</div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
       '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>';
@@ -247,5 +252,5 @@ export function createChallenges(ctx) {
     } catch (e) { return { ok: false, reason: 'error' }; }
   }
 
-  return { tick, challenge: () => ch, state: () => st, adAvailable, watchAd, complete, grant, hud: () => hudEl, dayKey };
+  return { tick, challenge: () => ch, state: () => st, target, label: title, adAvailable, watchAd, complete, grant, hud: () => hudEl, dayKey };
 }

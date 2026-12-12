@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b237';
+const BUILD = 'b238';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -514,6 +514,9 @@ async function boot() {
         const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
         return (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6; // forward = positive (+Z في محور العربية)
       },
+      maxKmh: () => +(taxi.maxSpeed * 3.6).toFixed(1),
+      // ?qa=1 بس: ضبط التعديلات مباشرة عشان قياس السرعة القصوى والفرملة على أي سقف
+      setTuning: (t) => { if (!qaActive()) return null; taxi.setTuning(t || {}); return { maxKmh: +(taxi.maxSpeed * 3.6).toFixed(1), tuning: taxi.tuning }; },
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),

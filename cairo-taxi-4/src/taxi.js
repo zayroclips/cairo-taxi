@@ -315,8 +315,10 @@ export class Taxi {
     this.tuning.power = n(t && t.power, 1);
     this.tuning.grip = n(t && t.grip, 1);
     this.tuning.speed = n(t && t.speed, 1);
-    // التطويرات بتزوّد السحب، لكن السقف ثابت — مفيش عربية بتعدّي 100 كم/س
-    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, 100 / 3.6);
+    // التطويرات بترفع السقف لحد ١٣١.٥ كم/س (موتور ليفل ٩ = ×1.315 فوق الستوك ١٠٠).
+    // قبل كده كان السقف مقفول على ١٠٠، فشراء ليفل موتور كان بيزوّد السحب بس
+    // و capKmh بيفضل ١٠٠ — يعني التطوير مش بيغيّر حاجة في السرعة القصوى.
+    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, 131.5 / 3.6);
   }
 
   setPaint(hex) {

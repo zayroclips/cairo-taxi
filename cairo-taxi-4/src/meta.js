@@ -196,7 +196,7 @@ export function createMeta(jobs, taxi, opts) {
         <button disabled title="${tr('قريبًا')}"><span>⭐</span>${tr('قريبًا')}</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${tr('تحدي يومي')}</b><small>${D() ? (getLang() === 'en' ? D().challenge().en : D().challenge().ar) : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${tr('العب')}</span></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${tr('تحدي يومي')}</b><small>${D() && D().label ? D().label() : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${tr('العب')}</span></div>
         <div class="m-mode"><b>${tr('سابق الزمن')}</b><small>${tr('كارت شكل — قريبًا')}</small><span class="m-soon">${tr('قريبًا')}</span></div>
       </div>
       <div style="height:10px"></div>
@@ -300,16 +300,18 @@ export function createMeta(jobs, taxi, opts) {
     const d = D();
     if (!d) { home(); return; }
     const ch = d.challenge(), st = d.state();
-    const pct = Math.min(100, Math.round((st.progress / ch.target) * 100));
+    // الهدف الحقيقي هو st.target (نسبة من سقف العربية) — ch.target رقم الجدول الثابت
+    const tg = (d.target ? d.target() : ch.target);
+    const pct = Math.min(100, Math.round((st.progress / tg) * 100));
     const ad = d.adAvailable();
     const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم · DAILY'}</h2></div>
       <div class="m-up">
-        <div class="top"><div class="tx"><b>${getLang() === 'en' ? ch.en : ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : ch.en}</small></div>
+        <div class="top"><div class="tx"><b>${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : (d.label ? d.label('en') : ch.en)}</small></div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(ch.target, Math.round(st.progress))}/${ch.target}</b></div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(tg, Math.round(st.progress))}/${tg}</b></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${tr('جنيه')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">
