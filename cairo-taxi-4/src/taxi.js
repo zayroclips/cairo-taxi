@@ -180,8 +180,9 @@ export class Taxi {
         // قبل ما السرعة تبقى صفر. الدفع العكسي وهو ماشي هو اللي كان بيقلبها.
         const f = Math.min(1, speed / 8);
         // فرامل كانت 2.6 g (8.3 م من 75) — جرجرناها لحوالي 1 g
-        vc.setWheelBrake(0, 20 + 24 * f); vc.setWheelBrake(1, 20 + 24 * f);
-        vc.setWheelBrake(2, 55 + 85 * f); vc.setWheelBrake(3, 55 + 85 * f);
+        // فرامل أقوى بشكل واضح (جرجس: من ٦٥ لصفر في أقل من ١.٥ ث) — كانت ~١g
+        vc.setWheelBrake(0, 44 + 52 * f); vc.setWheelBrake(1, 44 + 52 * f);
+        vc.setWheelBrake(2, 130 + 190 * f); vc.setWheelBrake(3, 130 + 190 * f);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
         this.revHold = 0;
       } else if (back < 0.35 && (this.revHold || 0) < 0.4) {
@@ -194,8 +195,9 @@ export class Taxi {
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
         this.revHold = (this.revHold || 0) + dt;
         const t = (this.revHold || 0) - 0.4;
-        const ramp = Math.max(0,Math.min(1,t/0.9));
-        const accel = Math.min(4.7*ramp, Math.max(0, REVERSE_CAP-back)*7+0.17*Math.max(0,back))*Math.min(1.10,this.tuning.power);
+        const ramp = Math.max(0,Math.min(1,t/0.45));
+        // رجوع أسرع: كان 4.7 ومعدل تسارع بطيء — بقى 8.0
+        const accel = Math.min(8.0*ramp, Math.max(0, REVERSE_CAP-back)*11+0.3*Math.max(0,back))*Math.min(1.10,this.tuning.power);
         const horizontal=Math.hypot(fx0,fz0);
         const imp=accel*this.body.mass()*dt/Math.max(.8,horizontal);
         if(imp>0&&!inp.handbrake) this.body.applyImpulse({x:-fx0*imp,y:0,z:-fz0*imp},true);
