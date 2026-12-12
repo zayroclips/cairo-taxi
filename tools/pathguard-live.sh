@@ -7,7 +7,7 @@
 #
 # Layout after the authorized publish:
 #   /cairo-taxi/      4.0 at the site root, no ?k= gate
-#   /cairo-taxi/v3/   3.1.0 preserved, must stay on build 9be610e
+#   /cairo-taxi/v3/   404 by design (3.1.0 archived in tag archive/cairo-taxi-3.1.0)
 #
 # usage: sh tools/pathguard-live.sh [max_attempts]
 #   TOK_FILE=/path/to/token  -> enables POST /pages/builds rebuilds between attempts
@@ -72,18 +72,14 @@ if [ "$live_build" != "$want" ] || [ "$live_B" != "$want" ]; then
   exit 1
 fi
 
-# 3.1.0 must still be reachable and unchanged.
+# /v3/ was retired on purpose: 3.1.0 lives in the archive/cairo-taxi-3.1.0 tag and the
+# path must stay 404 so nobody lands on the old game. 404 is the pass here.
 v3_code=$(curl -s -o /dev/null -w '%{http_code}' "$V3_SITE?cb=$$")
-v3_build=$(curl -s "$V3_SITE"js/config.js | grep -o "build: *'[^']*'" | head -1)
-echo "V3: /cairo-taxi/v3/ http $v3_code, $v3_build"
-case "$v3_build" in
-  *9be610e*) ;;
-  *) echo "FAIL: 3.1.0 build is no longer 9be610e"; exit 1 ;;
-esac
-if [ "$v3_code" != "200" ]; then
-  echo "FAIL: /cairo-taxi/v3/ returned $v3_code"
+echo "V3: /cairo-taxi/v3/ http $v3_code (404 expected, archived)"
+if [ "$v3_code" != "404" ]; then
+  echo "FAIL: /cairo-taxi/v3/ returned $v3_code, expected 404"
   exit 1
 fi
 
-echo "LIVE OK: 4.0 at root on $want, 3.1.0 at /v3/ on 9be610e"
+echo "LIVE OK: 4.0 at root on $want, /v3/ 404 as designed"
 exit 0
