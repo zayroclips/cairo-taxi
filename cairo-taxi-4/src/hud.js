@@ -49,10 +49,10 @@ export function createHUD(opts) {
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
-    paxEl.innerHTML = '<div class="ph">اختار راكب</div>' + list.map(o =>
+    paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : 'اختار راكب') + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · المشوار ' + (o.road || '—') + ' م</i>' +
-      '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش ~' + o.tipExp : '') + '</s></button>').join('');
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + t(o.kind || 'عادي') + '</u>' + (isEn() ? (' · Trip ' + (o.road || '—') + ' m') : (' · المشوار ' + (o.road || '—') + ' م')) + '</i>' +
+      '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
   const paxTog = document.getElementById('paxToggle');
@@ -471,8 +471,8 @@ export function createHUD(opts) {
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
-      (r.bonus ? row('مضاعف ×' + r.mult, '+' + r.bonus + ' ج.م') : '') +
-      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), '+' + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
+      (r.bonus ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
+      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
@@ -484,6 +484,8 @@ export function createHUD(opts) {
       '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">تمام</button>' +
       '</div>';
     document.body.appendChild(cardEl);
+    // الكارت بيتبني بعد startI18n — لازم يترجم هنا وإلا يفضل عربي في ?lang=en
+    translateTree(cardEl, true);
     const sb = cardEl.querySelector('#ct4cardShare');
     if (sb) sb.onclick = () => shareCard(r);
     const cb = cardEl.querySelector('#ct4cardClose');

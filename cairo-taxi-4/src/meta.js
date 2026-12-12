@@ -1,0 +1,409 @@
+// طبقة الميتا: المعرض + الورشة + الشاشة الرئيسية (عملات، ليفل، كؤوس)
+// بتقرا الفلوس من محفظة اللعبة (jobs) وبتخزّن المملوك والتطويرات في مفتاح واحد.
+import { CLASSIC_CARS, carById } from './cars-classic.js';
+import { t as tr, getLang } from './i18n.js';
+
+const META_KEY = 'ct4.meta.v1';
+const GEMS_KEY = 'ct4.gems.v1';
+const TRIPS_KEY = 'ct4.trips.v1';
+
+const UPGRADES = [
+  { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '', max: 9,  base: 900,  step: 1.55, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'nitro',   ar: 'نيتروس',  en: 'NITRO',   icon: '', max: 6,  base: 1200, step: 1.6,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'brakes',  ar: 'فرامل',   en: 'BRAKES',  icon: '', max: 7,  base: 750,  step: 1.5,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'chassis', ar: 'شاسيه',   en: 'CHASSIS', icon: '', max: 14, base: 600,  step: 1.45, gate: (lvl) => lvl < 4 ? null : `يفتح مع ليفل ${lvl}` }
+];
+
+export const VEHICLES = [
+  { id: 'private', ar: 'ملكي',      en: 'PRIVATE',  speed: 1.00, accel: 1.00, weight: 1.00, fare: 1.00, price: 0,     gate: 0 },
+  { id: 'classic', ar: 'كلاسيك',    en: 'CLASSIC',  speed: 0.92, accel: 0.95, weight: 0.95, fare: 1.05, price: 6000,  gate: 2 },
+  { id: 'microbus', ar: 'ميكروباص', en: 'MICROBUS', speed: 0.82, accel: 0.80, weight: 1.35, fare: 1.35, price: 12000, gate: 4 },
+  { id: 'tuktuk',  ar: 'توك توك',   en: 'TUK TUK',  speed: 0.58, accel: 0.70, weight: 0.60, fare: 0.80, price: 3500,  gate: 1 },
+  { id: 'tricycle', ar: 'تروسيكل',  en: 'TRICYCLE', speed: 0.45, accel: 0.62, weight: 0.55, fare: 0.70, price: 2500,  gate: 1 }
+];
+
+const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+function state() {
+  const s = read(META_KEY, null) || {};
+  return {
+    owned: s.owned && typeof s.owned === 'object' ? s.owned : { lada: 1 },
+    upgrades: Object.assign({ engine: 0, nitro: 0, brakes: 0, chassis: 0 }, s.upgrades || {}),
+    vehicle: s.vehicle || 'private',
+    car: s.car || 'lada'
+  };
+}
+function save(s) { write(META_KEY, s); }
+
+function trips() { const j = read(TRIPS_KEY, null); return (j && j.trips) || 0; }
+function levelOf(t) { return Math.max(1, Math.floor(Math.sqrt(t / 2)) + 1); }
+function gems() { return read(GEMS_KEY, 0) || 0; }
+function addGems(n) { const g = Math.max(0, gems() + n); write(GEMS_KEY, g); return g; }
+
+function upCost(u, lvl) { return Math.round(u.base * Math.pow(u.step, lvl) / 10) * 10; }
+function upLocked(u, lvl, lvlNow) {
+  const need = u.gate(lvl + 1);
+  if (!need) return null;
+  const m = /ليفل (\d+)/.exec(need);
+  const needLvl = m ? +m[1] : 0;
+  return lvlNow >= needLvl ? null : `${tr('بتفتح مع ليفل')} ${needLvl}`;
+}
+
+// نسبة تطوير الورشة = مجموع المستويات / أقصى مجموع
+function workshopProgress(s) {
+  let have = 0, max = 0;
+  for (const u of UPGRADES) { have += s.upgrades[u.id] || 0; max += u.max; }
+  return Math.round((have / max) * 100);
+}
+
+// التأثيرات الحقيقية اللي اللعبة بتقراها
+export function metaEffects() {
+  const s = state();
+  const v = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
+  const up = s.upgrades;
+  return {
+    power: v.accel * (1 + 0.06 * up.engine),
+    speed: v.speed * (1 + 0.035 * up.engine),
+    grip: 1 + 0.02 * up.brakes,
+    nitroSec: 3 + 0.55 * up.nitro,
+    nitroMul: 1 + 0.12 * up.nitro,
+    brakeMul: 1 + 0.15 * up.brakes,
+    damageMul: Math.max(0.25, 1 - 0.05 * up.chassis),
+    fareMul: v.fare,
+    vehicle: v.id,
+    car: s.car
+  };
+}
+
+export function createMeta(jobs, taxi, opts) {
+  const root = document.createElement('div');
+  root.id = 'metaRoot';
+  root.className = 'meta-root';
+  document.body.appendChild(root);
+  let screen = null;
+
+  const css = document.createElement('style');
+  css.textContent = `
+  .meta-root{position:fixed;inset:0;z-index:60;display:none;background:linear-gradient(180deg,#0b1118 0%,#131c26 55%,#0d141b 100%);color:#e9f0f6;font-family:Cairo,system-ui,Tahoma,sans-serif;direction:rtl;overflow:hidden}
+  .meta-root.on{display:block}
+  /* إنجليزي: نفس الشاشات بتتقلب LTR من غير ما تتكسر */
+  html[dir="ltr"] .meta-root{direction:ltr}
+  html[dir="ltr"] .m-back{transform:scaleX(-1)}
+  html[dir="ltr"] .m-tag{left:auto;right:6px}
+  html[dir="ltr"] .m-logo span{letter-spacing:2px}
+  html[dir="ltr"] .m-hd h2{text-align:left}
+  html[dir="ltr"] .m-mode small{text-align:left}
+  .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 18px}
+  .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .m-pill{display:flex;align-items:center;gap:6px;background:#16202b;border:1px solid #22303d;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
+  .m-pill b{font-size:14px}.m-pill small{color:#8fa4b8;font-size:10px;margin-inline-start:2px}
+  .m-coin{color:#ffd166}.m-gem{color:#7ee0ff}
+  .m-icon{width:30px;height:30px;border-radius:9px;background:#16202b;border:1px solid #22303d;display:grid;place-items:center;font-size:14px}
+  .m-logo{text-align:center;margin:6px 0 12px}
+  .m-logo h1{margin:0;font-size:26px;letter-spacing:.5px;font-weight:800}
+  .m-logo span{display:block;font-size:11px;color:#8fa4b8;letter-spacing:3px;margin-top:2px}
+  .m-round{display:flex;justify-content:center;gap:14px;margin:6px 0 14px}
+  .m-round button{width:76px;height:76px;border-radius:50%;border:2px solid #2b3d4e;background:radial-gradient(circle at 50% 30%,#1d2a37,#111a23);color:#e9f0f6;font:700 11px Cairo,system-ui;display:grid;place-items:center;gap:2px;cursor:pointer}
+  .m-round button span{font-size:22px;line-height:1}
+  .m-round button:disabled{opacity:.55}
+  .m-lvl{background:#141e28;border:1px solid #22303d;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+  .m-lvl .row{display:flex;justify-content:space-between;font-size:12px;color:#9fb3c6;margin-bottom:6px}
+  .m-prog{height:9px;border-radius:999px;background:#0c141c;overflow:hidden;border:1px solid #1d2a37}
+  .m-prog i{display:block;height:100%;background:linear-gradient(90deg,#39d98a,#7ee0ff)}
+  .m-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .m-card{background:#141e28;border:1px solid #22303d;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .m-card .ph{position:relative;background:#141e28}.m-card .ph::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 22px 10px #141e28;pointer-events:none}
+  .m-card .ph img{display:block;width:100%;height:auto}
+  .m-card .body{padding:7px 9px 9px}
+  .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25}
+  .m-card .nm em{display:block;font-style:normal;font-size:9px;color:#8fa4b8;letter-spacing:.6px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-card .pr{font-size:12px;color:#ffd166;font-weight:800;margin-top:3px}
+  .m-dots{display:flex;gap:3px;margin-top:4px}
+  .m-dots i{width:6px;height:6px;border-radius:50%;background:#2b3d4e}
+  .m-dots i.on{background:#ff9f43}
+  .m-tag{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px}
+  .m-tag.own{background:#39d98a;color:#06251a}
+  .m-tag.lock{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
+  .m-btn{margin-top:7px;width:100%;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#39d98a;color:#06251a;cursor:pointer}
+  .m-btn:disabled{background:#1c2a36;color:#7d8f9f}.m-btn.lockbtn{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
+  .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+  .m-hd h2{font-size:16px;margin:0;flex:1}
+  .m-back{width:34px;height:34px;border-radius:10px;border:1px solid #22303d;background:#16202b;color:#e9f0f6;font-size:15px;cursor:pointer}
+  .m-up{background:#141e28;border:1px solid #22303d;border-radius:14px;padding:10px;margin-bottom:9px}
+  .m-up .top{display:flex;align-items:center;gap:8px}
+  .m-up .top .ic{width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
+  .m-up .top .tx{flex:1}
+  .m-up .top .tx b{font-size:13px;display:block}
+  .m-up .top .tx small{color:#8fa4b8;font-size:10px}
+  .m-up .lvlrow{display:flex;align-items:center;gap:6px;margin:8px 0 4px}
+  .m-up .lvlrow .bar{flex:1;height:7px;border-radius:999px;background:#0c141c;border:1px solid #1d2a37;overflow:hidden}
+  .m-up .lvlrow .bar i{display:block;height:100%;background:#7ee0ff}
+  .m-up .lvlrow b{font-size:11px;color:#9fb3c6}
+  .m-up .lock{font-size:10px;color:#ff9f43;margin-top:3px}
+  .m-up .buy{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .m-up .buy button{flex:1;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
+  .m-up .buy button:disabled{background:#1c2a36;color:#7d8f9f}
+  .m-veh{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:4px;margin-bottom:10px}
+  .m-veh button{flex:0 0 auto;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:7px 11px;font:700 11px Cairo,system-ui;cursor:pointer;text-align:center}
+  .m-veh button.on{border-color:#39d98a;color:#39d98a}
+  .m-veh button small{display:block;color:#7d8f9f;font-size:9px;margin-top:2px}
+  .m-modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+  .m-mode{background:#141e28;border:1px solid #22303d;border-radius:14px;padding:11px;min-height:74px;display:flex;flex-direction:column;justify-content:space-between}
+  .m-mode b{font-size:12px}
+  .m-mode small{color:#7d8f9f;font-size:10px}
+  .m-soon{align-self:flex-start;font-size:9px;font-weight:800;color:#8fa4b8;background:#1c2a36;border:1px solid #2b3d4e;border-radius:999px;padding:2px 7px}
+  .m-toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
+  .m-toast.on{opacity:1}
+  `;
+  document.head.appendChild(css);
+
+  const money = () => (jobs && jobs.money ? jobs.money() : 0);
+  const toast = (t) => {
+    let el = root.querySelector('.m-toast');
+    if (!el) { el = document.createElement('div'); el.className = 'm-toast'; root.appendChild(el); }
+    el.textContent = t; el.classList.add('on');
+    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
+  };
+
+  function bar() {
+    const t = trips(), lvl = levelOf(t);
+    const nextAt = 2 * Math.pow(lvl, 2);
+    const prevAt = 2 * Math.pow(lvl - 1, 2);
+    const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
+    return `<div class="m-bar">
+      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>${tr('جنيه')}</small></div>
+      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${tr('قطع غيار')}</small></div>
+      <div style="flex:1"></div>
+      <div class="m-icon">✉</div><div class="m-icon">⚙</div>
+    </div>
+    <div class="m-lvl">
+      <div class="row"><span>${tr('لفل')} ${lvl}</span><span>${pct}% ${tr('للمستوى الجاي')}</span></div>
+      <div class="m-prog"><i style="width:${pct}%"></i></div>
+    </div>`;
+  }
+
+  function home() {
+    const s = state();
+    const lvl = levelOf(trips());
+    root.innerHTML = `<div class="meta-wrap">${bar()}
+      <div class="m-logo"><h1>CAIRO TAXI</h1>${getLang() === 'en' ? '' : `<span>${tr('تاكسي القاهرة')}</span>`}</div>
+      <div class="m-round">
+        <button data-go="workshop"><span>🛠</span>${tr('الورشة')}</button>
+        <button data-go="showroom"><span>🏛</span>${tr('المعرض')}</button>
+        <button disabled title="${tr('قريبًا')}"><span>⭐</span>${tr('قريبًا')}</button>
+      </div>
+      <div class="m-grid">
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${tr('تحدي يومي')}</b><small>${D() ? (getLang() === 'en' ? D().challenge().en : D().challenge().ar) : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${tr('العب')}</span></div>
+        <div class="m-mode"><b>${tr('سابق الزمن')}</b><small>${tr('كارت شكل — قريبًا')}</small><span class="m-soon">${tr('قريبًا')}</span></div>
+      </div>
+      <div style="height:10px"></div>
+      <div class="m-grid" style="grid-template-columns:1fr">
+        <div class="m-mode"><b><span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span></b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
+      </div>
+      <div style="height:10px"></div>
+      <button class="m-btn" data-go="close">${tr('كمّل اللعب')}</button>
+    </div>`;
+    wire();
+  }
+
+  function couponPct() {
+    try { const v = JSON.parse(localStorage.getItem('ct4.coupon.v1') || 'null'); return v && v.percent ? v.percent : 0; } catch (e) { return 0; }
+  }
+  function carPrice(c) { const p = couponPct(); return p ? Math.round(c.price * (1 - p / 100)) : c.price; }
+
+  function showroom() {
+    const s = state();
+    const cards = CLASSIC_CARS.map((c) => {
+      const owned = !!s.owned[c.id];
+      const driving = s.car === c.id;
+      const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
+      return `<div class="m-card">
+        <div class="ph">
+          <img src="thumbs/${c.id}.png" alt="${c.ar}" loading="lazy">
+          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
+        </div>
+        <div class="body">
+          <div class="nm"><span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em></div>
+          <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
+            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
+            : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
+          <div class="m-dots">${dots}</div>
+          ${owned
+            ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
+            : (money() < carPrice(c)
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">${tr('مقفول')}</button>`
+                : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
+        </div>
+      </div>`;
+    }).join('');
+    root.innerHTML = `<div class="meta-wrap">${bar()}
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('المعرض') : 'المعرض · SHOWROOM'}</h2></div>
+      <div class="m-grid">${cards}</div>
+      <div style="height:12px"></div>
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
+    </div>`;
+    wire();
+  }
+
+  function workshop() {
+    const s = state();
+    const lvl = levelOf(trips());
+    const prog = workshopProgress(s);
+    const veh = VEHICLES.map((v) => {
+      const on = s.vehicle === v.id;
+      const locked = lvl < v.gate;
+      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${locked ? 'disabled' : ''}>${tr(v.ar)}<small>${locked ? `${tr('ليفل')} ${v.gate}` : (v.price ? `${v.price.toLocaleString('en')} ${tr('ج.م')}` : tr('مجانًا'))}</small></button>`;
+    }).join('');
+    const ups = UPGRADES.map((u) => {
+      const l = s.upgrades[u.id] || 0;
+      const cost = upCost(u, l);
+      const lock = upLocked(u, l, lvl);
+      const maxed = l >= u.max;
+      return `<div class="m-up">
+        <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
+          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} ${l} / ${u.max}</small></div>
+          <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
+        </div>
+        <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b>${l}/${u.max}</b></div>
+        ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
+        <div class="buy">
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
+        </div>
+      </div>`;
+    }).join('');
+    root.innerHTML = `<div class="meta-wrap">${bar()}
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('الورشة') : 'الورشة · WORKSHOP'}</h2></div>
+      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span>${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
+      <div class="m-veh">${veh}</div>
+      ${ups}
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
+    </div>`;
+    wire();
+  }
+
+  const D = () => (opts && opts.daily ? (typeof opts.daily === 'function' ? opts.daily() : opts.daily) : null);
+
+  function dailyScreen() {
+    const d = D();
+    if (!d) { home(); return; }
+    const ch = d.challenge(), st = d.state();
+    const pct = Math.min(100, Math.round((st.progress / ch.target) * 100));
+    const ad = d.adAvailable();
+    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
+    root.innerHTML = `<div class="meta-wrap">${bar()}
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم · DAILY'}</h2></div>
+      <div class="m-up">
+        <div class="top"><div class="tx"><b>${getLang() === 'en' ? ch.en : ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : ch.en}</small></div>
+          <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
+        </div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(ch.target, Math.round(st.progress))}/${ch.target}</b></div>
+        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${tr('جنيه')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
+      </div>
+      <div class="m-up">
+        <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
+        <div style="font-size:11px;color:${ad ? '#9fb3c6' : '#ff9f43'};margin:6px 0">${ad ? tr('شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢') : tr('الإعلانات متاحة على CrazyGames بس')}</div>
+        <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : (ad ? tr('شاهد إعلان · بونص ×٢') : tr('مش متاح هنا'))}</button></div>
+      </div>
+      <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
+    </div>`;
+    wire();
+    const adBtn = root.querySelector('[data-ad]');
+    if (adBtn && ad && !st.bonusDone) {
+      adBtn.onclick = () => { const r = d.watchAd(); if (!r.ok) toast(tr('الإعلان مش متاح دلوقتي')); };
+    }
+  }
+
+  function wire() {
+    root.querySelectorAll('[data-go]').forEach((b) => {
+      b.onclick = () => {
+        const g = b.getAttribute('data-go');
+        if (g === 'close') return close();
+        if (g === 'home') return home();
+        if (g === 'showroom') return showroom();
+        if (g === 'workshop') return workshop();
+        if (g === 'daily') return dailyScreen();
+      };
+    });
+    root.querySelectorAll('[data-try]').forEach((b) => {
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + tr('محتاج') + ' ' + carPrice(c).toLocaleString('en') + ' ' + tr('ج.م')); };
+    });
+    root.querySelectorAll('[data-buy]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-buy');
+        const c = carById(id);
+        if (!jobs || !jobs.spend) return;
+        if (!jobs.spend(carPrice(c))) return toast(tr('فلوسك مش كفاية'));
+        try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
+        const s = state(); s.owned[id] = 1; s.car = id; save(s);
+        addGems(1);
+        applyEffects();
+        toast(`${tr('اشتريت')} ${c.ar} · +1 💎`);
+        showroom();
+      };
+    });
+    root.querySelectorAll('[data-drive]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-drive');
+        const s = state(); s.car = id; save(s);
+        applyEffects();
+        toast(tr('العربية اللي بتنزل بيها اتغيّرت'));
+        showroom();
+      };
+    });
+    root.querySelectorAll('[data-up]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-up');
+        const u = UPGRADES.find((x) => x.id === id);
+        const s = state();
+        const l = s.upgrades[id] || 0;
+        if (l >= u.max) return;
+        const lock = upLocked(u, l, levelOf(trips()));
+        if (lock) return toast(lock);
+        const cost = upCost(u, l);
+        if (!jobs || !jobs.spend || !jobs.spend(cost)) return toast(tr('فلوسك مش كفاية'));
+        s.upgrades[id] = l + 1; save(s);
+        applyEffects();
+        toast(`${tr(u.ar)} ${tr('بقى مستوى')} ${l + 1}`);
+        workshop();
+      };
+    });
+    root.querySelectorAll('[data-veh]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-veh');
+        const v = VEHICLES.find((x) => x.id === id);
+        const s = state();
+        if (s.vehicle === id) return;
+        if (v.price && !s.vehOwned?.[id]) {
+          if (!jobs || !jobs.spend || !jobs.spend(v.price)) return toast(tr('فلوسك مش كفاية'));
+          s.vehOwned = Object.assign({}, s.vehOwned || {}, { [id]: 1 });
+        }
+        s.vehicle = id; save(s);
+        applyEffects();
+        toast(`${tr('المركبة:')} ${v.ar}`);
+        workshop();
+      };
+    });
+  }
+
+  function applyEffects() {
+    const e = metaEffects();
+    if (taxi && taxi.setTuning) taxi.setTuning({ power: e.power, speed: e.speed, grip: e.grip });
+    try { window.__ct4Fx = e; } catch (err) {}
+    if (opts && opts.onEffects) opts.onEffects(e);
+  }
+
+  function open(which) {
+    root.classList.add('on');
+    screen = which || 'home';
+    if (screen === 'showroom') showroom();
+    else if (screen === 'workshop') workshop();
+    else if (screen === 'daily') dailyScreen();
+    else home();
+    applyEffects();
+  }
+  function close() { root.classList.remove('on'); if (opts && opts.onClose) opts.onClose(); }
+
+  return { open, close, home, showroom, workshop, daily: dailyScreen, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()) };
+}
