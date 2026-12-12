@@ -476,7 +476,7 @@ export function createJobs(scene, taxi, hud) {
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     // وصل ٧٠٪ من المشوار؟ بياخد أجرته نسبيًا — الصفر على ٥٨٦ من ٨١٠ ظلم
     const prog = J.roadTotal > 0 ? Math.min(1, J.meters / J.roadTotal) : 0;
-    const partial = prog >= 0.7 ? Math.round((20 + J.meters * 0.045) * (J.fareMul || 1) * 0.55) : 0;
+    const partial = prog >= 0.7 ? Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * 0.55) : 0;
     if (partial > 0) {
       money += partial; writeMoney(money); J.paid = partial;
       if (hud.setCash) hud.setCash(money);
@@ -506,7 +506,9 @@ export function createJobs(scene, taxi, hud) {
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // الأجرة على مسافة الطريق المخططة: نفس الرقم اللي البانل بيحسبه، فاللي بيدفعه اللاعب = اللي شافه
-    const base = Math.round(20 + (J.road || J.meters) * 0.045);
+    // من غير تقريب هنا: البانل بيحسب round((20 + road×0.045) × مُعدّل النوع)،
+    // فلو قرّبنا الأساس الأول الرقم المدفوع كان بيطلع أقل من اللي اللاعب شافه
+    const base = 20 + (J.road || J.meters) * 0.045;
     const secs = (simMs - J.t0) / 1000;
     const inTime = secs <= J.limit;
     let mult = 1;
@@ -514,7 +516,8 @@ export function createJobs(scene, taxi, hud) {
     else if (J.kind === 'delivery') mult = 1.4;
     else if (J.kind === 'multi') mult = inTime ? 1.7 : 1.1;
     else if (J.kind === 'chase') mult = 2.2;
-    let fare = Math.round(base * mult);
+    // مُعدّل نوع الزبون (fareMul) لازم يدخل في المدفوع زي ما دخل في البانل
+    let fare = Math.round(base * (J.fareMul || 1) * mult);
     if (J.spec && typeof J.spec.cash === 'number') fare = J.spec.cash;
     if (ok === false) fare = 0;
     const bumpsN = hud && hud.bumpCount ? hud.bumpCount() : 0;
@@ -666,7 +669,9 @@ export function createJobs(scene, taxi, hud) {
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
-      J.fare = Math.round((20 + J.meters * 0.045) * (J.fareMul || 1));
+      // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
+      // فكان بيطلع فوق اللي هيتدفع لو اللاعب لف زيادة
+      J.fare = Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1));
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
       if (J.legsCopy) {
         let bad = false;

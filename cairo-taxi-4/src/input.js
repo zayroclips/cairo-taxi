@@ -3,6 +3,9 @@ export const input = {
   throttle: 0, brake: 0, steer: 0, handbrake: false, turbo: false,
   // بنزين تلقائي: العربية بتمشي لوحدها واللاعب بيوجّه بس — ده الوضع الافتراضي على الموبايل
   autoGas: true,
+  // البنزين التلقائي مبيشتغلش غير بعد أول لمسة سواقة: قبل كده العربية واقفة،
+  // عشان اللاعب ميشوفش عربية بتجري لوحدها بتروح تخبط وتـبعد عن الزبون
+  armed: false,
   keys: Object.create(null),
   touch: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 },
   touchAt: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }
@@ -62,12 +65,40 @@ export function keyHelp() {
 // المفاتيح اللي المتصفح بيستخدمها لوحده (تمرير الصفحة، تفعيل الزرار اللي عليه فوكس)
 const SWALLOW = ['up', 'down', 'left', 'right', 'hand', 'turbo'];
 
+// تلميح دواسة البنزين: بيظهر مرة واحدة في عمر اللاعب، وبيختفي أول ما يلمس أي زر سواقة
+export function armGas() {
+  if (input.armed) return;
+  input.armed = true;
+  try { localStorage.setItem('ct4.gasarmed', '1'); } catch (e) {}
+  const h = document.getElementById('gashint');
+  if (h) h.classList.remove('on');
+  const b = document.getElementById('bg');
+  if (b) b.classList.remove('nudge');
+}
+let hintPlaced = false;
+// التلميح بيتحسب أول ما زرار الدواسة يبان (وقت اللعب مش والقائمة مفتوحة)
+function ensureGasHint() {
+  if (input.armed || hintPlaced) return;
+  const b = document.getElementById('bg');
+  if (!b || !b.getBoundingClientRect().width) return;
+  placeGasHint(); hintPlaced = true;
+}
+function placeGasHint() {
+  const h = document.getElementById('gashint');
+  const b = document.getElementById('bg');
+  if (!h || !b) return;
+  const r = b.getBoundingClientRect();
+  if (!r.width) return;
+  h.style.left = Math.round(r.left + r.width / 2 - 46) + 'px';
+  h.style.top = Math.round(r.top - 34) + 'px';
+}
+
 export function initInput(handlers = {}) {
   addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
     if (!k) return;
     // بنمنع المتصفح من تمرير الصفحة ومن تفعيل أي زرار واخد فوكس (Space على زرار = كليك)
-    if (SWALLOW.indexOf(k) >= 0) e.preventDefault();
+    if (SWALLOW.indexOf(k) >= 0) { e.preventDefault(); armGas(); }
     // Esc لازم يشتغل مع كل دوسة: قبل كده لو الـkeyup ضاع (شاشة خدت الفوكس)
     // كان بيتقفل على أول دوسة وبعدها ميعملش حاجة
     // e.repeat مستثنى: دوسة Esc المتكررة كانت بتقفل وتفتح الوقفة ورا بعض
@@ -101,7 +132,7 @@ export function initInput(handlers = {}) {
       };
       cv.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' || did !== null) return;
-        did = e.pointerId; x0 = e.clientX; input.drag = 0;
+        did = e.pointerId; x0 = e.clientX; input.drag = 0; armGas();
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       });
       cv.addEventListener('pointermove', (e) => { if (e.pointerId === did) setDrag(e.clientX); });
@@ -140,6 +171,7 @@ export function initInput(handlers = {}) {
       e.preventDefault();
       if (heldBy !== null && heldBy !== e.pointerId) return;
       heldBy = e.pointerId;
+      armGas();
       input.touch[prop] = 1; input.touchAt[prop] = performance.now();
       el.classList.add('on');
       const rel = () => { if (heldBy === e.pointerId) heldBy = null; input.touch[prop] = 0; el.classList.remove('on'); };
@@ -160,10 +192,27 @@ export function initInput(handlers = {}) {
     el.addEventListener('lostpointercapture', off);
   };
   bind('bg','gas'); bind('bb','brake'); bind('bl','left'); bind('br','right'); bind('bh','hand'); bind('bt','turbo');
+
+  // أول مرة في حياة اللاعب: التلميح على الدواسة. بعد كده مبيظهرش تاني
+  let seen = false;
+  try { seen = localStorage.getItem('ct4.gasarmed') === '1'; } catch (e) {}
+  if (seen) input.armed = true;
+  else {
+    const h = document.getElementById('gashint');
+    const b = document.getElementById('bg');
+    if (h) h.classList.add('on');
+    if (b) b.classList.add('nudge');
+    placeGasHint();
+    addEventListener('resize', placeGasHint);
+    setTimeout(placeGasHint, 400);
+    setTimeout(placeGasHint, 1200);
+  }
 }
 export function readInput() {
+  ensureGasHint();
   const k = input.keys, t = input.touch;
-  input.throttle = (k.up ? 1 : 0) || t.gas || (input.autoGas ? 1 : 0);   // autoGas: البنزين شغال دايمًا
+  // autoGas بعد أول لمسة بس — قبل كده صفر، والعربية واقفة مستنية اللاعب
+  input.throttle = (k.up ? 1 : 0) || t.gas || ((input.autoGas && input.armed) ? 1 : 0);
   input.brake = (k.down ? 1 : 0) || t.brake;
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.
