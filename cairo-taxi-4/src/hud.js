@@ -471,8 +471,8 @@ export function createHUD(opts) {
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
-      (r.bonus ? row('مضاعف ×' + r.mult, '+' + r.bonus + ' ج.م') : '') +
-      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), '+' + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
+      (r.bonus ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
+      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +

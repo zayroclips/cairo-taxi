@@ -203,7 +203,9 @@ export function initInput(handlers = {}) {
   // أول مرة في حياة اللاعب: التلميح على الدواسة. بعد كده مبيظهرش تاني
   let seen = false;
   try { seen = localStorage.getItem('ct4.gasarmed') === '1'; } catch (e) {}
-  if (seen) input.armed = true;
+  // «شاف التلميح قبل كده» مش معناه «العربية تتسلّح لوحدها»: التسليح من أزرار
+  // السواقة في الجلسة دي بس، وإلا اللاعب الراجع يدخل المدينة والعربية تجري
+  if (seen) { hintPlaced = true; input.armed = false; }
   else {
     const h = document.getElementById('gashint');
     const b = document.getElementById('bg');

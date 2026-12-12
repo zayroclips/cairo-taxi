@@ -35,7 +35,11 @@ export function setLang(v) {
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)
 export const isEn = () => lang === 'en';
 // وحدة الفلوس: EGP في الإنجليزي، ج.م في العربي — نفس الوحدة في كل شاشة
-export const money = (n) => isEn() ? (n + ' EGP') : (n + ' ج.م');
+export const money = (n) => {
+  // أي رقم فلوس بيتقرّب لـ٢ عشري قبل العرض — كان بيطلع 6.8700000000000045 و +-0.165
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return (v < 0 ? '-' + Math.abs(v) : String(v)) + (isEn() ? ' EGP' : ' ج.م');
+};
 export const t = (ar) => (lang === 'en' ? (MAP.get(String(ar).trim()) || ar) : ar);
 // ترجمة أي جملة مركّبة: بنقسّمها على الفواصل ونترجم الأجزاء المعروفة
 export function tLine(str) {
