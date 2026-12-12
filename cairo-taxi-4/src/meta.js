@@ -1,6 +1,7 @@
 // طبقة الميتا: المعرض + الورشة + الشاشة الرئيسية (عملات، ليفل، كؤوس)
 // بتقرا الفلوس من محفظة اللعبة (jobs) وبتخزّن المملوك والتطويرات في مفتاح واحد.
 import { CLASSIC_CARS, carById } from './cars-classic.js';
+import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang } from './i18n.js';
 
 const META_KEY = 'ct4.meta.v1';
@@ -64,7 +65,11 @@ export function metaEffects() {
   // العربية اللي اللاعب بيسوقها بتيجي من قايمة المعرض (CLASSIC_CARS) — كانت بتتدوّر في
   // VEHICLES القديمة اللي مالهاش علاقة بالمعرض، فما كانتش بتتلاقى أبدًا وبترجع
   // «ملكي» ×1.00: يعني كل عربية في اللعبة كان سقفها 100 مهما كانت (فيرنا وكامري زي اللادا).
-  const c = carById(s.car || 'lada');
+  // اللاعب ممكن يكون معاه عربية من قايمة المعرض (CLASSIC_CARS) أو من قايمة الجراج القديمة
+  // (verna · camry · cerato …). الاتنين بيتقروا هنا: قبل كده كان بيقرا CLASSIC بس،
+  // فأي عربية من القايمة القديمة كانت بترجع «لادا» ×1.00 وسقفها 100.
+  const carId = s.car || 'lada';
+  const c = CLASSIC_CARS.find((x) => x.id === carId) || GARAGE_CARS.find((x) => x.id === carId) || carById('lada');
   const up = s.upgrades;
   return {
     power: c.power * (1 + 0.06 * up.engine),
