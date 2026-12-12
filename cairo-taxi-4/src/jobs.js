@@ -10,7 +10,7 @@ import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
-const PICKUP_RANGE=4.5, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
+const PICKUP_RANGE=7.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -148,7 +148,7 @@ export function createJobs(scene, taxi, hud) {
     waiting.push({id:i, pieces, actor});
   }
   // حلقة أرضية تحت كل زبون مستني: بتفضل مع السهم فوق دماغه، مش بدله
-  const waitRing = MeshBuilder.CreateTorus('waitRingT', { diameter: 2.9, thickness: 0.22, tessellation: 20 }, scene);
+  const waitRing = MeshBuilder.CreateTorus('waitRingT', { diameter: 8.0, thickness: 0.30, tessellation: 28 }, scene);
   const waitRingMat = new StandardMaterial('waitRingMat', scene);
   waitRingMat.emissiveColor = Color3.FromHexString('#ffcd49'); waitRingMat.diffuseColor = new Color3(0, 0, 0);
   waitRingMat.disableLighting = true; waitRingMat.zOffset = -2; waitRingMat.alpha = 0.85;
@@ -230,7 +230,7 @@ export function createJobs(scene, taxi, hud) {
     const q=taxi.body.rotation(),fx=2*(q.x*q.z+q.w*q.y),fz=1-2*(q.x*q.x+q.y*q.y);
     const across=s.axis==='z'?Math.abs(fx):Math.abs(fz);
     // Center on asphalt or one side of the body still over the road edge.
-    const overlap=Math.min(1.15,.82*Math.sqrt(Math.max(0,1-across*across))+1.25*across);
+    const overlap=Math.min(2.2,.82*Math.sqrt(Math.max(0,1-across*across))+1.25*across);
     return Math.abs(cross-s.c)<=s.w/2+overlap&&p.y<.50;
   }
   const onPickupRoad=(p,pick)=>pick?.qaFixture||onStreetEdge(p,pick?.s)||(!pick?.s?.axis&&STREETS.some(s=>onStreetEdge(p,s)));
@@ -286,7 +286,7 @@ export function createJobs(scene, taxi, hud) {
 
   function newJob() {
     for (const w of waiting) if (!w.pick) restock(w, pos());
-    J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null;
+    J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null; J.trainHint=false;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
@@ -532,7 +532,16 @@ export function createJobs(scene, taxi, hud) {
         const d=Math.min(dist(w.pick.walk),dist(w.pick));
         if(d<=d0){best=w;d0=d;}
       }
-      if(!best)say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
+      if(!best){
+        let nd=1e9;
+        for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
+        if(nd<1e9)say('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة');
+        else say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
+        if(J.trips<3&&nd<50&&!J.trainHint){
+          J.trainHint=true;
+          if(hud&&hud.toast)hud.toast('قرّب من الزبون ووقّف جوّه الدايرة · أقل من ٢٠ كم/س',5200,'warn');
+        }
+      }
       else if(!streetPickupRoad(p,best.pick))say('قرّب ناحية الأسفلت عشان الراكب يركب');
       else if(speed>BOARD_SPEED)say('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');
       else {
@@ -620,7 +629,7 @@ export function createJobs(scene, taxi, hud) {
         }
       }else{J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
-      if (d < 4.5 && stopped) {
+      if (d < 6 && stopped) {
         if (J.leg < J.legs.length - 1) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
           J.leg++; markAt(J.legs[J.leg], true);
