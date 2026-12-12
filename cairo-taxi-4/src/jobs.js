@@ -11,6 +11,11 @@ import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const PICKUP_RANGE=7.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
+// مدى طول المشوار (متر طريق) حسب عدد المشاوير المكتملة: المشوار الأول قصير، وبعده الطول العادي.
+// نفس الجدول بيستخدمه restock (وجهة الزبون المستني) وresetJob، فالأجرة في القائمة = الأجرة الفعلية.
+// لو عايز سلّم تدريجي بدل القفزة: [[160,340],[250,550],[350,750],[420,950]]
+const TRIP_RANGES = [[160, 340], [420, 950]];
+const tripRange = (trips) => TRIP_RANGES[Math.min(Math.max(0, trips | 0), TRIP_RANGES.length - 1)];
 // أنواع الزباين: كل نوع بيفرق في الأجرة/البقشيش/الوقت — عشان اختيار اللاعب يبقى له معنى.
 // المُعدّلات مسنودة على نفس المعادلة: (20 + 0.045 × متر) × مُعدّل النوع، وبحد أقصى 1.3.
 const PAX_KINDS = [
@@ -93,8 +98,9 @@ function spotOnStreet(near, minD, maxD) {
   }
   if (best) return best;
   // مفيش نقطة في المدى: الأبعد اللي لقيناه (مش الأقصر)، وبس لو عدّى حد أدنى معقول
-  if (far && farD >= minD * 0.85) return far;
-  return far || null;
+  // الأبعد اللي لقيناه، ومعلَّم relaxed لو أقصر من المدى المطلوب (عشان اللاعب يتحذّر)
+  if (far) { far.relaxed = farD < minD; return far; }
+  return null;
 }
 
 export function createJobs(scene, taxi, hud) {
@@ -211,7 +217,7 @@ export function createJobs(scene, taxi, hud) {
     slot.pick=pool[Math.min(pool.length-1,(slot.id*2+generation*5)%9)];
     slot.pname=NAMES[(slot.id*7+generation*3+1)%NAMES.length];
     slot.kind=kindOf(slot);
-    try { slot.dest=spotOnStreet(slot.pick, 200, 600); } catch(e) { slot.dest=null; }
+    try { const [lo, hi] = tripRange(J.trips); slot.dest=spotOnStreet(slot.pick, lo, hi); } catch(e) { slot.dest=null; }
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
     slot.actor.tone(slot.id+(slot.generation||0));
@@ -287,19 +293,22 @@ export function createJobs(scene, taxi, hud) {
     J.name = (spec && spec.name) ? spec.name : NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
+    J.shortLeg = 0; J.slot = null;
     const kd = (spec && spec.kind) || null;
     J.fareMul = kd ? kd.fare : 1; J.tipBonus = kd ? kd.tip : 0; J.timeMul = kd ? kd.timeMul : 1;
     J.paxKind = kd ? kd.ar : 'عادي';
-    J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600));
+    J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : (spotOnStreet(p, 150, 600) || spotOnStreet(null, 0, 0)));
+    if (!J.pick) { newJob(); return; }   // مفيش نقطة صالحة: منكمّلش بمشوار ناقص
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
     let from = J.pick;
     for (let i = 0; i < n; i++) {
-      // أول مشوار ١٥٠–٣٠٠ م: اللاعب يفهم اللعبة قبل مشوار طويل
-      const first = !(J.trips > 0);
+      // أول مشوار قصير: اللاعب يفهم اللعبة قبل مشوار طويل (المدى من TRIP_RANGES)
+      const [lo, hi] = tripRange(J.trips);
       const s = test ? { x: p.x + 2, z: p.z + 2 }
-        : (spec && spec.dest ? spec.dest : spotOnStreet(from, first ? 160 : 420, first ? 340 : 950));
+        : (spec && spec.dest ? spec.dest : spotOnStreet(from, lo, hi));
+      if (!s) { newJob(); return; }
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       if (s.relaxed) J.shortLeg = Math.round(Math.hypot(s.x - from.x, s.z - from.z));
       from = s;
@@ -328,7 +337,7 @@ export function createJobs(scene, taxi, hud) {
   function newJob() {
     syncWaitSlots();
     for (const w of waiting) if (w.id < activeWait() && !w.pick) restock(w, pos());
-    J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null; J.trainHint=false;
+    J.state='idle'; J.pick=null; J.spec=null; J.slot=null; J.boardWatch=null; J.trainHint=false;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
@@ -478,6 +487,8 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function finish(ok) {
+    // newJob() بتصفّر J.spec، فلازم نمسك الـspec قبلها (كان onEnd مبيتنادّاش عند النجاح)
+    const spec = J.spec;
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     const base = Math.round(20 + J.meters * 0.045);
@@ -517,7 +528,7 @@ export function createJobs(scene, taxi, hud) {
     J.state = 'done'; J.wait = 3.5;
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
-    const spec = J.spec; J.spec = null;
+    J.spec = null;
     if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: ok !== false, fare, tip, total });
   }
 
@@ -588,7 +599,8 @@ export function createJobs(scene, taxi, hud) {
       else if(speed>BOARD_SPEED)say('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');
       else {
         const pickup=best.pick;
-        resetJob('ride',null,pickup);board();
+        // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
+        resetJob('ride',{dest:best.dest,name:best.pname},pickup);board();
         // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
         restock(best,p);showWaiting();
       }
@@ -620,7 +632,10 @@ export function createJobs(scene, taxi, hud) {
       // الاستلام بمرور بطيء (≤20 كم/س) مش وقوف تام — النص على الشاشة لازم يطابق الشرط
       const slowEnough = Math.abs(taxi.speed) <= 20 / 3.6;
       const close=d<=PICKUP_RANGE, road=onPickupRoad(pos(),J.pick);
-      if(close&&slowEnough&&road)board();
+      if(close&&slowEnough&&road){
+        const taken=J.slot; board();
+        if(taken){ restock(taken,pos()); showWaiting(); }   // الخانة اللي اتاخدت بتتبدّل مش بتفضل واقفة
+      }
       else if(close&&!road){
         say('قف على الأسفلت جنب الراكب');J.ringHint=false;
       }else if(close){
@@ -737,18 +752,32 @@ export function createJobs(scene, taxi, hud) {
     startMission(spec) {
         walkAway = null; J.boardWatch = null; paxModel.hide();
       if(hud.setAbandonTimer)hud.setAbandonTimer(null);
-      J.pick = null; J.state = 'idle';
+      J.pick = null; J.slot = null; J.state = 'idle';
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
     },
     // مساعدة اقتراب (مش teleport): جوّه ٢٢–٣٢ م من الزبون وبسرعة أقل من ٢٠ كم/س،
     // لفة صغيرة ناحية الزبون عشان اللاعب الجديد يوصل في محاولة أو اتنين.
     assist: (inp) => {
-      if (!J.pick || (J.state !== 'pickup' && J.state !== 'idle')) return false;
+      if (J.state !== 'pickup' && J.state !== 'idle') return false;
       const p = pos();
-      const dx = J.pick.x - p.x, dz = J.pick.z - p.z;
+      // الهدف: في الاستلام هو الزبون المختار، وفي idle أقرب زبون مستني (J.pick هناك null)
+      let tgt = null;
+      if (J.state === 'pickup') tgt = J.pick;
+      else {
+        let nd = Infinity;
+        for (const w of waiting) {
+          if (!w.pick || w.id >= activeWait()) continue;
+          const dd = Math.hypot(w.pick.x - p.x, w.pick.z - p.z);
+          if (dd < nd) { nd = dd; tgt = w.pick; }
+        }
+      }
+      if (!tgt) return false;
+      const dx = tgt.x - p.x, dz = tgt.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d < 22 || d > 32) return false;
+      // مساعدة بس لو العربية على نفس شارع الزبون: الخط المستقيم هناك هو الطريق
+      if (tgt.s && tgt.s.axis && !onStreetEdge(p, tgt.s)) return false;
       const sp = Math.abs(taxi.speed) * 3.6;
       if (sp > 20 || sp < 4) return false;
       const v = taxi.body.linvel();
@@ -780,6 +809,7 @@ export function createJobs(scene, taxi, hud) {
       if (!w) return false;
       if (J.state !== 'idle' && J.state !== 'done') return false;
       resetJob('ride', { dest: w.dest, name: w.pname, kind: w.kind || PAX_KINDS[0] }, w.pick);
+      J.slot = w;   // بعد ما الراكب يركب بنبدّل الخانة (زي مسار الاستلام التلقائي)
       markAt(J.pick, false);
       showWaiting();
       return true;
