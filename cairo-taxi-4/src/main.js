@@ -472,6 +472,7 @@ async function boot() {
     map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
     meta: () => meta,
     daily: () => daily,
+    paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),

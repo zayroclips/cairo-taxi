@@ -199,6 +199,11 @@ export function createMeta(jobs, taxi, opts) {
     wire();
   }
 
+  function couponPct() {
+    try { const v = JSON.parse(localStorage.getItem('ct4.coupon.v1') || 'null'); return v && v.percent ? v.percent : 0; } catch (e) { return 0; }
+  }
+  function carPrice(c) { const p = couponPct(); return p ? Math.round(c.price * (1 - p / 100)) : c.price; }
+
   function showroom() {
     const s = state();
     const cards = CLASSIC_CARS.map((c) => {
@@ -212,12 +217,12 @@ export function createMeta(jobs, taxi, opts) {
         </div>
         <div class="body">
           <div class="nm"><span>${c.ar}</span><em>${c.en}</em></div>
-          <div class="pr">${c.price.toLocaleString('en')} ج.م</div>
+          <div class="pr">${carPrice(c).toLocaleString('en')} ج.م${carPrice(c) < c.price ? ` <span style="font-size:10px;color:#39d98a">خصم ${couponPct()}%</span>` : ''}</div>
           <div class="m-dots">${dots}</div>
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? 'عربيتك' : 'انزل بيها'}</button>`
-            : (money() < c.price
-                ? `<button class="m-btn lockbtn" data-try="${c.id}">🔒 ${c.price.toLocaleString('en')} ج.م</button>`
+            : (money() < carPrice(c)
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">🔒 ${carPrice(c).toLocaleString('en')} ج.م</button>`
                 : `<button class="m-btn" data-buy="${c.id}">اشتري</button>`)}
         </div>
       </div>`;
@@ -312,14 +317,15 @@ export function createMeta(jobs, taxi, opts) {
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
-      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast('فلوسك مش كفاية · محتاج ' + c.price.toLocaleString('en') + ' ج.م'); };
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast('فلوسك مش كفاية · محتاج ' + carPrice(c).toLocaleString('en') + ' ج.م'); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
         const id = b.getAttribute('data-buy');
         const c = carById(id);
         if (!jobs || !jobs.spend) return;
-        if (!jobs.spend(c.price)) return toast('فلوسك مش كفاية');
+        if (!jobs.spend(carPrice(c))) return toast('فلوسك مش كفاية');
+        try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
         const s = state(); s.owned[id] = 1; s.car = id; save(s);
         addGems(1);
         applyEffects();

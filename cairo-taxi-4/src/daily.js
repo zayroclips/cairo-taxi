@@ -82,6 +82,11 @@ export function createChallenges(ctx) {
   }
   let last = { trips: null, dmg: null, fare: null, meters: 0, cleanStreak: 0, lastDmgAt: Date.now() };
   let hudEl = null;
+  // الدهان المكسوب من تحدي سابق بيفضل على العربية بعد ما اللعبة تقفل وتفتح
+  try {
+    const savedPaint = read('ct4.gift.paint.v1', null);
+    if (savedPaint && taxi && taxi.setPaint) taxi.setPaint(savedPaint);
+  } catch (e) {}
 
   function money() { return jobs && jobs.money ? jobs.money() : 0; }
   function progressPct() { return Math.min(100, Math.round((st.progress / ch.target) * 100)); }
@@ -124,6 +129,7 @@ export function createChallenges(ctx) {
   function complete(mult) {
     if (st.done) return;
     st.done = true;
+    if (mult > 1) st.bonusDone = true;
     const bonus = Math.round(ch.bonus * (mult || 1));
     if (jobs && jobs.addMoney) jobs.addMoney(bonus);
     const giftTxt = mult > 1 ? grant(ch.gift) : '';
