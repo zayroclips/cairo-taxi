@@ -30,15 +30,14 @@ export function createHUD(opts) {
       if (tog.textContent !== want) tog.textContent = want;
     }
     if (paxCollapsed) { if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
-    const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp).join('|');
+    const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">الزباين المستنيين — اختار مين</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b>' + o.name + '</b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · ' +
-        (o.street ? o.street + ' · ' : '') + o.dist + ' م</i>' +
-      (o.tipExp ? '<s>بقشيش متوقع ~' + o.tipExp + ' ج.م</s>' : '') +
-      '<em>' + (o.fare ? o.fare + ' ج.م' : '—') + '</em></button>').join('');
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · عليك ' + o.dist + ' م</i>' +
+      '<s>المشوار ' + (o.road || '—') + ' م' + (o.tipExp ? ' · بقشيش متوقع ~' + o.tipExp + ' ج.م' : '') + '</s>' +
+      '<em>' + (o.fare ? '~' + o.fare + ' ج.م' : '—') + '</em></button>').join('');
     paxEl.classList.add('on');
   }
   const paxTog = document.getElementById('paxToggle');
@@ -303,7 +302,8 @@ export function createHUD(opts) {
   };
   // على الموبايل التوست كان بيقع في نص الشاشة فوق أزرار التحكم. بقى فوق، تحت شريط الشارع.
   const toastPos = (slot) => (window.innerWidth <= 520)
-    ? 'position:fixed;left:8px;right:8px;max-width:none;top:' + (296 + slot * 58) + 'px;'
+    // تحت شريط الشارع بالظبط، وبيبدأ بعد الخريطة الصغيرة عشان ما يغطيهاش
+    ? 'position:fixed;left:auto;right:8px;top:' + (64 + slot * 104) + 'px;max-width:calc(100vw - 118px);'
     : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
   function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
   function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }

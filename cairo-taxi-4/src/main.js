@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b207';
+const BUILD = 'b208';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -939,7 +939,7 @@ function loop() {
   physAcc += dt;
   let steps = 0;
   while (physAcc >= FIXED && steps < 15) {
-    if (qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(); } catch (e) {} }
+    if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
     taxi.update(FIXED, inp);
     const v0 = taxi.body.linvel();
