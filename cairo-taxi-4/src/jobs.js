@@ -11,6 +11,15 @@ import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
 const PICKUP_RANGE=7.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
+// أنواع الزباين: كل نوع بيفرق في الأجرة/البقشيش/الوقت — عشان اختيار اللاعب يبقى له معنى.
+// المُعدّلات مسنودة على نفس المعادلة: (20 + 0.045 × متر) × مُعدّل النوع، وبحد أقصى 1.3.
+const PAX_KINDS = [
+  { id: 'normal', ar: 'عادي',        fare: 1.00, tip: 0.00, timeMul: 1.00 },
+  { id: 'family', ar: 'عيلة/شنطة',   fare: 1.00, tip: 0.35, timeMul: 1.05 },
+  { id: 'long',   ar: 'مشوار بعيد',  fare: 1.20, tip: 0.05, timeMul: 1.00 },
+  { id: 'urgent', ar: 'مستعجل',      fare: 1.30, tip: 0.00, timeMul: 0.85 }
+];
+const kindOf = (slot) => PAX_KINDS[((slot.id + (slot.generation || 0)) % PAX_KINDS.length + PAX_KINDS.length) % PAX_KINDS.length];
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -201,6 +210,7 @@ export function createJobs(scene, taxi, hud) {
     const generation=slot.generation||0;
     slot.pick=pool[Math.min(pool.length-1,(slot.id*2+generation*5)%9)];
     slot.pname=NAMES[(slot.id*7+generation*3+1)%NAMES.length];
+    slot.kind=kindOf(slot);
     try { slot.dest=spotOnStreet(slot.pick, 200, 600); } catch(e) { slot.dest=null; }
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
@@ -277,6 +287,9 @@ export function createJobs(scene, taxi, hud) {
     J.name = (spec && spec.name) ? spec.name : NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
+    const kd = (spec && spec.kind) || null;
+    J.fareMul = kd ? kd.fare : 1; J.tipBonus = kd ? kd.tip : 0; J.timeMul = kd ? kd.timeMul : 1;
+    J.paxKind = kd ? kd.ar : 'عادي';
     J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600));
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
@@ -364,7 +377,7 @@ export function createJobs(scene, taxi, hud) {
     // ميزانية الوقت معايرة على سواقة حقيقية مش على رقم نظري:
     // جولة مينا الحقيقية مشت ٥٨٦ م في ١٤٧ ث = ٤٫٠ م/ث (١٤٫٣ كم/س) في زحمة وسط البلد.
     // الوقت المسموح = ٨٠٪ من زمن سواقة كويسة (يعني ١٫٢٥ × الزمن) + أرضية ١٠ ث.
-    J.limit = Math.round(total * 0.25 * 1.25 + 5 + 12 * (J.legs.length - 1));
+    J.limit = Math.round((total * 0.25 * 1.25 + 5 + 12 * (J.legs.length - 1)) * (J.timeMul || 1));
     stall.active = true; stall.t = 0; stall.seg = 0; stall.points = []; stall.total = 0; stall.tripT = 0;
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
@@ -438,7 +451,7 @@ export function createJobs(scene, taxi, hud) {
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     // وصل ٧٠٪ من المشوار؟ بياخد أجرته نسبيًا — الصفر على ٥٨٦ من ٨١٠ ظلم
     const prog = J.roadTotal > 0 ? Math.min(1, J.meters / J.roadTotal) : 0;
-    const partial = prog >= 0.7 ? Math.round((20 + J.meters * 0.045) * 0.55) : 0;
+    const partial = prog >= 0.7 ? Math.round((20 + J.meters * 0.045) * (J.fareMul || 1) * 0.55) : 0;
     if (partial > 0) {
       money += partial; writeMoney(money); J.paid = partial;
       if (hud.setCash) hud.setCash(money);
@@ -478,7 +491,7 @@ export function createJobs(scene, taxi, hud) {
     if (ok === false) fare = 0;
     const bumpsN = hud && hud.bumpCount ? hud.bumpCount() : 0;
     const gr = gradeFor({ viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : 0), bumps: bumpsN, inTime, ok });
-    const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * gr.tipRate) : 0;
+    const tip = (ok !== false && inTime && J.kind !== 'chase') ? Math.round(fare * (gr.tipRate + (J.tipBonus || 0))) : 0;
     let combo = 0;
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
@@ -623,7 +636,7 @@ export function createJobs(scene, taxi, hud) {
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
-      J.fare = Math.round(20 + J.meters * 0.045);
+      J.fare = Math.round((20 + J.meters * 0.045) * (J.fareMul || 1));
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
       if (J.legsCopy) {
         let bad = false;
@@ -754,15 +767,20 @@ export function createJobs(scene, taxi, hud) {
       const p = pos();
       return waiting.filter(w=>w.pick).map(w=>{
         const d = Math.round(Math.hypot(w.pick.x - p.x, w.pick.z - p.z));
-        const fare = w.dest ? Math.round(20 + roadDist(w.pick, w.dest) * 0.045) : null;
-        return { id: w.id, name: w.pname || ('زبون ' + (w.id + 1)), dist: d, fare, street: w.pick.s ? w.pick.s.ar : '' };
+        const kd = w.kind || PAX_KINDS[0];
+        const base = w.dest ? 20 + roadDist(w.pick, w.dest) * 0.045 : null;
+        const fare = base != null ? Math.round(base * kd.fare) : null;
+        return { id: w.id, name: w.pname || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
+          road: w.dest ? Math.round(roadDist(w.pick, w.dest)) : null,
+          tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * kd.tip) : 0,
+          street: w.pick.s ? w.pick.s.ar : '' };
       }).sort((a,b)=>a.dist-b.dist);
     },
     choose: (id) => {
       const w = waiting.find(x => x.id === id && x.pick);
       if (!w) return false;
       if (J.state !== 'idle' && J.state !== 'done') return false;
-      resetJob('ride', { dest: w.dest, name: w.pname }, w.pick);
+      resetJob('ride', { dest: w.dest, name: w.pname, kind: w.kind || PAX_KINDS[0] }, w.pick);
       markAt(J.pick, false);
       showWaiting();
       return true;
@@ -845,7 +863,7 @@ export function createJobs(scene, taxi, hud) {
       J.t0 = simMs - (J.limit - (sec == null ? 1 : sec)) * 1000;
       return { limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) };
     },
-    debug: () => ({ state: J.state, pick:J.pick ? {axis:J.pick.s?.axis} : null, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)) }),
+    debug: () => ({ state: J.state, pick:J.pick ? {axis:J.pick.s?.axis} : null, failed: J.failed, meters: Math.round(J.meters), fare: J.fare, limit: J.limit, left: Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000)), paxKind: J.paxKind, fareMul: J.fareMul, tipBonus: J.tipBonus }),
     // قياس الوقفات: عدد، إجمالي الثواني الضايعة، ونسبتها من زمن المشوار، ومواضعها
     stalls: () => {
       const total = stall.total + (stall.seg >= 1 ? stall.seg : 0);
