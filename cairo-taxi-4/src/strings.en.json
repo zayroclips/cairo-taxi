@@ -5308,6 +5308,24 @@
    "where": [
     "src/daily.js"
    ]
+  },
+  {
+   "key": "ui.multiplier",
+   "ar": "مضاعف",
+   "en": "Multiplier",
+   "where": []
+  },
+  {
+   "key": "ui.violations",
+   "ar": "المخالفات",
+   "en": "Violations",
+   "where": []
+  },
+  {
+   "key": "ui.ok",
+   "ar": "تمام",
+   "en": "OK",
+   "where": []
   }
  ]
 }

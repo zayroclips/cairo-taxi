@@ -51,7 +51,7 @@ export function createHUD(opts) {
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : 'اختار راكب') + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u>' + (isEn() ? (' · Trip ' + (o.road || '—') + ' m') : (' · المشوار ' + (o.road || '—') + ' م')) + '</i>' +
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + t(o.kind || 'عادي') + '</u>' + (isEn() ? (' · Trip ' + (o.road || '—') + ' m') : (' · المشوار ' + (o.road || '—') + ' م')) + '</i>' +
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
@@ -484,6 +484,8 @@ export function createHUD(opts) {
       '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">تمام</button>' +
       '</div>';
     document.body.appendChild(cardEl);
+    // الكارت بيتبني بعد startI18n — لازم يترجم هنا وإلا يفضل عربي في ?lang=en
+    translateTree(cardEl, true);
     const sb = cardEl.querySelector('#ct4cardShare');
     if (sb) sb.onclick = () => shareCard(r);
     const cb = cardEl.querySelector('#ct4cardClose');
