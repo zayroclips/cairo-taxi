@@ -13,6 +13,7 @@ export function createAudio() {
   const S = { master: st.master ?? 0.8, engine: st.engine ?? 0.7, radio: st.radio ?? 0.5, mute: !!st.mute, station: st.station | 0, radioOn: st.radioOn !== false, ducked: false };
   let ctx = null, master = null, engGain = null, radioGain = null, started = false;
   let oscA = null, oscB = null, windGain = null, squealGain = null, radioTimer = null, step = 0;
+  let spinOn = false;
   let limiter = null, analyser = null, windSrc = null, squealSrc = null, lastErr = null;
   const noiseBuffers = [];
   // ميزانية أصوات: مفيش أكتر من VOICE_LIMIT صوت قصير شغال في نفس الوقت
@@ -132,7 +133,7 @@ export function createAudio() {
     const thr = inp && inp.throttle ? inp.throttle : 0;
     if (engGain) engGain.gain.setTargetAtTime((0.035 + thr * 0.09 + f * 0.05) * S.engine, ctx.currentTime, 0.1);
     if (windGain) windGain.gain.setTargetAtTime(Math.min(0.09, f * f * 0.1) * S.engine, ctx.currentTime, 0.15);
-    const squeal = (inp && inp.handbrake ? 0.06 : 0) + (f > 0.55 && inp && inp.brake ? 0.05 : 0);
+    const squeal = (inp && inp.handbrake ? 0.06 : 0) + (f > 0.55 && inp && inp.brake ? 0.05 : 0) + (spinOn ? 0.10 : 0);
     if (squealGain) squealGain.gain.setTargetAtTime(squeal, ctx.currentTime, 0.06);
   }
 
@@ -332,6 +333,8 @@ export function createAudio() {
   return {
     probe,
     start, update, horn, setMute, setVolume, nextStation, crash, boost, babble, say, duck, setRadioOn, toggleRadio, ambient,
+    // عجل بيلف مكانه (العربية مسدودة على حافة): بيستخدم نفس صرير الكاوتش
+    setSpin: (on) => { spinOn = !!on; },
     speechAvailable: () => speechOk,
     state: () => ({ ...S, started, stationName: STATIONS[S.station % STATIONS.length].name })
   };

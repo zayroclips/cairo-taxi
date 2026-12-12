@@ -17,6 +17,9 @@ export function createRescue(opts) {
   const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
+  // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
+  const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
+  let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
@@ -156,6 +159,21 @@ export function createRescue(opts) {
       if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.5) rescue('auto');
       winT = 0; winD = 0; gasT = 0;
     }
+    // العربية واقفة تمامًا والبنزين مضغوط: اللاعب مش فاهم إنه محتاج يرجع لورا.
+    // بنعرّفه بالإحساس: صوت عجل بيلف + رجّة خفيفة + سطر مرة كل ١٠ ثواني.
+    const gasOn = !!(inp && inp.throttle > 0.05);
+    if (gasOn && sp < 0.35) kerbT += dt; else kerbT = 0;
+    const kerbNow = kerbT > KERB_TIME;
+    kerbShake = kerbNow ? Math.min(0.09, 0.05 + kerbT * 0.01) : 0;
+    if (opts.onKerbSpin) { try { opts.onKerbSpin(kerbNow); } catch (e) {} }
+    if (kerbNow) {
+      const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (nowMs - kerbToastAt > KERB_TOAST_GAP) {
+        kerbToastAt = nowMs;
+        kerbToasts++;
+        if (hud && hud.toast) hud.toast('دوس فرامل وارجع لورا', 2800, 'warn', 'kerb');
+      }
+    }
     // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
     if (sp < STUCK_SPEED && trying) stuck += dt; else stuck = 0;
     if (stuck >= STUCK_TIME) rescue('auto');
@@ -170,6 +188,9 @@ export function createRescue(opts) {
     stuckFor: () => Math.round(stuck * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
     flipFor: () => Math.round(flipT * 10) / 10,
-    offFor: () => Math.round(offT * 10) / 10
+    offFor: () => Math.round(offT * 10) / 10,
+    kerbFor: () => Math.round(kerbT * 10) / 10,
+    kerbToasts: () => kerbToasts,
+    kerbShake: () => kerbShake
   };
 }
