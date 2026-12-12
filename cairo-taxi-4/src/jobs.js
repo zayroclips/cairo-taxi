@@ -766,6 +766,14 @@ export function createJobs(scene, taxi, hud) {
     addMoney(n) {
       money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },
+    // تسخين الزباين قبل ما اللاعب يدخل المدينة: كانوا بيتولّدوا بعد الدخول،
+    // فالمدينة تفضل فاضية 15-20 ثانية واللاعب واقف مش عارف يعمل إيه.
+    warm() {
+      syncWaitSlots();
+      for (const w of waiting) if (w.id < activeWait() && !w.pick) restock(w, pos());
+      showWaiting();
+      return waiting.filter((w) => w.pick).length;
+    },
     startMission(spec) {
         walkAway = null; J.boardWatch = null; paxModel.hide();
       if(hud.setAbandonTimer)hud.setAbandonTimer(null);
