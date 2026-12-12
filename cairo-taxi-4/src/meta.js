@@ -411,6 +411,8 @@ export function createMeta(jobs, taxi, opts) {
 
   function applyEffects() {
     const e = metaEffects();
+    // النيترو بياخد مضاعفه من هنا (turbo.js بيقراه في كل إطار)
+    try { taxi.nitroMul = e.nitroMul; } catch (err) {}
     if (taxi && taxi.setTuning) taxi.setTuning({ power: e.power, speed: e.speed, grip: e.grip });
     try { window.__ct4Fx = e; } catch (err) {}
     if (opts && opts.onEffects) opts.onEffects(e);

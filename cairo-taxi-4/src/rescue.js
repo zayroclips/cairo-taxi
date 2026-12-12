@@ -10,7 +10,8 @@ export function createRescue(opts) {
   const BLOCKS = opts.blocks || [];
   const STUCK_SPEED = 0.6;   // م/ث — 0.1 كانت صارمة: عربية محشورة والعجل بيلف بتترعش فوقها فما كانتش بتتحسب واقفة
   const NO_PROG_TIME = 10;   // ثواني من غير تقدّم حقيقي (المسافة من نقطة التثبيت)
-  const NO_PROG_DIST = 3;    // "تقدّم" = ٣ متر من آخر نقطة، مش ١.٥ — العربية المحشورة بتزحف سنتيمترات
+  const NO_PROG_DIST = 2.5;  // "تقدّم" = ٢.٥ متر في نافذة ٥ ثواني (زحف ٠.٣ م/ث = ١.٥ م → محشور)
+  const NO_PROG_WIN = 5;     // طول النافذة الزمنية بالثواني
   // كان ٦ ثواني — الاستعادة كانت بتتدخّل بعد ~١١ ثانية من التعليق وبتنقل اللاعب
   // من غير ما يطلب. اللاعب لازم يقدر يرجع بالمارش بنفسه؛ الاستعادة آخر حل.
   const STUCK_TIME = 15;     // ثواني محسوبة (بتتناقص بنص المعدل مش بتتصفّر)
@@ -19,7 +20,7 @@ export function createRescue(opts) {
   const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
-  let anchor = null, noProgT = 0, sinceTry = 99;
+  let anchor = null, noProgT = 0, sinceTry = 99, hist = [], histT = 0, nowT = 0;
   // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
@@ -120,7 +121,7 @@ export function createRescue(opts) {
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
     count++;
-    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0;
+    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0; hist = []; histT = 0; nowT = 0;
     last = { from, to: { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 },
              moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
     log.push(last); if (log.length > 30) log.shift();
@@ -171,8 +172,15 @@ export function createRescue(opts) {
     if (trying) gasT += dt;
     // القاعدة 3: تقدّم حقيقي مش سرعة لحظية — عربية بتترعش على حيطة مش بتتحرك،
     // وسرعتها اللحظية بتعدّي STUCK_SPEED فالعداد القديم ما كانش بيوصل.
-    if (!anchor) anchor = { x: p.x, z: p.z };
-    if (Math.hypot(p.x - anchor.x, p.z - anchor.z) > NO_PROG_DIST) { anchor = { x: p.x, z: p.z }; noProgT = 0; }
+    // نافذة زمنية مش تراكم: بنقارن مكان العربية دلوقتي بمكانها قبل ٥ ثواني.
+    // التراكم من نقطة ثابتة كان بيتصفّر بأي زحف بطيء (٣ متر كل ١٠ ثواني) فالعربية
+    // المحشورة اللي بتزحف كانت بتعدّي «بتتقدّم» والإنقاذ ما بيجيش خالص.
+    nowT += dt;
+    histT += dt;
+    if (histT >= 0.25) { histT = 0; hist.push({ t: nowT, x: p.x, z: p.z }); while (hist.length && nowT - hist[0].t > NO_PROG_WIN) hist.shift(); }
+    const ref = hist.length ? hist[0] : null;
+    const winDisp = ref ? Math.hypot(p.x - ref.x, p.z - ref.z) : 0;
+    if (winDisp > NO_PROG_DIST) noProgT = 0;
     else if (blocked) noProgT += dt; else noProgT = Math.max(0, noProgT - dt * 0.5);
     if (noProgT >= NO_PROG_TIME) { noProgT = 0; rescue('auto'); return; }
     if (winT >= STUCK_WIN) {

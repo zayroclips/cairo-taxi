@@ -19,7 +19,10 @@ export function createTurbo(opts) {
       st.meter = Math.min(1, st.meter + dt * REGEN);
     }
     taxi.boost = st.active ? BOOST : 1;
-    taxi.boostCeil = st.active ? 1.1 : 1;   // السقف +10% وقت الدفعة = 110 كم/س بالكتير
+    // سقف الدفعة = 1 + (nitroMul - 1) × 0.35: نيترو ٦ (×1.72) = سقف ×1.25 بس.
+    // لو اتفتح كامل، لادا ستوك + نيترو = 172 وتعدّي كل أهداف التحديات وسلّم العربيات كله.
+    const nm = (typeof taxi.nitroMul === 'number' && isFinite(taxi.nitroMul)) ? taxi.nitroMul : 1;
+    taxi.boostCeil = st.active ? 1 + (nm - 1) * 0.35 : 1;
     if (hud && hud.setTurbo) hud.setTurbo(st.meter, st.active);
   }
 
