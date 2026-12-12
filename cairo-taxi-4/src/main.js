@@ -84,6 +84,8 @@ const TOD = {
 };
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+// مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
+let assistOff = false;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -223,8 +225,6 @@ async function boot() {
   applyTime(timeKey, true);
 
   initInput({ onKey: (k) => {
-  // مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
-  let assistOff = false;
     if (window.__ct4) window.__ct4.lastKey = k;
     if (k === 'cam') camMode = (camMode + 1) % 3;
     // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
