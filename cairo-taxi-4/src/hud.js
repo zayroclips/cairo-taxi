@@ -35,8 +35,8 @@ export function createHUD(opts) {
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">الزباين المستنيين — اختار مين</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b>' + o.name + '</b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · عليك ' + o.dist + ' م</i>' +
-      '<s>المشوار ' + (o.road || '—') + ' م' + (o.tipExp ? ' · بقشيش متوقع ~' + o.tipExp + ' ج.م' : '') + '</s>' +
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · المشوار ' + (o.road || '—') + ' م</i>' +
+      '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش متوقع ~' + o.tipExp + ' ج.م' : '') + '</s>' +
       '<em>' + (o.fare ? '~' + o.fare + ' ج.م' : '—') + '</em></button>').join('');
     paxEl.classList.add('on');
   }
