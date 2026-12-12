@@ -582,10 +582,7 @@ export function createJobs(scene, taxi, hud) {
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
         if(nd<1e9)say('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة');
         else say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
-        if(J.trips<3&&nd<50&&!J.trainHint){
-          J.trainHint=true;
-          if(hud&&hud.toast)hud.toast('قرّب من الزبون ووقّف جوّه الدايرة · أقل من ٢٠ كم/س',5200,'warn');
-        }
+        // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say('قرّب ناحية الأسفلت عشان الراكب يركب');
       else if(speed>BOARD_SPEED)say('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');

@@ -19,6 +19,7 @@ export function createMinimap(opts) {
   const ZOOM_MIN = 0.75, ZOOM_MAX = 3;
   const MAP_TOP = 62;   // تحت سهم اتجاه الهدف اللي في الركن الشمال
 
+  cv.id = 'ct4map';
   cv.style.cssText = 'position:fixed;left:10px;top:258px;z-index:22;border-radius:12px;box-sizing:border-box;' +
     'background:rgba(6,14,20,.97);border:1px solid rgba(120,190,255,.28);box-shadow:0 6px 18px rgba(0,0,0,.4);' +
     'pointer-events:none;touch-action:none;transition:width .18s,height .18s,top .18s,right .18s';

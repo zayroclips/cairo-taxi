@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b214';
+const BUILD = 'b215';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -320,8 +320,15 @@ async function boot() {
   // الزوم لازم يتحدّث في نفس اللحظة اللي الشاشة بتفتح/تقفل فيها، مش الفريم اللي بعده —
   // أي حد بيقرا الميتا فورًا بعد فتح شاشة كان بيشوف حالة السواقة (مقفول) قبل التحديث.
   (function wireZoomObserver() {
-    const ids = ['lobby', 'panel', 'screen', 'chals', 'garage', 'dlg', 'race'];
-    const sync = () => setZoomable(zoomMenuOpen(), true);   // كل انتقال شاشة بيثبّت حالة السواقة، مش بس التغيير
+    const ids = ['lobby', 'intro', 'panel', 'screen', 'chals', 'garage', 'dlg', 'race'];
+    // كل انتقال شاشة بيثبّت حالة السواقة، مش بس التغيير.
+    // وكمان: قايمة البداية (اللوبي/شاشة أول تشغيل) بتغطي الشاشة، فالـHUD كله يختفي تحتها.
+    const sync = () => {
+      setZoomable(zoomMenuOpen(), true);
+      let menu = false;
+      for (const id of ['intro', 'lobby']) { const el = document.getElementById(id); if (el && !el.hidden) menu = true; }
+      document.body.classList.toggle('inmenu', menu);
+    };
     for (const id of ids) {
       const el = document.getElementById(id);
       if (el && window.MutationObserver) {
@@ -494,7 +501,6 @@ async function boot() {
   };  window.__ct4traffic = traffic;
 
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
-  if (new URLSearchParams(location.search).has('stats')) document.body.classList.add('showstats');
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
