@@ -25,7 +25,7 @@ export function createHUD(opts) {
     const shift = narrow ? 116 * liveToasts : 0;
     if (narrow) {
       paxEl.style.top = (100 + shift) + 'px';
-      paxEl.style.maxHeight = (liveToasts ? 34 : 46) + 'vh';   // عشان ما ينزلش على أزرار التحكم
+      paxEl.style.maxHeight = (liveToasts ? 32 : 34) + 'vh';   // ٤ صفوف ظاهرة + سكرول، وما ينزلش على أزرار التحكم
     }
     if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
@@ -44,11 +44,10 @@ export function createHUD(opts) {
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
-    paxEl.innerHTML = '<div class="ph">الزباين المستنيين — اختار مين</div>' + list.map(o =>
-      '<button data-pax="' + o.id + '"><b>' + o.name + '</b>' +
+    paxEl.innerHTML = '<div class="ph">اختار راكب</div>' + list.map(o =>
+      '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + o.fare + ' ج.م' : '—') + '</em></b>' +
       '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · المشوار ' + (o.road || '—') + ' م</i>' +
-      '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش متوقع ~' + o.tipExp + ' ج.م' : '') + '</s>' +
-      '<em>' + (o.fare ? '~' + o.fare + ' ج.م' : '—') + '</em></button>').join('');
+      '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش ~' + o.tipExp : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
   const paxTog = document.getElementById('paxToggle');
@@ -64,7 +63,6 @@ export function createHUD(opts) {
       setTimeout(() => { paxBusy = false; }, 800);
     }
   });
-  const stats = document.getElementById('stats');
   const perf = opts.perf || { draws: 0, max: 0 };
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
@@ -363,10 +361,9 @@ export function createHUD(opts) {
     toastUp(true);
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
-  let lastKmh = -1, statsAcc = 0;
+  let lastKmh = -1;
   let lastStreet = '';
-  let acc = 0, frames = 0, fps = 0, dc = 0, lastNow = 0;
-  const samples = [];
+  let lastNow = 0;
   // ---------- كارت نتيجة المشوار + مشاركته كصورة ----------
   let tripViols = 0;
   let tripKinds = {};
@@ -651,22 +648,11 @@ export function createHUD(opts) {
       wxChip.classList.toggle('act', w.mode === 'live');
     },
     update(dt, taxi, engine) {
-      frames++;
-      // بنقيس بالوقت الحقيقي مش بدلتا المحرك، عشان القياس يشتغل في أي وضع تشغيل
+      // عدّاد الـFPS اتشال من اللعبة — بنحتاج بس دلتا الوقت الحقيقي لتحديث سطر الزباين
       const nowMs = performance.now();
       if (!lastNow) lastNow = nowMs;
       const delta = (nowMs - lastNow) / 1000;
       lastNow = nowMs;
-      if (delta > 0 && delta < 5) { samples.push(delta); if (samples.length > 40) samples.shift(); }
-      acc += delta > 0 ? delta : 0;
-      dc = perf.draws;
-      if (acc > 0.5) {
-        let sum = 0;
-        for (const d of samples) sum += d;
-        fps = sum > 0 ? samples.length / sum : 0;
-        frames = 0; acc = 0;
-      }
-      const fpsTxt = fps >= 10 ? String(Math.round(fps)) : (fps > 0 ? fps.toFixed(1) : '--');
       const kv = Math.round(Math.abs(taxi.speed) * 3.6);
       if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
@@ -676,13 +662,6 @@ export function createHUD(opts) {
       }
       paxAcc += delta;
       if (paxAcc > 0.6) { paxAcc = 0; paintPax(); }
-      statsAcc += dt;
-      if (statsAcc < 0.5) return;
-      statsAcc = 0;
-      const c = engine.getRenderingCanvas();
-      const am = taxi.scene.getActiveMeshes();
-      const tri = perf.triangles || 0;
-      stats.textContent = fpsTxt + ' FPS\n' + dc + ' dc (max ' + perf.max + ')\n' + am.length + ' mesh\n' + Math.round(tri) + ' tri\n' + c.width + 'x' + c.height;
     }
   };
 }
