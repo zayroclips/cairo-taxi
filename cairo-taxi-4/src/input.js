@@ -224,9 +224,8 @@ export function readInput() {
   // والسقف: لو إحنا على ٦٥ كم/س أو أكتر البنزين التلقائي بيسيب الدواسة
   // أي فرامل أو فرامل يد بتلغي البنزين التلقائي فورًا — كانت الفرامل بتتغلب عليه
   // فالعربية تفضل ماشية ٦٧ ومبتقفش خالص
-  const brakeHeld = (k.down ? 1 : 0) || t.brake || k.hand || t.hand;
-  const autoWanted = input.autoGas && input.armed && !brakeHeld && autoGasState.kmh < autoGasState.cap;
-  input.throttle = (k.up ? 1 : 0) || t.gas || (autoWanted ? 1 : 0);
+  // قرار جرجس: مفيش بنزين تلقائي خالص — العربية بتتحرك بس طول ما ▲ مضغوط
+  input.throttle = (k.up ? 1 : 0) || t.gas;
   input.brake = (k.down ? 1 : 0) || t.brake;
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.
