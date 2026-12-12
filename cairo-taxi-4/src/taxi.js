@@ -96,7 +96,8 @@ export class Taxi {
     }
     this.reverseSuspensionSpec=SUS;
     this.reverseSuspensionBlend=-1;
-    this.baseMaxSpeed = 150 / 3.6; // 150 كم/س (كان 120)
+    // سقف واقعي للتاكسي جوه المدينة: 100 كم/س (قرار إدارة). التربو بيوصل 110 بالكتير.
+    this.baseMaxSpeed = 100 / 3.6;
     this.maxSpeed = this.baseMaxSpeed;
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
@@ -310,7 +311,8 @@ export class Taxi {
     this.tuning.power = n(t && t.power, 1);
     this.tuning.grip = n(t && t.grip, 1);
     this.tuning.speed = n(t && t.speed, 1);
-    this.maxSpeed = this.baseMaxSpeed * this.tuning.speed;
+    // التطويرات بتزوّد السحب، لكن السقف ثابت — مفيش عربية بتعدّي 100 كم/س
+    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, 100 / 3.6);
   }
 
   setPaint(hex) {

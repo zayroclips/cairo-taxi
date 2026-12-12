@@ -29,6 +29,8 @@ export function setLang(v) {
   try { localStorage.setItem(KEY, lang); } catch (e) {}
   try { document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
   translateTree(document.body, true);
+  // أي واجهة بتتبني بالكود (زي بانل الزباين) بتسمع الحدث ده وتعيد رسم نفسها
+  try { document.dispatchEvent(new CustomEvent('ct4:lang', { detail: lang })); } catch (e) {}
   // اللوجو: «Cairo Taxi» لازم يتقرا لاتيني من الشمال لليمين، وإلا الاتجاه بيقلبه «TAXI» فوق «Cairo»
   try { const lg = document.querySelector('#lobby h1'); if (lg) lg.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
   return lang;
@@ -51,6 +53,10 @@ export function tLine(str) {
 }
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CANVAS', 'INPUT', 'TEXTAREA']);
+// النص العربي الأصلي لكل عقدة اتترجمت — من غيره الرجوع للعربي بيسيب الواجهة إنجليزي
+const ORIG_TEXT = new WeakMap();
+const ORIG_ATTR = new WeakMap();
+const ATTRS = ['aria-label', 'title', 'placeholder'];
 function translateNode(node) {
   if (!node) return;
   if (node.nodeType === 3) {
@@ -58,22 +64,43 @@ function translateNode(node) {
     const key = raw.trim();
     if (!key) return;
     const en = MAP.get(key);
-    if (en) node.nodeValue = raw.replace(key, en);
+    if (en) { if (!ORIG_TEXT.has(node)) ORIG_TEXT.set(node, raw); node.nodeValue = raw.replace(key, en); }
     return;
   }
   if (node.nodeType !== 1) return;
   const el = node;
   if (SKIP_TAGS.has(el.tagName)) return;
-  for (const attr of ['aria-label', 'title', 'placeholder']) {
+  for (const attr of ATTRS) {
     const v = el.getAttribute && el.getAttribute(attr);
-    if (v) { const en = MAP.get(v.trim()); if (en) el.setAttribute(attr, en); }
+    if (!v) continue;
+    const en = MAP.get(v.trim());
+    if (!en) continue;
+    let saved = ORIG_ATTR.get(el);
+    if (!saved) { saved = {}; ORIG_ATTR.set(el, saved); }
+    if (saved[attr] === undefined) saved[attr] = v;
+    el.setAttribute(attr, en);
   }
   for (let c = el.firstChild; c; c = c.nextSibling) translateNode(c);
 }
+// الرجوع للعربي: بنرجّع النص اللي اتخزّن وقت الترجمة
+function restoreNode(node) {
+  if (!node) return;
+  if (node.nodeType === 3) {
+    const o = ORIG_TEXT.get(node);
+    if (o != null) { node.nodeValue = o; ORIG_TEXT.delete(node); }
+    return;
+  }
+  if (node.nodeType !== 1) return;
+  const el = node;
+  if (SKIP_TAGS.has(el.tagName)) return;
+  const saved = ORIG_ATTR.get(el);
+  if (saved) { for (const a in saved) el.setAttribute(a, saved[a]); ORIG_ATTR.delete(el); }
+  for (let c = el.firstChild; c; c = c.nextSibling) restoreNode(c);
+}
 export function translateTree(root, force) {
-  // مفيش ترجمة في الوضع العربي — الكارت والشاشات لازم تفضل عربي بالكامل
-  if (lang !== 'en') return;
   if (!root) return;
+  // في العربي مفيش ترجمة — بالعكس، بنرجّع أي نص اتترجم قبل كده (تبديل اللغة من الإعدادات)
+  if (lang !== 'en') { restoreNode(root); return; }
   translateNode(root);
 }
 export function startI18n() {
@@ -89,6 +116,7 @@ export function startI18n() {
     pending = true;
     setTimeout(() => {
       pending = false;
+      if (lang !== 'en') return;   // اتغيّرت اللغة قبل ما الترجمة تنفّذ
       for (const m of list) {
         if (m.type === 'characterData') translateNode(m.target);
         else for (const n of m.addedNodes) translateNode(n);

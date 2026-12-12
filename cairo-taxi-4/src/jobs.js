@@ -1,5 +1,5 @@
 import { saveKey } from './qa-mode.js';
-import { isEn, money, tLine } from './i18n.js';
+import { isEn, money as fmtMoney, tLine } from './i18n.js';
 import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
@@ -546,7 +546,7 @@ export function createJobs(scene, taxi, hud) {
     if (ok !== false && J.kind !== 'delivery' && J.kind !== 'chase') leavePax();
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
     say(isEn()
-      ? ('Arrived' + why + ' · fare ' + money(fare) + (tip ? ' + tip ' + money(tip) : '') + (combo ? ' + combo ' + money(combo) : '') + ' = ' + money(total))
+      ? ('Arrived' + why + ' · fare ' + fmtMoney(fare) + (tip ? ' + tip ' + fmtMoney(tip) : '') + (combo ? ' + combo ' + fmtMoney(combo) : '') + ' = ' + fmtMoney(total))
       : ('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م'));
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;

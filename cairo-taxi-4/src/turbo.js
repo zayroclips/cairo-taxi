@@ -19,7 +19,7 @@ export function createTurbo(opts) {
       st.meter = Math.min(1, st.meter + dt * REGEN);
     }
     taxi.boost = st.active ? BOOST : 1;
-    taxi.boostCeil = st.active ? 1.35 : 1;   // والسقف نفسه +25% وقت الدفعة
+    taxi.boostCeil = st.active ? 1.1 : 1;   // السقف +10% وقت الدفعة = 110 كم/س بالكتير
     if (hud && hud.setTurbo) hud.setTurbo(st.meter, st.active);
   }
 

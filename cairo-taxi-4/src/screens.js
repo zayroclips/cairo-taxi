@@ -76,39 +76,38 @@ export function createScreens(opts) {
         '<button class="sbtn" data-act="about">' + t('عن اللعبة') + '</button>' +
         '<button class="sbtn" data-act="main">' + t('رجوع للبداية') + '</button>';
     } else if (name === 'settings') {
-      body.innerHTML = '<div class="stitle">الإعدادات</div>' +
-        volRow('master', 'الصوت العام') + volRow('engine', 'الموتور') + volRow('radio', 'الراديو') +
-        '<div class="srow"><b>الجودة</b><span class="seg">' +
-        (opts.qualities || []).map((q) => '<button data-q="' + q.k + '" class="' + (q.k === opts.quality() ? 'on' : '') + '">' + q.label + '</button>').join('') +
+      body.innerHTML = '<div class="stitle">' + t('الإعدادات') + '</div>' +
+        volRow('master', t('الصوت العام')) + volRow('engine', t('الموتور')) + volRow('radio', t('الراديو')) +
+        '<div class="srow"><b>' + t('الجودة') + '</b><span class="seg">' +
+        (opts.qualities || []).map((q) => '<button data-q="' + q.k + '" class="' + (q.k === opts.quality() ? 'on' : '') + '">' + t(q.label) + '</button>').join('') +
         '</span></div>' +
-        '<div class="srow"><b>الوقت</b><span class="seg">' +
-        [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + l + '</button>').join('') +
+        '<div class="srow"><b>' + t('الوقت') + '</b><span class="seg">' +
+        [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + t(l) + '</button>').join('') +
         '</span></div>' +
         '<div class="srow"><b>' + t('اللغة') + '</b><span class="seg">' +
-        '<button data-lang="ar" class="' + (getLang() === 'ar' ? 'on' : '') + '">عربي</button>' +
+        '<button data-lang="ar" class="' + (getLang() === 'ar' ? 'on' : '') + '">' + t('عربي') + '</button>' +
         '<button data-lang="en" class="' + (getLang() === 'en' ? 'on' : '') + '">English</button>' +
         '</span></div>' +
-        '<div class="srow"><b>الحفظ</b><span class="seg"><button data-act="export">تصدير</button><button data-act="import">استيراد</button></span></div>' +
-        '<button class="sbtn" data-act="back">رجوع</button>';
+        '<div class="srow"><b>' + t('الحفظ') + '</b><span class="seg"><button data-act="export">' + t('تصدير') + '</button><button data-act="import">' + t('استيراد') + '</button></span></div>' +
+        '<button class="sbtn" data-act="back">' + t('رجوع') + '</button>';
     } else if (name === 'controls') {
       const rows = keyHelp().map((r) => '<div class="srow"><b>' + r.ar + '</b><span class="kbd">' + r.keys + '</span></div>').join('');
-      body.innerHTML = '<div class="stitle">التحكم</div>' +
+      body.innerHTML = '<div class="stitle">' + t('التحكم') + '</div>' +
         rows +
-        '<div class="ssec">على الموبايل</div>' +
-        '<div class="srow"><b>بنزين / فرامل / تربو</b><span>أزرار تحت في ناحية</span></div>' +
-        '<div class="srow"><b>توجيه / فرامل يد</b><span>أزرار تحت في الناحية التانية</span></div>' +
-        '<div class="srow"><b>كلاكس / خريطة</b><span>أزرار تحت</span></div>' +
-        '<div class="srow"><b>سهم الهدف</b><span>على يمين الشاشة بيلف مع العربية</span></div>' +
-        '<button class="sbtn" data-act="back">' + (parent ? 'رجوع' : 'قفل') + '</button>';
+        '<div class="ssec">' + t('على الموبايل') + '</div>' +
+        '<div class="srow"><b>' + t('بنزين / فرامل / تربو') + '</b><span>' + t('أزرار تحت في ناحية') + '</span></div>' +
+        '<div class="srow"><b>' + t('توجيه / فرامل يد') + '</b><span>' + t('أزرار تحت في الناحية التانية') + '</span></div>' +
+        '<div class="srow"><b>' + t('كلاكس / خريطة') + '</b><span>' + t('أزرار تحت') + '</span></div>' +
+        '<div class="srow"><b>' + t('سهم الهدف') + '</b><span>' + t('على يمين الشاشة بيلف مع العربية') + '</span></div>' +
+        '<button class="sbtn" data-act="back">' + (parent ? t('رجوع') : t('قفل')) + '</button>';
     } else if (name === 'about') {
-      body.innerHTML = '<div class="stitle">تاكسي القاهرة 4.0</div>' +
-        '<div class="srow"><b>المحرك</b><span>Babylon.js + Rapier</span></div>' +
-        '<div class="srow"><b>النسخة</b><span>' + (opts.build ? opts.build() : '') + '</span></div>' +
-        '<div class="srow"><b>الدمج</b><span>أنظمة 3.1.0 على محرك 4.0</span></div>' +
-        '<div class="srow"><b>الصور والأصوات</b><span>مولّدة داخليًا، بلا ملفات خارجية</span></div>' +
-        '<div class="srow"><b>بيانات الخريطة</b><span>© مساهمو OpenStreetMap</span></div>' +
-        '<div class="srow"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>' +
-        '<button class="sbtn" data-act="back">رجوع</button>';
+      body.innerHTML = '<div class="stitle">' + t('تاكسي القاهرة 4.0') + '</div>' +
+        '<div class="srow"><b>' + t('المحرك') + '</b><span>Babylon.js + Rapier</span></div>' +
+        '<div class="srow"><b>' + t('النسخة') + '</b><span>' + (opts.build ? opts.build() : '') + '</span></div>' +
+        '<div class="srow"><b>' + t('الدمج') + '</b><span>' + t('أنظمة 3.1.0 على محرك 4.0') + '</span></div>' +
+        '<div class="srow"><b>' + t('الصور والأصوات') + '</b><span>' + t('الأصوات مولّدة داخليًا · الموديلات والتكسشرات من مصادر مفتوحة (CC0) — التفاصيل في LICENSES') + '</span></div>' +
+        '<div class="srow"><b>' + t('خريطة البيئة') + '</b><span>' + t('أصول Babylon.js — رخصة CC BY 4.0') + '</span></div>' +
+        '<button class="sbtn" data-act="back">' + t('رجوع') + '</button>';
     }
     // أي شاشة بتتبني بعد startI18n لازم تترجم هنا — الشاشات دي مبنية بالكود
     translateTree(body, true);

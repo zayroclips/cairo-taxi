@@ -159,9 +159,10 @@ export function createMeta(jobs, taxi, opts) {
   document.head.appendChild(css);
 
   const money = () => (jobs && jobs.money ? jobs.money() : 0);
+  // التوست لازم يعيش برّه root: كل رندر بيعمل root.innerHTML = '' فيمسحه قبل ما اللاعب يشوفه
   const toast = (t) => {
-    let el = root.querySelector('.m-toast');
-    if (!el) { el = document.createElement('div'); el.className = 'm-toast'; root.appendChild(el); }
+    let el = document.querySelector('body > .m-toast');
+    if (!el) { el = document.createElement('div'); el.className = 'm-toast'; document.body.appendChild(el); }
     el.textContent = t; el.classList.add('on');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
   };
@@ -220,11 +221,11 @@ export function createMeta(jobs, taxi, opts) {
       const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
       return `<div class="m-card">
         <div class="ph">
-          <img src="thumbs/${c.thumb || c.id}.png" alt="${c.ar}" loading="lazy">
+          <img src="thumbs/${c.thumb || c.id}.png" alt="${getLang() === 'en' ? c.en : c.ar}" loading="lazy">
           <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
         </div>
         <div class="body">
-          <div class="nm"><span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em></div>
+          <div class="nm">${getLang() === 'en' ? `<span>${c.en}</span>` : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
             ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
             : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
@@ -262,7 +263,7 @@ export function createMeta(jobs, taxi, opts) {
       const maxed = l >= u.max;
       return `<div class="m-up">
         <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
-          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} ${l} / ${u.max}</small></div>
+          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} <span dir="ltr" style="unicode-bidi:isolate">${l} / ${u.max}</span></small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b>${l}/${u.max}</b></div>
@@ -339,7 +340,7 @@ export function createMeta(jobs, taxi, opts) {
         const s = state(); s.owned[id] = 1; s.car = id; save(s);
         addGems(1);
         applyEffects();
-        toast(`${tr('اشتريت')} ${c.ar} · +1 💎`);
+        toast(`${tr('تم الشراء')} · ${carPrice(c).toLocaleString('en')} ${tr('ج.م')}`);
         showroom();
       };
     });

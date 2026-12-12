@@ -1,7 +1,7 @@
 // الاقتصاد والضرر: بنزين + ضرر + كومبو + مخالفات اللجان والرادار + محطات بنزين وخدمة
 // الأرقام منقولة من 3.1.0 (js/config.js + js/game.js) ومكتوبة من جديد على محرك 4.0
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { isEn, money } from './i18n.js';
+import { isEn, money, t } from './i18n.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
@@ -296,7 +296,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (Date.now() - priceSaid > 12000) {
       priceSaid = Date.now();
       const c = info.fuelCost;
-      say(c > 0 ? ('محطة · التفويلة ' + c + ' ج.م · دوس «تعبئة»') : 'محطة · التفويلة مجانية · دوس «تعبئة»');
+      say(t('محطة') + ' · ' + t('التفويلة') + ' ' + c + ' ' + t('ج.م') + ' · ' + t('دوس «تعبئة»'));
     }
     return info;
   }

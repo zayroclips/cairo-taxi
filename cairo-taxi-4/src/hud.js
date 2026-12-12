@@ -56,6 +56,8 @@ export function createHUD(opts) {
     paxEl.classList.add('on');
   }
   const paxTog = document.getElementById('paxToggle');
+  // تبديل اللغة من الإعدادات: البانل والزرار لازم يتعاد رسمهم بالنص الجديد
+  try { document.addEventListener('ct4:lang', () => { paxSig = ''; if (paxTog) paxTog.textContent = ''; }); } catch (e) {}
   if (paxTog) paxTog.addEventListener('click', () => { paxCollapsed = !paxCollapsed; paxSig = ''; });
   if (paxEl) paxEl.addEventListener('click', (ev) => {
     const b = ev.target && ev.target.closest ? ev.target.closest('button[data-pax]') : null;
@@ -473,8 +475,8 @@ export function createHUD(opts) {
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
       (r.bonus ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
-      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
-      row('الوقت', r.secs + ' ثانية') +
+      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row(t('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + t('م') + '</span>') +
+      row(t('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + t('ثانية') + '</span>') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
           '<span style="color:#9DB2BA">المخالفات</span><b style="color:#eaf2f5">' + (r.viols ? violWord(r.viols) : 'ولا حاجة') + '</b>' +
@@ -544,10 +546,10 @@ export function createHUD(opts) {
     if (!info) { stBar.style.display = 'none'; stHandlers = null; return; }
     stBar.style.display = 'flex';
     stHandlers = info;
-    const f = info.fuelCost > 0 ? ('تعبئة · ' + money(info.fuelCost)) : 'تعبئة مجانية';
+    const f = info.fuelCost > 0 ? (t('تعبئة') + ' · ' + money(info.fuelCost)) : t('تعبئة مجانية');
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
-    const r = 'تصليح · ' + money(info.repairCost);
+    const r = t('تصليح') + ' · ' + money(info.repairCost);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
     stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
   }

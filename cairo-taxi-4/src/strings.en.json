@@ -1,6 +1,6 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 647,
+ "count": 700,
  "translation": {
   "translated": 531,
   "skip": 60,
@@ -3834,22 +3834,6 @@
    ]
   },
   {
-   "key": "s0464",
-   "ar": "<div class=\"srow\"><b>بيانات الخريطة</b><span>© مساهمو OpenStreetMap</span></div>",
-   "en": "<div class=\"srow\"><b>Map data</b><span>© OpenStreetMap contributors</span></div>",
-   "where": [
-    "src/screens.js"
-   ]
-  },
-  {
-   "key": "s0465",
-   "ar": "<div class=\"srow\"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
-   "en": "<div class=\"srow\"><b>Licence</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
-   "where": [
-    "src/screens.js"
-   ]
-  },
-  {
    "key": "s0466",
    "ar": "وردية أول مرة",
    "en": "First Shift",
@@ -5380,6 +5364,310 @@
    "ar": "اللغة",
    "en": "Language",
    "where": []
+  },
+  {
+   "key": "ui.b234.00",
+   "ar": "الحفظ",
+   "en": "Save",
+   "where": []
+  },
+  {
+   "key": "ui.b234.01",
+   "ar": "تصدير",
+   "en": "Export",
+   "where": []
+  },
+  {
+   "key": "ui.b234.02",
+   "ar": "استيراد",
+   "en": "Import",
+   "where": []
+  },
+  {
+   "key": "ui.b234.03",
+   "ar": "عربي",
+   "en": "Arabic",
+   "where": []
+  },
+  {
+   "key": "ui.b234.04",
+   "ar": "على الموبايل",
+   "en": "On mobile",
+   "where": []
+  },
+  {
+   "key": "ui.b234.05",
+   "ar": "بنزين / فرامل / تربو",
+   "en": "Gas / Brake / Turbo",
+   "where": []
+  },
+  {
+   "key": "ui.b234.06",
+   "ar": "توجيه / فرامل يد",
+   "en": "Steering / Handbrake",
+   "where": []
+  },
+  {
+   "key": "ui.b234.07",
+   "ar": "كلاكس / خريطة",
+   "en": "Horn / Map",
+   "where": []
+  },
+  {
+   "key": "ui.b234.08",
+   "ar": "سهم الهدف",
+   "en": "Goal arrow",
+   "where": []
+  },
+  {
+   "key": "ui.b234.09",
+   "ar": "أزرار تحت في ناحية",
+   "en": "Buttons at the bottom on one side",
+   "where": []
+  },
+  {
+   "key": "ui.b234.10",
+   "ar": "أزرار تحت في الناحية التانية",
+   "en": "Buttons at the bottom on the other side",
+   "where": []
+  },
+  {
+   "key": "ui.b234.11",
+   "ar": "أزرار تحت",
+   "en": "Buttons at the bottom",
+   "where": []
+  },
+  {
+   "key": "ui.b234.12",
+   "ar": "على يمين الشاشة بيلف مع العربية",
+   "en": "On the right edge, turns with the car",
+   "where": []
+  },
+  {
+   "key": "ui.b234.13",
+   "ar": "المحرك",
+   "en": "Engine",
+   "where": []
+  },
+  {
+   "key": "ui.b234.14",
+   "ar": "النسخة",
+   "en": "Version",
+   "where": []
+  },
+  {
+   "key": "ui.b234.15",
+   "ar": "الدمج",
+   "en": "Merge",
+   "where": []
+  },
+  {
+   "key": "ui.b234.16",
+   "ar": "الصور والأصوات",
+   "en": "Art and audio",
+   "where": []
+  },
+  {
+   "key": "ui.b234.17",
+   "ar": "تم الشراء",
+   "en": "Purchased",
+   "where": []
+  },
+  {
+   "key": "ui.b234.20",
+   "ar": "أنظمة 3.1.0 على محرك 4.0",
+   "en": "3.1.0 systems on the 4.0 engine",
+   "where": []
+  },
+  {
+   "key": "ui.b234.21",
+   "ar": "مولّدة داخليًا، بلا ملفات خارجية",
+   "en": "Generated in-engine, no external files",
+   "where": []
+  },
+  {
+   "key": "ui.b235.00",
+   "ar": "تعبئة",
+   "en": "Refuel",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.01",
+   "ar": "تصليح",
+   "en": "Repair",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.02",
+   "ar": "اختار راكب",
+   "en": "Choose a passenger",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.03",
+   "ar": "دوس ▲",
+   "en": "Tap ▲",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.04",
+   "ar": "بنزين 100%",
+   "en": "Fuel 100%",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.05",
+   "ar": "محطة",
+   "en": "Station",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.06",
+   "ar": "التفويلة",
+   "en": "Full tank",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.07",
+   "ar": "التفويلة مجانية",
+   "en": "Full tank is free",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.08",
+   "ar": "دوس «تعبئة»",
+   "en": "Tap \"Refuel\"",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.09",
+   "ar": "بنجهّز اللعبة…",
+   "en": "Preparing the game…",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.10",
+   "ar": "بنشغّل اللعبة…",
+   "en": "Starting the game…",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.11",
+   "ar": "الباندل مش اتحمّل. جرّب إعادة المحاولة.",
+   "en": "The bundle failed to load. Try again.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.12",
+   "ar": "التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.",
+   "en": "Loading stalled. Try again.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.13",
+   "ar": "النت بطيء جدًا. جرّب إعادة المحاولة.",
+   "en": "Your connection is very slow. Try again.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.14",
+   "ar": "حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.",
+   "en": "Something went wrong while loading. Try again.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.15",
+   "ar": "بنحدّث نسخة اللعبة… ثانية واحدة",
+   "en": "Updating the game… one sec",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b235.16",
+   "ar": "بنجهّز أحدث نسخة… ثانية واحدة",
+   "en": "Fetching the latest build… one sec",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "ui.b236.assets",
+   "ar": "الأصوات مولّدة داخليًا · الموديلات والتكسشرات من مصادر مفتوحة (CC0) — التفاصيل في LICENSES",
+   "en": "Audio generated in-engine · models and textures from open CC0 sources — details in LICENSES",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "ui.b236.env.695",
+   "ar": "خريطة البيئة",
+   "en": "Environment map",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "ui.b236.env.696",
+   "ar": "أصول Babylon.js — رخصة CC BY 4.0",
+   "en": "Babylon.js Assets — CC BY 4.0",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "ui.b236.daily.0",
+   "ar": "سرعة ٩٥ كم/س",
+   "en": "Top speed 95 km/h",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "ui.b236.daily.1",
+   "ar": "سرعة ١٠٠ كم/س",
+   "en": "Top speed 100 km/h",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "ui.b236.daily.2",
+   "ar": "٩٠ كم/س في المدينة",
+   "en": "Top speed 90 km/h",
+   "where": [
+    "src/daily.js"
+   ]
   }
  ]
 }
