@@ -607,11 +607,28 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <p>دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi</p>
 </div>
 <script>
+/* لغة شاشة التحميل: الـi18n بيدخل بعد ما الباندل يتحمّل، فالنصوص اللي هنا
+   لازم تختار لغتها بنفسها من ?lang= أو من اختيار اللاعب المحفوظ. */
+var CT4_LANG = 'ar';
+try {
+  var _q = new URLSearchParams(location.search).get('lang');
+  var _s = localStorage.getItem('ct4.lang');
+  CT4_LANG = (_q === 'en' || _q === 'ar') ? _q : (_s === 'en' ? 'en' : 'ar');
+} catch (e) {}
+function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
+try {
+  if (CT4_LANG === 'en') {
+    var _bm = document.getElementById('bmsg'), _bn = document.getElementById('bootNote'), _br = document.getElementById('bootRetry');
+    if (_bm) _bm.textContent = 'Loading…';
+    if (_bn) _bn.textContent = 'Loading the city… one sec';
+    if (_br) _br.textContent = 'Try again';
+  }
+} catch (e) {}
 /* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b234';
+  var B = 'b235';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -630,7 +647,7 @@ function ct4Load() {
          أهم حالة: زائر عنده صفحة قديمة في الكاش — الصفحة القديمة بتطلب باندل قديم اتشال من
          السيرفر، فبيرجع 404 والباندل عمره ما بيتنفّذ. هنا بنعمل تعافي مرة واحدة أوتوماتيك:
          بنمسح كاشات ct4-* ونفصل الـservice worker ونعيد التحميل من الشبكة. */
-      s.onerror = function () { ct4Recover('الباندل مش اتحمّل. جرّب إعادة المحاولة.'); };
+      s.onerror = function () { ct4Recover(L('الباندل مش اتحمّل. جرّب إعادة المحاولة.', 'The bundle failed to load. Try again.')); };
       (document.body || document.documentElement).appendChild(s);
     }
     /* تقدّم حقيقي بالبايت: الباندل بيتقرا بالـfetch الأول (وبيدخل كاش المتصفح، فاللينك اللي
@@ -651,13 +668,13 @@ function ct4Load() {
         var got = 0, reader = r.body.getReader();
         function pump() {
           reader.read().then(function (x) {
-            if (x.done) { paint(96, 'بنشغّل اللعبة…'); inject(); return; }
+            if (x.done) { paint(96, L('بنشغّل اللعبة…', 'Starting the game…')); inject(); return; }
             got += (x.value && x.value.length) || 0;
             if (total > 0) {
               var pc = Math.min(99, Math.round(100 * got / total));
-              paint(4 + 90 * got / total, 'بنجهّز اللعبة… ' + pc + '%');
+              paint(4 + 90 * got / total, L('بنجهّز اللعبة… ', 'Preparing the game… ') + pc + '%');
             } else {
-              paint(4 + Math.min(60, got / 40000), 'بنجهّز اللعبة…');
+              paint(4 + Math.min(60, got / 40000), L('بنجهّز اللعبة…', 'Preparing the game…'));
             }
             pump();
           }).catch(function () { inject(); });
@@ -698,7 +715,7 @@ function ct4Load() {
     try { last = Number(sessionStorage.getItem('ct4rl') || 0); } catch (e) {}
     if (Date.now() - last < 60000) { probeLoop(); return; }   // لسه بدري على reload: نكمل محاولات
     try { sessionStorage.setItem('ct4rl', String(Date.now())); } catch (e) {}
-    showRetry('بنحدّث نسخة اللعبة… ثانية واحدة');
+    showRetry(L('بنحدّث نسخة اللعبة… ثانية واحدة', 'Updating the game… one sec'));
     var go = function () {
       try {
         var u = new URL(location.href);
@@ -737,16 +754,16 @@ function ct4Load() {
       location.replace(u.toString());
     } catch (e) { location.reload(); }
   }
-  window.ct4BootFail = function () { showRetry('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.'); };
+  window.ct4BootFail = function () { showRetry(L('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.', 'Something went wrong while loading. Try again.')); };
   /* تلميحات قصيرة بتتبدل أثناء التحميل — بدل رسالة تحذير ثابتة.
      أول ما يبقى فيه فشل حقيقي showRetry بيكتب نص الخطأ فوقها. */
   (function () {
     var TIPS = [
-      'بنحمّل المدينة… استنى ثانية',
-      'نصيحة: الزبون المستني على الرصيف عنده حلقة على الأرض',
-      'نصيحة: الرادار بيحاسب الحارة اللي جمبه بس، وباتجاه واحد',
-      'نصيحة: خد بالك من البنزين قبل المشوار الطويل',
-      'نصيحة: الخريطة بتتفتح بـ«خريطة» وبـM، وبتتسحب بالإصبع'
+      L('بنحمّل المدينة… استنى ثانية', 'Loading the city… one sec'),
+      L('الراكب المستني على الرصيف عنده حلقة على الأرض', 'Tip: a waiting passenger has a ring on the ground'),
+      L('الرادار بيراقب الحارة اللي جمبك بس', 'Tip: the speed radar only watches the lane beside you'),
+      L('خد بالك من البنزين قبل المشوار الطويل', 'Tip: check your fuel before a long trip'),
+      L('الخريطة بتتفتح بـ«خريطة» وبـ G، وبتتسحب بالإصبع', 'Tip: open the map with Map or G, and drag it with your finger')
     ];
     var n = document.getElementById('bootNote'), i = 0;
     var iv = setInterval(function () {
@@ -775,7 +792,7 @@ function ct4Load() {
           var u = new URL(location.href);
           if (u.searchParams.get('v') !== j.build) { u.searchParams.set('v', j.build); location.replace(u.toString()); return; }
           /* اللينك بيقول أحدث بيلد والصفحة نفسها لسه قديمة (كاش): نعيد التحميل من الشبكة */
-          ct4Recover('بنجهّز أحدث نسخة… ثانية واحدة');
+          ct4Recover(L('بنجهّز أحدث نسخة… ثانية واحدة', 'Fetching the latest build… one sec'));
           return;
         } catch (e) {}
       }
@@ -802,7 +819,7 @@ function ct4Load() {
          مش reload تلقائي. اللاعب على نت بطيء ميفضلش في لوب. */
       if (Date.now() - startedAt >= HARD_MS) {
         warned = true; clearInterval(iv);
-        showRetry('النت بطيء جدًا. جرّب إعادة المحاولة.');
+        showRetry(L('النت بطيء جدًا. جرّب إعادة المحاولة.', 'Your connection is very slow. Try again.'));
         return;
       }
       var s = sig();
@@ -812,7 +829,7 @@ function ct4Load() {
         /* التحميل واقف فعلًا (مش بطء): رسالة وزرار «إعادة المحاولة» وبس.
            مفيش probe ومفيش reload تلقائي — كان ده اللي بيحط &r= في اللينك
            ويخلي الزائر على نت بطيء في لوب إعادة تحميل. */
-        showRetry('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.');
+        showRetry(L('التحميل واقف مش بيتقدّم. جرّب إعادة المحاولة.', 'Loading stalled. Try again.'));
       }
     }, TICK);
   })();
@@ -830,7 +847,7 @@ function ct4Load() {
   } else {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
-    document.title = 'نسخة الديف — تاكسي القاهرة';
+    document.title = L('نسخة الديف — تاكسي القاهرة', 'Dev build — Cairo Taxi');
   }
 })();
 </script>
