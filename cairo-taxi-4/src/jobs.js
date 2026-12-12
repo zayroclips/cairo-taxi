@@ -117,6 +117,7 @@ export function createJobs(scene, taxi, hud) {
   // المهم الوقت الضايع في الوقوف كنسبة من زمن المشوار.
   let stopLatch = false;
   const stall = { active: false, t: 0, seg: 0, segX: 0, segZ: 0, points: [], total: 0, tripT: 0, last: null };
+  let updN = 0;   // عدّاد نداءات update — للتشخيص: هل الحلقة شغالة بعد نهاية المشوار؟
   const J = {
     state: 'idle',            // idle | pickup | drop | chase | done
     kind: 'ride',
@@ -556,6 +557,7 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function update(dt) {
+    updN++;
     simMs += dt * 1000;
     // عدّاد الوقوف: أقل من ٢ كم/س لمدة متصلة
     if (stall.active && (J.state === 'drop' || J.state === 'pickup' || J.state === 'chase')) {
@@ -724,6 +726,7 @@ export function createJobs(scene, taxi, hud) {
   return {
     update,
     money: () => money,
+    upd: () => updN, wait: () => J.wait,   // تشخيص: هل الحلقة شغالة، وقيمة عدّاد الانتظار الحالية
     state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
     setAudio(a) { aud = a; return true; },
     // الهدف بيتقرأ من الوقفة المقفولة نفسها، مش من موضع الحلقة —
