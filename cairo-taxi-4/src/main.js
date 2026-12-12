@@ -41,6 +41,8 @@ import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { createLobby } from './lobby.js';
+import { startThumbs } from './showroom.js';
+import { createMeta } from './meta.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
@@ -83,7 +85,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let qualityKey = loadQuality();
 let q = PRESETS[qualityKey];
 let timeKey = 'morning';
@@ -256,6 +258,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
+  meta = createMeta(jobs, taxi, {});
   race = createRace(scene, taxi, hud, jobs);
   chals = createChallenges(scene, taxi, hud, jobs);
   audio = createAudio();
@@ -465,6 +468,7 @@ async function boot() {
     rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
     turbo: () => (turbo ? turbo.state() : null),
     map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
+    meta: () => meta,
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),
@@ -500,6 +504,12 @@ async function boot() {
   const pz = new URLSearchParams(location.search).get('pause');
   if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
+  if (new URLSearchParams(location.search).has('thumbs')) setTimeout(() => {
+    try { if (window.__qa && __qa.pause) __qa.pause(); } catch (e) {}
+    document.querySelectorAll('body > *').forEach((el) => { if (el.tagName !== 'CANVAS') el.style.display = 'none'; });
+    startThumbs(scene, cam, engine);
+  }, 900);
+  { const mv = new URLSearchParams(location.search).get('meta'); if (mv !== null) setTimeout(() => { if (meta) meta.open(mv === '1' ? 'home' : mv); }, 900); }
   const dbg = new URLSearchParams(location.search).get('cam');
   if (dbg === 'orbit') camMode = 2;
   if (dbg === 'side') { camMode = 3; }

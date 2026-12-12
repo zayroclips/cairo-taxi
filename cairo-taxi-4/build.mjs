@@ -19,6 +19,7 @@ for(const qa of [false,true])await build({
   target: ['es2020'], outfile: `${out}/bundle.b200${qa?'.qa':''}.js`, define:{__CT4_QA_BUILD__:String(qa)}, legalComments: 'none', logLevel: 'warning'
 });
 copyFileSync('public/index.html', `${out}/index.html`);
+try { mkdirSync(`${out}/thumbs`, { recursive: true }); for (const f of readdirSync('public/thumbs')) copyFileSync('public/thumbs/' + f, `${out}/thumbs/` + f); } catch (e) {}
 for (const f of readdirSync('public/assets/fonts')) copyFileSync('public/assets/fonts/' + f, `${out}/${f}`);
 copyFileSync('public/assets/env/environmentSpecular.env', `${out}/environmentSpecular.env`);
 // فيزيا Rapier: الـwasm بقى ملف منفصل (كان base64 جوّه الـJS) — يتنسخ لكل مكان فيه باندل
