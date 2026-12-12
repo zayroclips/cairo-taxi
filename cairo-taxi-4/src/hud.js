@@ -23,6 +23,7 @@ export function createHUD(opts) {
     // بنحسب التوستات من مصدرها مباشرة (مش من كلاس على body) عشان البانل ما يغطّيهوش سطر التدريب
     const liveToasts = (typeof TOASTS !== 'undefined') ? TOASTS.filter((t) => t.until > performance.now()).length : 0;
     const shift = narrow ? 116 * liveToasts : 0;
+    if (!narrow && paxEl.style.top) { paxEl.style.top = ''; paxEl.style.maxHeight = ''; }   // تحويل من موبايل لشاشة كبيرة: نشيل التنسيق المضمّن
     if (narrow) {
       paxEl.style.top = (100 + shift) + 'px';
       // الارتفاع على قد المحتوى: كل الصفوف تبان من غير سكرول، والسقف بيتقلّل بس لما يكون فيه توست فوق
