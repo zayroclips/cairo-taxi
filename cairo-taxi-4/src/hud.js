@@ -332,7 +332,10 @@ export function createHUD(opts) {
     let slot = 0;
     if (busy(TOASTS[0]) && busy(TOASTS[1])) {
       slot = TOASTS[0].pri <= TOASTS[1].pri ? 0 : 1;
-      if (pri < TOASTS[slot].pri) return;
+      // سطر التعليق (الحافة/التعليق) لازم يوصل حتى لو فيه توست خبطة: بياخد الخانة
+      // التانية بدل ما يتشال، لأن لحظة الخبطة هي بالظبط لحظة ما اللاعب بيتعلق.
+      if (group === 'kerb') slot = TOASTS[0].pri >= TOASTS[1].pri ? 1 : 0;
+      else if (pri < TOASTS[slot].pri) return;
     } else if (busy(TOASTS[0])) slot = 1;
     const s = TOASTS[slot];
     s.group=group;

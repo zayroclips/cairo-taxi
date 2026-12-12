@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b210';
+const BUILD = 'b211';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -262,7 +262,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
@@ -474,6 +474,7 @@ async function boot() {
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
+    kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
     assistOn: (on) => { assistOff = (on === false); return !assistOff; },
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
@@ -1097,6 +1098,13 @@ function snapCamera() {
   camPos = clearCameraPosition(p,camPos);
   cam.position.copyFrom(camPos);
   camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
+  // رجّة خفيفة لما البنزين مضغوط والعربية مسدودة على حافة — إحساس مش فيزيا
+  const ks = rescue ? rescue.kerbShake() : 0;
+  if (ks > 0) {
+    camLook.x += (Math.random() - 0.5) * ks * 2;
+    camLook.y += (Math.random() - 0.5) * ks;
+    camLook.z += (Math.random() - 0.5) * ks * 2;
+  }
   cam.setTarget(camLook);
 }
 
