@@ -220,7 +220,10 @@ export function readInput() {
   const k = input.keys, t = input.touch;
   // autoGas بعد أول لمسة بس — قبل كده صفر، والعربية واقفة مستنية اللاعب.
   // والسقف: لو إحنا على ٦٥ كم/س أو أكتر البنزين التلقائي بيسيب الدواسة
-  const autoWanted = input.autoGas && input.armed && autoGasState.kmh < autoGasState.cap;
+  // أي فرامل أو فرامل يد بتلغي البنزين التلقائي فورًا — كانت الفرامل بتتغلب عليه
+  // فالعربية تفضل ماشية ٦٧ ومبتقفش خالص
+  const brakeHeld = (k.down ? 1 : 0) || t.brake || k.hand || t.hand;
+  const autoWanted = input.autoGas && input.armed && !brakeHeld && autoGasState.kmh < autoGasState.cap;
   input.throttle = (k.up ? 1 : 0) || t.gas || (autoWanted ? 1 : 0);
   input.brake = (k.down ? 1 : 0) || t.brake;
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
@@ -234,6 +237,8 @@ export function readInput() {
   input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left) + (input.drag || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand);
+  // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
+  if (input.brake > 0 || input.handbrake) input.throttle = 0;
   input.turbo = !!(k.turbo || t.turbo);
   return input;
 }
