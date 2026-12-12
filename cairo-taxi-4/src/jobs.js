@@ -382,6 +382,7 @@ export function createJobs(scene, taxi, hud) {
     J.t0 = simMs;
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += roadDist(from, l); from = l; }
+    J.road = Math.round(total);   // مسافة الطريق المخططة — الأجرة بتتحسب عليها، مش على عدّاد السواقة
     J.roadTotal = total;
     // ميزانية الوقت معايرة على سواقة حقيقية مش على رقم نظري:
     // جولة مينا الحقيقية مشت ٥٨٦ م في ١٤٧ ث = ٤٫٠ م/ث (١٤٫٣ كم/س) في زحمة وسط البلد.
@@ -491,7 +492,8 @@ export function createJobs(scene, taxi, hud) {
     const spec = J.spec;
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
-    const base = Math.round(20 + J.meters * 0.045);
+    // الأجرة على مسافة الطريق المخططة: نفس الرقم اللي البانل بيحسبه، فاللي بيدفعه اللاعب = اللي شافه
+    const base = Math.round(20 + (J.road || J.meters) * 0.045);
     const secs = (simMs - J.t0) / 1000;
     const inTime = secs <= J.limit;
     let mult = 1;
@@ -600,7 +602,7 @@ export function createJobs(scene, taxi, hud) {
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
-        resetJob('ride',{dest:best.dest,name:best.pname},pickup);board();
+        resetJob('ride',{dest:best.dest,name:best.pname,kind:best.kind||PAX_KINDS[0]},pickup);board();
         // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
         restock(best,p);showWaiting();
       }

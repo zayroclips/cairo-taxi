@@ -12,7 +12,7 @@ const CFG = {
   towFine: 50, towRefill: 20,
   violFine: 150, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
-  comboMax: 8, comboBonus: 8
+  comboMax: 6, comboBonus: 8   // سقف ٦ درجات: أقصى بونص ≈13% من أجرة المشوار (كان 8 درجات = 17–19%)
 };
 
 function insideStreet(x, z) {
