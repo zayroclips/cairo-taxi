@@ -186,7 +186,7 @@ export function createMeta(jobs, taxi, opts) {
         <button disabled title="قريبًا"><span>⭐</span>قريبًا</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode"><b>تحدي يومي</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>تحدي يومي</b><small>${D() ? D().challenge().ar : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">العب</span></div>
         <div class="m-mode"><b>سابق الزمن</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
       </div>
       <div style="height:10px"></div>
@@ -267,6 +267,39 @@ export function createMeta(jobs, taxi, opts) {
     wire();
   }
 
+  const D = () => (opts && opts.daily ? (typeof opts.daily === 'function' ? opts.daily() : opts.daily) : null);
+
+  function dailyScreen() {
+    const d = D();
+    if (!d) { home(); return; }
+    const ch = d.challenge(), st = d.state();
+    const pct = Math.min(100, Math.round((st.progress / ch.target) * 100));
+    const ad = d.adAvailable();
+    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? 'دهان جديد' : ch.gift === 'nitro' ? 'نيتروس مليان' : ch.gift === 'coins' ? '+٢٠٠ جنيه' : ch.gift.indexOf('coupon:') === 0 ? 'خصم ' + ch.gift.slice(7) + '% على عربية' : ch.gift) : '';
+    root.innerHTML = `<div class="meta-wrap">${bar()}
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>تحدي اليوم · DAILY</h2></div>
+      <div class="m-up">
+        <div class="top"><div class="tx"><b>${ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${ch.en}</small></div>
+          <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
+        </div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(ch.target, Math.round(st.progress))}/${ch.target}</b></div>
+        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">البونص: <b style="color:#ffd166">${ch.bonus} جنيه</b>${giftTxt ? ' · هدية: <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
+      </div>
+      <div class="m-up">
+        <div class="top"><div class="tx"><b>تحدي إضافي بإعلان</b><small>بونص مضاعف + الهدية</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
+        <div style="font-size:11px;color:${ad ? '#9fb3c6' : '#ff9f43'};margin:6px 0">${ad ? 'شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢' : 'الإعلانات متاحة على CrazyGames بس'}</div>
+        <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? 'اتفتح خلاص' : (ad ? 'شاهد إعلان · بونص ×٢' : 'مش متاح هنا')}</button></div>
+      </div>
+      <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.</div>
+      <button class="m-btn" data-go="home">رجوع</button>
+    </div>`;
+    wire();
+    const adBtn = root.querySelector('[data-ad]');
+    if (adBtn && ad && !st.bonusDone) {
+      adBtn.onclick = () => { const r = d.watchAd(); if (!r.ok) toast('الإعلان مش متاح دلوقتي'); };
+    }
+  }
+
   function wire() {
     root.querySelectorAll('[data-go]').forEach((b) => {
       b.onclick = () => {
@@ -275,6 +308,7 @@ export function createMeta(jobs, taxi, opts) {
         if (g === 'home') return home();
         if (g === 'showroom') return showroom();
         if (g === 'workshop') return workshop();
+        if (g === 'daily') return dailyScreen();
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
@@ -349,10 +383,11 @@ export function createMeta(jobs, taxi, opts) {
     screen = which || 'home';
     if (screen === 'showroom') showroom();
     else if (screen === 'workshop') workshop();
+    else if (screen === 'daily') dailyScreen();
     else home();
     applyEffects();
   }
   function close() { root.classList.remove('on'); if (opts && opts.onClose) opts.onClose(); }
 
-  return { open, close, home, showroom, workshop, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()) };
+  return { open, close, home, showroom, workshop, daily: dailyScreen, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()) };
 }
