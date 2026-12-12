@@ -67,6 +67,7 @@ export function metaEffects() {
     grip: 1 + 0.02 * up.brakes,
     nitroSec: 3 + 0.55 * up.nitro,
     nitroMul: 1 + 0.12 * up.nitro,
+    brakeMul: 1 + 0.15 * up.brakes,
     damageMul: Math.max(0.25, 1 - 0.05 * up.chassis),
     fareMul: v.fare,
     vehicle: v.id,
