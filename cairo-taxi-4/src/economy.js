@@ -224,7 +224,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     if (!counted) return false;
     lastHitT = h.t;
-    E.dmg = Math.min(1, E.dmg + Math.min(0.35, h.dv * 0.012));
+    const fx = (typeof window !== 'undefined' && window.__ct4Fx) ? window.__ct4Fx : null;
+    const mul = (fx && fx.damageMul) || 1;
+    E.dmg = Math.min(1, E.dmg + Math.min(0.35, h.dv * 0.012) * mul);
     E.combo = 0; violTrip = true;
     if (hud && hud.violTick) hud.violTick('خبطة');
     // إحساس فوري في لحظة الخبطة: رسالة قصيرة + نسبة الضرر (الصوت بيتشغل في main)

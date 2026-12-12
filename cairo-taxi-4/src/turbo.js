@@ -2,7 +2,8 @@
 // مفيش أي ملف صوت أو أصل خارجي — كله أرقام وحالة.
 export function createTurbo(opts) {
   const { taxi, hud } = opts;
-  const DRAIN = 0.40;    // المقياس بيفضى في ~2.5 ثانية — الدفعة محددة بالمدة دي
+  const DRAIN_BASE = 0.40;
+  const DRAIN = () => DRAIN_BASE * (1 / Math.max(0.5, (window.__ct4Fx && window.__ct4Fx.nitroMul) || 1));;    // المقياس بيفضى في ~2.5 ثانية — الدفعة محددة بالمدة دي
   const REGEN = 0.16;    // وبيرجع لوحده في ~6 ثواني
   const BOOST = 2.2;     // مضاعف قوة الموتور (دفعة محسوسة — جرجس: «أسرع من كده»)
   const MIN_START = 0.12;
@@ -12,7 +13,7 @@ export function createTurbo(opts) {
     const want = !!(inp && inp.turbo);
     if (want && st.meter > (st.active ? 0.01 : MIN_START)) {
       st.active = true;
-      st.meter = Math.max(0, st.meter - dt * DRAIN);
+      st.meter = Math.max(0, st.meter - dt * DRAIN());
       st.used += dt;
     } else {
       st.active = false;

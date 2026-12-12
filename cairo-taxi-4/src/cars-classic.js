@@ -181,13 +181,13 @@ export function buildClassic(scene, id, opts) {
   if (c.rear !== 'bed') {
     const rwLen = Math.hypot(deckX - rwTopX, cabH);
     const rwAng = Math.atan2(cabH, deckX - rwTopX);
-    box('glass', 'windR', rwLen * 0.92, 0.02, c.W * 0.78, (deckX + rwTopX) / 2, (c.belt + c.roofY) / 2, 0, [0, 0, rwAng]);
+    box('glass', 'windR', rwLen * 0.80, 0.02, c.W * 0.74, (deckX + rwTopX) / 2 - 0.03, (c.belt + c.roofY) / 2 - cabH * 0.06, 0, [0, 0, rwAng]);
   }
   // شبابيك الجنب: مستطيل مسطح على جنب الجسم
-  const sideL = Math.max(0.6, (wsTopX - rwTopX) * 0.92);
-  const sideH = cabH * 0.62;
+  const sideL = Math.max(0.6, (wsTopX - rwTopX) * 0.84);
+  const sideH = cabH * 0.50;
   const sideX = (wsTopX + rwTopX) / 2;
-  const sideY = c.belt + cabH * 0.50;
+  const sideY = c.belt + cabH * 0.44;
   for (const sz of [c.W / 2 + off, -(c.W / 2 + off)]) {
     box('glass', 'sideWin', sideL, sideH, 0.02, sideX, sideY, sz);
   }

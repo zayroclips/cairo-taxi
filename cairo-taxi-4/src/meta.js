@@ -7,10 +7,10 @@ const GEMS_KEY = 'ct4.gems.v1';
 const TRIPS_KEY = 'ct4.trips.v1';
 
 const UPGRADES = [
-  { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '⚙', max: 9,  base: 900,  step: 1.55, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'nitro',   ar: 'نيتروس',  en: 'NITRO',   icon: '🔥', max: 6,  base: 1200, step: 1.6,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'brakes',  ar: 'فرامل',   en: 'BRAKES',  icon: '🛑', max: 7,  base: 750,  step: 1.5,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'chassis', ar: 'شاسيه',   en: 'CHASSIS', icon: '🛡', max: 14, base: 600,  step: 1.45, gate: (lvl) => lvl < 4 ? null : `يفتح مع ليفل ${lvl}` }
+  { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '', max: 9,  base: 900,  step: 1.55, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'nitro',   ar: 'نيتروس',  en: 'NITRO',   icon: '', max: 6,  base: 1200, step: 1.6,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'brakes',  ar: 'فرامل',   en: 'BRAKES',  icon: '', max: 7,  base: 750,  step: 1.5,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'chassis', ar: 'شاسيه',   en: 'CHASSIS', icon: '', max: 14, base: 600,  step: 1.45, gate: (lvl) => lvl < 4 ? null : `يفتح مع ليفل ${lvl}` }
 ];
 
 export const VEHICLES = [
@@ -66,6 +66,7 @@ export function metaEffects() {
     speed: v.speed * (1 + 0.035 * up.engine),
     grip: 1 + 0.02 * up.brakes,
     nitroSec: 3 + 0.55 * up.nitro,
+    nitroMul: 1 + 0.12 * up.nitro,
     damageMul: Math.max(0.25, 1 - 0.05 * up.chassis),
     fareMul: v.fare,
     vehicle: v.id,
@@ -87,7 +88,7 @@ export function createMeta(jobs, taxi, opts) {
   .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 18px}
   .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .m-pill{display:flex;align-items:center;gap:6px;background:#16202b;border:1px solid #22303d;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
-  .m-pill b{font-size:14px}
+  .m-pill b{font-size:14px}.m-pill small{color:#8fa4b8;font-size:10px;margin-inline-start:2px}
   .m-coin{color:#ffd166}.m-gem{color:#7ee0ff}
   .m-icon{width:30px;height:30px;border-radius:9px;background:#16202b;border:1px solid #22303d;display:grid;place-items:center;font-size:14px}
   .m-logo{text-align:center;margin:6px 0 12px}
@@ -103,7 +104,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-prog i{display:block;height:100%;background:linear-gradient(90deg,#39d98a,#7ee0ff)}
   .m-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
   .m-card{background:#141e28;border:1px solid #22303d;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-  .m-card .ph{position:relative;background:#1b2733}
+  .m-card .ph{position:relative;background:#141e28}.m-card .ph::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 22px 10px #141e28;pointer-events:none}
   .m-card .ph img{display:block;width:100%;height:auto}
   .m-card .body{padding:7px 9px 9px}
   .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25}
@@ -116,7 +117,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-tag.own{background:#39d98a;color:#06251a}
   .m-tag.lock{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
   .m-btn{margin-top:7px;width:100%;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#39d98a;color:#06251a;cursor:pointer}
-  .m-btn:disabled{background:#1c2a36;color:#7d8f9f}
+  .m-btn:disabled{background:#1c2a36;color:#7d8f9f}.m-btn.lockbtn{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
   .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
   .m-hd h2{font-size:16px;margin:0;flex:1}
   .m-back{width:34px;height:34px;border-radius:10px;border:1px solid #22303d;background:#16202b;color:#e9f0f6;font-size:15px;cursor:pointer}
@@ -162,13 +163,13 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b></div>
-      <div class="m-pill"><span class="m-gem">💎</span><b>${gems()}</b></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>جنيه</small></div>
+      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>قطع غيار</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>ليفل ${lvl}</span><span>🏆 ${Object.keys(state().owned).length} كأس · ${pct}%</span></div>
+      <div class="row"><span>لفل ${lvl}</span><span>${pct}% للمستوى الجاي</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -186,12 +187,10 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-grid">
         <div class="m-mode"><b>تحدي يومي</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
         <div class="m-mode"><b>سابق الزمن</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
-        <div class="m-mode"><b>بمزاجك</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
-        <div class="m-mode"><b>تحدي الأسبوع</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b>🚕 ${carById(s.car).ar}</b><small>العربية اللي بتنزل بيها · ليفل ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? VEHICLES.find((v) => v.id === s.vehicle).ar : ''}</span></div>
+        <div class="m-mode"><b>🚕 ${carById(s.car).ar}</b><small>عربيتك دلوقتي · لفل ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? VEHICLES.find((v) => v.id === s.vehicle).ar : ''}</span></div>
       </div>
       <div style="height:10px"></div>
       <button class="m-btn" data-go="close">كمّل اللعب</button>
@@ -208,15 +207,17 @@ export function createMeta(jobs, taxi, opts) {
       return `<div class="m-card">
         <div class="ph">
           <img src="thumbs/${c.id}.png" alt="${c.ar}" loading="lazy">
-          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? 'بتنزل بيها' : 'مملوكة') : 'مقفولة'}</span>
+          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? 'عربيتك' : 'معاك') : 'مقفولة'}</span>
         </div>
         <div class="body">
           <div class="nm"><span>${c.ar}</span><em>${c.en}</em></div>
           <div class="pr">${c.price.toLocaleString('en')} ج.م</div>
           <div class="m-dots">${dots}</div>
           ${owned
-            ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? 'بتنزل بيها' : 'انزل بيها'}</button>`
-            : `<button class="m-btn" data-buy="${c.id}" ${money() < c.price ? 'disabled' : ''}>${money() < c.price ? 'فلوسك مش كفاية' : 'اشتري'}</button>`}
+            ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? 'عربيتك' : 'انزل بيها'}</button>`
+            : (money() < c.price
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">🔒 ${c.price.toLocaleString('en')} ج.م</button>`
+                : `<button class="m-btn" data-buy="${c.id}">اشتري</button>`)}
         </div>
       </div>`;
     }).join('');
@@ -244,7 +245,7 @@ export function createMeta(jobs, taxi, opts) {
       const lock = upLocked(u, l, lvl);
       const maxed = l >= u.max;
       return `<div class="m-up">
-        <div class="top"><div class="ic">${u.icon}</div>
+        <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
           <div class="tx"><b>${u.ar} · ${u.en}</b><small>مستوى ${l} / ${u.max}</small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
@@ -274,6 +275,9 @@ export function createMeta(jobs, taxi, opts) {
         if (g === 'showroom') return showroom();
         if (g === 'workshop') return workshop();
       };
+    });
+    root.querySelectorAll('[data-try]').forEach((b) => {
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast('فلوسك مش كفاية · محتاج ' + c.price.toLocaleString('en') + ' ج.م'); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
@@ -335,6 +339,7 @@ export function createMeta(jobs, taxi, opts) {
   function applyEffects() {
     const e = metaEffects();
     if (taxi && taxi.setTuning) taxi.setTuning({ power: e.power, speed: e.speed, grip: e.grip });
+    try { window.__ct4Fx = e; } catch (err) {}
     if (opts && opts.onEffects) opts.onEffects(e);
   }
 
