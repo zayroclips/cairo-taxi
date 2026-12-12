@@ -15,8 +15,6 @@ export const CLASSIC_CARS = [
     L: 4.06, W: 1.64, sill: 0.30, belt: 0.94, roofY: 1.50, hood: 1.10, deck: 0.34, wheelR: 0.29, wb: 2.46, power: 1.06, speed: 1.04, grip: 1.02 },
   { id: 'qerda', ar: 'قردة', en: 'QERDA', price: 3200, rarity: 2, color: '#e0d7b8', rear: 'hatch', roof: 'round',
     L: 3.62, W: 1.50, sill: 0.30, belt: 0.92, roofY: 1.46, hood: 0.88, deck: 0.26, wheelR: 0.27, wb: 2.10, power: 1.04, speed: 1.02, grip: 1.04 },
-  { id: 'khonfesa', ar: 'خنفسة', en: 'VW BEETLE', price: 4200, rarity: 3, color: '#9ac36a', rear: 'beetle', roof: 'round',
-    L: 4.04, W: 1.56, sill: 0.30, belt: 0.92, roofY: 1.52, hood: 0.74, deck: 0.66, wheelR: 0.29, wb: 2.40, power: 0.94, speed: 0.96, grip: 1.06 },
   { id: 'shahin', ar: 'الشاهين', en: 'SHAHIN 1600', price: 5000, rarity: 3, color: '#d8c9a3', rear: 'trunk', roof: 'flat',
     L: 4.30, W: 1.66, sill: 0.32, belt: 0.98, roofY: 1.58, hood: 1.18, deck: 1.02, wheelR: 0.31, wb: 2.56, power: 1.10, speed: 1.06, grip: 1.04 },
   { id: 'ramses', ar: 'رمسيس', en: 'RAMSES', price: 5800, rarity: 3, color: '#2f6fb5', rear: 'trunk', roof: 'round',
