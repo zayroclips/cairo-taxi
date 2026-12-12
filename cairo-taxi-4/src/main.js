@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b203';
+const BUILD = 'b204';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -471,6 +471,8 @@ async function boot() {
     camMode: () => camMode,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
+    pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
+    jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),

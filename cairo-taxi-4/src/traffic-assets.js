@@ -4,6 +4,7 @@ import { modelUrl } from './character-asset.js';
 
 // إزاحة دوران موديل الـglTF بالنسبة لاتجاه الحركة. كانت Math.PI فالعربيات
 // القريبة كانت ماشية بقفاها (جرجس لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
+const RIDER_Y=0.52;   // نفس ارتفاع الراكب في traffic.js
 const DETAIL_YAW_OFFSET = 0;
 const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
 export function createTrafficAssets(scene,compact){
@@ -78,7 +79,8 @@ export function createTrafficAssets(scene,compact){
       const on=s.wanted&&c.visible;
       s.mesh.setEnabled(on);
       c.node.isVisible=!on;if(c.trimNode)c.trimNode.isVisible=!on;
-      if(c.rider){c.rider.setEnabled(on);if(on){c.rider.position.copyFrom(c.node.position);c.rider.rotation.y=c.node.rotation.y;}}
+      // الراكب لازم يقعد على ارتفاع السرج في الحالتين: العربية المدمجة (y=0) والموديل القريب (اللي بيتحرك لـbaseY)
+      if(c.rider){c.rider.setEnabled(on);if(on){c.rider.position.set(c.node.position.x,RIDER_Y,c.node.position.z);c.rider.rotation.y=c.node.rotation.y;}}
       if(on){s.mesh.position.set(c.node.position.x,s.baseY,c.node.position.z);
         // اتجاه الموديل الجاهز (glTF) هو نفس اتجاه حركة العربية: الطريق كله
         // بيحسب الاتجاه من heading()، وأي إزاحة للموديل بتتحط هنا في مكان واحد بس

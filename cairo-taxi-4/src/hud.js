@@ -7,6 +7,39 @@ export function createHUD(opts) {
   const qgrp = document.getElementById('qgrp');
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
+  const paxEl = document.getElementById('paxPanel');
+  let paxAcc = 0, paxSig = '', paxBusy = false;
+  // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
+  function paintPax() {
+    if (!paxEl) return;
+    const api = window.__ct4;
+    if (!api || !api.pax || !api.jobState) return;
+    const st = api.jobState();
+    const list = (st === 'idle') ? (api.pax().list || []) : [];
+    if (!list.length) {
+      if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; }
+      return;
+    }
+    const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare).join('|');
+    if (sig === paxSig && paxEl.classList.contains('on')) return;
+    paxSig = sig;
+    paxEl.innerHTML = '<div class="ph">الزباين المستنيين — اختار مين</div>' + list.map(o =>
+      '<button data-pax="' + o.id + '"><b>' + o.name + '</b>' +
+      '<i>' + (o.street ? o.street + ' · ' : '') + 'المسافة ' + o.dist + ' م</i>' +
+      '<em>' + (o.fare ? o.fare + ' ج.م' : '—') + '</em></button>').join('');
+    paxEl.classList.add('on');
+  }
+  if (paxEl) paxEl.addEventListener('click', (ev) => {
+    const b = ev.target && ev.target.closest ? ev.target.closest('button[data-pax]') : null;
+    if (!b || paxBusy) return;
+    const id = parseInt(b.getAttribute('data-pax'), 10);
+    if (!isFinite(id)) return;
+    paxBusy = true;
+    try { if (window.__ct4 && window.__ct4.pax) window.__ct4.pax().choose(id); } finally {
+      paxEl.classList.remove('on'); paxSig = '';
+      setTimeout(() => { paxBusy = false; }, 800);
+    }
+  });
   const stats = document.getElementById('stats');
   const perf = opts.perf || { draws: 0, max: 0 };
   const streetAr = document.querySelector('#street .ar');
@@ -606,6 +639,8 @@ export function createHUD(opts) {
         lastStreet = s.id;
         streetAr.textContent = s.ar; streetEn.textContent = s.en;
       }
+      paxAcc += delta;
+      if (paxAcc > 0.6) { paxAcc = 0; paintPax(); }
       statsAcc += dt;
       if (statsAcc < 0.5) return;
       statsAcc = 0;

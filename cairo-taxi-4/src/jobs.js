@@ -200,6 +200,8 @@ export function createJobs(scene, taxi, hud) {
     const pool = local.length ? local : options;
     const generation=slot.generation||0;
     slot.pick=pool[Math.min(pool.length-1,(slot.id*2+generation*5)%9)];
+    slot.pname=NAMES[(slot.id*7+generation*3+1)%NAMES.length];
+    try { slot.dest=spotOnStreet(slot.pick, 200, 600); } catch(e) { slot.dest=null; }
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
     slot.actor.tone(slot.id+(slot.generation||0));
@@ -272,7 +274,7 @@ export function createJobs(scene, taxi, hud) {
     const p = pos();
     J.kind = kind;
     J.spec = spec || null;
-    J.name = NAMES[(Math.random() * NAMES.length) | 0];
+    J.name = (spec && spec.name) ? spec.name : NAMES[(Math.random() * NAMES.length) | 0];
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
     J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : spotOnStreet(p, 150, 600));
@@ -283,7 +285,8 @@ export function createJobs(scene, taxi, hud) {
     for (let i = 0; i < n; i++) {
       // أول مشوار ١٥٠–٣٠٠ م: اللاعب يفهم اللعبة قبل مشوار طويل
       const first = !(J.trips > 0);
-      const s = test ? { x: p.x + 2, z: p.z + 2 } : spotOnStreet(from, first ? 150 : 450, first ? 300 : 1500);
+      const s = test ? { x: p.x + 2, z: p.z + 2 }
+        : (spec && spec.dest ? spec.dest : spotOnStreet(from, first ? 150 : 450, first ? 300 : 1500));
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       if (s.relaxed) J.shortLeg = Math.round(Math.hypot(s.x - from.x, s.z - from.z));
       from = s;
@@ -725,6 +728,23 @@ export function createJobs(scene, taxi, hud) {
       J.pick = null; J.state = 'idle';
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
+    },
+    candidates: () => {
+      const p = pos();
+      return waiting.filter(w=>w.pick).map(w=>{
+        const d = Math.round(Math.hypot(w.pick.x - p.x, w.pick.z - p.z));
+        const fare = w.dest ? Math.round(20 + roadDist(w.pick, w.dest) * 0.045) : null;
+        return { id: w.id, name: w.pname || ('زبون ' + (w.id + 1)), dist: d, fare, street: w.pick.s ? w.pick.s.ar : '' };
+      }).sort((a,b)=>a.dist-b.dist);
+    },
+    choose: (id) => {
+      const w = waiting.find(x => x.id === id && x.pick);
+      if (!w) return false;
+      if (J.state !== 'idle' && J.state !== 'done') return false;
+      resetJob('ride', { dest: w.dest, name: w.pname }, w.pick);
+      markAt(J.pick, false);
+      showWaiting();
+      return true;
     },
     waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready()})),
     ring, pin,

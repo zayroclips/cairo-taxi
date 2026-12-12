@@ -13,6 +13,7 @@ import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './
 import { STREETS, GRID } from './city.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
+const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، مش واقف جنبه
 const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','hatch','lada','bus','micro','taxi','deliverybike','hatch','fiat','lada','taxired','truck'];
 
 export function createTraffic(scene, world, RAPIER, taxi, count) {
@@ -85,7 +86,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       root.instancedBuffers.color = Color3.FromHexString(pal[(palN[id] - 1) % pal.length]);
     }
     const rider=id==='deliverybike'?riderMesh.createInstance('deliveryRider'+i):null;
-    if(rider){rider.isPickable=false;rider.setEnabled(false);}
+    if(rider){rider.isPickable=false;rider.rotationQuaternion=null;}
     cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0 });
   }
 
@@ -123,6 +124,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const ry = heading(c);
     c.node.rotation.y = ry;
     if (c.trimNode) c.trimNode.rotation.y = ry;
+    if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = ry; c.rider.setEnabled(true); }
     c.rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, c.hy, pos.z).setRotation({x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)}));
     const col = c.spec.collider;
     world.createCollider(RAPIER.ColliderDesc.cuboid(col.hx, col.hy, col.hz).setFriction(0.6), c.rb);
@@ -187,6 +189,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const ry = heading(c);
     c.node.rotation.y = ry;
     if (c.trimNode) c.trimNode.rotation.y = ry;
+    if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = ry; c.rider.setEnabled(true); }
     if (c.rb) {
       const p3={x:pos.x,y:c.hy,z:pos.z},rot={x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)};
       c.rb.setTranslation(p3,true);c.rb.setRotation(rot,true);
@@ -333,6 +336,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+      if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }
       if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
     }
     detail.update(cars,viewpoint,dt);
