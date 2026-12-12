@@ -344,7 +344,9 @@ export function createHUD(opts) {
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
     // على «شارك» كان بيطلع توستين متطابقين فوق بعض
     for (const s of TOASTS) {
-      if (s.until > now && s.el.textContent === txt && s.group===group) { s.until = now + ms; return; }
+      // نفس النص = نفس التوست مهما كان الـgroup: نفس السطر كان بيطلع مرتين فوق بعض
+      // لما مصدرين مختلفين (الاقتصاد والـHUD) بيقولوا نفس الكلام
+      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; return; }
     }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {

@@ -8,15 +8,18 @@ import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 export function createRescue(opts) {
   const { taxi, hud } = opts;
   const BLOCKS = opts.blocks || [];
-  const STUCK_SPEED = 0.1;   // م/ث
+  const STUCK_SPEED = 0.6;   // م/ث — 0.1 كانت صارمة: عربية محشورة والعجل بيلف بتترعش فوقها فما كانتش بتتحسب واقفة
+  const NO_PROG_TIME = 10;   // ثواني من غير تقدّم حقيقي (المسافة من نقطة التثبيت)
+  const NO_PROG_DIST = 3;    // "تقدّم" = ٣ متر من آخر نقطة، مش ١.٥ — العربية المحشورة بتزحف سنتيمترات
   // كان ٦ ثواني — الاستعادة كانت بتتدخّل بعد ~١١ ثانية من التعليق وبتنقل اللاعب
   // من غير ما يطلب. اللاعب لازم يقدر يرجع بالمارش بنفسه؛ الاستعادة آخر حل.
-  const STUCK_TIME = 22;     // ثواني متصلة
+  const STUCK_TIME = 15;     // ثواني محسوبة (بتتناقص بنص المعدل مش بتتصفّر)
   const STUCK_DIST = 1.5;    // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
   const STUCK_WIN = 8;
   const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
+  let anchor = null, noProgT = 0, sinceTry = 99;
   // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
@@ -110,7 +113,7 @@ export function createRescue(opts) {
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
     count++;
-    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0;
+    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0;
     last = { from, to: { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 },
              moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
     log.push(last); if (log.length > 30) log.shift();
@@ -143,7 +146,7 @@ export function createRescue(opts) {
       if (offT > 5) { offT = 0; rescue('auto'); return; }
     }
     const sp = Math.abs(taxi.speed || 0);
-    const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
+    const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
     const p = taxi.root.position;
     // نسجّل آخر نقطة صالحة جوه الحدود وعلى أسفلت عشان نرجع لها لو احتجنا
@@ -154,9 +157,19 @@ export function createRescue(opts) {
     if (!lastPos) lastPos = { x: p.x, z: p.z };
     winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
     lastPos.x = p.x; lastPos.z = p.z;
+    // آخر لحظة اللاعب حاول فيها يتحرك: العدّاد بيفضل شغال ٣ ث بعد آخر محاولة،
+    // فاللي بيدوس ويسب كل ثانية ما بيصفّرش عدّاده (ده اللي كان بيخلي العربية عالقة للأبد).
+    if (trying) sinceTry = 0; else sinceTry += dt;
+    const blocked = sinceTry < 3;
     if (trying) gasT += dt;
+    // القاعدة 3: تقدّم حقيقي مش سرعة لحظية — عربية بتترعش على حيطة مش بتتحرك،
+    // وسرعتها اللحظية بتعدّي STUCK_SPEED فالعداد القديم ما كانش بيوصل.
+    if (!anchor) anchor = { x: p.x, z: p.z };
+    if (Math.hypot(p.x - anchor.x, p.z - anchor.z) > NO_PROG_DIST) { anchor = { x: p.x, z: p.z }; noProgT = 0; }
+    else if (blocked) noProgT += dt; else noProgT = Math.max(0, noProgT - dt * 0.5);
+    if (noProgT >= NO_PROG_TIME) { noProgT = 0; rescue('auto'); return; }
     if (winT >= STUCK_WIN) {
-      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.5) rescue('auto');
+      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.3) rescue('auto');
       winT = 0; winD = 0; gasT = 0;
     }
     // العربية واقفة تمامًا والبنزين مضغوط: اللاعب مش فاهم إنه محتاج يرجع لورا.
@@ -175,7 +188,9 @@ export function createRescue(opts) {
       }
     }
     // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
-    if (sp < STUCK_SPEED && trying) stuck += dt; else stuck = 0;
+    // بالتناقص مش التصفير: اللاعب اللي بيدوس ويسب الدواسة كل ثانية كان العدّاد بيرجع صفر
+    // وعمره ما بيوصل، وده اللي خلّى العربية تقعد عالقة ٩٠ ثانية من غير إنقاذ.
+    if (sp < STUCK_SPEED && blocked) stuck += dt; else stuck = Math.max(0, stuck - dt * 0.25);
     if (stuck >= STUCK_TIME) rescue('auto');
   }
 
@@ -186,6 +201,7 @@ export function createRescue(opts) {
     lastValid: () => lastValid,
     log: () => log.slice(),
     stuckFor: () => Math.round(stuck * 10) / 10,
+    noProgFor: () => Math.round(noProgT * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
     flipFor: () => Math.round(flipT * 10) / 10,
     offFor: () => Math.round(offT * 10) / 10,

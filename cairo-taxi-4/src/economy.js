@@ -237,11 +237,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   let priceSaid = 0, lastHit = null, lastHitT = -Infinity;
   const hitLog = [];
   function impact(h) {
-    const counted = h.dv >= 5.5 && h.t - lastHitT >= 0.45;
+    // ثانية كاملة بين الخبطات: عربية بتزحف على الحيطة كانت بتسجّل ٦ خبطات في ٣ ثواني
+    const counted = h.dv >= 5.5 && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     if (!counted) return false;
     lastHitT = h.t;
-    E.dmg = Math.min(1, E.dmg + Math.min(0.35, h.dv * 0.012));
+    // الضرر مع مربع فرق السرعة مش خطي: الخبطة على ٢٥ كم/س كانت بتاخد ٥٣% لأن كل
+    // تلامس متكرر على الحيطة كان بيتحسب خبطة جديدة. دلوقتي: ٢٥ كم/س ≈ ٨%،
+    // ٥٠ كم/س ≈ ٣١%، ١٠٠ كم/س ≈ ٥٥% (سقف).
+    E.dmg = Math.min(1, E.dmg + Math.min(0.55, h.dv * h.dv * 0.0016));
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
     // المخالفة (لجنة/رادار) هي اللي بتصفّر بالكامل (تحت في مسار viols).
     E.combo = Math.max(0, (E.combo || 0) - 1); violTrip = true;
