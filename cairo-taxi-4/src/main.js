@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b217';
+const BUILD = 'b218';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -363,6 +363,12 @@ async function boot() {
   try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
+  // عدّادات البنزين/الضرر/التربو كانت عايمة في نص الشمال — على الموبايل بتبقى جوّه كلستر الأزرار
+  if (isPhone()) {
+    const ecoEl = document.getElementById('eco');
+    const padL = document.querySelector('#controls .pad.left');
+    if (ecoEl && padL && padL.firstChild !== ecoEl) padL.insertBefore(ecoEl, padL.firstChild);
+  }
   hud.hint('drive', isPhone() ? 'اسحب يمين وشمال · «فرامل يد» للدريفت' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
   if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
