@@ -1,5 +1,5 @@
 import { saveKey } from './qa-mode.js';
-import { isEn, money as fmtMoney, t, tLine } from './i18n.js';
+import { isEn, money as fmtMoney, t as tr, tLine } from './i18n.js';
 import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
@@ -342,8 +342,8 @@ export function createJobs(scene, taxi, hud) {
     }
     // المشوار اتقصّ؟ اللاعب لازم يعرف، مش يتفاجئ بأجرة ووقت على مسافة أصغر
     if (J.shortLeg) {
-      if (hud && hud.toast) hud.toast(t(t('المشوار أقصر من المعتاد · ')) + J.shortLeg + t(t(' م')), 3600, 'warn');
-      say(t('المشوار أقصر من المعتاد · ') + J.shortLeg + t(' م'));
+      if (hud && hud.toast) hud.toast(tr('المشوار أقصر من المعتاد · ') + J.shortLeg + tr(' م'), 3600, 'warn');
+      say(tr('المشوار أقصر من المعتاد · ') + J.shortLeg + tr(' م'));
     }
     const hidePax = kind === 'delivery';
     const wp = J.pick.walk || { x: J.pick.x, z: J.pick.z };
@@ -356,9 +356,9 @@ export function createJobs(scene, taxi, hud) {
     }
     if (pickup) return;
     markAt(J.pick, false);
-    if (aud && aud.say) aud.say(kind === 'delivery' ? t(t('الشحنة هنا لو سمحت')) : (t(t('على ')) + J.pick.s.ar + t(t(' لو سمحت'))));
+    if (aud && aud.say) aud.say(kind === 'delivery' ? tr('الشحنة هنا لو سمحت') : (tr('على ') + J.pick.s.ar + tr(' لو سمحت')));
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
-    say(label + t(' في ') + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + t(' م'));
+    say(label + tr(' في ') + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + tr(' م'));
   }
 
   function newJob() {
@@ -368,7 +368,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
-    say(t('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
+    say(tr('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
     showWaiting();
   }
 
@@ -383,7 +383,7 @@ export function createJobs(scene, taxi, hud) {
     chaseBody.rotation.y = yaw; chaseRoof.rotation.y = yaw;
     for (const m of chase) m.setEnabled(true);
     ring.setEnabled(false); pin.setEnabled(false);
-    say(t('امسك عربية الهروب — ') + Math.round(dist(J.chase)) + t(' م'));
+    say(tr('امسك عربية الهروب — ') + Math.round(dist(J.chase)) + tr(' م'));
   }
 
   function board() {
@@ -430,7 +430,7 @@ export function createJobs(scene, taxi, hud) {
         ? (J.kind === 'delivery' ? 'Parcel loaded · ' : J.name + ' is with you · ') + plc(d0.place)
         : (J.kind === 'delivery' ? 'الشحنة اتحمّلت · ' : J.name + ' ركب معاك · ') + plc(d0.place), 4200, 'good');
     }
-    if (aud && aud.say && J.kind !== 'delivery') aud.say(t(t('يلا بينا على ')) + d0.place);
+    if (aud && aud.say && J.kind !== 'delivery') aud.say(tr('يلا بينا على ') + d0.place);
     J.idleT = 0;
     if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : J.limit);
   }
@@ -450,18 +450,18 @@ export function createJobs(scene, taxi, hud) {
   function abandon() {
     if (J.state !== 'drop') return;
     const meters = Math.round(J.meters);
-    if (aud && aud.say) aud.say(t(t('لا لا، أنا نازل هنا. إنت سايب المشوار')));
+    if (aud && aud.say) aud.say(tr('لا لا، أنا نازل هنا. إنت سايب المشوار'));
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
-    if (hud && hud.toast) hud.toast(t(t('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)')), 5200, 'danger');
-    say(t('المشوار اتلغى · ') + J.name + t(' نزل · ') + meters + t(' م'));
+    if (hud && hud.toast) hud.toast(tr('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)'), 5200, 'danger');
+    say(tr('المشوار اتلغى · ') + J.name + tr(' نزل · ') + meters + tr(' م'));
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     // مشوار اتلغى قبل أي حركة (اللاعب لسه بيقرا الوجهة): رسالة بسيطة،
     // مفيش كارت نتيجة — تقدير F على صفر متر عقاب بلا معنى
     if (meters < 8) {
-      if (hud && hud.toast) hud.toast(t(t('الراكب نزل — مفيش مشوار')), 3200, 'warn');
+      if (hud && hud.toast) hud.toast(tr('الراكب نزل — مفيش مشوار'), 3200, 'warn');
       J.state = 'done'; J.wait = 1.6; J.idleT = 0; J.abandonWarned = false;
       ring.setEnabled(false); pin.setEnabled(false);
       for (const m of chase) m.setEnabled(false);
@@ -488,9 +488,9 @@ export function createJobs(scene, taxi, hud) {
     const meters = Math.round(J.meters);
     const fare = Math.round(J.fare);
     const secs = Math.round((simMs - J.t0) / 1000);
-    if (aud && aud.say) aud.say(t(t('لا لا، أنا نازل هنا. اتأخرت عليّا')));
-    if (hud && hud.toast) hud.toast(t(t('خلص الوقت — ')) + J.name + t(t(' نزل ومشي')), 5200, 'danger');
-    say(t('خلص الوقت · ') + J.name + t(' نزل · العداد وقف عند ') + fare + t(' ج.م'));
+    if (aud && aud.say) aud.say(tr('لا لا، أنا نازل هنا. اتأخرت عليّا'));
+    if (hud && hud.toast) hud.toast(tr('خلص الوقت — ') + J.name + tr(' نزل ومشي'), 5200, 'danger');
+    say(tr('خلص الوقت · ') + J.name + tr(' نزل · العداد وقف عند ') + fare + tr(' ج.م'));
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
@@ -506,7 +506,7 @@ export function createJobs(scene, taxi, hud) {
           reason: 'خلص الوقت — ' + J.name + ' دفع ' + partial + ' ج.م عن ' + Math.round(prog * 100) + '% من المشوار'
         });
       }
-      say(t('خلص الوقت · ') + J.name + t(' دفع ') + partial + t(' ج.م · ') + Math.round(prog * 100) + t('% من المشوار'));
+      say(tr('خلص الوقت · ') + J.name + tr(' دفع ') + partial + tr(' ج.م · ') + Math.round(prog * 100) + tr('% من المشوار'));
     } else if (hud && hud.tripResult) {
       hud.tripResult({
         grade: 'F', fare: 0, tip: 0, total: 0, meters, secs, viols, violDetail,
@@ -558,7 +558,7 @@ export function createJobs(scene, taxi, hud) {
     const why = (J.kind !== 'chase' && !inTime) ? (isEn() ? ' (late)' : ' (فات الوقت)') : '';
     // النزول: الراكب بيظهر جنب العربية ويمشي بعيد (كان بيختفي فجأة قبل كده)
     if (ok !== false && J.kind !== 'delivery' && J.kind !== 'chase') leavePax();
-    if (aud && aud.say && ok !== false) aud.say(t('شكراً يا باشا'));
+    if (aud && aud.say && ok !== false) aud.say(tr('شكراً يا باشا'));
     say(isEn()
       ? ('Arrived' + why + ' · fare ' + fmtMoney(fare) + (tip ? ' + tip ' + fmtMoney(tip) : '') + (combo ? ' + combo ' + fmtMoney(combo) : '') + ' = ' + fmtMoney(total))
       : ('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م'));
@@ -591,7 +591,7 @@ export function createJobs(scene, taxi, hud) {
     J.meters += Math.abs(taxi.speed) * dt;
     const d = dist(c);
     if (d < 12) finish(true);
-    else say(t('امسك عربية الهروب — ') + Math.round(d) + t(' م'));
+    else say(tr('امسك عربية الهروب — ') + Math.round(d) + tr(' م'));
   }
 
   function update(dt) {
@@ -638,12 +638,12 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say(isEn() ? ('Get closer to the passenger · '+Math.round(nd)+' m · stop inside the circle') : (t('قرّب من الزبون · ')+Math.round(nd)+t(' م · وقّف جوّه الدايرة')));
-        else say(t('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
+        if(nd<1e9)say(isEn() ? ('Get closer to the passenger · '+Math.round(nd)+' m · stop inside the circle') : (tr('قرّب من الزبون · ')+Math.round(nd)+tr(' م · وقّف جوّه الدايرة')));
+        else say(tr('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
-      else if(!streetPickupRoad(p,best.pick))say(t('قرّب ناحية الأسفلت عشان الراكب يركب'));
-      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : t('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي'));
+      else if(!streetPickupRoad(p,best.pick))say(tr('قرّب ناحية الأسفلت عشان الراكب يركب'));
+      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي'));
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
@@ -684,12 +684,12 @@ export function createJobs(scene, taxi, hud) {
         if(taken){ restock(taken,pos()); showWaiting(); }   // الخانة اللي اتاخدت بتتبدّل مش بتفضل واقفة
       }
       else if(close&&!road){
-        say(t('قف على الأسفلت جنب الراكب'));J.ringHint=false;
+        say(tr('قف على الأسفلت جنب الراكب'));J.ringHint=false;
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;
-          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : t(t('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب')), 3200, 'warn');
-          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : t('قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب'));
+          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : tr('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب'), 3200, 'warn');
+          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : tr('قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب'));
         }
       } else {
         J.ringHint = false;
@@ -716,7 +716,7 @@ export function createJobs(scene, taxi, hud) {
           for (const l of J.legs) { try { Object.freeze(l); } catch (e) {} }
           J.leg = Math.min(J.leg, J.legs.length - 1);
           markAt(J.legs[J.leg], true);
-          if (hud && hud.toast) hud.toast(t(t('الوجهة ثابتة لحد آخر المشوار')), 2600, 'warn');
+          if (hud && hud.toast) hud.toast(tr('الوجهة ثابتة لحد آخر المشوار'), 2600, 'warn');
         }
       }
       const leg = J.legs[J.leg];
@@ -731,9 +731,9 @@ export function createJobs(scene, taxi, hud) {
         // تحذير قبل الإلغاء: اللاعب لازم يسمع إن الراكب زهق قبل ما ينزل
         if(leftAb<=30&&!J.abandonWarned){
           J.abandonWarned=true;
-          if(hud&&hud.toast)hud.toast(t(t('الراكب زهق — يلا بينا')),4200,'warn');
-          if(aud&&aud.say)aud.say(t(t('يلا بينا، أنا مستعجل')));
-          say(t('الراكب زهق، يلا بينا'));
+          if(hud&&hud.toast)hud.toast(tr('الراكب زهق — يلا بينا'),4200,'warn');
+          if(aud&&aud.say)aud.say(tr('يلا بينا، أنا مستعجل'));
+          say(tr('الراكب زهق، يلا بينا'));
         }
       }else{J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
@@ -743,9 +743,9 @@ export function createJobs(scene, taxi, hud) {
           J.leg++; markAt(J.legs[J.leg], true);
           J.limit += 20;
           J.announceUntil = simMs + 4500;
-          if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : t(t('وقفة جديدة · '))) + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : t(t(' · +٢٠ ثانية'))), 4200, 'good');
-          if (aud && aud.say) aud.say(t(t('خدني ')) + J.legs[J.leg].place + t(t(' كمان')));
-          say(t('وقفة ') + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + t(' · +٢٠ ث'));
+          if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : tr('وقفة جديدة · ')) + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : tr(' · +٢٠ ثانية')), 4200, 'good');
+          if (aud && aud.say) aud.say(tr('خدني ') + J.legs[J.leg].place + tr(' كمان'));
+          say(tr('وقفة ') + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + tr(' · +٢٠ ث'));
         } else finish(true);
       } else if (left <= 0) {
         // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد

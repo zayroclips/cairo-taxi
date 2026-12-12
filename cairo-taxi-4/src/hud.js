@@ -1,6 +1,6 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
 import { PRESETS, isPhone } from './quality.js';
-import { isEn, money, t, tLine, translateTree } from './i18n.js';
+import { isEn, money, t as tr, tLine, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
 import { cgMidgame } from './cg-bridge.js';
 
@@ -50,9 +50,9 @@ export function createHUD(opts) {
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
-    paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : t(t('اختار راكب'))) + '</div>' + list.map(o =>
+    paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : tr('اختار راكب')) + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + t(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + tr(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
@@ -89,17 +89,17 @@ export function createHUD(opts) {
     // عدّادين مختلفين في نفس الشاشة: ده وقت المشوار الكلي، والتاني «الراكب مستني».
     // ونفس نمط التحذير على الاتنين: اللاعب مايخسرش مشوار من غير إنذار.
     if (s <= 10) {
-      timerEl.textContent = t(t('فاضل ')) + s + t(t(' ث — استعجل!'));
+      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل!');
       timerEl.style.background = 'rgba(190,20,26,.96)';
       timerEl.style.borderColor = 'rgba(255,140,140,.75)';
       timerEl.style.font = '900 19px system-ui,Tahoma,sans-serif';
     } else if (s <= 30) {
-      timerEl.textContent = t(t('فاضل ')) + s + t(t(' ث — استعجل'));
+      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل');
       timerEl.style.background = 'rgba(150,70,10,.94)';
       timerEl.style.borderColor = 'rgba(255,190,120,.6)';
       timerEl.style.font = '900 17px system-ui,Tahoma,sans-serif';
     } else {
-      timerEl.textContent = t(t(t('وقت المشوار'))) + ' ' + clock;   // كان بيرسم العربي مباشرة
+      timerEl.textContent = tr('وقت المشوار') + ' ' + clock;   // كان بيرسم العربي مباشرة
       timerEl.style.background = 'rgba(6,20,26,.72)';
       timerEl.style.borderColor = 'rgba(255,255,255,.16)';
       timerEl.style.font = '800 17px system-ui,Tahoma,sans-serif';
@@ -187,8 +187,8 @@ export function createHUD(opts) {
     panelBtn = document.createElement('button');
     panelBtn.id = 'panelBtn';
     panelBtn.textContent = '⚙';
-    panelBtn.title = t('الجودة والوقت والصوت وأوضاع اللعب');
-    panelBtn.setAttribute('aria-label', t(t('لوحة التحكم')));
+    panelBtn.title = tr('الجودة والوقت والصوت وأوضاع اللعب');
+    panelBtn.setAttribute('aria-label', tr('لوحة التحكم'));
     panelBtn.onclick = (e) => { e.stopPropagation(); if (panel.hidden) openPanel(); else closePanel(); };
     menuHost.appendChild(panelBtn);
     // أي اختيار جوه الكارت بيقفله — ميفضلش مفتوح يحجب الطريق
@@ -212,22 +212,22 @@ export function createHUD(opts) {
   const markSec = (b) => { b.classList.add('sec'); return b; };
   if (sgrp && opts.onMute) {
     muteBtn = document.createElement('button');
-    muteBtn.textContent = t(t('صوت'));
+    muteBtn.textContent = tr('صوت');
     muteBtn.onclick = () => { opts.onMute(); muteBtn.classList.toggle('act'); };
     sgrp.appendChild(markSec(muteBtn));
   }
   let radioBtn = null, stationBtn = null;
   function paintRadio(name, on) {
     if (radioBtn) {
-      radioBtn.textContent = on ? t(t('راديو · ')) + (name || '') : t(t('راديو مقفول'));
+      radioBtn.textContent = on ? tr('راديو · ') + (name || '') : tr('راديو مقفول');
       radioBtn.classList.toggle('act', !!on);
-      radioBtn.title = on ? t('الراديو شغال — ') + (name || '') : t('الراديو مقفول');
+      radioBtn.title = on ? tr('الراديو شغال — ') + (name || '') : tr('الراديو مقفول');
     }
     if (stationBtn) stationBtn.title = name || '';
   }
   if (sgrp && opts.onRadio) {
     radioBtn = document.createElement('button');
-    radioBtn.textContent = t(t('راديو'));
+    radioBtn.textContent = tr('راديو');
     radioBtn.onclick = () => {
       const on = opts.onRadio();
       const nm = opts.stationName ? opts.stationName() : '';
@@ -238,8 +238,8 @@ export function createHUD(opts) {
   }
   if (sgrp && opts.onStation) {
     stationBtn = document.createElement('button');
-    stationBtn.textContent = t(t('محطة راديو'));   // مش محطة بنزين — دي محطة الراديو
-    stationBtn.title = t('محطة الراديو التالية');
+    stationBtn.textContent = tr('محطة راديو');   // مش محطة بنزين — دي محطة الراديو
+    stationBtn.title = tr('محطة الراديو التالية');
     stationBtn.onclick = () => {
       const n = opts.onStation();
       if (n) { stationBtn.title = n; if (radioBtn) paintRadio(n, true); }
@@ -249,8 +249,8 @@ export function createHUD(opts) {
   if (sgrp && opts.onPause) {
     const bp = document.createElement('button');
     bp.textContent = '☰';
-    bp.title = t('وقفة وقايمة');
-    bp.setAttribute('aria-label', t(t('وقفة')));
+    bp.title = tr('وقفة وقايمة');
+    bp.setAttribute('aria-label', tr('وقفة'));
     bp.onclick = () => { closePanel(); opts.onPause(); };
     (menuHost || sgrp).appendChild(bp);
   }
@@ -258,33 +258,33 @@ export function createHUD(opts) {
   // شاشة الاختصارات كيبورد بس — على الموبايل ملهاش لازمة وكانت الزرار العايم تحت الخريطة
   if (sgrp && opts.onControls && window.innerWidth > 520) {
     const bq = document.createElement('button');
-    bq.textContent = t(t('؟'));
-    bq.title = t('الاختصارات والتحكم');
-    bq.setAttribute('aria-label', t(t('الاختصارات')));
+    bq.textContent = tr('؟');
+    bq.title = tr('الاختصارات والتحكم');
+    bq.setAttribute('aria-label', tr('الاختصارات'));
     bq.onclick = () => { closePanel(); opts.onControls(); };
     (menuHost || sgrp).appendChild(bq);
   }
   if (sgrp && opts.onChallenges) {
     const bc = document.createElement('button');
-    bc.textContent = t(t('تحديات'));
+    bc.textContent = tr('تحديات');
     bc.onclick = () => opts.onChallenges();
     sgrp.appendChild(markSec(bc));
   }
   if (sgrp && opts.onRace) {
     const br = document.createElement('button');
-    br.textContent = t(t('سباق'));
+    br.textContent = tr('سباق');
     br.onclick = () => opts.onRace();
     sgrp.appendChild(markSec(br));
   }
   if (sgrp && opts.onGarage) {
     const bg = document.createElement('button');
-    bg.textContent = t(t('جراج'));
+    bg.textContent = tr('جراج');
     bg.onclick = () => opts.onGarage();
     sgrp.appendChild(markSec(bg));
   }
   if (sgrp && opts.onStory) {
     const b = document.createElement('button');
-    b.textContent = t(t('القصة'));
+    b.textContent = tr('القصة');
     b.onclick = () => opts.onStory();
     sgrp.appendChild(markSec(b));
   }
@@ -301,7 +301,7 @@ export function createHUD(opts) {
   if (tgrp) {
     wxChip = document.createElement('button');
     wxChip.id = 'wxchip';
-    wxChip.textContent = t(t('حي'));
+    wxChip.textContent = tr('حي');
     wxChip.onclick = () => { if (opts.onLive) opts.onLive(); };
     tgrp.appendChild(wxChip);
   }
@@ -402,14 +402,14 @@ export function createHUD(opts) {
     g.fillStyle = '#06141A'; g.fillRect(0, 0, 720, 720);
     g.fillStyle = 'rgba(255,200,0,.10)';
     for (let i = 0; i < 9; i++) g.fillRect(0, 150 + i * 58, 720, 2);
-    g.fillStyle = '#FFC800'; g.font = '700 38px system-ui,Tahoma'; g.fillText(t(t('تاكسي القاهرة')), 360, 92);
+    g.fillStyle = '#FFC800'; g.font = '700 38px system-ui,Tahoma'; g.fillText(tr('تاكسي القاهرة'), 360, 92);
     g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('CAIRO TAXI', 360, 128);
     g.fillStyle = GRADE_COL[r.grade] || '#fff'; g.font = '900 200px system-ui,Tahoma';
     g.fillText(r.grade, 360, 350);
     g.fillStyle = '#2ECC71'; g.font = '800 58px system-ui,Tahoma'; g.direction = 'ltr';
     g.fillText('+' + money(r.total), 360, 452); g.direction = 'rtl';
     g.fillStyle = '#9DB2BA'; g.font = '400 27px system-ui,Tahoma';
-    g.fillText(isEn() ? (r.meters + ' m · ' + r.secs + ' sec · ' + (r.viols ? violWord(r.viols) : 'no violations')) : (r.meters + t(t(' متر · ')) + r.secs + t(t(' ثانية · ')) + (r.viols ? violWord(r.viols) : t(t('من غير مخالفات')))), 360, 516);
+    g.fillText(isEn() ? (r.meters + ' m · ' + r.secs + ' sec · ' + (r.viols ? violWord(r.viols) : 'no violations')) : (r.meters + tr(' متر · ') + r.secs + tr(' ثانية · ') + (r.viols ? violWord(r.viols) : tr('من غير مخالفات'))), 360, 516);
     g.fillStyle = '#FFC800'; g.font = '700 26px system-ui,Tahoma'; g.fillText(PRAISE[r.grade] || '', 360, 566);
     g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('Cairo Taxi 4.0', 360, 654);
     return cv;
@@ -423,17 +423,17 @@ export function createHUD(opts) {
       btn.textContent = txt;
       if (col) btn.style.background = col;
     };
-    if (!cv) { note(t('مش قادر أجهّز الصورة'), '#E5484D'); return; }
-    note(t('بجهّز الصورة…'), '#E8C24E');
+    if (!cv) { note(tr('مش قادر أجهّز الصورة'), '#E5484D'); return; }
+    note(tr('بجهّز الصورة…'), '#E8C24E');
     const done = (blob) => {
-      if (!blob) { note(t('مش قادر أجهّز الصورة — جرّب تاني'), '#E5484D'); return; }
+      if (!blob) { note(tr('مش قادر أجهّز الصورة — جرّب تاني'), '#E5484D'); return; }
       const f = new File([blob], 'cairo-taxi.png', { type: 'image/png' });
       // موبايل: شيت المشاركة الأصلية
       if (navigator.canShare && navigator.canShare({ files: [f] })) {
-        note(t('اختار تطبيق المشاركة…'), '#E8C24E');
+        note(tr('اختار تطبيق المشاركة…'), '#E8C24E');
         navigator.share({ files: [f], title: 'نتيجة المشوار' })
-          .then(() => { note(t('اتشاركت ✓'), '#2ECC71'); showToast(t('صورة النتيجة اتبعتت — شاركها مع أصحابك'), 3600, 'ok'); })
-          .catch(() => { note(t('شارك النتيجة'), '#FFC800'); showToast(t('الصورة جاهزة — دوس «شارك النتيجة» تاني'), 3600, 'warn'); });
+          .then(() => { note(tr('اتشاركت ✓'), '#2ECC71'); showToast(tr('صورة النتيجة اتبعتت — شاركها مع أصحابك'), 3600, 'ok'); })
+          .catch(() => { note(tr('شارك النتيجة'), '#FFC800'); showToast(tr('الصورة جاهزة — دوس «شارك النتيجة» تاني'), 3600, 'warn'); });
         return;
       }
       // كمبيوتر: معاينة الصورة في الكارت + تنزيل + رسالة تأكيد
@@ -441,7 +441,7 @@ export function createHUD(opts) {
       if (cardEl && !cardEl.querySelector('#ct4cardPrev')) {
         const img = document.createElement('img');
         img.id = 'ct4cardPrev';
-        img.alt = t('صورة النتيجة');
+        img.alt = tr('صورة النتيجة');
         img.src = url;
         img.style.cssText = 'display:block;width:132px;height:132px;margin:12px auto 0;border-radius:12px;border:1px solid rgba(255,200,0,.35);background:#06141A';
         const host = btn && btn.parentNode ? btn.parentNode : cardEl;
@@ -450,7 +450,7 @@ export function createHUD(opts) {
       const a = document.createElement('a');
       a.href = url; a.download = 'cairo-taxi.png';
       document.body.appendChild(a); a.click(); a.remove();
-      note(t('اتنزّلت الصورة ✓'), '#2ECC71');
+      note(tr('اتنزّلت الصورة ✓'), '#2ECC71');
       showToast('صورة النتيجة اتنزّلت — تقدر تبعتها لأصحابك', 4200, 'ok');
       setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 300000);
     };
@@ -476,11 +476,11 @@ export function createHUD(opts) {
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
-      row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
+      row(tr('الأجرة'), money(r.base != null ? r.base : r.fare)) +
       // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
-      ((r.mult && r.mult !== 1 && r.bonus) ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
-      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row(t('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + t('م') + '</span>') +
-      row(t('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + t('ثانية') + '</span>') +
+      ((r.mult && r.mult !== 1 && r.bonus) ? row(tr('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
+      row(tr('البقشيش'), money(r.tip)) + (r.combo ? row(tr('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row(tr('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + tr('م') + '</span>') +
+      row(tr('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + tr('ثانية') + '</span>') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
           '<span style="color:#9DB2BA">المخالفات</span><b style="color:#eaf2f5">' + (r.viols ? violWord(r.viols) : 'ولا حاجة') + '</b>' +
@@ -551,10 +551,10 @@ export function createHUD(opts) {
     if (!info) { stBar.style.display = 'none'; stHandlers = null; return; }
     stBar.style.display = 'flex';
     stHandlers = info;
-    const f = info.fuelCost > 0 ? (t('تعبئة') + ' · ' + money(info.fuelCost)) : t('تعبئة مجانية');
+    const f = info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية');
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
-    const r = t('تصليح') + ' · ' + money(info.repairCost);
+    const r = tr('تصليح') + ' · ' + money(info.repairCost);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
     stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
   }
@@ -640,7 +640,7 @@ export function createHUD(opts) {
         dmgBar.parentNode.classList.toggle('low', o.dmg > 0.6);
       }
       if (comboChip) {
-        if (o.combo > 1) { comboChip.hidden = false; comboChip.textContent = (isEn() ? 'COMBO x' : t(t('كومبو ×'))) + o.combo; }
+        if (o.combo > 1) { comboChip.hidden = false; comboChip.textContent = (isEn() ? 'COMBO x' : tr('كومبو ×')) + o.combo; }
         else comboChip.hidden = true;
       }
     },
@@ -679,7 +679,7 @@ export function createHUD(opts) {
     setWeather(w) {
       if (!wxChip || !w) return;
       const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);
-      const txt = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' · ' + t(WXAR[w.kind] || 'صافي');
+      const txt = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm + ' · ' + tr(WXAR[w.kind] || 'صافي');
       if (txt !== lastWx) { wxChip.textContent = txt; lastWx = txt; }
       wxChip.classList.toggle('act', w.mode === 'live');
     },
