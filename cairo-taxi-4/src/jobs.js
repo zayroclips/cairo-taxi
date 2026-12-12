@@ -28,6 +28,9 @@ const PAX_KINDS = [
 const kindOf = (slot) => PAX_KINDS[((slot.id + (slot.generation || 0)) % PAX_KINDS.length + PAX_KINDS.length) % PAX_KINDS.length];
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
 const NAMES_EN = ['Bassem', 'Hoda', 'Uncle Saber', 'Salma', 'Mahmoud', 'Nadia', 'Karim', 'Fatma', 'Mostafa', 'Yasmine'];
+const NAME_EN = { 'باسم': 'Bassem', 'هدى': 'Hoda', 'عم صابر': 'Uncle Saber', 'سلمى': 'Salma', 'محمود': 'Mahmoud', 'نادية': 'Nadia', 'كريم': 'Karim', 'فاطمة': 'Fatma', 'مصطفى': 'Mostafa', 'ياسمين': 'Yasmine' };
+// الأسماء بتتولد وقت التسخين قبل ما اللغة تتحدد، فبنترجمها وقت العرض
+const nmOut = (n) => (isEn() && NAME_EN[n]) ? NAME_EN[n] : n;
 const nameAt = (i) => (isEn() ? NAMES_EN[i % NAMES_EN.length] : NAMES[i % NAMES.length]);
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
@@ -839,7 +842,7 @@ export function createJobs(scene, taxi, hud) {
         const roadM = w.dest ? Math.round(roadDist(w.pick, w.dest)) : null;
         const base = roadM != null ? 20 + roadM * 0.045 : null;
         const fare = base != null ? Math.round(base * kd.fare) : null;
-        return { id: w.id, name: w.pname || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
+        return { id: w.id, name: nmOut(w.pname) || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
           road: roadM,
           tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * kd.tip) : 0,
           street: w.pick.s ? w.pick.s.ar : '' };
@@ -855,7 +858,7 @@ export function createJobs(scene, taxi, hud) {
       showWaiting();
       return true;
     },
-    waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready(),
+    waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,pname:nmOut(w.pname),x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready(),
       type:(w.kind||PAX_KINDS[0]).ar, typeId:(w.kind||PAX_KINDS[0]).id, fareMul:(w.kind||PAX_KINDS[0]).fare})),
     ring, pin,
     // للفحص (?qa=1 بس من main.js): مشوار راكب جديد وجهته على بعد ~meters من مكان العربية.
