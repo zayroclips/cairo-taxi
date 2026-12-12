@@ -901,16 +901,10 @@ function ct4Load() {
       };
     })(keys[i]);
   }
-  if (!seen) {
-    /* بعد ما شاشة التحميل تقفل، مش فوقها.
-       كان فيه مؤقت أمان ١٥ ثانية بينده show() من غير ما يسأل إذا كان اللاعب
-       قفل الشاشة خلاص — فكانت بترجع تغطي اللعب بعد ما يقفلها (اتقاس لايف). */
-    var iv = setInterval(function () {
-      if (dismissed) { clearInterval(iv); return; }
-      if (!boot || boot.style.display === 'none' || boot.hidden) { clearInterval(iv); show(); }
-    }, 300);
-    setTimeout(function () { clearInterval(iv); if (!dismissed && box.hidden) show(); }, 15000);
-  }
+  /* الشاشة تظهر فورًا مع التحميل (هي فوق شاشة التحميل بـz-index) بدل ما تستنى اللوبي،
+     واللي شافها مرة ما تظهرلهوش خالص — لا بمؤقت ولا بعد التحميل. */
+  if (seen) box.hidden = true;
+  else show();
 })();
 </script>
 <script>
