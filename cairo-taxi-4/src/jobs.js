@@ -617,7 +617,7 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say(isEn() ? ('Pull up next to the passenger · '+Math.round(nd)+' m · Stop inside the circle') : ('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة'));
+        if(nd<1e9)say(isEn() ? ('Get closer to the passenger · '+Math.round(nd)+' m · stop inside the circle') : ('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة'));
         else say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
