@@ -88,25 +88,29 @@ export function initQA(ctx, opts) {
   qa.stopDrive = () => { drive = null; clearKeys(); brakeUntil = performance.now() + 1500; return true; };
   qa.driving = () => (drive ? { x: drive.x, z: drive.z, kmh: drive.kmh } : null);
   // بتتنادى من حلقة اللعبة نفسها، فبتشتغل مع __qa.step كمان مش بس الإطارات الحقيقية
-  qa.__drive = () => {
+  // بيتنادى من حلقة اللعبة بعد readInput (زي الأوتوبايلوت)، فبيتحكم في العربية
+  // بنفس المدخلات اللي اللاعب بيستخدمها. الاتجاه: steer = +e (steer الموجب بيزوّد
+  // الـyaw — متأكد منه في steerTest: rightTurnsRight)، والسرعة سقف بيتفرمل عنده.
+  qa.__drive = (inp) => {
+    const I = inp || inpRef;
+    const now = performance.now();
     if (!drive) {
-      // بعد stopDrive (أو بعد ما توصل) بندوس فرامل ثانية ونص عشان تقف فعلًا مش تفضل ماشية
-      if (performance.now() < brakeUntil) { clearKeys(); inpRef.keys.down = true; return true; }
+      if (now < brakeUntil) { I.throttle = 0; I.brake = 1; I.steer = 0; return true; }
       return false;
     }
     const p = ctx.taxi.body.translation();
     const dx = drive.x - p.x, dz = drive.z - p.z;
     const d = Math.hypot(dx, dz);
-    if (d < drive.stopR) { drive = null; clearKeys(); brakeUntil = performance.now() + 1200; return false; }
-    let e = Math.atan2(dx, dz) - ctx.taxi.root.rotation.y;
+    if (d < drive.stopR) { drive = null; brakeUntil = now + 1200; I.throttle = 0; I.brake = 1; I.steer = 0; return false; }
+    let e = Math.atan2(dx, dz) - yawOf();
     while (e > Math.PI) e -= Math.PI * 2;
     while (e < -Math.PI) e += Math.PI * 2;
     const sp = Math.abs(ctx.taxi.speed) * 3.6;
-    clearKeys();
-    if (e > 0.05) inpRef.keys.right = true;
-    else if (e < -0.05) inpRef.keys.left = true;
-    if (sp < drive.kmh - 4) inpRef.keys.up = true;
-    else if (sp > drive.kmh + 6) inpRef.keys.down = true;
+    I.steer = Math.max(-1, Math.min(1, e * 1.8));
+    const cap = drive.kmh * (d < 10 ? 0.6 : 1);   // بيهدي بس في آخر ١٠ متر
+    I.throttle = sp < cap - 1 ? 1 : 0;
+    I.brake = sp > cap + 2 ? 1 : 0;
+    I.handbrake = false;
     return true;
   };
   const r2 = (v) => Math.round(v * 100) / 100;
