@@ -28,7 +28,8 @@ import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
-import { initInput, readInput, input } from './input.js';
+import { initInput, readInput, input, autoGasState } from './input.js';
+import { startI18n } from './i18n.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
@@ -361,6 +362,7 @@ async function boot() {
   }
   // الزباين بيتولّدوا هنا، بعد ما المدينة اتبنت وقبل ما اللاعب يدخل — مش بعد الدخول
   try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
+  startI18n();   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
   hud.hint('drive', isPhone() ? 'اسحب يمين وشمال · «فرامل يد» للدريفت' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
@@ -1040,6 +1042,7 @@ function loop() {
   peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
   updateCamera(dt);
   renderFrame();
+  autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();

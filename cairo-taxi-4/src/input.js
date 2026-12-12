@@ -1,4 +1,8 @@
 // لوحة المفاتيح + اللمس
+// سقف سرعة الكروز للبنزين التلقائي: البنزين بيثبت عند ٦٥ كم/س ويسيب العربية
+// تنزل لوحدها لو زادت. اللي عايز أسرع يدوس بنزين بنفسه (الدوسة اليدوية فوق السقف دايمًا)
+export const autoGasState = { kmh: 0, cap: 65 };
+
 export const input = {
   throttle: 0, brake: 0, steer: 0, handbrake: false, turbo: false,
   // بنزين تلقائي: العربية بتمشي لوحدها واللاعب بيوجّه بس — ده الوضع الافتراضي على الموبايل
@@ -211,8 +215,10 @@ export function initInput(handlers = {}) {
 export function readInput() {
   ensureGasHint();
   const k = input.keys, t = input.touch;
-  // autoGas بعد أول لمسة بس — قبل كده صفر، والعربية واقفة مستنية اللاعب
-  input.throttle = (k.up ? 1 : 0) || t.gas || ((input.autoGas && input.armed) ? 1 : 0);
+  // autoGas بعد أول لمسة بس — قبل كده صفر، والعربية واقفة مستنية اللاعب.
+  // والسقف: لو إحنا على ٦٥ كم/س أو أكتر البنزين التلقائي بيسيب الدواسة
+  const autoWanted = input.autoGas && input.armed && autoGasState.kmh < autoGasState.cap;
+  input.throttle = (k.up ? 1 : 0) || t.gas || (autoWanted ? 1 : 0);
   input.brake = (k.down ? 1 : 0) || t.brake;
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.

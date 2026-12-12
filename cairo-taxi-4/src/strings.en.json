@@ -68,7 +68,7 @@
    "s0542"
   ],
   "todo_keys": [],
-  "rules": "أسماء الشوارع والميادين والمحلات والمناطق والأرقام المطبوعة على اللوحات: SKIP. أسماء الناس باللاتيني (Bassem, Hoda, Karim, Mostafa, Fatma, Salma, Nadia, Yasmine, Mahmoud, Uncle Saber, Abou El-Magd, Om Khairiya). أسماء الأماكن جوه جملة: نقل صوتي لاتيني (Tahrir, the Corniche, Downtown, Maadi, Bulaq, Baron Palace, City Stars). الوحدات: km/h، EGP، m. الأرقام لاتينية. «زبون» = passenger.",
+  "rules": "أسماء الشوارع والميادين والمحلات والمناطق والأرقام المطبوعة على اللوحات: SKIP. أسماء الناس باللاتيني (Bassem, Hoda, Karim, Mostafa, Fatma, Salma, Nadia, Yasmine, Mahmoud, Uncle Saber, Abou El-Magd, Om Khairiya). أسماء الأماكن جوه جملة: نقل صوتي لاتيني (Tahrir, the Corniche, Downtown, Maadi, Bulaq, Baron Palace, City Stars). الوحدات: km/h، EGP، m. الأرقام لاتينية. «زبون» = passenger · المشوار = trip · الأجرة = fare · الجراج = garage (ورشة = workshop، معرض = showroom) · التعديلات/الترقية = upgrades.",
   "version": "2026-12-12",
   "note_resolved": "s0361 = Your location (اسم وقفة الراكب) · s0388 = P (Passenger على الخريطة المصغّرة) — قرار main 12/12."
  },
@@ -1551,7 +1551,7 @@
   {
    "key": "s0182",
    "ar": "</u> · المشوار",
-   "en": "</u> · Ride",
+   "en": "</u> · Trip",
    "where": [
     "src/hud.js"
    ]
@@ -1607,7 +1607,7 @@
   {
    "key": "s0189",
    "ar": "وقت المشوار",
-   "en": "Ride time",
+   "en": "Trip time",
    "where": [
     "src/hud.js"
    ]
@@ -1964,7 +1964,7 @@
   {
    "key": "s0232",
    "ar": "نتيجة المشوار",
-   "en": "Ride result",
+   "en": "Trip result",
    "where": [
     "src/hud.js"
    ]
@@ -2060,7 +2060,7 @@
   {
    "key": "s0244",
    "ar": "<div style=\"font-size:13px;letter-spacing:.14em;color:#5E6F77\">نتيجة المشوار</div>",
-   "en": "<div style=\"font-size:13px;letter-spacing:.14em;color:#5E6F77\">Ride result</div>",
+   "en": "<div style=\"font-size:13px;letter-spacing:.14em;color:#5E6F77\">Trip result</div>",
    "where": [
     "src/hud.js"
    ]
@@ -2338,7 +2338,7 @@
   {
    "key": "s0278",
    "ar": "مشوار بعيد",
-   "en": "Long ride",
+   "en": "Long trip",
    "where": [
     "src/jobs.js"
    ]
@@ -2511,7 +2511,7 @@
   {
    "key": "s0299",
    "ar": "المشوار أقصر من المعتاد ·",
-   "en": "Ride is shorter than usual ·",
+   "en": "Trip is shorter than usual ·",
    "where": [
     "src/jobs.js"
    ]
@@ -2647,7 +2647,7 @@
   {
    "key": "s0316",
    "ar": "لا لا، أنا نازل هنا. إنت سايب المشوار",
-   "en": "No no, I'm getting out here. You left the ride",
+   "en": "No no, I'm getting out here. You left the trip",
    "where": [
     "src/jobs.js"
    ]
@@ -2655,7 +2655,7 @@
   {
    "key": "s0317",
    "ar": "الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)",
-   "en": "Passenger got out — ride cancelled (you stopped too far from the drop-off)",
+   "en": "Passenger got out — trip cancelled (you stopped too far from the drop-off)",
    "where": [
     "src/jobs.js"
    ]
@@ -2663,7 +2663,7 @@
   {
    "key": "s0318",
    "ar": "المشوار اتلغى ·",
-   "en": "Ride cancelled ·",
+   "en": "Trip cancelled ·",
    "where": [
     "src/jobs.js"
    ]
@@ -2679,7 +2679,7 @@
   {
    "key": "s0320",
    "ar": "الراكب نزل — مفيش مشوار",
-   "en": "Passenger got out — no ride",
+   "en": "Passenger got out — no trip",
    "where": [
     "src/jobs.js"
    ]
@@ -2687,7 +2687,7 @@
   {
    "key": "s0321",
    "ar": "الراكب نزل — المشوار اتلغى",
-   "en": "Passenger got out — ride cancelled",
+   "en": "Passenger got out — trip cancelled",
    "where": [
     "src/jobs.js"
    ]
@@ -2751,7 +2751,7 @@
   {
    "key": "s0329",
    "ar": "% من المشوار",
-   "en": "% of the ride",
+   "en": "% of the trip",
    "where": [
     "src/jobs.js"
    ]
@@ -2895,7 +2895,7 @@
   {
    "key": "s0347",
    "ar": "الوجهة ثابتة لحد آخر المشوار",
-   "en": "The drop-off stays the same until the ride ends",
+   "en": "The drop-off stays the same until the trip ends",
    "where": [
     "src/jobs.js"
    ]
@@ -3169,7 +3169,7 @@
   {
    "key": "s0381",
    "ar": "<div style=\"font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6\">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>",
-   "en": "<div style=\"font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6\">This happens when the browser loses the graphics card (too many tabs open or low memory). Press the button and you're back in the ride.</div>",
+   "en": "<div style=\"font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6\">This happens when the browser loses the graphics card (too many tabs open or low memory). Press the button and you're back in the trip.</div>",
    "where": [
     "src/main.js"
    ]
@@ -3457,7 +3457,7 @@
   {
    "key": "s0417",
    "ar": "استنى مشوار جديد…",
-   "en": "Waiting for a new ride…",
+   "en": "Waiting for a new trip…",
    "where": [
     "src/race.js"
    ]
@@ -3997,7 +3997,7 @@
   {
    "key": "s0484",
    "ar": "أنا متأخر. كل دقيقة بتاعة الاجتماع بتكلفني أكتر من المشوار كله.",
-   "en": "I'm late. Every minute of that meeting costs me more than the whole ride.",
+   "en": "I'm late. Every minute of that meeting costs me more than the whole trip.",
    "where": [
     "src/story-data.js"
    ]
@@ -4069,7 +4069,7 @@
   {
    "key": "s0493",
    "ar": "قعدت على الكرسي يا كابتن. ٣ مشاوير والكورنيش بقى يعرف صوت الموتور بتاعك.",
-   "en": "You've settled into the seat, captain. Three rides in and the Corniche knows your engine.",
+   "en": "You've settled into the seat, captain. Three trips in and the Corniche knows your engine.",
    "where": [
     "src/story-data.js"
    ]
@@ -4381,7 +4381,7 @@
   {
    "key": "s0532",
    "ar": "أربع وقفات في ليلة واحدة، والوقت محدود. ده آخر مشوار في الفصل، وده اللي هيتقال عليه اسمك.",
-   "en": "Four stops in one night, and time is tight. This is the last ride of the chapter, and the one your name gets called on.",
+   "en": "Four stops in one night, and time is tight. This is the last trip of the chapter, and the one your name gets called on.",
    "where": [
     "src/story-data.js"
    ]
@@ -4680,7 +4680,7 @@
   {
    "key": "s0569",
    "ar": "مشاوير الركاب، وسباقات، وتحديات قصيرة، وحكايات المدينة.",
-   "en": "Passenger rides, races, short challenges, and stories from the city.",
+   "en": "Passenger trips, races, short challenges, and stories from the city.",
    "where": [
     "public/index.html"
    ]
@@ -4688,7 +4688,7 @@
   {
    "key": "s0570",
    "ar": "مشاوير",
-   "en": "Rides",
+   "en": "Trips",
    "where": [
     "public/index.html"
    ]
