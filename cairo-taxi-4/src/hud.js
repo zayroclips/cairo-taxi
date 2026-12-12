@@ -12,11 +12,17 @@ export function createHUD(opts) {
   // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
   function paintPax() {
     if (!paxEl) return;
-    const api = window.__ct4;
-    if (!api || !api.pax || !api.jobState) return;
-    const st = api.jobState();
-    const list = (st === 'idle') ? (api.pax().list || []) : [];
+    // الـHUD بياخد jobs من opts مباشرة — مش من window.__ct4 (ده موجود في بيلد ?qa=1 بس)
+    const jb = opts.jobsRef ? opts.jobsRef() : null;
+    if (!jb || !jb.candidates || !jb.debug) return;
+    const st = jb.debug().state;
+    const list = (st === 'idle') ? (jb.candidates() || []) : [];
     const tog = document.getElementById('paxToggle');
+    // لما يكون فيه توست فوق: البانل والزرار بينزلوا تحته بدل ما يختفوا
+    const narrow = window.innerWidth <= 520;
+    const shift = (narrow && document.body.classList.contains('toastup')) ? 116 : 0;
+    if (narrow) { paxEl.style.top = (100 + shift) + 'px'; }
+    if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
       if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; }
       if (tog) tog.style.display = 'none';
@@ -48,7 +54,7 @@ export function createHUD(opts) {
     const id = parseInt(b.getAttribute('data-pax'), 10);
     if (!isFinite(id)) return;
     paxBusy = true;
-    try { if (window.__ct4 && window.__ct4.pax) window.__ct4.pax().choose(id); } finally {
+    try { const jb = opts.jobsRef ? opts.jobsRef() : null; if (jb && jb.choose) jb.choose(id); } finally {
       paxEl.classList.remove('on'); paxSig = ''; paxCollapsed = false;
       setTimeout(() => { paxBusy = false; }, 800);
     }
