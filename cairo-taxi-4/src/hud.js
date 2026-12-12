@@ -8,7 +8,7 @@ export function createHUD(opts) {
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
   const paxEl = document.getElementById('paxPanel');
-  let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = false, paxWasIdle = false, paxWasMoving = false;
+  let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = false, paxWasIdle = false, paxWasMoving = false, curKmh = 0;
   // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
   function paintPax() {
     if (!paxEl) return;
@@ -36,7 +36,7 @@ export function createHUD(opts) {
       return;
     }
     // البانل بيتقفل لزرار صغير طول ما العربية ماشية، ويفتح لوحده لما تقف — مش بس وقت المشوار
-    const moving = Math.abs(taxi.speed) * 3.6 > 6;
+    const moving = curKmh > 6;   // curKmh بتتحدّث في update — paintPax مش شايفة taxi
     if (moving !== paxWasMoving) { paxCollapsed = moving; paxWasMoving = moving; paxSig = ''; }
     paxWasIdle = (st === 'idle');
     if (tog) {
@@ -658,6 +658,7 @@ export function createHUD(opts) {
       const delta = (nowMs - lastNow) / 1000;
       lastNow = nowMs;
       const kv = Math.round(Math.abs(taxi.speed) * 3.6);
+      curKmh = kv;
       if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
