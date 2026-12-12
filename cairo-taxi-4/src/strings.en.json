@@ -1,6 +1,6 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 591,
+ "count": 647,
  "translation": {
   "translated": 531,
   "skip": 60,
@@ -4859,6 +4859,454 @@
    "en": "How to play",
    "where": [
     "public/index.html"
+   ]
+  },
+  {
+   "key": "s0592",
+   "ar": "جنيه",
+   "en": "EGP",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0593",
+   "ar": "قطع غيار",
+   "en": "Parts",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0594",
+   "ar": "لفل",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0595",
+   "ar": "للمستوى الجاي",
+   "en": "to next level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0596",
+   "ar": "الورشة",
+   "en": "Workshop",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0597",
+   "ar": "المعرض",
+   "en": "Showroom",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0598",
+   "ar": "قريبًا",
+   "en": "Soon",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0599",
+   "ar": "تحدي يومي",
+   "en": "Daily Challenge",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0600",
+   "ar": "العب",
+   "en": "Play",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0601",
+   "ar": "سابق الزمن",
+   "en": "Time Trial",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0602",
+   "ar": "كارت شكل — قريبًا",
+   "en": "Placeholder card — soon",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0603",
+   "ar": "عربيتك دلوقتي",
+   "en": "Your car now",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0604",
+   "ar": "كمّل اللعب",
+   "en": "Resume",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0605",
+   "ar": "تحدي اليوم",
+   "en": "Today's Challenge",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0606",
+   "ar": "عربيتك",
+   "en": "Your car",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0607",
+   "ar": "معاك",
+   "en": "Owned",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0608",
+   "ar": "مقفولة",
+   "en": "Locked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0609",
+   "ar": "انزل بيها",
+   "en": "Drive it",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0610",
+   "ar": "فلوسك مش كفاية",
+   "en": "Not enough money",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0611",
+   "ar": "اشتري",
+   "en": "Buy",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0612",
+   "ar": "تطوير الورشة",
+   "en": "Workshop upgrades",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0613",
+   "ar": "مستوى",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0614",
+   "ar": "أقصى مستوى",
+   "en": "Max level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0615",
+   "ar": "مقفول",
+   "en": "Locked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0616",
+   "ar": "طوّر",
+   "en": "Upgrade",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0617",
+   "ar": "ليفل",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0618",
+   "ar": "البونص:",
+   "en": "Bonus:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0619",
+   "ar": "هدية:",
+   "en": "Gift:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0620",
+   "ar": "تحدي إضافي بإعلان",
+   "en": "Bonus challenge with an ad",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0621",
+   "ar": "بونص مضاعف + الهدية",
+   "en": "Double bonus + the gift",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0622",
+   "ar": "شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢",
+   "en": "Watch an ad to unlock a second challenge today with a ×2 bonus",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0623",
+   "ar": "الإعلانات متاحة على CrazyGames بس",
+   "en": "Ads are only available on CrazyGames",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0624",
+   "ar": "اتفتح خلاص",
+   "en": "Already unlocked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0625",
+   "ar": "شاهد إعلان · بونص ×٢",
+   "en": "Watch ad · ×2 bonus",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0626",
+   "ar": "مش متاح هنا",
+   "en": "Not available here",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0627",
+   "ar": "التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.",
+   "en": "The free challenge always works — the ad is optional.",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0628",
+   "ar": "دهان جديد",
+   "en": "New paint",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0629",
+   "ar": "نيتروس مليان",
+   "en": "Nitro full",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0630",
+   "ar": "+٢٠٠ جنيه",
+   "en": "+200 EGP",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0631",
+   "ar": "خصم",
+   "en": "off",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0632",
+   "ar": "على عربية",
+   "en": "on a car",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0633",
+   "ar": "الإعلان مش متاح دلوقتي",
+   "en": "Ad not available right now",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0634",
+   "ar": "اشتريت",
+   "en": "Bought",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0635",
+   "ar": "العربية اللي بتنزل بيها اتغيّرت",
+   "en": "Your car changed",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0636",
+   "ar": "بقى مستوى",
+   "en": "reached level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0637",
+   "ar": "المركبة:",
+   "en": "Vehicle:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0638",
+   "ar": "بتفتح مع ليفل",
+   "en": "Unlocks at level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0639",
+   "ar": "موتور",
+   "en": "Engine",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0640",
+   "ar": "نيتروس",
+   "en": "Nitro",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0641",
+   "ar": "شاسيه",
+   "en": "Chassis",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0642",
+   "ar": "ملكي",
+   "en": "Private",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0643",
+   "ar": "كلاسيك",
+   "en": "Classic",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0644",
+   "ar": "تروسيكل",
+   "en": "Tricycle",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0645",
+   "ar": "خلص",
+   "en": "done",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "s0646",
+   "ar": "خصم على عربية",
+   "en": "Discount on a car",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "s0647",
+   "ar": "تحدي اليوم خلص",
+   "en": "Daily challenge complete",
+   "where": [
+    "src/daily.js"
    ]
   }
  ]

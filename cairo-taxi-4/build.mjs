@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, rmSync, readdirSync, readFileSync, writeFileSy
 const out = 'dist';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+try { mkdirSync(`${out}/thumbs`, { recursive: true }); for (const f of readdirSync('public/thumbs')) copyFileSync('public/thumbs/' + f, `${out}/thumbs/` + f); } catch (e) {}
 // اللعبة بتشتغل على WebGL (new Engine) ومفيش WebGPU خالص، فشيدرز WGSL
 // (346KB مفكوك) بتتحمّل وما بتستخدمش أبدًا. بنستبدل مجلد ShadersWGSL بملف فاضي.
 const dropWGSL = {
