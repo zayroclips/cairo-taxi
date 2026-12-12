@@ -17,9 +17,12 @@ for(const qa of [false,true])await build({
   plugins: [dropWGSL],
   entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife',
   loader: { '.wasm': 'file' },
-  target: ['es2020'], outfile: `${out}/bundle.b236${qa?'.qa':''}.js`, define:{__CT4_QA_BUILD__:String(qa)}, legalComments: 'none', logLevel: 'warning'
+  target: ['es2020'], outfile: `${out}/bundle.b237${qa?'.qa':''}.js`, define:{__CT4_QA_BUILD__:String(qa)}, legalComments: 'none', logLevel: 'warning'
 });
 copyFileSync('public/index.html', `${out}/index.html`);
+// SDK بتاع CrazyGames لازم يتقدم جنب الصفحة في كل مكان
+for (const f of [`${out}/cg.js`, 'cg.js', '../cg.js']) { try { copyFileSync('public/cg.js', f); } catch (e) { console.log('cg.js copy skipped: ' + f); } }
+
 for (const f of readdirSync('public/assets/fonts')) copyFileSync('public/assets/fonts/' + f, `${out}/${f}`);
 copyFileSync('public/assets/env/environmentSpecular.env', `${out}/environmentSpecular.env`);
 // فيزيا Rapier: الـwasm بقى ملف منفصل (كان base64 جوّه الـJS) — يتنسخ لكل مكان فيه باندل
@@ -76,40 +79,40 @@ writeFileSync('../index.html', rootPage);
 const check = (file) => {
   const h = readFileSync(file, 'utf8');
   if (styleOf(h) !== styleOf(pageSrc)) throw new Error('stylesheet drift: ' + file);
-  if (!h.includes("var B = 'b236'")) throw new Error('bundle ref missing: ' + file);
+  if (!h.includes("var B = 'b237'")) throw new Error('bundle ref missing: ' + file);
   return true;
 };
 check('dev.html'); check('../index.html');
-if (!readFileSync('../index.html', 'utf8').includes("var B = 'b236'")) throw new Error('root page bundle ref');
+if (!readFileSync('../index.html', 'utf8').includes("var B = 'b237'")) throw new Error('root page bundle ref');
 if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
 if (!readFileSync('dev.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
 if (!readFileSync('index.html', 'utf8').includes('location.replace')) throw new Error('dev folder index.html must stay a redirect');
 console.log('pages ok: dev + public generated from public/index.html');
 // QA-only source must not leak into the production artifact.
-const btxt=readFileSync(`${out}/bundle.b236.js`,'utf8');
-const qtxt=readFileSync(`${out}/bundle.b236.qa.js`,'utf8');
+const btxt=readFileSync(`${out}/bundle.b237.js`,'utf8');
+const qtxt=readFileSync(`${out}/bundle.b237.qa.js`,'utf8');
 for(const hk of ['__qa','boardTest','fineProbe','raceStart','raceFinish','trafficModelProbe','trafficProbe','audioProbe','speedProbe','chalFinish','chalState','chalReset','texProbe','__ct4traffic']){
   if(btxt.includes(hk)||!qtxt.includes(hk))throw new Error('QA bundle separation failed: '+hk);
 }
-copyFileSync(`${out}/bundle.b236.qa.js`,'bundle.b236.qa.js');
-copyFileSync(`${out}/bundle.b236.qa.js`,'../bundle.b236.qa.js');
+copyFileSync(`${out}/bundle.b237.qa.js`,'bundle.b237.qa.js');
+copyFileSync(`${out}/bundle.b237.qa.js`,'../bundle.b237.qa.js');
 console.log('QA hooks verified only in opt-in bundle');
 // الباندل اللي الصفحة بتطلبه لازم يتشحن مع نفس الكوميت، في المكانين — وإلا الصفحة بتفتح على 404
-for (const f of ['bundle.b236.js','../bundle.b236.js']) copyFileSync(`${out}/bundle.b236.js`, f);
+for (const f of ['bundle.b237.js','../bundle.b237.js']) copyFileSync(`${out}/bundle.b237.js`, f);
 {
-  for (const f of [`${out}/bundle.b236.js`,'bundle.b236.js','../bundle.b236.js']) {
+  for (const f of [`${out}/bundle.b237.js`,'bundle.b237.js','../bundle.b237.js']) {
     const sz = statSync(f).size;
     if (sz < 100000) throw new Error('bundle missing or truncated: ' + f);
     console.log('bundle ok: ' + f + ' (' + Math.round(sz / 1024) + ' KB)');
   }
 }
 // 5) رقم البيلد المنشور: الصفحة بتقارن نفسها بيه وبتحدّث لو كانت قديمة
-const ver = JSON.stringify({ build: 'b236', at: new Date().toISOString() });
+const ver = JSON.stringify({ build: 'b237', at: new Date().toISOString() });
 for (const f of [`${out}/version.json`, 'version.json', '../version.json']) writeFileSync(f, ver);
 console.log('version.json ok: ' + ver);
 // 6) رقم البيلد لازم يكون واحد في كل مكان
 {
-  const tag = 'b236';
+  const tag = 'b237';
   const mainJs = readFileSync('src/main.js', 'utf8');
   if (!mainJs.includes("const BUILD = '" + tag + "'")) throw new Error('BUILD tag mismatch in src/main.js');
   const sw = readFileSync('../sw.js', 'utf8');

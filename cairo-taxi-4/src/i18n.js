@@ -27,7 +27,7 @@ export const getLang = () => lang;
 export function setLang(v) {
   lang = v === 'en' ? 'en' : 'ar';
   try { localStorage.setItem(KEY, lang); } catch (e) {}
-  try { document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
+  applyDir();
   translateTree(document.body, true);
   // أي واجهة بتتبني بالكود (زي بانل الزباين) بتسمع الحدث ده وتعيد رسم نفسها
   try { document.dispatchEvent(new CustomEvent('ct4:lang', { detail: lang })); } catch (e) {}
@@ -37,6 +37,22 @@ export function setLang(v) {
 }
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)
 export const isEn = () => lang === 'en';
+// الاتجاه مش بس على <html>: كارت شاشة البداية كان بيفضل RTL فالنص الإنجليزي بيتقري غلط
+function applyDir() {
+  try {
+    const ltr = lang === 'en';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = ltr ? 'ltr' : 'rtl';
+    const card = document.querySelector('#intro .icard');
+    if (card) { card.dir = ltr ? 'ltr' : 'rtl'; card.style.textAlign = ltr ? 'left' : 'right'; }
+    for (const el of document.querySelectorAll('#intro .iline, #intro .isub, #intro .ititle')) el.dir = ltr ? 'ltr' : 'rtl';
+    // صف مفاتيح شاشة البداية متكتوب بترتيب عربي؛ في الإنجليزي بنعكسه عشان يبقى Left · Right · Brake · Fuel
+    const keys = document.querySelector('#intro .ikeys');
+    if (keys) { keys.dir = ltr ? 'ltr' : 'rtl'; keys.style.flexDirection = ltr ? 'row-reverse' : 'row'; }
+    const boot = document.getElementById('boot');
+    if (boot) boot.dir = ltr ? 'ltr' : 'rtl';
+  } catch (e) {}
+}
 // وحدة الفلوس: EGP في الإنجليزي، ج.م في العربي — نفس الوحدة في كل شاشة
 export const money = (n) => {
   // أي رقم فلوس بيتقرّب لـ٢ عشري قبل العرض — كان بيطلع 6.8700000000000045 و +-0.165
@@ -104,10 +120,7 @@ export function translateTree(root, force) {
   translateNode(root);
 }
 export function startI18n() {
-  try {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
-  } catch (e) {}
+  applyDir();
   if (lang !== 'en' || typeof MutationObserver === 'undefined') return lang;
   translateTree(document.body);
   let pending = false;

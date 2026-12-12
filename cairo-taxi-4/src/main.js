@@ -29,7 +29,7 @@ import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState } from './input.js';
-import { startI18n, isEn } from './i18n.js';
+import { startI18n, isEn, t, setLang, translateTree } from './i18n.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
@@ -41,13 +41,14 @@ import { createTraffic } from './traffic.js';
 import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
+import { initCg, cgLoadingStop, cgGameplayStart, cgGameplayStop } from './cg-bridge.js';
 import { createLobby } from './lobby.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b236';
+const BUILD = 'b237';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -81,7 +82,7 @@ const progress = (p, msg) => {
 };
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
 const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
-async function stage(p, msg) { progress(p, msg); await nextPaint(); }
+async function stage(p, msg) { progress(p, t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
 const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
@@ -302,7 +303,11 @@ async function boot() {
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
-    onPauseChange: () => setZoomable(zoomMenuOpen(), true)   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
+    onPauseChange: (isOpen) => {
+      setZoomable(zoomMenuOpen(), true);   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
+      // CrazyGames: الشاشات/الوقفة = توقف عن اللعب، والقفل = رجوع للعب
+      if (isOpen) cgGameplayStop(); else cgGameplayStart();
+    }
   });
   // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
   await stage(0.94, 'تجهيز القائمة…');
@@ -354,6 +359,13 @@ async function boot() {
     sync();
   })();
   engine.runRenderLoop(loop);
+  // CrazyGames SDK: لو مش موجود (موقعنا) كل حاجة no-op — اللعبة بتكمل عادي
+  initCg({
+    muteAudio: () => { try { if (audio) audio.setMute(true); } catch (e) {} },
+    unmuteAudio: () => { try { if (audio) audio.setMute(false); } catch (e) {} },
+    pauseGame: () => { qaPaused = true; },
+    resumeGame: () => { qaPaused = false; }
+  }).then((ok) => { if (ok) { cgLoadingStop(); cgGameplayStart(); } });
   addEventListener('resize', () => engine.resize());
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
@@ -370,7 +382,34 @@ async function boot() {
   }
   // الزباين بيتولّدوا هنا، بعد ما المدينة اتبنت وقبل ما اللاعب يدخل — مش بعد الدخول
   try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
-  startI18n();   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
+  startI18n();
+  // صفحة الديف بس: رقم البناء ظاهر على شاشة البداية — عشان محدش يقيس بناء قديم من كاش
+  try {
+    if (/\/dev\.html$/.test(location.pathname)) {
+      const card = document.querySelector('#intro .icard');
+      if (card && !document.getElementById('buildTag')) {
+        const tag = document.createElement('div');
+        tag.id = 'buildTag';
+        tag.textContent = 'DEV · ' + BUILD;
+        tag.style.cssText = 'position:absolute;top:10px;right:10px;font:800 11px system-ui,Tahoma;color:#ffd166;background:rgba(40,30,0,.6);border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:3px 9px;z-index:2';
+        card.style.position = 'relative';
+        card.appendChild(tag);
+      }
+    }
+  } catch (e) {}
+  // زرار اللغة على شاشة البداية: اللاعب مش عارف يكتب ?lang= في اللينك
+  try {
+    const lb = document.getElementById('langBtn');
+    const paintLang = () => { if (lb) { lb.textContent = isEn() ? 'عربي' : 'EN'; lb.setAttribute('aria-label', isEn() ? 'Switch to Arabic' : 'التبديل للإنجليزية'); } };
+    paintLang();
+    if (lb) lb.addEventListener('click', () => {
+      setLang(isEn() ? 'ar' : 'en');   // بيحفظ الاختيار وبيرجّع/بيترجم كل النصوص والاتجاه
+      paintLang();
+      translateTree(document.body, true);
+      try { document.title = isEn() ? 'Cairo Taxi' : 'تاكسي القاهرة 4.0'; } catch (e) {}
+      if (hud && hud.repaintLang) hud.repaintLang();
+    });
+  } catch (e) {}   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
   hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
@@ -464,7 +503,9 @@ async function boot() {
       return out.slice(0, 40);
     },
     onPad: () => padOn,
-    garageOpen: () => (garage ? garage.open() : null),
+    // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
+    // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
+    garageOpen: () => (meta ? meta.open('showroom') : (garage ? garage.open() : null)),
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
       speed: () => {
@@ -504,6 +545,11 @@ async function boot() {
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     tripState: () => (jobs && jobs.state ? jobs.state() : null),
     // ?qa=1 بس: تغيير المحفظة الحقيقية (مش شاشة الكاش) عشان يتجرّب الشراء فعليًا
+    // ?qa=1 بس: قطع الغيار (العملة التانية) عشان اختبار التطويرات يبقى ممكن
+    setGems: (n) => {
+      if (!qaActive()) return null;
+      try { const g = Math.max(0, Math.round(Number(n) || 0)); localStorage.setItem('ct4.gems.v1', JSON.stringify(g)); if (meta && meta.open) meta.open('workshop'); return g; } catch (e) { return null; }
+    },
     setMoney: (n) => {
       if (!qaActive() || !jobs || !jobs.addMoney || !jobs.money) return null;
       const want = Math.max(0, Math.round(Number(n) || 0));
@@ -517,6 +563,7 @@ async function boot() {
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
     meta: () => meta,
+    setLang: (v) => setLang(v),
     daily: () => daily,
     paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
@@ -849,9 +896,14 @@ try {
     d.style.cssText = 'position:fixed;inset:0;z-index:200;background:#06141a;color:#eaf2f5;display:flex;' +
       'flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;' +
       'font-family:system-ui,Tahoma,sans-serif;direction:rtl;padding:24px';
-    d.innerHTML = '<div style="font-size:20px;font-weight:800">الرسم في المتصفح وقف</div>' +
-      '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>' +
-      '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>';
+    d.style.direction = isEn() ? 'ltr' : 'rtl';
+    d.innerHTML = (isEn()
+      ? '<div style="font-size:20px;font-weight:800">Rendering stopped</div>' +
+        '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">This happens when the browser loses the graphics context (too many tabs or low memory). Press the button to get back to your trip.</div>' +
+        '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">Reload</button>'
+      : '<div style="font-size:20px;font-weight:800">الرسم في المتصفح وقف</div>' +
+        '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>' +
+        '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>');
     document.body.appendChild(d);
     // لو الكونتكست رجع (Babylon بيرجّعه لوحده) الشاشة بتتشال — ضياع مؤقت مش موت اللعبة
     let n = 0;

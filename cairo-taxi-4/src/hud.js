@@ -2,6 +2,7 @@
 import { PRESETS, isPhone } from './quality.js';
 import { isEn, money, t, tLine, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
+import { cgMidgame } from './cg-bridge.js';
 
 export function createHUD(opts) {
   const warnAt = {};   // آخر مرة اتعرض فيها كل تحذير (فترة التهدئة)
@@ -51,7 +52,7 @@ export function createHUD(opts) {
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : 'اختار راكب') + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + t(o.kind || 'عادي') + '</u>' + (isEn() ? (' · Trip ' + (o.road || '—') + ' m') : (' · المشوار ' + (o.road || '—') + ' م')) + '</i>' +
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + t(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
@@ -98,7 +99,7 @@ export function createHUD(opts) {
       timerEl.style.borderColor = 'rgba(255,190,120,.6)';
       timerEl.style.font = '900 17px system-ui,Tahoma,sans-serif';
     } else {
-      timerEl.textContent = 'وقت المشوار ' + clock;
+      timerEl.textContent = t('وقت المشوار') + ' ' + clock;   // كان بيرسم العربي مباشرة
       timerEl.style.background = 'rgba(6,20,26,.72)';
       timerEl.style.borderColor = 'rgba(255,255,255,.16)';
       timerEl.style.font = '800 17px system-ui,Tahoma,sans-serif';
@@ -474,7 +475,8 @@ export function createHUD(opts) {
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
-      (r.bonus ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
+      // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
+      ((r.mult && r.mult !== 1 && r.bonus) ? row(t('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
       row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row(t('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + t('م') + '</span>') +
       row(t('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + t('ثانية') + '</span>') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
@@ -491,6 +493,7 @@ export function createHUD(opts) {
     translateTree(cardEl, true);
     const sb = cardEl.querySelector('#ct4cardShare');
     if (sb) sb.onclick = () => shareCard(r);
+    cgMidgame(true);   // CrazyGames: إعلان midgame بعد كارت النتيجة (الفاصل جوّه cg.js)
     const cb = cardEl.querySelector('#ct4cardClose');
     if (cb) cb.onclick = () => { if (cardEl) { cardEl.remove(); cardEl = null; } };
     return cardEl;
@@ -572,8 +575,11 @@ export function createHUD(opts) {
     peekViolsCount: () => tripViols,
     bumpCount: () => tripKinds['خبطة'] || 0,
     peekViols() {
+      // المفاتيح جوّه العدّاد عربي (خبطة/مخالفة) عشان bumpCount يقراها،
+      // لكن اللي بيتعرض في الكارت لازم يتبع لغة اللعبة
+      const label = (k) => (isEn() ? ({ 'خبطة': 'Bump', 'مخالفة': 'Violation', 'لجنة': 'Checkpoint' }[k] || k) : k);
       const parts = [];
-      for (const k in tripKinds) parts.push(k + ' ' + tripKinds[k]);
+      for (const k in tripKinds) parts.push(label(k) + ' ' + tripKinds[k]);
       return parts.join(' · ');
     },
     setQuality(k) { setActive(qButtons, k); },
@@ -585,7 +591,7 @@ export function createHUD(opts) {
       if(key===abandonKey)return;
       abandonKey=key;
       if(!abandonEl){
-        abandonEl=document.createElement('div');abandonEl.id='ct4-abandon';abandonEl.dir='rtl';
+        abandonEl=document.createElement('div');abandonEl.id='ct4-abandon';abandonEl.dir=isEn()?'ltr':'rtl';
         abandonEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(176px,23vh);z-index:40;pointer-events:none;max-width:85vw;white-space:nowrap;padding:7px 12px;border-radius:9px;border:1px solid #ffb465;color:#fff4d9;background:#342017;font:800 14px system-ui,Tahoma,sans-serif;text-align:center';
         document.body.appendChild(abandonEl);
       }
@@ -593,8 +599,8 @@ export function createHUD(opts) {
       // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
       // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
       abandonEl.textContent=warn
-        ? (delivery?'الشحنة هتتلغي بعد ':'الراكب هينزل بعد ')+n+' ث'
-        : (delivery?'الشحنة مستنية: ':'الراكب مستني: ')+n+' ث';
+        ? (isEn() ? (delivery?'Parcel cancels in ':'Passenger leaves in ') : (delivery?'الشحنة هتتلغي بعد ':'الراكب هينزل بعد '))+n+(isEn()?' sec':' ث')
+        : (isEn() ? (delivery?'Parcel waiting: ':'Passenger waiting: ') : (delivery?'الشحنة مستنية: ':'الراكب مستني: '))+n+(isEn()?' sec':' ث');
       abandonEl.style.font = warn ? '900 16px system-ui,Tahoma,sans-serif' : '800 14px system-ui,Tahoma,sans-serif';
       abandonEl.style.background=warn||sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
     },
@@ -632,7 +638,7 @@ export function createHUD(opts) {
         dmgBar.parentNode.classList.toggle('low', o.dmg > 0.6);
       }
       if (comboChip) {
-        if (o.combo > 1) { comboChip.hidden = false; comboChip.textContent = 'كومبو ×' + o.combo; }
+        if (o.combo > 1) { comboChip.hidden = false; comboChip.textContent = (isEn() ? 'COMBO x' : 'كومبو ×') + o.combo; }
         else comboChip.hidden = true;
       }
     },
@@ -687,7 +693,10 @@ export function createHUD(opts) {
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
         lastStreet = s.id;
-        streetAr.textContent = s.ar; streetEn.textContent = s.en;
+        // في وضع en الشارع بيتعرض لاتيني بس — العربي فوقه كان آخر نص عربي في المدينة
+        streetAr.textContent = isEn() ? '' : s.ar;
+        streetAr.style.display = isEn() ? 'none' : '';
+        streetEn.textContent = s.en;
       }
       paxAcc += delta;
       if (paxAcc > 0.6) { paxAcc = 0; paintPax(); }

@@ -183,8 +183,9 @@ export class Taxi {
         const f = Math.min(1.25, speed / 7);
         // فرامل كانت 2.6 g (8.3 م من 75) — جرجرناها لحوالي 1 g
         // فرامل أقوى بشكل واضح (جرجس: من ٦٥ لصفر في أقل من ١.٥ ث) — كانت ~١g
-        vc.setWheelBrake(0, 44 + 52 * f); vc.setWheelBrake(1, 44 + 52 * f);
-        vc.setWheelBrake(2, 130 + 190 * f); vc.setWheelBrake(3, 130 + 190 * f);
+        // عزم الفرامل مضبوط مع BRAKE_GRIP عشان الوقفة من 100 تبقى ~1.9 ث (كانت 2.6)
+        vc.setWheelBrake(0, 39 + 46 * f); vc.setWheelBrake(1, 39 + 46 * f);
+        vc.setWheelBrake(2, 114 + 167 * f); vc.setWheelBrake(3, 114 + 167 * f);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
         this.revHold = 0;
       } else if (back < 0.35 && (this.revHold || 0) < 0.4) {
@@ -224,10 +225,13 @@ export class Taxi {
       // وقت الفرملة الجريب هو اللي بيحدد مسافة الوقوف (مش قوة الفرامل)،
       // فبننزّله لحوالي 1 g بدل 1.7 g — 75 كم/س بتقف في ~22 م مش 13.
       const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
-      const slip = (braking ? 1.05 : 3.1) * this.tuning.grip;
+      // معامل الفرملة الوحيد: 1.35 بيقرّب الوقفة من 100 لـ0 من ~2.6 ث لـ~1.9 ث.
+      // مابيلمسش التسارع ولا السقف ولا الجريب في الوضع العادي — الفرملة بس.
+      const BRAKE_GRIP = 1.28;
+      const slip = (braking ? 1.05 * BRAKE_GRIP : 3.1) * this.tuning.grip;
       vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
       // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
-      const slipF = (braking ? 1.45 : 4.1) * this.tuning.grip;
+      const slipF = (braking ? 1.45 * BRAKE_GRIP : 4.1) * this.tuning.grip;
       vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
     }
     // توجيه حساس للسرعة

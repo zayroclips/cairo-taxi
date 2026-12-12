@@ -27,7 +27,7 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
   background:rgba(6,10,16,.72);backdrop-filter:blur(3px);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
 #intro[hidden]{display:none;pointer-events:none;visibility:hidden;}   /* دفاع تاني: وهي مخفية مينفعش تمسك أي لمسة */
 #intro .icard{width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
-  border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:20px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
+  border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:46px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
 #intro .ititle{font-size:20px;font-weight:800;color:#eaf3ff;margin-bottom:4px;}
 #intro .isub{font-size:12px;color:#8fb3d6;margin-bottom:14px;}
 #intro .iline{display:flex;gap:9px;align-items:flex-start;color:#d7e6f7;font-size:14px;line-height:1.55;margin-bottom:10px;}
@@ -36,10 +36,13 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
 #intro .ikeys{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px;}
 #intro .ikeys b{font-weight:700;font-size:12px;color:#cfe4ff;background:rgba(90,170,255,.16);
   border:1px solid rgba(140,200,255,.3);border-radius:9px;padding:5px 9px;}
+#intro #langBtn{position:absolute;top:10px;left:10px;padding:6px 12px;border-radius:999px;border:1px solid rgba(140,200,255,.35);
+  background:rgba(16,26,38,.92);color:#cfe6ff;font:800 12px 'Cairo',system-ui,Tahoma;cursor:pointer;z-index:2;}
+#intro #langBtn:active{transform:translateY(1px);}
 #intro #istart{width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(180deg,#3ea0ff,#1f6fd0);
   color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;}
 #intro #istart:active{transform:translateY(1px);}
-#gashint{position:fixed;z-index:26;display:none;pointer-events:none;width:92px;text-align:center;
+#gashint{position:fixed;z-index:26;display:none;pointer-events:none;width:88px;max-width:calc(100vw - 16px);text-align:center;
   background:rgba(255,200,0,.96);color:#1b1400;font:800 12px 'Cairo',system-ui,Tahoma;
   padding:6px 0;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:gasbob 1.15s ease-in-out infinite;}
 #gashint.on{display:block;}
@@ -243,6 +246,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #race[hidden]{display:none;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
+/* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
+   بيوصّل للاتنين مفتوحين في نفس الوقت. متغيّرهاش من غير ما تراجع screens.js esc(). */
 #chals{position:fixed;inset:0;z-index:46;background:rgba(4,8,12,.92);display:flex;padding:8px;overflow:hidden;}
 #chals[hidden]{display:none;}
 #chals .cwrap{width:100%;height:100%;min-width:0;display:flex;flex-direction:column;background:rgba(10,17,26,.99);border:1px solid rgba(120,190,255,.28);border-radius:16px;overflow:hidden;}
@@ -319,6 +324,9 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #paxPanel.on{display:flex;}
 #paxPanel .ph{flex:0 0 auto;font:800 11px 'Cairo',system-ui,Tahoma;color:#8fd3ff;text-align:right;direction:rtl;padding:0 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #paxPanel button{pointer-events:auto;flex:0 0 auto;display:flex;flex-direction:column;gap:0;direction:rtl;border:1px solid rgba(140,200,255,.22);background:rgba(16,26,38,.92);color:#eaf2f5;border-radius:9px;padding:1px 5px;font:700 11px 'Cairo',system-ui,Tahoma;cursor:pointer;text-align:right;line-height:1.1;}
+/* وضع إنجليزي: الكارت يقرا LTR — الأسماء كانت بتتقطع سطرين والوحدات بتلزق في السطر */
+html[lang="en"] #paxPanel button,html[lang="en"] #paxPanel .ph{direction:ltr;text-align:left;}
+html[lang="en"] #paxPanel button i,html[lang="en"] #paxPanel button s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;}
 #paxPanel button b{display:flex;align-items:baseline;gap:6px;min-width:0;font-weight:800;font-size:11.5px;color:#fff;line-height:1.1;}
 #paxPanel button b span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #paxPanel button b em{flex:0 0 auto;font-style:normal;font-weight:800;color:#ffd24a;font-size:11.5px;}
@@ -606,6 +614,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   <h1>نسخة الديف</h1>
   <p>دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi</p>
 </div>
+<script src="cg.js"></script>
 <script>
 /* لغة شاشة التحميل: الـi18n بيدخل بعد ما الباندل يتحمّل، فالنصوص اللي هنا
    لازم تختار لغتها بنفسها من ?lang= أو من اختيار اللاعب المحفوظ. */
@@ -624,11 +633,50 @@ try {
     if (_br) _br.textContent = 'Try again';
   }
 } catch (e) {}
+/* شاشة التحميل بتظهر قبل ما الباندل (والـi18n) يتحمّلوا، واللاعب بيشوف الـHUD
+   الثابت تحتها. من غير الترجمة المبكرة دي بيفضل عربي أول ٥ ثواني في وضع en. */
+try {
+  if (CT4_LANG === 'en') {
+    var _bm2 = document.getElementById('bmsg');
+    if (_bm2) { _bm2.dir = 'ltr'; _bm2.style.direction = 'ltr'; }   // «…Loading» مكانتش تتقرا صح في RTL
+    var EARLY = {
+      'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
+      'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
+      'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
+      'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…'
+    };
+    var walk = function (n) {
+      if (!n) return;
+      if (n.nodeType === 3) {
+        var k = (n.nodeValue || '').trim();
+        if (k && EARLY[k]) n.nodeValue = n.nodeValue.replace(k, EARLY[k]);
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
+      for (var i = 0; i < n.childNodes.length; i++) walk(n.childNodes[i]);
+    };
+    var early = function () { try { walk(document.body); } catch (e) {} };
+    var dirFix = function () {
+      try {
+        var card = document.querySelector('#intro .icard');
+        if (card) { card.dir = 'ltr'; card.style.textAlign = 'left'; }
+        var lines = document.querySelectorAll('#intro .iline, #intro .isub, #intro .ititle');
+        for (var i = 0; i < lines.length; i++) lines[i].dir = 'ltr';
+        var boot = document.getElementById('boot'); if (boot) boot.dir = 'ltr';
+        var keys = document.querySelector('#intro .ikeys');
+        if (keys) { keys.dir = 'ltr'; keys.style.flexDirection = 'row-reverse'; }
+      } catch (e) {}
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { early(); dirFix(); }); else { early(); dirFix(); }
+  }
+} catch (e) {}
+
 /* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b236';
+  var B = 'b237';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -888,6 +936,7 @@ function ct4Load() {
     <div class="iline"><span class="inum">٢</span><span>وصّله لنقطة النزول.</span></div>
     <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
     <div class="ikeys"><b>بنزين</b><b>فرامل</b><b>يمين</b><b>شمال</b></div>
+    <button id="langBtn" type="button" aria-label="اللغة / Language">EN</button>
     <button id="istart" type="button">ابدأ</button>
   </div>
 </div>

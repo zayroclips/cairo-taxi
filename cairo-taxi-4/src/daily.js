@@ -18,9 +18,11 @@ export const CHALLENGES = [
   { id: 't7',  ar: '٢ كم في المدينة', en: '2 KM', kind: 'meters', target: 2000, bonus: 260, gift: null },
   { id: 't8',  ar: '٣ كم في المدينة', en: '3 KM', kind: 'meters', target: 3000, bonus: 320, gift: 'coins' },
   { id: 't9',  ar: 'كومبو ×٤', en: 'COMBO x4', kind: 'combo', target: 4, bonus: 200, gift: null },
-  { id: 't10', ar: 'كومبو ×٦', en: 'COMBO x6', kind: 'combo', target: 6, bonus: 280, gift: 'nitro' },
+  { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
+
   { id: 't11', ar: 'سرعة ٩٥ كم/س', en: 'Top speed 95 km/h', kind: 'speed', target: 95, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ١٠٠ كم/س', en: 'Top speed 100 km/h', kind: 'speed', target: 100, bonus: 240, gift: null },
+  { id: 't12', ar: 'سرعة ٩٨ كم/س', en: 'Top speed 98 km/h', kind: 'speed', target: 98, bonus: 240, gift: null },
+
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
   { id: 't15', ar: '١٠٠ جنيه في اليوم', en: '100 EGP', kind: 'fare', target: 100, bonus: 180, gift: null },
@@ -31,7 +33,7 @@ export const CHALLENGES = [
   { id: 't20', ar: 'مشوارين لمسافة بعيدة', en: '2 LONG TRIPS', kind: 'longTrips', target: 2, bonus: 260, gift: null },
   { id: 't21', ar: 'مشوار واحد بسرعة', en: 'QUICK TRIP', kind: 'fastTrips', target: 1, bonus: 150, gift: null },
   { id: 't22', ar: '٢.٥ كم في المدينة', en: '2.5 KM', kind: 'meters', target: 2500, bonus: 240, gift: null },
-  { id: 't23', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 260, gift: null },
+  { id: 't23', ar: '١٠ مشاوير نظيفة', en: '10 CLEAN TRIPS', kind: 'cleanTrips', target: 10, bonus: 260, gift: null },
   { id: 't24', ar: '٤ مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
   { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
   { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
@@ -76,11 +78,22 @@ export function createChallenges(ctx) {
     return CHALLENGES.find((c) => c.id === p.id) || CHALLENGES[0];
   };
   let ch = today();
+  // هدف السرعة نسبي لسقف العربية الحالية (بعد التطويرات) — الهدف الثابت كان بيكسر نفسه:
+  // على عربية ستوك كان على الشعرة، وعلى موتور مطوّر كان بيتحقق في ٣ ثواني.
+  // بيتحسب ويتخزن أول ما التحدي يتولّد، فما بيتحركش تحت اللاعب في نص اليوم.
+  const capKmh = () => {
+    try { return Math.max(60, Math.round((taxi && taxi.maxSpeed ? taxi.maxSpeed : 100 / 3.6) * 3.6)); }
+    catch (e) { return 100; }
+  };
+  const targetFor = (c) => (c && c.kind === 'speed' ? Math.round(capKmh() * 0.97) : (c ? c.target : 0));
   let st = read(KEY, null);
   if (!st || st.day !== dayKey() || st.id !== ch.id) {
-    st = { day: dayKey(), id: ch.id, progress: 0, done: false, claimed: false, bonusDone: false, last: {} };
+    st = { day: dayKey(), id: ch.id, target: targetFor(ch), progress: 0, done: false, claimed: false, bonusDone: false, last: {} };
     write(KEY, st);
   }
+  // تحديث من بيلد قديم: الهدف المخزّن مكانش موجود
+  if (!st.target || typeof st.target !== 'number') { st.target = targetFor(ch); write(KEY, st); }
+  const target = () => (st.target || targetFor(ch));
   let last = { trips: null, dmg: null, fare: null, meters: 0, cleanStreak: 0, lastDmgAt: Date.now() };
   let hudEl = null;
   // الدهان المكسوب من تحدي سابق بيفضل على العربية بعد ما اللعبة تقفل وتفتح
@@ -90,7 +103,7 @@ export function createChallenges(ctx) {
   } catch (e) {}
 
   function money() { return jobs && jobs.money ? jobs.money() : 0; }
-  function progressPct() { return Math.min(100, Math.round((st.progress / ch.target) * 100)); }
+  function progressPct() { return Math.min(100, Math.round((st.progress / target()) * 100)); }
 
   function ensureHud() {
     if (hudEl || typeof document === 'undefined') return;
@@ -103,10 +116,14 @@ export function createChallenges(ctx) {
   }
   function renderHud() {
     if (!hudEl) return;
-    const v = Math.min(ch.target, st.progress);
-    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + ch.target + ' ' + tr('م')) : (v + ' / ' + ch.target);
+    const tg = target();
+    const v = Math.min(tg, st.progress);
+    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : (v + ' / ' + tg);
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
-    const nm = getLang() === 'en' ? ch.en : ch.ar;
+    // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
+    const nm = ch.kind === 'speed'
+      ? (getLang() === 'en' ? ('Top speed ' + tg + ' km/h') : ('سرعة ' + tg + ' كم/س'))
+      : (getLang() === 'en' ? ch.en : ch.ar);
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + nm + '</div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
       '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>';
@@ -130,12 +147,26 @@ export function createChallenges(ctx) {
   }
 
   function complete(mult) {
-    if (st.done) return;
+    const m = mult || 1;
+    // التحدي بيكمل لوحده أول ما الهدف يوصل (×1). لو اللاعب شاف الإعلان بعد كده،
+    // لازم ياخد الفرق + الهدية — قبل كده كان الإعلان بيتفرّج وياخد ولا حاجة.
+    if (st.done) {
+      if (m > 1 && !st.bonusDone) {
+        st.bonusDone = true;
+        const extra = Math.round(ch.bonus * (m - 1));
+        if (jobs && jobs.addMoney) jobs.addMoney(extra);
+        const giftTxt = grant(ch.gift);
+        if (hud && hud.toast) hud.toast(tr('بونص مضاعف + الهدية') + ' · +' + extra + ' ' + tr('جنيه') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
+        write(KEY, st);
+        renderHud();
+      }
+      return;
+    }
     st.done = true;
-    if (mult > 1) st.bonusDone = true;
-    const bonus = Math.round(ch.bonus * (mult || 1));
+    if (m > 1) st.bonusDone = true;
+    const bonus = Math.round(ch.bonus * m);
     if (jobs && jobs.addMoney) jobs.addMoney(bonus);
-    const giftTxt = mult > 1 ? grant(ch.gift) : '';
+    const giftTxt = m > 1 ? grant(ch.gift) : '';
     if (hud && hud.toast) hud.toast(tr('تحدي اليوم خلص') + ' · +' + bonus + ' ' + tr('جنيه') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
     write(KEY, st);
     renderHud();
@@ -158,7 +189,9 @@ export function createChallenges(ctx) {
     if (newTrips > 0) {
       if (ch.kind === 'trips') st.progress += newTrips;
       if (ch.kind === 'cleanTrips') { if (!dmgUp) st.progress += newTrips; }
-      if (ch.kind === 'fastTrips' && j.kind === 'timed') st.progress += newTrips;
+      // «مستعجل» = مشوار خلص في وقته. قبل كده كان بيستنى مهمة kind='timed' اللي مش موجودة
+      // في اللعب الحر خالص (اتنين بس في القصة) — فالتحدي كان مستحيل.
+      if (ch.kind === 'fastTrips' && (j.kind === 'timed' || (j.paid || 0) > (j.fare || 0))) st.progress += newTrips;
       if (ch.kind === 'longTrips' && (j.meters || 0) > 900) st.progress += newTrips;
       last.trips = j.trips || 0;
     }
@@ -189,7 +222,7 @@ export function createChallenges(ctx) {
       else st.progress += 0.25;
     }
     last.dmg = dmgNow;
-    if (st.progress >= ch.target && !st.done) complete(1);
+    if (st.progress >= target() && !st.done) complete(1);
     else if (!st.done) { write(KEY, st); }
     renderHud();
   }
@@ -199,6 +232,15 @@ export function createChallenges(ctx) {
   }
   function watchAd() {
     if (!adAvailable()) return { ok: false, reason: 'unavailable' };
+    // لو الجسر شغال نستخدمه: بيكتم الصوت ويوقف اللعبة وقت الإعلان، وadError = مفيش مكافأة
+    try {
+      if (window.CG && typeof window.CG.rewarded === 'function') {
+        // CG.rewarded مش بترجّع قيمة؛ بتنده onReward لما الإعلان يخلص فعلًا،
+        // وonNoAd لو مفيش SDK أو الإعلان اترفض — فمفيش مكافأة في الحالتين
+        window.CG.rewarded(() => complete(2), () => {});
+        return { ok: true };
+      }
+    } catch (e) {}
     try {
       window.CrazyGames.SDK.ad.requestAd('rewarded', { adFinished: () => complete(2), adError: () => {} });
       return { ok: true };

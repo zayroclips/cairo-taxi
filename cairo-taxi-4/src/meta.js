@@ -8,18 +8,18 @@ const GEMS_KEY = 'ct4.gems.v1';
 const TRIPS_KEY = 'ct4.trips.v1';
 
 const UPGRADES = [
-  { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '', max: 9,  base: 900,  step: 1.55, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'nitro',   ar: 'نيتروس',  en: 'NITRO',   icon: '', max: 6,  base: 1200, step: 1.6,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'brakes',  ar: 'فرامل',   en: 'BRAKES',  icon: '', max: 7,  base: 750,  step: 1.5,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
-  { id: 'chassis', ar: 'شاسيه',   en: 'CHASSIS', icon: '', max: 14, base: 600,  step: 1.45, gate: (lvl) => lvl < 4 ? null : `يفتح مع ليفل ${lvl}` }
+  { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '', max: 9,  base: 400,  step: 1.22, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'nitro',   ar: 'نيتروس',  en: 'NITRO',   icon: '', max: 6,  base: 500,  step: 1.22,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'brakes',  ar: 'فرامل',   en: 'BRAKES',  icon: '', max: 7,  base: 300,  step: 1.22,  gate: (lvl) => lvl < 2 ? null : `يفتح مع ليفل ${lvl}` },
+  { id: 'chassis', ar: 'شاسيه',   en: 'CHASSIS', icon: '', max: 6,  base: 480,  step: 1.22, gate: (lvl) => lvl < 4 ? null : `يفتح مع ليفل ${lvl}` }
 ];
 
 export const VEHICLES = [
   { id: 'private', ar: 'ملكي',      en: 'PRIVATE',  speed: 1.00, accel: 1.00, weight: 1.00, fare: 1.00, price: 0,     gate: 0 },
-  { id: 'classic', ar: 'كلاسيك',    en: 'CLASSIC',  speed: 0.92, accel: 0.95, weight: 0.95, fare: 1.05, price: 6000,  gate: 2 },
-  { id: 'microbus', ar: 'ميكروباص', en: 'MICROBUS', speed: 0.82, accel: 0.80, weight: 1.35, fare: 1.35, price: 12000, gate: 4 },
-  { id: 'tuktuk',  ar: 'توك توك',   en: 'TUK TUK',  speed: 0.58, accel: 0.70, weight: 0.60, fare: 0.80, price: 3500,  gate: 1 },
-  { id: 'tricycle', ar: 'تروسيكل',  en: 'TRICYCLE', speed: 0.45, accel: 0.62, weight: 0.55, fare: 0.70, price: 2500,  gate: 1 }
+  { id: 'classic', ar: 'كلاسيك',    en: 'CLASSIC',  speed: 0.92, accel: 0.95, weight: 0.95, fare: 1.05, price: 1500,  gate: 2 },
+  { id: 'microbus', ar: 'ميكروباص', en: 'MICROBUS', speed: 0.82, accel: 0.80, weight: 1.35, fare: 1.35, price: 2500, gate: 4 },
+  { id: 'tuktuk',  ar: 'توك توك',   en: 'TUK TUK',  speed: 0.58, accel: 0.70, weight: 0.60, fare: 0.80, price: 1200,  gate: 1 },
+  { id: 'tricycle', ar: 'تروسيكل',  en: 'TRICYCLE', speed: 0.45, accel: 0.62, weight: 0.55, fare: 0.70, price: 900,  gate: 1 }
 ];
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
@@ -31,6 +31,7 @@ function state() {
     owned: s.owned && typeof s.owned === 'object' ? s.owned : { lada: 1 },
     upgrades: Object.assign({ engine: 0, nitro: 0, brakes: 0, chassis: 0 }, s.upgrades || {}),
     vehicle: s.vehicle || 'private',
+    vehOwned: s.vehOwned && typeof s.vehOwned === 'object' ? s.vehOwned : {},
     car: s.car || 'lada'
   };
 }
@@ -179,7 +180,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>${tr('لفل')} ${lvl}</span><span>${pct}% ${tr('للمستوى الجاي')}</span></div>
+      <div class="row"><span>${tr('لفل')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${pct}%</span> ${tr('للمستوى الجاي')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -200,7 +201,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b><span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span></b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
+        <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
       <button class="m-btn" data-go="close">${tr('كمّل اللعب')}</button>
@@ -212,6 +213,12 @@ export function createMeta(jobs, taxi, opts) {
     try { const v = JSON.parse(localStorage.getItem('ct4.coupon.v1') || 'null'); return v && v.percent ? v.percent : 0; } catch (e) { return 0; }
   }
   function carPrice(c) { const p = couponPct(); return p ? Math.round(c.price * (1 - p / 100)) : c.price; }
+  // «محتاج ٣٠٬٠٠٠ ج.م كمان» بالعربي، و«Need 30,000 EGP more» بالإنجليزي —
+  // «كمان» لوحدها بتترجم "another" وبتطلع جملة مكسّرة في الإنجليزي
+  function needMore(c) {
+    const n = (carPrice(c) - money()).toLocaleString('en');
+    return getLang() === 'en' ? `Need ${n} EGP more` : `${tr('محتاج')} ${n} ${tr('ج.م')} ${tr('كمان')}`;
+  }
 
   function showroom() {
     const s = state();
@@ -221,11 +228,15 @@ export function createMeta(jobs, taxi, opts) {
       const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
       return `<div class="m-card">
         <div class="ph">
+
           <img src="thumbs/${c.thumb || c.id}.png" alt="${getLang() === 'en' ? c.en : c.ar}" loading="lazy">
-          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
+          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : (getLang() === 'en' ? 'Not owned' : tr('مقفولة'))}</span>
         </div>
         <div class="body">
-          <div class="nm">${getLang() === 'en' ? `<span>${c.en}</span>` : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
+          <div class="nm">${getLang() === 'en'
+            ? `<span>${c.en}</span><em dir="rtl" style="unicode-bidi:isolate">${c.ar}</em>`
+            : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
+
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
             ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
             : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
@@ -233,7 +244,7 @@ export function createMeta(jobs, taxi, opts) {
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
             : (money() < carPrice(c)
-                ? `<div class="short" style="font-size:10.5px;color:#ff9b6a;margin-top:2px">${tr('محتاج')} ${(carPrice(c) - money()).toLocaleString('en')} ${tr('ج.م')} ${tr('كمان')}</div><button class="m-btn lockbtn" data-try="${c.id}" disabled style="opacity:.55;cursor:not-allowed">${tr('مقفول')}</button>`
+                ? `<div class="short" style="font-size:10.5px;color:#ff9b6a;margin-top:2px">${needMore(c)}</div><button class="m-btn lockbtn" data-try="${c.id}" disabled style="opacity:.55;cursor:not-allowed">${tr('مقفول')}</button>`
                 : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
         </div>
       </div>`;
@@ -266,7 +277,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} <span dir="ltr" style="unicode-bidi:isolate">${l} / ${u.max}</span></small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b>${l}/${u.max}</b></div>
+        <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
         ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         <div class="buy">
           <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
@@ -275,7 +286,7 @@ export function createMeta(jobs, taxi, opts) {
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('الورشة') : 'الورشة · WORKSHOP'}</h2></div>
-      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span>${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
+      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
@@ -328,7 +339,7 @@ export function createMeta(jobs, taxi, opts) {
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
-      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + tr('محتاج') + ' ' + (carPrice(c) - money()).toLocaleString('en') + ' ' + tr('ج.م') + ' ' + tr('كمان')); };
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + needMore(c)); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {

@@ -33,6 +33,14 @@ const NAME_EN = { 'باسم': 'Bassem', 'هدى': 'Hoda', 'عم صابر': 'Uncl
 const nmOut = (n) => (isEn() && NAME_EN[n]) ? NAME_EN[n] : n;
 const nameAt = (i) => (isEn() ? NAMES_EN[i % NAMES_EN.length] : NAMES[i % NAMES.length]);
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
+// أسماء الأماكن كانت بتفضل عربي جوه جملة إنجليزي — دلوقتي ليها مقابل إنجليزي
+const PLACES_EN = {
+  'وسط البلد': 'Downtown', 'ميدان التحرير': 'Tahrir Square', 'كورنيش النيل': 'Nile Corniche',
+  'رمسيس': 'Ramses', 'بورسعيد': 'Port Said St', 'الجلاء': 'El Galaa', 'قصر النيل': 'Kasr El Nil',
+  'التحرير': 'El Tahrir', 'محمد محمود': 'Mohamed Mahmoud', 'الجمهورية': 'El Gomhoreya',
+  'الألفي': 'El Alfy', 'عماد الدين': 'Emad El Din'
+};
+const plc = (p) => (isEn() ? (PLACES_EN[p] || p) : p);
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
@@ -410,11 +418,17 @@ export function createJobs(scene, taxi, hud) {
     // كان بيفترض ~٨ كم/س فمشوار ١٢٩ م كان بياخد ٦١ ث، وأي توقف كان بيسلّم الزبون ببلاش.
     J.limit = Math.max(8, Math.round((total / 1.667 + 12 * (J.legs.length - 1)) * (J.timeMul || 1)));
     stall.active = true; stall.t = 0; stall.seg = 0; stall.points = []; stall.total = 0; stall.tripT = 0;
-    const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
-    say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
+    const t = isEn()
+      ? { ride: '', timed: ' · on the clock', delivery: ' · parcel', multi: ' · ' + J.legs.length + ' stops', chase: '' }[J.kind]
+      : { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
+    say(isEn()
+      ? (J.kind === 'delivery' ? 'Deliver the parcel' : J.name + ' got in') + ' — ' + plc(d0.place) + t
+      : (J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
     // إشعار ركوب واضح (مش سطر صغير بس): توست + صوت + عدّاد الوقت لو المشوار له وقت
     if (hud && hud.toast) {
-      hud.toast((J.kind === 'delivery' ? 'الشحنة اتحمّلت · ' : J.name + ' ركب معاك · ') + d0.place, 4200, 'good');
+      hud.toast(isEn()
+        ? (J.kind === 'delivery' ? 'Parcel loaded · ' : J.name + ' is with you · ') + plc(d0.place)
+        : (J.kind === 'delivery' ? 'الشحنة اتحمّلت · ' : J.name + ' ركب معاك · ') + plc(d0.place), 4200, 'good');
     }
     if (aud && aud.say && J.kind !== 'delivery') aud.say('يلا بينا على ' + d0.place);
     J.idleT = 0;
@@ -629,7 +643,7 @@ export function createJobs(scene, taxi, hud) {
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say('قرّب ناحية الأسفلت عشان الراكب يركب');
-      else if(speed>BOARD_SPEED)say('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');
+      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : 'هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي');
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
@@ -679,7 +693,9 @@ export function createJobs(scene, taxi, hud) {
         }
       } else {
         J.ringHint = false;
-        say((J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
+        say(isEn()
+          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + J.pick.s.en + ' · ' + Math.round(d) + ' m'
+          : (J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
@@ -727,7 +743,7 @@ export function createJobs(scene, taxi, hud) {
           J.leg++; markAt(J.legs[J.leg], true);
           J.limit += 20;
           J.announceUntil = simMs + 4500;
-          if (hud && hud.toast) hud.toast('وقفة جديدة · ' + J.legs[J.leg].place + ' · +٢٠ ثانية', 4200, 'good');
+          if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : 'وقفة جديدة · ') + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : ' · +٢٠ ثانية'), 4200, 'good');
           if (aud && aud.say) aud.say('خدني ' + J.legs[J.leg].place + ' كمان');
           say('وقفة ' + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + ' · +٢٠ ث');
         } else finish(true);
@@ -735,7 +751,10 @@ export function createJobs(scene, taxi, hud) {
         // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد
         failLate();
       } else if (simMs >= (J.announceUntil || 0)) {
-        say('ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + leg.place +
+        say(isEn()
+          ? 'Take ' + (J.kind === 'delivery' ? 'the parcel' : J.name) + ' to ' + plc(leg.place) +
+            ' · ' + Math.round(d) + ' m · ' + left + ' sec · meter ' + J.fare + ' EGP'
+          : 'ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + plc(leg.place) +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }
     } else if (J.state === 'chase') {
@@ -783,7 +802,8 @@ export function createJobs(scene, taxi, hud) {
       return paid;
     },
     addMoney(n) {
-      money += (n | 0); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
+      // Math.round مش |0: القطع كان بيضيّع الكسر اللي economy.qaSet بيحسبه، فكان الفحص بيقرا رصيد غلط
+      money = Math.round(money + (Number(n) || 0)); writeMoney(money); if (hud.setCash) hud.setCash(money); return money;
     },
     // تسخين الزباين قبل ما اللاعب يدخل المدينة: كانوا بيتولّدوا بعد الدخول،
     // فالمدينة تفضل فاضية 15-20 ثانية واللاعب واقف مش عارف يعمل إيه.
