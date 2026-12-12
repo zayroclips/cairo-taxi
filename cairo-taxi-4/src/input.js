@@ -115,6 +115,23 @@ export function initInput(handlers = {}) {
 
   // كل زرار بيقفل على إصبع واحد: لمسة تانية على نفس الزرار مش بتلخبطه،
   // والزرار بيتفك لو الإصبع اتحرك برّه أو اللمسة اتلغت (كان ممكن يفضل عالق).
+  // شبكة أمان: أي إصبع بيترفع في أي مكان على الشاشة بيفك كل زرار كان ماسكه —
+  // كان الزرار بيفضل مضغوط للأبد لو الـpointerup وصل بـpointerId مختلف (بنزين عالق على تليفون حقيقي)
+  const heldByPointer = new Map();
+  const releasePointer = (pid) => {
+    const fns = heldByPointer.get(pid);
+    if (!fns) return;
+    heldByPointer.delete(pid);
+    for (const f of fns) { try { f(); } catch (e) {} }
+  };
+  const releaseAll = () => { for (const pid of Array.from(heldByPointer.keys())) releasePointer(pid); };
+  document.addEventListener('pointerup', (e) => releasePointer(e.pointerId), true);
+  document.addEventListener('pointercancel', (e) => releasePointer(e.pointerId), true);
+  addEventListener('pointerup', (e) => releasePointer(e.pointerId), true);
+  addEventListener('pointercancel', () => releaseAll(), true);
+  addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
   const bind = (id, prop) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -125,13 +142,16 @@ export function initInput(handlers = {}) {
       heldBy = e.pointerId;
       input.touch[prop] = 1; input.touchAt[prop] = performance.now();
       el.classList.add('on');
+      const rel = () => { if (heldBy === e.pointerId) heldBy = null; input.touch[prop] = 0; el.classList.remove('on'); };
+      const arr = heldByPointer.get(e.pointerId) || [];
+      arr.push(rel); heldByPointer.set(e.pointerId, arr);
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
     };
     const off = (e) => {
       e.preventDefault();
-      if (heldBy !== null && e.pointerId !== undefined && e.pointerId !== heldBy) return;
       heldBy = null;
       input.touch[prop] = 0; el.classList.remove('on');
+      if (e.pointerId !== undefined) heldByPointer.delete(e.pointerId);
     };
     el.addEventListener('pointerdown', on);
     el.addEventListener('pointerup', off);
