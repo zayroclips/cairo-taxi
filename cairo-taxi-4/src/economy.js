@@ -9,7 +9,7 @@ import { boothTex, shopSignTex } from './tex.js';
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
   refuelRate: 35, repairRate: 0.25, repairFare: 0.5,
-  towFine: 50, towRefill: 20,
+  towPct: 0.6, towRefill: 20,   // غرامة الونش نسبة من أجرة المشوار (60%) — الرقم الثابت 50 كان أكبر من أجرة مشوار 42
   violFine: 150, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
   comboMax: 6, comboPct: 0.02   // بونص = نسبة من أجرة المشوار (2% لكل درجة، سقف 6 درجات = 12%)
@@ -317,13 +317,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       E.fuel = 0;
       if (v < 1) {
         // الونش بيحصل في الحالتين، والرسالة لازم تظهر في الحالتين
-        const paid = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.towFine) : (pay(CFG.towFine) ? CFG.towFine : 0);
+        // الغرامة نسبة من أجرة آخر مشوار: عقوبة أكبر من التصليح (60% مقابل 50%) بس مش أكتر من الأجرة
+        const towFare = (jobs && jobs.state) ? (jobs.state().fare || 0) : 0;
+        const towFine = Math.round(towFare * CFG.towPct);
+        const paid = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(towFine) : (pay(towFine) ? towFine : 0);
         E.towed++;
         E.towT = 6;   // الونش بياخد ٦ ثواني يوصل — مش بنزين فوري
         if (hud && hud.toast) {
-          hud.toast('غرامة ' + CFG.towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < CFG.towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
+          hud.toast('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
         }
-        say('خلص البنزين! ونش بـ' + CFG.towFine + ' ج.م · جاي في ٦ ثواني');
+        say('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في ٦ ثواني');
       }
       else say('البنزين خلص! وقّف العربية عشان الونش');
     }
@@ -447,6 +450,6 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     hitInfo: () => lastHit,
     hitLog: () => hitLog.slice(),
     clearHits: () => { hitLog.length = 0; },
-    qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
+    qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.dmg === 'number') E.dmg = Math.max(0, Math.min(1, o.dmg)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

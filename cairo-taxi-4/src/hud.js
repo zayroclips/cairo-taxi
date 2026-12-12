@@ -25,7 +25,8 @@ export function createHUD(opts) {
     const shift = narrow ? 116 * liveToasts : 0;
     if (narrow) {
       paxEl.style.top = (100 + shift) + 'px';
-      paxEl.style.maxHeight = (liveToasts ? 32 : 34) + 'vh';   // ٤ صفوف ظاهرة + سكرول، وما ينزلش على أزرار التحكم
+      // الارتفاع على قد المحتوى: كل الصفوف تبان من غير سكرول، والسقف بيتقلّل بس لما يكون فيه توست فوق
+      paxEl.style.maxHeight = liveToasts ? 'min(50vh, calc(100vh - 400px))' : 'min(60vh, calc(100vh - 268px))';
     }
     if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
