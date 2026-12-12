@@ -526,7 +526,13 @@ export function createHUD(opts) {
       b.id = id; b.type = 'button';
       b.style.cssText = 'background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:11px 15px;' +
         'font:800 14px system-ui,Tahoma;box-shadow:0 8px 22px rgba(0,0,0,.45);display:none;touch-action:manipulation';
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (stHandlers && stHandlers[id]) stHandlers[id](); });
+      // info جاي من economy بمفاتيح fuel/repair، والزرار اسمه stFuel/stRepair —
+      // كان بيدوّر على stRepair جوه info فمكانش بيلاقي حاجة والضغط مبيعملش أي حاجة
+      b.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const fn = stHandlers && stHandlers[id === 'stRepair' ? 'repair' : 'refuel'];
+        if (typeof fn === 'function') fn();
+      });
       stBar.appendChild(b); return b;
     };
     stFuelBtn = mk('stFuel'); stRepairBtn = mk('stRepair');

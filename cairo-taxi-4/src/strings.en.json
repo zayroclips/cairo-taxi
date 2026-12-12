@@ -5326,6 +5326,30 @@
    "ar": "تمام",
    "en": "OK",
    "where": []
+  },
+  {
+   "key": "ui.resume",
+   "ar": "كمّل",
+   "en": "Resume",
+   "where": []
+  },
+  {
+   "key": "ui.home",
+   "ar": "الصفحة الرئيسية",
+   "en": "Home",
+   "where": []
+  },
+  {
+   "key": "ui.play",
+   "ar": "اللعب",
+   "en": "Play",
+   "where": []
+  },
+  {
+   "key": "ui.back_to_start",
+   "ar": "رجوع للبداية",
+   "en": "Back to start",
+   "where": []
   }
  ]
 }

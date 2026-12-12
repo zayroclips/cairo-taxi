@@ -1,7 +1,7 @@
 // الشاشات: إيقاف مؤقت + إعدادات + تحكم + عن اللعبة + تصدير/استيراد الحفظ (من 3.1.0: ui.js)
 // شاشة «التحكم» بتتبني من خريطة المفاتيح نفسها (input.js) — مش ممكن تعرض اختصار مش مربوط
 import { keyHelp } from './input.js';
-import { translateTree } from './i18n.js';
+import { translateTree, t } from './i18n.js';
 const SAVE_PREFIX = 'cairo-taxi4.';
 
 export function createScreens(opts) {
@@ -66,15 +66,15 @@ export function createScreens(opts) {
     parent = from === undefined ? null : from;
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
-      body.innerHTML = '<div class="stitle">وقفة</div>' +
-        '<button class="sbtn primary" data-act="resume">كمّل</button>' +
-        '<button class="sbtn" data-act="controls">التحكم</button>' +
-        '<button class="sbtn" data-act="settings">الإعدادات</button>' +
-        '<button class="sbtn" data-act="rescue">استعادة العربية</button>' +
-        '<button class="sbtn" data-act="lobby">الصفحة الرئيسية</button>' +
-        (extra ? '<div class="ssec">اللعب</div>' + extra : '') +
-        '<button class="sbtn" data-act="about">عن اللعبة</button>' +
-        '<button class="sbtn" data-act="main">رجوع للبداية</button>';
+      body.innerHTML = '<div class="stitle">' + t('وقفة') + '</div>' +
+        '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
+        '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
+        '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
+        '<button class="sbtn" data-act="rescue">' + t('استعادة العربية') + '</button>' +
+        '<button class="sbtn" data-act="lobby">' + t('الصفحة الرئيسية') + '</button>' +
+        (extra ? '<div class="ssec">' + t('اللعب') + '</div>' + extra : '') +
+        '<button class="sbtn" data-act="about">' + t('عن اللعبة') + '</button>' +
+        '<button class="sbtn" data-act="main">' + t('رجوع للبداية') + '</button>';
     } else if (name === 'settings') {
       body.innerHTML = '<div class="stitle">الإعدادات</div>' +
         volRow('master', 'الصوت العام') + volRow('engine', 'الموتور') + volRow('radio', 'الراديو') +
