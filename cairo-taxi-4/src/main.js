@@ -69,7 +69,12 @@ function fail(e) {
 }
 addEventListener('error', (ev) => fail(ev.error || ev.message));
 addEventListener('unhandledrejection', (ev) => fail(ev.reason));
-const progress = (p, msg) => { barEl.style.width = Math.round(p * 100) + '%'; if (msg) bmsgEl.textContent = msg; };
+// شريط التحميل بالنسبة المئوية: الرقم ظاهر جنب اسم المرحلة، مش بس شريط بيتحرك
+const progress = (p, msg) => {
+  const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
+  barEl.style.width = pct + '%';
+  if (msg) bmsgEl.textContent = msg + ' · ' + pct + '%';
+};
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
 const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
 async function stage(p, msg) { progress(p, msg); await nextPaint(); }
@@ -354,6 +359,8 @@ async function boot() {
       isSkipRender: () => qaSkipRender
     }, {test:true});
   }
+  // الزباين بيتولّدوا هنا، بعد ما المدينة اتبنت وقبل ما اللاعب يدخل — مش بعد الدخول
+  try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
   hud.hint('drive', isPhone() ? 'أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
