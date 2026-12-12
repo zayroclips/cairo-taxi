@@ -187,7 +187,7 @@ export function createMeta(jobs, taxi, opts) {
     const s = state();
     const lvl = levelOf(trips());
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-logo"><h1>CAIRO TAXI</h1><span>${tr('تاكسي القاهرة')}</span></div>
+      <div class="m-logo"><h1>CAIRO TAXI</h1>${getLang() === 'en' ? '' : `<span>${tr('تاكسي القاهرة')}</span>`}</div>
       <div class="m-round">
         <button data-go="workshop"><span>🛠</span>${tr('الورشة')}</button>
         <button data-go="showroom"><span>🏛</span>${tr('المعرض')}</button>
@@ -224,7 +224,7 @@ export function createMeta(jobs, taxi, opts) {
           <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
         </div>
         <div class="body">
-          <div class="nm"><span>${c.ar}</span><em dir="ltr" style="unicode-bidi:isolate;display:inline-block">${c.en}</em></div>
+          <div class="nm"><span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em></div>
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
             ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
             : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
@@ -232,7 +232,7 @@ export function createMeta(jobs, taxi, opts) {
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
             : (money() < carPrice(c)
-                ? `<button class="m-btn lockbtn" data-try="${c.id}">${tr('فلوسك مش كفاية')}</button>`
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">${tr('مقفول')}</button>`
                 : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
         </div>
       </div>`;
@@ -262,7 +262,7 @@ export function createMeta(jobs, taxi, opts) {
       const maxed = l >= u.max;
       return `<div class="m-up">
         <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
-          <div class="tx"><b>${tr(u.ar)} · ${u.en}</b><small>${tr('مستوى')} ${l} / ${u.max}</small></div>
+          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} ${l} / ${u.max}</small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b>${l}/${u.max}</b></div>

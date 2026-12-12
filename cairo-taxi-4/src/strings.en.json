@@ -4944,7 +4944,7 @@
   {
    "key": "s0602",
    "ar": "كارت شكل — قريبًا",
-   "en": "Placeholder card — soon",
+   "en": "Coming soon",
    "where": [
     "src/meta.js"
    ]
@@ -4968,7 +4968,7 @@
   {
    "key": "s0605",
    "ar": "تحدي اليوم",
-   "en": "Today's Challenge",
+   "en": "Daily Challenge",
    "where": [
     "src/meta.js"
    ]
@@ -5096,7 +5096,7 @@
   {
    "key": "s0621",
    "ar": "بونص مضاعف + الهدية",
-   "en": "Double bonus + the gift",
+   "en": "Double the bonus + a gift",
    "where": [
     "src/meta.js"
    ]
@@ -5136,7 +5136,7 @@
   {
    "key": "s0626",
    "ar": "مش متاح هنا",
-   "en": "Not available here",
+   "en": "Unavailable on this site",
    "where": [
     "src/meta.js"
    ]
