@@ -139,7 +139,7 @@ export function initInput(handlers = {}) {
       };
       cv.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' || did !== null) return;
-        did = e.pointerId; x0 = e.clientX; input.drag = 0; armGas();
+        did = e.pointerId; x0 = e.clientX; input.drag = 0;
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       });
       cv.addEventListener('pointermove', (e) => { if (e.pointerId === did) setDrag(e.clientX); });

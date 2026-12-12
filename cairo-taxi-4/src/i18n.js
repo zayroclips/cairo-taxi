@@ -28,6 +28,8 @@ export function setLang(v) {
   try { localStorage.setItem(KEY, lang); } catch (e) {}
   try { document.documentElement.lang = lang; document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
   translateTree(document.body, true);
+  // اللوجو: «Cairo Taxi» لازم يتقرا لاتيني من الشمال لليمين، وإلا الاتجاه بيقلبه «TAXI» فوق «Cairo»
+  try { const lg = document.querySelector('#lobby h1'); if (lg) lg.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
   return lang;
 }
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)

@@ -49,10 +49,10 @@ export function createHUD(opts) {
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
-    paxEl.innerHTML = '<div class="ph">اختار راكب</div>' + list.map(o =>
+    paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : 'اختار راكب') + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · المشوار ' + (o.road || '—') + ' م</i>' +
-      '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش ~' + o.tipExp : '') + '</s></button>').join('');
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u>' + (isEn() ? (' · Trip ' + (o.road || '—') + ' m') : (' · المشوار ' + (o.road || '—') + ' م')) + '</i>' +
+      '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
   const paxTog = document.getElementById('paxToggle');
