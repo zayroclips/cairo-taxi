@@ -138,15 +138,22 @@ export function createJobs(scene, taxi, hud) {
   waitingPart(arms, '#57728b', 1.08, 0.22);
   const marker = MeshBuilder.CreateCylinder('waitPin', {height:0.76,diameterTop:0.7,diameterBottom:0,tessellation:4}, scene);
   waitingPart(marker, '#ffcd49', 2.75);
-  for (let i=0; i<6; i++) {
+  // عدد الزباين المستنيين بيكبر مع المشاوير المكتملة: 6 في الأول، وواحد زيادة
+  // كل مشوارين، لحد 10. الخانة الجديدة بتتعمل وقت الحاجة بس، فمفيش كلفة على اللاعب الجديد.
+  const WAIT_BASE = 6, WAIT_MAX = 10;
+  const activeWait = () => Math.min(WAIT_MAX, WAIT_BASE + Math.floor(J.trips / 2));
+  function makeSlot(i) {
     const pieces = templates.map(({mesh,y,x}) => ({node:mesh.createInstance(mesh.name+i),y,x}));
     pieces.push({node:arms.createInstance('waitArmOther'+i), y:1.08,x:-0.22});
     pieces.push({node:legs.createInstance('waitLegOther'+i), y:0.47,x:-0.086});
     for (const {node} of pieces) {node.isPickable=false;node.setEnabled(false);}
     const actor=humanActor(scene);
     actor.loaded.then(()=>showWaiting());
-    waiting.push({id:i, pieces, actor});
+    const slot = {id:i, pieces, actor};
+    waiting.push(slot);
+    return slot;
   }
+  for (let i=0; i<WAIT_BASE; i++) makeSlot(i);
   // حلقة أرضية تحت كل زبون مستني: بتفضل مع السهم فوق دماغه، مش بدله
   const waitRing = MeshBuilder.CreateTorus('waitRingT', { diameter: 8.0, thickness: 0.30, tessellation: 28 }, scene);
   const waitRingMat = new StandardMaterial('waitRingMat', scene);
@@ -154,7 +161,25 @@ export function createJobs(scene, taxi, hud) {
   waitRingMat.disableLighting = true; waitRingMat.zOffset = -2; waitRingMat.alpha = 0.85;
   waitRingMat.backFaceCulling = false;
   waitRing.material = waitRingMat; waitRing.isVisible = false; waitRing.isPickable = false;
-  for (const w of waiting) { w.ring = waitRing.createInstance('waitRing' + w.id); w.ring.isPickable = false; w.ring.setEnabled(false); }
+  for (const w of waiting) { if (!w.ring) { w.ring = waitRing.createInstance('waitRing' + w.id); w.ring.isPickable = false; w.ring.setEnabled(false); } }
+
+  // الخانات فوق العدد المسموح بتتفضّى وتختفي، فاللوب اللي بيلف على waiting
+  // بيفضل شغال زي ما هو (أي w.pick معناها خانة نشطة)
+  function syncWaitSlots() {
+    const n = activeWait();
+    while (waiting.length < n) {
+      const s2 = makeSlot(waiting.length);
+      if (waitRing) { s2.ring = waitRing.createInstance('waitRing' + s2.id); s2.ring.isPickable = false; s2.ring.setEnabled(false); }
+    }
+    for (const w of waiting) {
+      if (w.id < n || !w.pick) continue;
+      w.pick = null;
+      if (w.ring) w.ring.setEnabled(false);
+      if (w.actor) w.actor.show(false);
+      for (const { node } of w.pieces) node.setEnabled(false);
+      w.visible = false;
+    }
+  }
 
   function restock(slot, near) {
     const options = [];
@@ -285,7 +310,8 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function newJob() {
-    for (const w of waiting) if (!w.pick) restock(w, pos());
+    syncWaitSlots();
+    for (const w of waiting) if (w.id < activeWait() && !w.pick) restock(w, pos());
     J.state='idle'; J.pick=null; J.spec=null; J.boardWatch=null; J.trainHint=false;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
@@ -520,8 +546,9 @@ export function createJobs(scene, taxi, hud) {
       // دلوقتي لو مفيش ولا راكب على بعد ٢٢٠ م، الأبعد فيهم يتحرك لناحية اللاعب.
       {
         let nd = Infinity, far = null, fd = -1;
+        syncWaitSlots();
         for (const w of waiting) {
-          if (!w.pick) continue;
+          if (!w.pick || w.id >= activeWait()) continue;
           const d = Math.hypot(w.pick.walk.x - p.x, w.pick.walk.z - p.z);
           if (d < nd) nd = d;
           if (d > fd) { fd = d; far = w; }
