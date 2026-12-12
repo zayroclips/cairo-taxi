@@ -20,8 +20,13 @@ export function createHUD(opts) {
     const tog = document.getElementById('paxToggle');
     // لما يكون فيه توست فوق: البانل والزرار بينزلوا تحته بدل ما يختفوا
     const narrow = window.innerWidth <= 520;
-    const shift = (narrow && document.body.classList.contains('toastup')) ? 116 : 0;
-    if (narrow) { paxEl.style.top = (100 + shift) + 'px'; }
+    // بنحسب التوستات من مصدرها مباشرة (مش من كلاس على body) عشان البانل ما يغطّيهوش سطر التدريب
+    const liveToasts = (typeof TOASTS !== 'undefined') ? TOASTS.filter((t) => t.until > performance.now()).length : 0;
+    const shift = narrow ? 116 * liveToasts : 0;
+    if (narrow) {
+      paxEl.style.top = (100 + shift) + 'px';
+      paxEl.style.maxHeight = (liveToasts ? 34 : 46) + 'vh';   // عشان ما ينزلش على أزرار التحكم
+    }
     if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
       if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; }

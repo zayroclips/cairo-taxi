@@ -537,6 +537,12 @@ export function buildCity(scene, q, opts = {}) {
   islandMat.emissiveTexture = islandPave;
   islandMat.emissiveColor = new Color3(0.38, 0.38, 0.35);
   island.material = islandMat; island.receiveShadows = true; island.parent = root;
+  // بردورة واضحة حوالين الجزيرة: اللاعب اللي شايف حرف ملوّن مش هيفتكر إن اللعبة علّقت
+  // لما يقف عليه — ومعاه الصرير وسطر «دوس فرامل وارجع لورا».
+  const islandKerb = MeshBuilder.CreateCylinder('islandKerb', { height: 0.34, diameter: 1, tessellation: 40 }, scene);
+  islandKerb.scaling.set(47.4, 1, 29.4);
+  islandKerb.position.set(SQUARE.cx, 0.17, SQUARE.cz);
+  islandKerb.material = curbPaint; islandKerb.isPickable = false; islandKerb.parent = root;
   const grass = MeshBuilder.CreateCylinder('grass', { height: 0.34, diameter: 1, tessellation: 40 }, scene);
   grass.scaling.set(42, 1, 25);
   grass.position.set(SQUARE.cx, 0.18, SQUARE.cz);
@@ -571,6 +577,15 @@ export function buildCity(scene, q, opts = {}) {
     colliders.push({ name: 'plaza ramp N', x: SQUARE.cx, y: top / 2, z: SQUARE.cz + hd - run / 2, hw: hw - run, hh: 0.06, hd: plate, rx: ang });
     colliders.push({ name: 'plaza ramp W', x: SQUARE.cx - hw + run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: ang });
     colliders.push({ name: 'plaza ramp E', x: SQUARE.cx + hw - run / 2, y: top / 2, z: SQUARE.cz, hw: plate, hh: 0.06, hd: hd - run, rz: -ang });
+    // مدخل تدريجي (أبرون) قبل كل ميل: 0→0.3 م على 1.6 م. من غيره العجلة كانت بتخبط في
+    // حرف الميل على السرعات البطيئة وتقف (العربية كانت بتتعلق عند 67.5 على 12 كم/س).
+    const runA = 1.6, riseA = 0.3;
+    const angA = Math.atan2(riseA, runA), plateA = Math.hypot(riseA, runA) / 2;
+    const backA = riseA / Math.tan(ang);          // قد إيه الميل بيطلع 0.3 م من حرفه
+    colliders.push({ name: 'plaza apron S', x: SQUARE.cx, y: riseA / 2, z: SQUARE.cz - hd + backA - runA / 2, hw: hw - run, hh: 0.06, hd: plateA, rx: -angA });
+    colliders.push({ name: 'plaza apron N', x: SQUARE.cx, y: riseA / 2, z: SQUARE.cz + hd - backA + runA / 2, hw: hw - run, hh: 0.06, hd: plateA, rx: angA });
+    colliders.push({ name: 'plaza apron W', x: SQUARE.cx - hw + backA - runA / 2, y: riseA / 2, z: SQUARE.cz, hw: plateA, hh: 0.06, hd: hd - run, rz: angA });
+    colliders.push({ name: 'plaza apron E', x: SQUARE.cx + hw - backA + runA / 2, y: riseA / 2, z: SQUARE.cz, hw: plateA, hh: 0.06, hd: hd - run, rz: -angA });
   }
 
   // ---------- النيل ----------
