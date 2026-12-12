@@ -37,6 +37,10 @@ export function gradeFor(o) {
 // قبل كده الحرس كان AREA.x0 + 10 = -535 — وAREA.x0 (-545) ورا النيل (بيبدأ -462)،
 // فالمولّد كان بيقدر يحط وجهة على المية أو على حد الخريطة، والمشوار بيتلغي فورًا
 // لأن العربية مبتوصلش لها. (شكوى مينا على b111: 600 م فشل 4/4.)
+// اتجاه لفة المساعدة: forward بتاع العربية = (sin yaw, cos yaw) وsteer الموجب بيزوّد
+// الـyaw (بيلف يمين الشاشة). فالزاوية ang اللي بتطلع من cross/dot سالبة لما الهدف على
+// يمين العربية، وعشان كده اللفة = -ang.
+const ASSIST_SIGN = -1;
 const NILE_BANK = Math.min(...STREETS.filter((s) => s.axis === 'z').map((s) => s.c - s.w / 2));
 const SAFE = { x0: NILE_BANK + 2, x1: AREA.x1 - 60, z0: AREA.z0 + 60, z1: AREA.z1 - 60 };
 const safeSpot = (x, z) => x >= SAFE.x0 && x <= SAFE.x1 && z >= SAFE.z0 && z <= SAFE.z1;
@@ -48,44 +52,40 @@ function roadDist(a, b) {
   return (dx + dz) * 1.02;
 }
 function spotOnStreet(near, minD, maxD) {
-  for (let i = 0; i < 40; i++) {
-    const s = STREETS[(Math.random() * STREETS.length) | 0];
-    const t = s.from + 6 + Math.random() * (s.to - s.from - 12);
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const off = side * (s.w / 2 - 1.5);              // جوه الأسفلت بـ1.5م من الحرف
+  // بنقيس بمسافة الطريق (مانهاتن) مش بالخط المستقيم: اللاعب بيسوق في الشوارع،
+  // والمشوار اللي بيعدّ في اللعبة هو ده. قبل كده كنا بنقصّ المسافة لما مفيش نقطة
+  // في المدى، فمشوار ٤٠٠ م كان بيطلع ٨٤ م. دلوقتي: بناخد أقرب نقطة للهدف من
+  // ٢٦٠ محاولة جوّه حدود الخريطة، ولو مفيش نقطة في المدى بناخد الأبعد اللي لقيناه
+  // — مش الأقرب.
+  const make = (s, t, side) => {
+    const off = side * (s.w / 2 - 1.5);
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
-    // مفيش نقطة على المية ولا قريبة من حد الخريطة (SAFE فوق)
-    if (!safeSpot(p.x, p.z)) continue;
-    const d = near ? Math.hypot(p.x - near.x, p.z - near.z) : 0;
-    if (!near || (d >= minD && d <= maxD)) {
-      const wo = side * (s.w / 2 + 1.9);             // الزبون واقف على الرصيف
-      const walk = s.axis === 'z' ? { x: s.c + wo, z: t } : { x: t, z: s.c + wo };
-      return { x: p.x, z: p.z, s, walk, side };
+    const wo = side * (s.w / 2 + 1.9);
+    const walk = s.axis === 'z' ? { x: s.c + wo, z: t } : { x: t, z: s.c + wo };
+    return { x: p.x, z: p.z, s, walk, side };
+  };
+  const target = near ? minD + Math.random() * (maxD - minD) : 0;   // كل مشوار بطول مختلف
+  let best = null, bestErr = Infinity, far = null, farD = -1;
+  for (let i = 0; i < 260; i++) {
+    const st = STREETS[(Math.random() * STREETS.length) | 0];
+    const t = st.from + 6 + Math.random() * (st.to - st.from - 12);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const off = side * (st.w / 2 - 1.5);
+    const px = st.axis === 'z' ? st.c + off : t;
+    const pz = st.axis === 'z' ? t : st.c + off;
+    if (!safeSpot(px, pz)) continue;                 // مفيش نقطة على المية ولا بره الخريطة
+    if (!near) return make(st, t, side);
+    const d = roadDist({ x: px, z: pz }, near);
+    if (d >= minD && d <= maxD) {
+      const err = Math.abs(d - target);
+      if (err < bestErr) { bestErr = err; best = make(st, t, side); }
     }
+    if (d > farD) { farD = d; far = make(st, t, side); }
   }
-  // مفيش نقطة في المدى المطلوب؟ بنوسّع المدى بالتدريج بدل ما نرجع نقطة قريبة
-  // أوي من غير ما اللاعب يعرف — ده اللي كان بيخلي مشوار ٤٠٠ م يطلع ٢١٧ م.
-  for (const relax of [0.65, 0.4]) {
-    for (let i = 0; i < 40; i++) {
-      const s2 = STREETS[(Math.random() * STREETS.length) | 0];
-      const t2 = s2.from + 6 + Math.random() * (s2.to - s2.from - 12);
-      const side2 = Math.random() < 0.5 ? -1 : 1;
-      const off2 = side2 * (s2.w / 2 - 1.5);
-      const p2 = s2.axis === 'z' ? { x: s2.c + off2, z: t2 } : { x: t2, z: s2.c + off2 };
-      if (!safeSpot(p2.x, p2.z)) continue;
-      const d2 = near ? Math.hypot(p2.x - near.x, p2.z - near.z) : 0;
-      if (!near || (d2 >= minD * relax && d2 <= maxD)) {
-        const wo2 = side2 * (s2.w / 2 + 1.9);
-        const walk2 = s2.axis === 'z' ? { x: s2.c + wo2, z: t2 } : { x: t2, z: s2.c + wo2 };
-        return { x: p2.x, z: p2.z, s: s2, walk: walk2, side: side2, relaxed: relax };
-      }
-    }
-  }
-  // احتياطي: نص الشارع الطولاني اللي في نص المدينة (مضمون جوّه SAFE)
-  const s = STREETS.filter((x) => x.axis === 'z').sort((a, b) => Math.abs(a.c) - Math.abs(b.c))[0];
-  const side = 1, off = s.w / 2 - 1.5, wo = s.w / 2 + 1.9;
-  const z0 = Math.max(SAFE.z0, Math.min(SAFE.z1, s.from + (s.to - s.from) * 0.7));
-  return { x: s.c + off, z: z0, s, walk: { x: s.c + wo, z: z0 }, side };
+  if (best) return best;
+  // مفيش نقطة في المدى: الأبعد اللي لقيناه (مش الأقصر)، وبس لو عدّى حد أدنى معقول
+  if (far && farD >= minD * 0.85) return far;
+  return far || null;
 }
 
 export function createJobs(scene, taxi, hud) {
@@ -286,7 +286,7 @@ export function createJobs(scene, taxi, hud) {
       // أول مشوار ١٥٠–٣٠٠ م: اللاعب يفهم اللعبة قبل مشوار طويل
       const first = !(J.trips > 0);
       const s = test ? { x: p.x + 2, z: p.z + 2 }
-        : (spec && spec.dest ? spec.dest : spotOnStreet(from, first ? 150 : 450, first ? 300 : 1500));
+        : (spec && spec.dest ? spec.dest : spotOnStreet(from, first ? 160 : 420, first ? 340 : 950));
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
       if (s.relaxed) J.shortLeg = Math.round(Math.hypot(s.x - from.x, s.z - from.z));
       from = s;
@@ -728,6 +728,27 @@ export function createJobs(scene, taxi, hud) {
       J.pick = null; J.state = 'idle';
       if (spec && spec.kind === 'chase') beginChase(spec);
       else resetJob(spec && spec.kind ? spec.kind : 'ride', spec || null);
+    },
+    // مساعدة اقتراب (مش teleport): جوّه ٢٢–٣٢ م من الزبون وبسرعة أقل من ٢٠ كم/س،
+    // لفة صغيرة ناحية الزبون عشان اللاعب الجديد يوصل في محاولة أو اتنين.
+    assist: (inp) => {
+      if (!J.pick || (J.state !== 'pickup' && J.state !== 'idle')) return false;
+      const p = pos();
+      const dx = J.pick.x - p.x, dz = J.pick.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 22 || d > 32) return false;
+      const sp = Math.abs(taxi.speed) * 3.6;
+      if (sp > 20 || sp < 4) return false;
+      const v = taxi.body.linvel();
+      const vm = Math.hypot(v.x, v.z);
+      if (vm < 1.2) return false;
+      const cross = v.x * dz - v.z * dx;
+      const dot = v.x * dx + v.z * dz;
+      const ang = Math.atan2(cross, dot);
+      if (Math.abs(ang) < 0.10) return false;
+      const nudge = Math.max(-0.34, Math.min(0.34, ang * 0.85)) * ASSIST_SIGN;
+      inp.steer = Math.max(-1, Math.min(1, inp.steer + nudge));
+      return true;
     },
     candidates: () => {
       const p = pos();

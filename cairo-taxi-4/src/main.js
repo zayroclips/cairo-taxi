@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b204';
+const BUILD = 'b205';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -446,6 +446,7 @@ async function boot() {
         return (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6; // forward = positive (+Z في محور العربية)
       },
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
+      velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
       reset: () => taxi.reset(),
       resetToStart: () => {
@@ -473,6 +474,7 @@ async function boot() {
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
+    assistOn: (on) => { assistOff = (on === false); return !assistOff; },
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
@@ -930,7 +932,9 @@ function loop() {
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  let assistOff = false;
   const inp = readInput();
+  if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) traffic.update(dt);
   physAcc += dt;
   let steps = 0;

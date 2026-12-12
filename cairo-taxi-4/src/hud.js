@@ -8,7 +8,7 @@ export function createHUD(opts) {
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
   const paxEl = document.getElementById('paxPanel');
-  let paxAcc = 0, paxSig = '', paxBusy = false;
+  let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = false, paxWasIdle = false;
   // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
   function paintPax() {
     if (!paxEl) return;
@@ -16,10 +16,20 @@ export function createHUD(opts) {
     if (!api || !api.pax || !api.jobState) return;
     const st = api.jobState();
     const list = (st === 'idle') ? (api.pax().list || []) : [];
+    const tog = document.getElementById('paxToggle');
     if (!list.length) {
       if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; }
+      if (tog) tog.style.display = 'none';
       return;
     }
+    if (st === 'idle' && !paxWasIdle) paxCollapsed = false;   // أول ما يركن: البانل يفتح لوحده
+    paxWasIdle = (st === 'idle');
+    if (tog) {
+      tog.style.display = '';
+      const want = paxCollapsed ? ('الزباين ' + list.length) : '×';
+      if (tog.textContent !== want) tog.textContent = want;
+    }
+    if (paxCollapsed) { if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
@@ -29,6 +39,8 @@ export function createHUD(opts) {
       '<em>' + (o.fare ? o.fare + ' ج.م' : '—') + '</em></button>').join('');
     paxEl.classList.add('on');
   }
+  const paxTog = document.getElementById('paxToggle');
+  if (paxTog) paxTog.addEventListener('click', () => { paxCollapsed = !paxCollapsed; paxSig = ''; });
   if (paxEl) paxEl.addEventListener('click', (ev) => {
     const b = ev.target && ev.target.closest ? ev.target.closest('button[data-pax]') : null;
     if (!b || paxBusy) return;
@@ -36,7 +48,7 @@ export function createHUD(opts) {
     if (!isFinite(id)) return;
     paxBusy = true;
     try { if (window.__ct4 && window.__ct4.pax) window.__ct4.pax().choose(id); } finally {
-      paxEl.classList.remove('on'); paxSig = '';
+      paxEl.classList.remove('on'); paxSig = ''; paxCollapsed = false;
       setTimeout(() => { paxBusy = false; }, 800);
     }
   });
@@ -287,6 +299,12 @@ export function createHUD(opts) {
     danger: 'background:#2a0d0f;border:1px solid #E5484D;color:#ffc2c4',
     success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
   };
+  // على الموبايل التوست كان بيقع في نص الشاشة فوق أزرار التحكم. بقى فوق، تحت شريط الشارع.
+  const toastPos = (slot) => (window.innerWidth <= 520)
+    ? 'position:fixed;left:8px;right:8px;max-width:none;top:' + (64 + slot * 58) + 'px;'
+    : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
+  function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
+  function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }
   function showToast(txt, ms, type, group) {
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
     if (cardEl) return;
@@ -300,7 +318,7 @@ export function createHUD(opts) {
       for (let i = 0; i < 2; i++) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
-        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + i * 54) + 'px;max-width:84vw;' +
+        el.style.cssText = toastPos(i) +
           'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
         document.body.appendChild(el);
@@ -317,7 +335,7 @@ export function createHUD(opts) {
     const s = TOASTS[slot];
     s.group=group;
     s.el.textContent = txt;
-    s.el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;' +
+    s.el.style.cssText = toastPos(slot) +
       'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:rtl;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
@@ -325,7 +343,8 @@ export function createHUD(opts) {
     s.until = now + (ms || 3600);
     s.pri = pri;
     clearTimeout(s.timer);
-    s.timer = setTimeout(() => { s.el.style.opacity = '0'; s.until = 0; s.pri = -1; }, ms || 3600);
+    s.timer = setTimeout(() => { s.el.style.opacity = '0'; s.until = 0; s.pri = -1; toastUp(anyToast()); }, ms || 3600);
+    toastUp(true);
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastKmh = -1, statsAcc = 0;
