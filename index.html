@@ -844,8 +844,10 @@ ct4Load();
   var help = document.getElementById('ihelp');
   var boot = document.getElementById('boot');
   if (!box) return;
-  function show() { box.hidden = false; if (help) help.className = ''; }
+  var dismissed = false;   // اللاعب قفل الشاشة بنفسه: مفيش أي مؤقت يفتحها تاني بعد كده
+  function show() { if (dismissed) return; box.hidden = false; if (help) help.className = ''; }
   function hide() {
+    dismissed = true;
     box.hidden = true;
     try { localStorage.setItem(KEY, '1'); } catch (e) {}
     if (help) help.className = 'on';
@@ -865,7 +867,7 @@ ct4Load();
     }).observe(scr, { attributes: true, attributeFilter: ['hidden'] });
   })();
   if (help) {
-    help.onclick = function () { closeScreens(); show(); };
+    help.onclick = function () { dismissed = false; closeScreens(); show(); };   // زرار «شرح» هو الطريق الوحيد لإعادة فتحها
     if (seen) help.className = 'on';
   }
   var keys = box.querySelectorAll('.ikeys b');
@@ -885,11 +887,14 @@ ct4Load();
     })(keys[i]);
   }
   if (!seen) {
-    /* بعد ما شاشة التحميل تقفل، مش فوقها */
+    /* بعد ما شاشة التحميل تقفل، مش فوقها.
+       كان فيه مؤقت أمان ١٥ ثانية بينده show() من غير ما يسأل إذا كان اللاعب
+       قفل الشاشة خلاص — فكانت بترجع تغطي اللعب بعد ما يقفلها (اتقاس لايف). */
     var iv = setInterval(function () {
+      if (dismissed) { clearInterval(iv); return; }
       if (!boot || boot.style.display === 'none' || boot.hidden) { clearInterval(iv); show(); }
     }, 300);
-    setTimeout(function () { clearInterval(iv); if (box.hidden) show(); }, 15000);
+    setTimeout(function () { clearInterval(iv); if (!dismissed && box.hidden) show(); }, 15000);
   }
 })();
 </script>
