@@ -1,6 +1,7 @@
 // الشاشات: إيقاف مؤقت + إعدادات + تحكم + عن اللعبة + تصدير/استيراد الحفظ (من 3.1.0: ui.js)
 // شاشة «التحكم» بتتبني من خريطة المفاتيح نفسها (input.js) — مش ممكن تعرض اختصار مش مربوط
 import { keyHelp } from './input.js';
+import { translateTree } from './i18n.js';
 const SAVE_PREFIX = 'cairo-taxi4.';
 
 export function createScreens(opts) {
@@ -105,6 +106,8 @@ export function createScreens(opts) {
         '<div class="srow"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';
     }
+    // أي شاشة بتتبني بعد startI18n لازم تترجم هنا — الشاشات دي مبنية بالكود
+    translateTree(body, true);
     if (box) box.hidden = false;
     open = name;
     if (opts.onPauseChange) opts.onPauseChange(true);

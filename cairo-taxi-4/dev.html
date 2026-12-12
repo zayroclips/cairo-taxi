@@ -611,7 +611,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b220';
+  var B = 'b221';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -767,6 +767,9 @@ function ct4Load() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (j) {
+      /* صفحة الديف بتحمّل بيلد مش منشور على الرئيسية، فحارس النسخة كان بيعمل
+         reload كل ١٥ ثانية. الديف مبيتبعش رقم version.json خالص. */
+      if (/\/dev\.html$/.test(location.pathname)) return;
       if (j && j.build && j.build !== B) {
         try {
           var u = new URL(location.href);

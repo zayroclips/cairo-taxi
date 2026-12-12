@@ -1,5 +1,6 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
 import { PRESETS, isPhone } from './quality.js';
+import { isEn, money, t, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
 
 export function createHUD(opts) {
@@ -41,7 +42,7 @@ export function createHUD(opts) {
     paxWasIdle = (st === 'idle');
     if (tog) {
       tog.style.display = 'block';   // '' كان بيرجّع display:none من الـCSS فالزرار ما كانش بيبان خالص
-      const want = paxCollapsed ? ('الزباين ' + list.length) : '×';
+      const want = paxCollapsed ? (isEn() ? ('Passengers ' + list.length) : ('الزباين ' + list.length)) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
     if (paxCollapsed) { if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
@@ -49,7 +50,7 @@ export function createHUD(opts) {
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">اختار راكب</div>' + list.map(o =>
-      '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + o.fare + ' ج.م' : '—') + '</em></b>' +
+      '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
       '<i><u class="k-' + (o.kindId || 'normal') + '">' + (o.kind || 'عادي') + '</u> · المشوار ' + (o.road || '—') + ' م</i>' +
       '<s>عليك ' + o.dist + ' م' + (o.tipExp ? ' · بقشيش ~' + o.tipExp : '') + '</s></button>').join('');
     paxEl.classList.add('on');
@@ -400,7 +401,7 @@ export function createHUD(opts) {
     g.fillStyle = GRADE_COL[r.grade] || '#fff'; g.font = '900 200px system-ui,Tahoma';
     g.fillText(r.grade, 360, 350);
     g.fillStyle = '#2ECC71'; g.font = '800 58px system-ui,Tahoma'; g.direction = 'ltr';
-    g.fillText('+' + r.total + ' ج.م', 360, 452); g.direction = 'rtl';
+    g.fillText('+' + money(r.total), 360, 452); g.direction = 'rtl';
     g.fillStyle = '#9DB2BA'; g.font = '400 27px system-ui,Tahoma';
     g.fillText(r.meters + ' متر · ' + r.secs + ' ثانية · ' + (r.viols ? violWord(r.viols) : 'من غير مخالفات'), 360, 516);
     g.fillStyle = '#FFC800'; g.font = '700 26px system-ui,Tahoma'; g.fillText(PRAISE[r.grade] || '', 360, 566);
@@ -467,11 +468,11 @@ export function createHUD(opts) {
     cardEl.innerHTML = '<div style="width:min(340px,90vw);max-height:86vh;overflow-y:auto;background:#0b1a22;border:1px solid rgba(255,200,0,.28);border-radius:18px;padding:18px;text-align:center;color:#eaf2f5;box-shadow:0 18px 50px rgba(0,0,0,.5)">' +
       '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
-      '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + r.total + ' ج.م</span></div>' +
+      '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
-      row('الأجرة', (r.base != null ? r.base : r.fare) + ' ج.م') +
+      row(t('الأجرة'), money(r.base != null ? r.base : r.fare)) +
       (r.bonus ? row('مضاعف ×' + r.mult, '+' + r.bonus + ' ج.م') : '') +
-      row('البقشيش', r.tip + ' ج.م') + (r.combo ? row('مكافأة كومبو', '+' + r.combo + ' ج.م') : '') + row('المسافة', r.meters + ' م') +
+      row(t('البقشيش'), money(r.tip)) + (r.combo ? row(t('مكافأة كومبو'), '+' + money(r.combo)) : '') + row('المسافة', r.meters + ' م') +
       row('الوقت', r.secs + ' ثانية') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
@@ -534,10 +535,10 @@ export function createHUD(opts) {
     if (!info) { stBar.style.display = 'none'; stHandlers = null; return; }
     stBar.style.display = 'flex';
     stHandlers = info;
-    const f = info.fuelCost > 0 ? ('تعبئة · ' + info.fuelCost + ' ج.م') : 'تعبئة مجانية';
+    const f = info.fuelCost > 0 ? ('تعبئة · ' + money(info.fuelCost)) : 'تعبئة مجانية';
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
-    const r = 'تصليح · ' + info.repairCost + ' ج.م';
+    const r = 'تصليح · ' + money(info.repairCost);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
     stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
   }
@@ -609,7 +610,7 @@ export function createHUD(opts) {
         if (!timerInt) timerInt = setInterval(paintTimer, 250);
       } catch (e) {}
     },
-    setCash(n) { if (cashEl) cashEl.textContent = n + ' ج.م'; },
+    setCash(n) { if (cashEl) cashEl.textContent = money(n); },
     setEco(o) {
       if (fuelBar) {
         fuelBar.style.width = Math.max(0, Math.min(100, o.fuel)) + '%';

@@ -28,7 +28,8 @@ import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
-import { initInput, readInput, input } from './input.js';
+import { initInput, readInput, input, autoGasState } from './input.js';
+import { startI18n, isEn } from './i18n.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
@@ -46,7 +47,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b219';
+const BUILD = 'b221';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -361,16 +362,10 @@ async function boot() {
   }
   // الزباين بيتولّدوا هنا، بعد ما المدينة اتبنت وقبل ما اللاعب يدخل — مش بعد الدخول
   try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
+  startI18n();   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
-  // عدّادات البنزين/الضرر/التربو كانت عايمة في نص الشمال — على الموبايل بتبقى جوّه كلستر الأزرار
-  // نفس شرط الميديا كويري بالظبط (عرض ٥٢٠ أو أقل) مش isPhone — الاتنين لازم يتفقوا
-  if (window.innerWidth <= 520) {
-    const ecoEl = document.getElementById('eco');
-    const padL = document.querySelector('#controls .pad.left');
-    if (ecoEl && padL && padL.firstChild !== ecoEl) padL.insertBefore(ecoEl, padL.firstChild);
-  }
-  hud.hint('drive', isPhone() ? 'اسحب يمين وشمال · «فرامل يد» للدريفت' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
+  hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
   if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
     const N = Number(new URLSearchParams(location.search).get('acclive')) || 100;
@@ -497,6 +492,7 @@ async function boot() {
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
+    tripState: () => (jobs && jobs.state ? jobs.state() : null),
     // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
     jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
     kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
@@ -1046,10 +1042,11 @@ function loop() {
   peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
   updateCamera(dt);
   renderFrame();
+  autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();
-    if (es.fuel < 22) hud.warn('fuel', 'البنزين بيقل — قرّب من محطة بنزين', 12000);
+    if (es.fuel < 22) hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000);
     if (es.dmg > 0.5) hud.warn('dmg', 'العربية اتضررت — الجراج بيصلّحها', 14000);
   }
 }

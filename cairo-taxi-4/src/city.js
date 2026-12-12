@@ -904,7 +904,10 @@ export function buildCity(scene, q, opts = {}) {
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    addPalm(SQUARE.cx + Math.cos(a) * 34, SQUARE.cz + Math.sin(a) * 22, 6.5 + (i % 3));
+    // نخيل حوالين الميدان: اتنين منهم كانوا طالعين في نص أسفلت شارع ٦ (124,90) و(56,90)
+    const px = SQUARE.cx + Math.cos(a) * 34, pz = SQUARE.cz + Math.sin(a) * 22;
+    if (onRoad(px, pz)) continue;
+    addPalm(px, pz, 6.5 + (i % 3));
   }
   // نخيل كورنيش النيل: على الرصيف الشرقي للكورنيش (كانت على النيل + ٤ = جوه الأسفلت)
   {

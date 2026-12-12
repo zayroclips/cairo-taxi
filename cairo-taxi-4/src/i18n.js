@@ -31,6 +31,9 @@ export function setLang(v) {
   return lang;
 }
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)
+export const isEn = () => lang === 'en';
+// وحدة الفلوس: EGP في الإنجليزي، ج.م في العربي — نفس الوحدة في كل شاشة
+export const money = (n) => isEn() ? (n + ' EGP') : (n + ' ج.م');
 export const t = (ar) => (lang === 'en' ? (MAP.get(String(ar).trim()) || ar) : ar);
 // ترجمة أي جملة مركّبة: بنقسّمها على الفواصل ونترجم الأجزاء المعروفة
 export function tLine(str) {
