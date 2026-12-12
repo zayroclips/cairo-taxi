@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b218';
+const BUILD = 'b219';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -364,7 +364,8 @@ async function boot() {
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
   // عدّادات البنزين/الضرر/التربو كانت عايمة في نص الشمال — على الموبايل بتبقى جوّه كلستر الأزرار
-  if (isPhone()) {
+  // نفس شرط الميديا كويري بالظبط (عرض ٥٢٠ أو أقل) مش isPhone — الاتنين لازم يتفقوا
+  if (window.innerWidth <= 520) {
     const ecoEl = document.getElementById('eco');
     const padL = document.querySelector('#controls .pad.left');
     if (ecoEl && padL && padL.firstChild !== ecoEl) padL.insertBefore(ecoEl, padL.firstChild);
