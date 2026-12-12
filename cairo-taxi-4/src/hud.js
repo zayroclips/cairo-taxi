@@ -251,7 +251,8 @@ export function createHUD(opts) {
     (menuHost || sgrp).appendChild(bp);
   }
   // «؟» = شاشة الاختصارات، مفتوحة على طول من غير ما تعدي على الوقفة
-  if (sgrp && opts.onControls) {
+  // شاشة الاختصارات كيبورد بس — على الموبايل ملهاش لازمة وكانت الزرار العايم تحت الخريطة
+  if (sgrp && opts.onControls && window.innerWidth > 520) {
     const bq = document.createElement('button');
     bq.textContent = '؟';
     bq.title = 'الاختصارات والتحكم';
@@ -313,11 +314,22 @@ export function createHUD(opts) {
     danger: 'background:#2a0d0f;border:1px solid #E5484D;color:#ffc2c4',
     success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
   };
-  // على الموبايل التوست كان بيقع في نص الشاشة فوق أزرار التحكم. بقى فوق، تحت شريط الشارع.
+  // على الموبايل التوست كان بيقع فوق الخريطة وفوق الأزرار. بقى تحت: فوق كلستر
+  // الأزرار بسطر واحد، ومش بيلمس الخريطة ولا سهم الشمال
+  const toastBase = () => {
+    const jb = document.getElementById('job');
+    const jr = jb ? jb.getBoundingClientRect() : null;
+    const ct = document.getElementById('controls');
+    const cr = ct ? ct.getBoundingClientRect() : null;
+    const top = (jr && jr.height > 4) ? jr.top : (cr ? cr.top : window.innerHeight - 240);
+    return Math.round(window.innerHeight - top + 10);
+  };
   const toastPos = (slot) => (window.innerWidth <= 520)
-    // تحت شريط الشارع بالظبط، وبيبدأ بعد الخريطة الصغيرة عشان ما يغطيهاش
-    ? 'position:fixed;left:auto;right:8px;top:' + (64 + slot * 104) + 'px;max-width:calc(100vw - 118px);'
+    ? 'position:fixed;left:10px;right:10px;bottom:' + (toastBase() + slot * 46) + 'px;max-width:none;'
     : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
+  const toastLook = () => (window.innerWidth <= 520)
+    ? 'padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;'
+    : 'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;';
   function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
   function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }
   function showToast(txt, ms, type, group) {
@@ -333,9 +345,9 @@ export function createHUD(opts) {
       for (let i = 0; i < 2; i++) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
-        el.style.cssText = toastPos(i) +
-          'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
-          'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:rtl';
+        el.style.cssText = toastPos(i) + toastLook() +
+          'z-index:70;' +
+          'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:inherit';
         document.body.appendChild(el);
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
       }
@@ -353,9 +365,9 @@ export function createHUD(opts) {
     const s = TOASTS[slot];
     s.group=group;
     s.el.textContent = txt;
-    s.el.style.cssText = toastPos(slot) +
-      'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;z-index:70;' +
-      'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:rtl;' +
+    s.el.style.cssText = toastPos(slot) + toastLook() +
+      'z-index:70;' +
+      'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
     s.el.style.opacity = '1';
     s.until = now + (ms || 3600);
