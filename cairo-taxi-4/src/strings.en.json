@@ -5350,6 +5350,30 @@
    "ar": "رجوع للبداية",
    "en": "Back to start",
    "where": []
+  },
+  {
+   "key": "ui.cars",
+   "ar": "العربيات",
+   "en": "Cars",
+   "where": []
+  },
+  {
+   "key": "ui.upgrades",
+   "ar": "التعديلات",
+   "en": "Upgrades",
+   "where": []
+  },
+  {
+   "key": "ui.reputation",
+   "ar": "سمعة",
+   "en": "Reputation",
+   "where": []
+  },
+  {
+   "key": "ui.your_reputation",
+   "ar": "سمعتك",
+   "en": "Your reputation",
+   "where": []
   }
  ]
 }

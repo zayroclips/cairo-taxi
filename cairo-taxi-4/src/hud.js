@@ -403,7 +403,7 @@ export function createHUD(opts) {
     g.fillStyle = '#2ECC71'; g.font = '800 58px system-ui,Tahoma'; g.direction = 'ltr';
     g.fillText('+' + money(r.total), 360, 452); g.direction = 'rtl';
     g.fillStyle = '#9DB2BA'; g.font = '400 27px system-ui,Tahoma';
-    g.fillText(r.meters + ' متر · ' + r.secs + ' ثانية · ' + (r.viols ? violWord(r.viols) : 'من غير مخالفات'), 360, 516);
+    g.fillText(isEn() ? (r.meters + ' m · ' + r.secs + ' sec · ' + (r.viols ? violWord(r.viols) : 'no violations')) : (r.meters + ' متر · ' + r.secs + ' ثانية · ' + (r.viols ? violWord(r.viols) : 'من غير مخالفات')), 360, 516);
     g.fillStyle = '#FFC800'; g.font = '700 26px system-ui,Tahoma'; g.fillText(PRAISE[r.grade] || '', 360, 566);
     g.fillStyle = '#5E6F77'; g.font = '400 22px system-ui,Tahoma'; g.fillText('Cairo Taxi 4.0', 360, 654);
     return cv;
