@@ -377,7 +377,9 @@ export function createJobs(scene, taxi, hud) {
     // ميزانية الوقت معايرة على سواقة حقيقية مش على رقم نظري:
     // جولة مينا الحقيقية مشت ٥٨٦ م في ١٤٧ ث = ٤٫٠ م/ث (١٤٫٣ كم/س) في زحمة وسط البلد.
     // الوقت المسموح = ٨٠٪ من زمن سواقة كويسة (يعني ١٫٢٥ × الزمن) + أرضية ١٠ ث.
-    J.limit = Math.round((total * 0.25 * 1.25 + 5 + 12 * (J.legs.length - 1)) * (J.timeMul || 1));
+    // الوقت المسموح بيفترض ~٦ كم/س (١٫٦٨ م/ث) — تعليق أو خبطة أو اتنين مش بتكسر المشوار.
+    // كان بيفترض ~٨ كم/س فمشوار ١٢٩ م كان بياخد ٦١ ث، وأي توقف كان بيسلّم الزبون ببلاش.
+    J.limit = Math.max(8, Math.round((total / 1.667 + 12 * (J.legs.length - 1)) * (J.timeMul || 1)));
     stall.active = true; stall.t = 0; stall.seg = 0; stall.points = []; stall.total = 0; stall.tripT = 0;
     const t = { ride: '', timed: ' · بعدّاد', delivery: ' · شحنة', multi: ' · ' + J.legs.length + ' وقفات', chase: '' }[J.kind];
     say((J.kind === 'delivery' ? 'وصّل الشحنة' : J.name + ' ركب') + ' — ' + d0.place + t);
@@ -785,7 +787,8 @@ export function createJobs(scene, taxi, hud) {
       showWaiting();
       return true;
     },
-    waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready()})),
+    waiting: () => waiting.filter(w=>w.pick).map(w=>({id:w.id,x:w.pick.x,z:w.pick.z,walk:{...w.pick.walk},street:w.pick.s.id,axis:w.pick.s.axis,side:w.pick.side,visible:w.visible,modelReady:w.actor.ready(),
+      type:(w.kind||PAX_KINDS[0]).ar, typeId:(w.kind||PAX_KINDS[0]).id, fareMul:(w.kind||PAX_KINDS[0]).fare})),
     ring, pin,
     // للفحص (?qa=1 بس من main.js): مشوار راكب جديد وجهته على بعد ~meters من مكان العربية.
     // لو العربية على شارع: الوجهة على نفس الشارع في خط مستقيم (سواقة من غير لفّ).
