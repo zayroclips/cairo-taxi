@@ -343,7 +343,9 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 @media (max-width:420px){#paxPanel{width:46vw;max-width:200px;}}
 @media (max-width:380px){#paxPanel{width:50vw;max-width:190px;}#paxPanel .ph{font-size:12px;}#paxPanel button b em{font-size:10.5px;}}
 /* شاشات قصيرة أفقي: البانل يطلع لفوق شوية عشان يفضل 24px فاضي فوق أزرار التحكم */
-@media (max-height:760px){#paxPanel{top:52px;}}
+/* top ثابت 64 على كل المقاسات: القاعدة القديمة كانت بتنزّل البانل لـ52 على الشاشات القصيرة
+   (1280×720) فأول سطر كان يتداخل مع زرار الإغلاق ✕ (16×8 بكسل) ويقص الأجرة/الاسم. */
+@media (max-height:760px){#paxPanel{top:64px;}}
 
 #paxToggle{position:fixed;right:10px;top:64px;z-index:24;display:none;pointer-events:auto;
   border:1px solid rgba(120,190,255,.30);background:rgba(10,18,28,.88);color:#8fd3ff;
@@ -679,7 +681,7 @@ try {
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b240';
+  var B = 'b241';
   var started = false;
   function bundleSrc() {
     var qa = false;
