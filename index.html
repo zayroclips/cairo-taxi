@@ -313,6 +313,12 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #paxPanel button i{grid-column:1/-1;grid-row:2;font-style:normal;font-size:10px;color:#9fb4c9;}
 #paxPanel button:active{background:rgba(62,160,255,.35);}
 @media (max-width:420px){#paxPanel{width:52vw;max-width:210px;}}
+
+#paxToggle{position:fixed;right:10px;top:64px;z-index:24;display:none;pointer-events:auto;
+  border:1px solid rgba(120,190,255,.30);background:rgba(10,18,28,.88);color:#8fd3ff;
+  border-radius:9px;padding:4px 9px;font:800 11.5px 'Cairo',system-ui,Tahoma;min-height:26px;cursor:pointer;}
+body.toastup #paxPanel,body.toastup #paxToggle{display:none!important;}
+@media (max-width:520px){ #paxPanel{top:100px;max-height:42vh;} }
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -324,6 +330,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
     <div id="top">
       <div class="badge" id="street"><div class="ar">ميدان التحرير</div><div class="en">TAHRIR SQUARE</div></div>
       <div class="badge" id="job"><div class="ar">استنى راكب…</div></div>
+      <button id="paxToggle" type="button">×</button>
       <div id="paxPanel"></div>
       <div id="menu"></div>
     </div>
@@ -577,7 +584,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b204';
+  var B = 'b205';
   var started = false;
   function bundleSrc() {
     var qa = false;
