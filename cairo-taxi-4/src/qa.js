@@ -66,6 +66,49 @@ export function initQA(ctx, opts) {
     return { frames: ran, ms: Math.round(performance.now() - t0) };
   };
 
+  // ---- هوك سواقة للاختبار الآلي (qa فقط) ----
+  // __qa.driveTo(x,z,kmh) بتمشي ناحية نقطة بسرعة محددة وتوقف لما توصل،
+  // __qa.stopDrive() بتوقفها، __qa.pos() بترجّع المكان والاتجاه والسرعة،
+  // و__qa.input.keys مفتوحة للكتابة عشان الهارنس يضغط شمال/يمين/فرامل برمجيًا.
+  const inpRef = ctx.input;
+  qa.input = inpRef;
+  let drive = null, brakeUntil = 0;
+  const clearKeys = () => {
+    for (const k in inpRef.keys) inpRef.keys[k] = false;
+    if (inpRef.touch) { for (const k in inpRef.touch) inpRef.touch[k] = 0; }
+  };
+  qa.pos = () => {
+    const p = ctx.taxi.body.translation();
+    return { x: r2(p.x), z: r2(p.z), heading: r2(ctx.taxi.root.rotation.y), speed: r2(Math.abs(ctx.taxi.speed) * 3.6) };
+  };
+  qa.driveTo = (x, z, kmh, stopR) => {
+    drive = { x: +x, z: +z, kmh: kmh > 0 ? +kmh : 25, stopR: stopR > 0 ? +stopR : 3.5 };
+    return { x: drive.x, z: drive.z, kmh: drive.kmh, stopR: drive.stopR };
+  };
+  qa.stopDrive = () => { drive = null; clearKeys(); brakeUntil = performance.now() + 1500; return true; };
+  qa.driving = () => (drive ? { x: drive.x, z: drive.z, kmh: drive.kmh } : null);
+  // بتتنادى من حلقة اللعبة نفسها، فبتشتغل مع __qa.step كمان مش بس الإطارات الحقيقية
+  qa.__drive = () => {
+    if (!drive) {
+      // بعد stopDrive (أو بعد ما توصل) بندوس فرامل ثانية ونص عشان تقف فعلًا مش تفضل ماشية
+      if (performance.now() < brakeUntil) { clearKeys(); inpRef.keys.down = true; return true; }
+      return false;
+    }
+    const p = ctx.taxi.body.translation();
+    const dx = drive.x - p.x, dz = drive.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < drive.stopR) { drive = null; clearKeys(); brakeUntil = performance.now() + 1200; return false; }
+    let e = Math.atan2(dx, dz) - ctx.taxi.root.rotation.y;
+    while (e > Math.PI) e -= Math.PI * 2;
+    while (e < -Math.PI) e += Math.PI * 2;
+    const sp = Math.abs(ctx.taxi.speed) * 3.6;
+    clearKeys();
+    if (e > 0.05) inpRef.keys.right = true;
+    else if (e < -0.05) inpRef.keys.left = true;
+    if (sp < drive.kmh - 4) inpRef.keys.up = true;
+    else if (sp > drive.kmh + 6) inpRef.keys.down = true;
+    return true;
+  };
   const r2 = (v) => Math.round(v * 100) / 100;
   // ميل الجسم الكلي: الزاوية بين محور العربية العمودي والعمودي الحقيقي
   const tiltDeg = () => {
