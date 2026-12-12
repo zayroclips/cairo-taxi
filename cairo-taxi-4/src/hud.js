@@ -1,6 +1,6 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
 import { PRESETS, isPhone } from './quality.js';
-import { isEn, money, t, translateTree } from './i18n.js';
+import { isEn, money, t, tLine, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
 
 export function createHUD(opts) {
@@ -334,6 +334,7 @@ export function createHUD(opts) {
   function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
   function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }
   function showToast(txt, ms, type, group) {
+    txt = tLine(txt);   // شبكة أمان: أي نص ديناميكي بيتترجم قبل العرض
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
     if (cardEl) return;
     const now = performance.now();

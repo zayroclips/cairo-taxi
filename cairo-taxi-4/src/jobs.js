@@ -1,5 +1,5 @@
 import { saveKey } from './qa-mode.js';
-import { isEn } from './i18n.js';
+import { isEn, money, tLine } from './i18n.js';
 import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
@@ -541,11 +541,13 @@ export function createJobs(scene, taxi, hud) {
     money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total;
     newJob();
   if (hud.setCash) hud.setCash(money);
-    const why = (J.kind !== 'chase' && !inTime) ? ' (فات الوقت)' : '';
+    const why = (J.kind !== 'chase' && !inTime) ? (isEn() ? ' (late)' : ' (فات الوقت)') : '';
     // النزول: الراكب بيظهر جنب العربية ويمشي بعيد (كان بيختفي فجأة قبل كده)
     if (ok !== false && J.kind !== 'delivery' && J.kind !== 'chase') leavePax();
     if (aud && aud.say && ok !== false) aud.say('شكراً يا باشا');
-    say('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م');
+    say(isEn()
+      ? ('Arrived' + why + ' · fare ' + money(fare) + (tip ? ' + tip ' + money(tip) : '') + (combo ? ' + combo ' + money(combo) : '') + ' = ' + money(total))
+      : ('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م'));
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {

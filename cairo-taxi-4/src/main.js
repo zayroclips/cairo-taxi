@@ -47,7 +47,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b229';
+const BUILD = 'b232';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -270,6 +270,8 @@ async function boot() {
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs);
   chals = createChallenges(scene, taxi, hud, jobs);
+  // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
+  if (garage) garage.open = () => { if (meta) meta.open('showroom'); };
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
@@ -402,7 +404,8 @@ async function boot() {
   if (QA_REQUESTED && new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
   // رقم البيلد في العنوان على مسار الفحص بس؛ اللاعب بيشوف اسم اللعبة
-  try { document.title = isEn() ? ('Cairo Taxi ' + BUILD) : (QA_REQUESTED ? 'Cairo Taxi ' + BUILD : 'تاكسي القاهرة 4.0'); } catch (e) {}
+  // رقم البيلد مكانه ?qa=1 أو شريط الديباج — اللاعب مش المفروض يشوفه في عنوان التاب
+  try { document.title = isEn() ? 'Cairo Taxi' : 'تاكسي القاهرة 4.0'; } catch (e) {}
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،

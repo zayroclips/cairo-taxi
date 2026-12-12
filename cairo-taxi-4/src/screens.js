@@ -1,7 +1,7 @@
 // الشاشات: إيقاف مؤقت + إعدادات + تحكم + عن اللعبة + تصدير/استيراد الحفظ (من 3.1.0: ui.js)
 // شاشة «التحكم» بتتبني من خريطة المفاتيح نفسها (input.js) — مش ممكن تعرض اختصار مش مربوط
 import { keyHelp } from './input.js';
-import { translateTree, t } from './i18n.js';
+import { translateTree, t, getLang, setLang } from './i18n.js';
 const SAVE_PREFIX = 'cairo-taxi4.';
 
 export function createScreens(opts) {
@@ -84,6 +84,10 @@ export function createScreens(opts) {
         '<div class="srow"><b>الوقت</b><span class="seg">' +
         [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + l + '</button>').join('') +
         '</span></div>' +
+        '<div class="srow"><b>' + t('اللغة') + '</b><span class="seg">' +
+        '<button data-lang="ar" class="' + (getLang() === 'ar' ? 'on' : '') + '">عربي</button>' +
+        '<button data-lang="en" class="' + (getLang() === 'en' ? 'on' : '') + '">English</button>' +
+        '</span></div>' +
         '<div class="srow"><b>الحفظ</b><span class="seg"><button data-act="export">تصدير</button><button data-act="import">استيراد</button></span></div>' +
         '<button class="sbtn" data-act="back">رجوع</button>';
     } else if (name === 'controls') {
@@ -133,6 +137,7 @@ export function createScreens(opts) {
       const b = e.target.closest('button');
       if (!b) { if (e.target === box) close(); return; }
       const act = b.dataset.act;
+      if (b.dataset.lang) { setLang(b.dataset.lang); render('settings', parent); return; }
       if (b.dataset.q) { opts.onQuality(b.dataset.q); render('settings', parent); return; }
       if (b.dataset.t) { opts.onTime(b.dataset.t); render('settings', parent); return; }
       if (act === 'resume') { close(); return; }

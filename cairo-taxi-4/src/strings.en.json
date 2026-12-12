@@ -5374,6 +5374,12 @@
    "ar": "سمعتك",
    "en": "Your reputation",
    "where": []
+  },
+  {
+   "key": "ui.language",
+   "ar": "اللغة",
+   "en": "Language",
+   "where": []
   }
  ]
 }

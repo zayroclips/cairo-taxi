@@ -36,6 +36,9 @@ const KEY_LABEL = {
   KeyH:'H', KeyC:'C', KeyG:'G', KeyR:'R', KeyN:'N', KeyM:'M', KeyX:'X', Escape:'Esc'
 };
 
+// أسماء المفاتيح اللي ليها اسم عربي متعارف عليه (الحروف W A S D بتفضل لاتيني)
+const AR_KEY = { Space: 'مسافة', Shift: 'شيفت', Esc: 'خروج', Enter: 'إدخال' };
+
 // ترتيب العرض في شاشة التحكم — الأفعال بس اللي مربوطة فعلًا بتظهر
 const HELP = [
   ['بنزين', ['up']],
@@ -59,7 +62,8 @@ export function keyHelp() {
     const ks = [];
     for (const code of Object.keys(KEY_LABEL)) {
       if (acts.indexOf(KEYMAP[code]) < 0) continue;
-      const l = KEY_LABEL[code];
+      let l = KEY_LABEL[code];
+      if (isEn() === false) l = (AR_KEY[l] || l);   // مسافة/شيفت/خروج في الواجهة العربية
       if (ks.indexOf(l) < 0) ks.push(l);
     }
     if (ks.length) out.push({ ar, keys: ks.join(' / ') });

@@ -18,8 +18,9 @@ export function detectLang() {
     const saved = localStorage.getItem(KEY);
     if (saved === 'ar' || saved === 'en') return saved;
   } catch (e) {}
-  const nav = (navigator.language || 'ar').toLowerCase();
-  return nav.startsWith('ar') ? 'ar' : 'en';
+  // الافتراضي عربي: كان بياخد لغة المتصفح، فأي متصفح إنجليزي كان بيفتح لعبة إنجليزية
+  // للاعب المصري. التغيير من الإعدادات (?lang=en بيفضل شغال للينك الإنجليزي).
+  return 'ar';
 }
 let lang = detectLang();
 export const getLang = () => lang;

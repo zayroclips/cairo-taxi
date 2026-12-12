@@ -220,7 +220,7 @@ export function createMeta(jobs, taxi, opts) {
       const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
       return `<div class="m-card">
         <div class="ph">
-          <img src="thumbs/${c.id}.png" alt="${c.ar}" loading="lazy">
+          <img src="thumbs/${c.thumb || c.id}.png" alt="${c.ar}" loading="lazy">
           <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
         </div>
         <div class="body">
@@ -232,7 +232,7 @@ export function createMeta(jobs, taxi, opts) {
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
             : (money() < carPrice(c)
-                ? `<button class="m-btn lockbtn" data-try="${c.id}">${tr('مقفول')}</button>`
+                ? `<div class="short" style="font-size:10.5px;color:#ff9b6a;margin-top:2px">${tr('محتاج')} ${(carPrice(c) - money()).toLocaleString('en')} ${tr('ج.م')} ${tr('كمان')}</div><button class="m-btn lockbtn" data-try="${c.id}" disabled style="opacity:.55;cursor:not-allowed">${tr('مقفول')}</button>`
                 : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
         </div>
       </div>`;
@@ -327,7 +327,7 @@ export function createMeta(jobs, taxi, opts) {
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
-      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + tr('محتاج') + ' ' + carPrice(c).toLocaleString('en') + ' ' + tr('ج.م')); };
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + tr('محتاج') + ' ' + (carPrice(c) - money()).toLocaleString('en') + ' ' + tr('ج.م') + ' ' + tr('كمان')); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
