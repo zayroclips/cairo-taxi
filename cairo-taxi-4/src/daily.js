@@ -95,7 +95,7 @@ export function createChallenges(ctx) {
     if (hudEl || typeof document === 'undefined') return;
     hudEl = document.createElement('div');
     hudEl.id = 'dailyChip';
-    hudEl.style.cssText = 'position:fixed;top:64px;left:10px;z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 9px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;max-width:52vw;pointer-events:none';
+    hudEl.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 10px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:center;max-width:46vw;pointer-events:none';
     document.body.appendChild(hudEl);
     renderHud();
   }

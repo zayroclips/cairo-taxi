@@ -217,12 +217,14 @@ export function createMeta(jobs, taxi, opts) {
         </div>
         <div class="body">
           <div class="nm"><span>${c.ar}</span><em>${c.en}</em></div>
-          <div class="pr">${carPrice(c).toLocaleString('en')} ج.م${carPrice(c) < c.price ? ` <span style="font-size:10px;color:#39d98a">خصم ${couponPct()}%</span>` : ''}</div>
+          <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
+            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ج.م</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ج.م</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
+            : `${c.price.toLocaleString('en')} ج.م`}</div>
           <div class="m-dots">${dots}</div>
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? 'عربيتك' : 'انزل بيها'}</button>`
             : (money() < carPrice(c)
-                ? `<button class="m-btn lockbtn" data-try="${c.id}">🔒 ${carPrice(c).toLocaleString('en')} ج.م</button>`
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">فلوسك مش كفاية</button>`
                 : `<button class="m-btn" data-buy="${c.id}">اشتري</button>`)}
         </div>
       </div>`;
