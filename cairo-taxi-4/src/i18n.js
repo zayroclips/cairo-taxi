@@ -70,8 +70,9 @@ function translateNode(node) {
   for (let c = el.firstChild; c; c = c.nextSibling) translateNode(c);
 }
 export function translateTree(root, force) {
-  if (lang !== 'en' && !force) return;
+  // مفيش ترجمة في الوضع العربي — الكارت والشاشات لازم تفضل عربي بالكامل
   if (lang !== 'en') return;
+  if (!root) return;
   translateNode(root);
 }
 export function startI18n() {

@@ -1,6 +1,7 @@
 // الاقتصاد والضرر: بنزين + ضرر + كومبو + مخالفات اللجان والرادار + محطات بنزين وخدمة
 // الأرقام منقولة من 3.1.0 (js/config.js + js/game.js) ومكتوبة من جديد على محرك 4.0
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { isEn, money } from './i18n.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
@@ -254,7 +255,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   // فكان 56 ج على ضرر 35% في مشوار أجرته 42 — أغلى من المشوار نفسه)
   function repairCost() {
     const dmg = Math.max(0, E.dmg);
-    const ref = (jobs && jobs.state) ? (jobs.state().fare || 0) : 0;
+    // مرجع الأجرة: أجرة المشوار الحالي، ولو مفيش مشوار (العربية واقفة والضرر عالي)
+    // بنستخدم أجرة مرجعية ٦٠ ج.م — قبل كده كان السعر صفر فزرار التصليح مكانش بيظهر خالص
+    const ref = ((jobs && jobs.state) ? (jobs.state().fare || 0) : 0) || 60;
     return Math.round(ref * CFG.repairFare * dmg);
   }
 
@@ -262,14 +265,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const money = jobs.money();
     if (money <= 1 && !E.freeDone) {          // أول تفويلة للاعب الجديد ببلاش
       E.fuel = 100; E.freeDone = true; E.refuels++;
-      say('محطة · تعبئة أولى مجانية · بنزين 100%');
+      say(isEn() ? 'Station · first fill is free · fuel 100%' : 'محطة · تعبئة أولى مجانية · بنزين 100%');
       return { ok: true, paid: 0 };
     }
     const cost = fuelCost();
     if (cost <= 0) return { ok: false, why: 'ممتلئ' };
     if (!pay(cost)) { say('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.fuel = 100; E.refuels++;
-    say('محطة · تعبئة · ' + cost + ' ج.م · بنزين 100%');
+    say((isEn() ? 'Station · refuel · ' : 'محطة · تعبئة · ') + money(cost) + (isEn() ? ' · fuel 100%' : ' · بنزين 100%'));
     return { ok: true, paid: cost };
   }
   function repairNow() {
@@ -277,7 +280,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (cost <= 0) return { ok: false, why: 'سليمة' };
     if (!pay(cost)) { say('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.dmg = 0; E.repairs++;
-    say('محطة · تصليح · ' + cost + ' ج.م');
+    say((isEn() ? 'Station · repair · ' : 'محطة · تصليح · ') + money(cost));
     return { ok: true, paid: cost };
   }
 
