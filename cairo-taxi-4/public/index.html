@@ -340,7 +340,9 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 @media (max-width:520px){ #paxPanel{top:100px;} }
 /* على الموبايل: سطر التعليمات في الركن الشمال وبحجم أصغر — كان في النص وبيغطي الطريق */
 @media (max-width:520px){
-  #job{right:auto;left:8px;max-width:46vw;padding:5px 9px;bottom:calc(176px + env(safe-area-inset-bottom));}
+  /* سطر الإرشاد فوق كلستر الأزرار بمسافة: الكلستر بقى ٢١٣px بعد ما البارات دخلت جوّه،
+     وكان على ١٧٦ فبقى فوق بارات البنزين/الضرر/التربو بالظبط */
+  #job{right:auto;left:8px;max-width:46vw;padding:5px 9px;bottom:calc(233px + env(safe-area-inset-bottom));}
   #job .ar{font-size:11.5px;}
   #ct4guide{font-size:11px !important;}
 }
@@ -359,16 +361,16 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
       <div id="paxPanel"></div>
       <div id="menu"></div>
     </div>
+  <div id="boostfx"></div>
+  </div>
+  <div id="controls">
+    <div class="pad left">
     <div id="eco">
       <div class="eb"><i id="fuelbar"></i><b>بنزين</b></div>
       <div class="eb"><i id="dmgbar" style="width:0%"></i><b>ضرر</b></div>
       <div class="eb turbo"><i id="turbbar" style="width:100%"></i><b>تربو</b></div>
       <div id="combochip" hidden>كومبو ×2</div>
     </div>
-  <div id="boostfx"></div>
-  </div>
-  <div id="controls">
-    <div class="pad left">
       <button class="k" id="bl" data-control="left">◀</button>
       <button class="k" id="br" data-control="right">▶</button>
       <button class="k wide" id="bh" data-control="handbrake">فرامل يد</button>
@@ -609,7 +611,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b219';
+  var B = 'b221';
   var started = false;
   function bundleSrc() {
     var qa = false;
@@ -765,6 +767,9 @@ function ct4Load() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (j) {
+      /* صفحة الديف بتحمّل بيلد مش منشور على الرئيسية، فحارس النسخة كان بيعمل
+         reload كل ١٥ ثانية. الديف مبيتبعش رقم version.json خالص. */
+      if (/\/dev\.html$/.test(location.pathname)) return;
       if (j && j.build && j.build !== B) {
         try {
           var u = new URL(location.href);

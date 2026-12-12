@@ -1,4 +1,5 @@
 import { saveKey } from './qa-mode.js';
+import { isEn } from './i18n.js';
 import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
@@ -500,6 +501,16 @@ export function createJobs(scene, taxi, hud) {
     if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: true, fare: 0, tip: 0, total: 0 });
   }
 
+  // معامل الرحلة (وقت/توصيل/متعدد/مطاردة) — دالة واحدة بيتحسب بيها العدّاد الحي
+  // والمدفوع، عشان الرقم اللي اللاعب شايفه هو اللي بيتدفع بالظبط
+  function tripMult(inTime) {
+    if (J.kind === 'timed') return inTime ? 1.5 : 0.6;
+    if (J.kind === 'delivery') return 1.4;
+    if (J.kind === 'multi') return inTime ? 1.7 : 1.1;
+    if (J.kind === 'chase') return 2.2;
+    return 1;
+  }
+
   function finish(ok) {
     // newJob() بتصفّر J.spec، فلازم نمسك الـspec قبلها (كان onEnd مبيتنادّاش عند النجاح)
     const spec = J.spec;
@@ -511,11 +522,7 @@ export function createJobs(scene, taxi, hud) {
     const base = 20 + (J.road || J.meters) * 0.045;
     const secs = (simMs - J.t0) / 1000;
     const inTime = secs <= J.limit;
-    let mult = 1;
-    if (J.kind === 'timed') mult = inTime ? 1.5 : 0.6;
-    else if (J.kind === 'delivery') mult = 1.4;
-    else if (J.kind === 'multi') mult = inTime ? 1.7 : 1.1;
-    else if (J.kind === 'chase') mult = 2.2;
+    const mult = tripMult(inTime);
     // مُعدّل نوع الزبون (fareMul) لازم يدخل في المدفوع زي ما دخل في البانل
     let fare = Math.round(base * (J.fareMul || 1) * mult);
     if (J.spec && typeof J.spec.cash === 'number') fare = J.spec.cash;
@@ -610,7 +617,7 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة');
+        if(nd<1e9)say(isEn() ? ('Pull up next to the passenger · '+Math.round(nd)+' m · Stop inside the circle') : ('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة'));
         else say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
@@ -660,8 +667,8 @@ export function createJobs(scene, taxi, hud) {
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;
-          if (hud && hud.toast) hud.toast('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
-          say('قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب');
+          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : 'قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب', 3200, 'warn');
+          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : 'قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب');
         }
       } else {
         J.ringHint = false;
@@ -671,7 +678,7 @@ export function createJobs(scene, taxi, hud) {
       J.meters += Math.abs(taxi.speed) * dt;
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
       // فكان بيطلع فوق اللي هيتدفع لو اللاعب لف زيادة
-      J.fare = Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1));
+      J.fare = Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * tripMult(((simMs - J.t0) / 1000) <= J.limit));
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
       if (J.legsCopy) {
         let bad = false;
@@ -826,10 +833,12 @@ export function createJobs(scene, taxi, hud) {
       return waiting.filter(w=>w.pick).map(w=>{
         const d = Math.round(Math.hypot(w.pick.x - p.x, w.pick.z - p.z));
         const kd = w.kind || PAX_KINDS[0];
-        const base = w.dest ? 20 + roadDist(w.pick, w.dest) * 0.045 : null;
+        // نفس مسافة الطريق المقرّبة اللي finish() بيحسب عليها — فرق التقريب كان بيعمل جنيه فرق
+        const roadM = w.dest ? Math.round(roadDist(w.pick, w.dest)) : null;
+        const base = roadM != null ? 20 + roadM * 0.045 : null;
         const fare = base != null ? Math.round(base * kd.fare) : null;
         return { id: w.id, name: w.pname || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
-          road: w.dest ? Math.round(roadDist(w.pick, w.dest)) : null,
+          road: roadM,
           tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * kd.tip) : 0,
           street: w.pick.s ? w.pick.s.ar : '' };
       }).sort((a,b)=>a.dist-b.dist);
