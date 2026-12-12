@@ -840,8 +840,7 @@ function ct4Load() {
 /* حماية مرحلة التطوير: اللعبة مش بتتحمل خالص غير لما الكود يكون صح في اللينك */
 (function () {
   var KEY = 'k4dc15ee044f1e43091abf0d9d0102a2e';
-  var ok = false;
-  try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
+  var ok = true;   // perf comparison copy: dev key not required
   if (ok) {
     ct4Load();
   } else {
