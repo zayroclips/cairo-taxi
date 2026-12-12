@@ -144,7 +144,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .buy{display:flex;gap:8px;align-items:center;margin-top:8px}
   .m-up .buy button{flex:1;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
   .m-up .buy button:disabled{background:#1c2a36;color:#7d8f9f}
-  .m-veh{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
+  .m-veh{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:4px;margin-bottom:10px}
   .m-veh button{flex:0 0 auto;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:7px 11px;font:700 11px Cairo,system-ui;cursor:pointer;text-align:center}
   .m-veh button.on{border-color:#39d98a;color:#39d98a}
   .m-veh button small{display:block;color:#7d8f9f;font-size:9px;margin-top:2px}
@@ -199,7 +199,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b>🚕 ${carById(s.car).ar}</b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
+        <div class="m-mode"><b><span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span></b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
       <button class="m-btn" data-go="close">${tr('كمّل اللعب')}</button>
@@ -238,7 +238,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('المعرض')} · SHOWROOM</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('المعرض') : 'المعرض · SHOWROOM'}</h2></div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
@@ -273,7 +273,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('الورشة')} · WORKSHOP</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('الورشة') : 'الورشة · WORKSHOP'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span>${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>
       ${ups}
@@ -292,7 +292,7 @@ export function createMeta(jobs, taxi, opts) {
     const ad = d.adAvailable();
     const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('تحدي اليوم')} · DAILY</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم · DAILY'}</h2></div>
       <div class="m-up">
         <div class="top"><div class="tx"><b>${getLang() === 'en' ? ch.en : ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : ch.en}</small></div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
