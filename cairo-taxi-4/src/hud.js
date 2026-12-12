@@ -40,7 +40,7 @@ export function createHUD(opts) {
     if (moving !== paxWasMoving) { paxCollapsed = moving; paxWasMoving = moving; paxSig = ''; }
     paxWasIdle = (st === 'idle');
     if (tog) {
-      tog.style.display = '';
+      tog.style.display = 'block';   // '' كان بيرجّع display:none من الـCSS فالزرار ما كانش بيبان خالص
       const want = paxCollapsed ? ('الزباين ' + list.length) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
