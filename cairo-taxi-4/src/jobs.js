@@ -27,6 +27,8 @@ const PAX_KINDS = [
 ];
 const kindOf = (slot) => PAX_KINDS[((slot.id + (slot.generation || 0)) % PAX_KINDS.length + PAX_KINDS.length) % PAX_KINDS.length];
 const NAMES = ['باسم', 'هدى', 'عم صابر', 'سلمى', 'محمود', 'نادية', 'كريم', 'فاطمة', 'مصطفى', 'ياسمين'];
+const NAMES_EN = ['Bassem', 'Hoda', 'Uncle Saber', 'Salma', 'Mahmoud', 'Nadia', 'Karim', 'Fatma', 'Mostafa', 'Yasmine'];
+const nameAt = (i) => (isEn() ? NAMES_EN[i % NAMES_EN.length] : NAMES[i % NAMES.length]);
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
@@ -304,7 +306,7 @@ export function createJobs(scene, taxi, hud) {
     const p = pos();
     J.kind = kind;
     J.spec = spec || null;
-    J.name = (spec && spec.name) ? spec.name : NAMES[(Math.random() * NAMES.length) | 0];
+    J.name = (spec && spec.name) ? spec.name : nameAt((Math.random() * NAMES.length) | 0);
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
     J.shortLeg = 0; J.slot = null;
@@ -617,7 +619,7 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say(isEn() ? ('Pull up next to the passenger · '+Math.round(nd)+' m · Stop inside the circle') : ('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة'));
+        if(nd<1e9)say(isEn() ? ('Get closer to the passenger · '+Math.round(nd)+' m · stop inside the circle') : ('قرّب من الزبون · '+Math.round(nd)+' م · وقّف جوّه الدايرة'));
         else say('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي');
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }

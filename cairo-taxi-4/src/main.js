@@ -47,10 +47,13 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b221';
+const BUILD = 'b226';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
+import { startThumbs } from './showroom.js';
+import { createMeta } from './meta.js';
+import { createChallenges as createDaily } from './daily.js';
 
 const canvas = document.getElementById('game');
 const bootEl = document.getElementById('boot');
@@ -89,7 +92,8 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let daily, dailyAcc = 0;
 // مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
 let assistOff = false;
 let qualityKey = loadQuality();
@@ -250,7 +254,7 @@ async function boot() {
       if (screens) screens.esc();
     }
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => chals && chals.open(), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => garage && garage.open(), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('daily') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -272,6 +276,8 @@ async function boot() {
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
+  daily = createDaily({ jobs, eco, taxi, turbo, hud, isHandbrake: () => !!input.handbrake });
+  meta = createMeta(jobs, taxi, { daily: () => daily });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
     audio,
@@ -289,7 +295,7 @@ async function boot() {
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
     onGarage: () => garage && garage.open(),
-    onChallenges: () => chals && chals.open(),
+    onChallenges: () => (meta ? meta.open('daily') : (chals && chals.open())),
     onRace: () => race && race.start(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
@@ -396,13 +402,14 @@ async function boot() {
   if (QA_REQUESTED && new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
   // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
   // رقم البيلد في العنوان على مسار الفحص بس؛ اللاعب بيشوف اسم اللعبة
-  try { document.title = QA_REQUESTED ? 'Cairo Taxi ' + BUILD : 'تاكسي القاهرة 4.0'; } catch (e) {}
+  try { document.title = isEn() ? ('Cairo Taxi ' + BUILD) : (QA_REQUESTED ? 'Cairo Taxi ' + BUILD : 'تاكسي القاهرة 4.0'); } catch (e) {}
   setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
   window.__ct4=Object.freeze({build:BUILD});
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
+  try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
   window.__ct4 = {
     build: BUILD,
     pad: (on) => {
@@ -499,6 +506,9 @@ async function boot() {
     assistOn: (on) => { assistOff = (on === false); return !assistOff; },
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
+    meta: () => meta,
+    daily: () => daily,
+    paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
     hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
     openModals: () => modalList().filter((l) => l.on()).map((l) => l.n),
@@ -1033,6 +1043,7 @@ function loop() {
     guideAcc = 0;
   }
   if (jobs) jobs.update(dt);
+  if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { dailyAcc = 0; daily.tick(); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) eco.update(dt);
   if (garage) garage.update();
