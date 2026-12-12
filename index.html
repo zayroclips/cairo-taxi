@@ -303,20 +303,20 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 
 #job{position:fixed;right:10px;left:auto;top:auto;bottom:calc(186px + env(safe-area-inset-bottom));max-width:54vw;width:auto;white-space:normal;text-align:right;z-index:22;padding:6px 11px;line-height:1.35;}
 #job .ar{max-width:none;white-space:normal;font-size:12.5px;}
-#paxPanel{position:fixed;right:10px;top:64px;width:42vw;max-width:186px;max-height:min(60vh,calc(100vh - 268px));overflow-y:auto;display:none;flex-direction:column;gap:4px;z-index:23;pointer-events:auto;background:rgba(8,14,22,.86);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:6px 6px 7px;box-shadow:0 8px 22px rgba(0,0,0,.45);}
+#paxPanel{position:fixed;right:10px;top:64px;width:42vw;max-width:186px;max-height:min(45vh,calc(100vh - 268px));overflow-y:auto;display:none;flex-direction:column;gap:2px;z-index:23;pointer-events:auto;background:rgba(8,14,22,.86);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:5px 5px 6px;box-shadow:0 8px 22px rgba(0,0,0,.45);}
 #paxPanel.on{display:flex;}
-#paxPanel .ph{flex:0 0 auto;font:800 12px 'Cairo',system-ui,Tahoma;color:#8fd3ff;text-align:right;direction:rtl;padding:0 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#paxPanel button{pointer-events:auto;flex:0 0 auto;display:flex;flex-direction:column;gap:0;direction:rtl;border:1px solid rgba(140,200,255,.22);background:rgba(16,26,38,.92);color:#eaf2f5;border-radius:9px;padding:4px 6px;font:700 12px 'Cairo',system-ui,Tahoma;cursor:pointer;text-align:right;line-height:1.25;}
-#paxPanel button b{display:flex;align-items:baseline;gap:6px;min-width:0;font-weight:800;font-size:12.5px;color:#fff;}
+#paxPanel .ph{flex:0 0 auto;font:800 11px 'Cairo',system-ui,Tahoma;color:#8fd3ff;text-align:right;direction:rtl;padding:0 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#paxPanel button{pointer-events:auto;flex:0 0 auto;display:flex;flex-direction:column;gap:0;direction:rtl;border:1px solid rgba(140,200,255,.22);background:rgba(16,26,38,.92);color:#eaf2f5;border-radius:9px;padding:1px 5px;font:700 11px 'Cairo',system-ui,Tahoma;cursor:pointer;text-align:right;line-height:1.1;}
+#paxPanel button b{display:flex;align-items:baseline;gap:6px;min-width:0;font-weight:800;font-size:11.5px;color:#fff;line-height:1.1;}
 #paxPanel button b span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#paxPanel button b em{flex:0 0 auto;font-style:normal;font-weight:800;color:#ffd24a;font-size:12.5px;}
-#paxPanel button i{font-style:normal;font-size:12px;color:#9fb4c9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#paxPanel button b em{flex:0 0 auto;font-style:normal;font-weight:800;color:#ffd24a;font-size:11.5px;}
+#paxPanel button i{font-style:normal;font-size:11px;line-height:1.1;color:#9fb4c9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #paxPanel button i u{text-decoration:none;font-weight:800;}
 #paxPanel button i u.k-normal{color:#9fb4c9;}
 #paxPanel button i u.k-family{color:#8fe0a8;}
 #paxPanel button i u.k-long{color:#8fd3ff;}
 #paxPanel button i u.k-urgent{color:#ff9b6a;}
-#paxPanel button s{text-decoration:none;font-size:12px;color:#8fe0a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#paxPanel button s{text-decoration:none;font-size:11px;line-height:1.1;color:#8fe0a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 #paxPanel button:active{background:rgba(62,160,255,.35);}
 @media (max-width:420px){#paxPanel{width:44vw;max-width:186px;}}
 

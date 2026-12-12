@@ -26,7 +26,7 @@ export function createHUD(opts) {
     if (narrow) {
       paxEl.style.top = (100 + shift) + 'px';
       // الارتفاع على قد المحتوى: كل الصفوف تبان من غير سكرول، والسقف بيتقلّل بس لما يكون فيه توست فوق
-      paxEl.style.maxHeight = liveToasts ? 'min(50vh, calc(100vh - 400px))' : 'min(60vh, calc(100vh - 268px))';
+      paxEl.style.maxHeight = liveToasts ? 'min(45vh, calc(100vh - 400px))' : 'min(45vh, calc(100vh - 268px))';
     }
     if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
