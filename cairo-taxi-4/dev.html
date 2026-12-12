@@ -256,7 +256,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .crow .cgoal{color:#c2d2e3;}
 .crow .cbest{font-size:11px;color:#8fd3ff;}
 .cclose{flex:0 0 auto;width:100%;border:0;border-top:1px solid rgba(120,190,255,.18);background:rgba(255,255,255,.06);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13px;padding:12px;}
-#screen{position:fixed;inset:0;z-index:48;background:rgba(4,8,12,.9);display:flex;align-items:center;justify-content:center;padding:10px;}
+#screen{position:fixed;inset:0;z-index:75;   /* فوق التوست (z-index 70) — كان بيغطي زرار رجوع */background:rgba(4,8,12,.9);display:flex;align-items:center;justify-content:center;padding:10px;}
 #screen[hidden]{display:none;}
 #screen .swrap{width:100%;max-width:430px;max-height:100%;overflow:auto;background:rgba(10,17,26,.99);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;}
 .stitle{font-size:18px;font-weight:700;margin-bottom:4px;}
@@ -628,7 +628,7 @@ try {
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b235';
+  var B = 'b236';
   var started = false;
   function bundleSrc() {
     var qa = false;
