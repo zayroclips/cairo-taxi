@@ -303,7 +303,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 
 #job{position:fixed;right:10px;left:auto;top:auto;bottom:calc(186px + env(safe-area-inset-bottom));max-width:54vw;width:auto;white-space:normal;text-align:right;z-index:22;padding:6px 11px;line-height:1.35;}
 #job .ar{max-width:none;white-space:normal;font-size:12.5px;}
-#paxPanel{position:fixed;right:10px;top:64px;width:42vw;max-width:186px;max-height:34vh;overflow-y:auto;display:none;flex-direction:column;gap:4px;z-index:23;pointer-events:auto;background:rgba(8,14,22,.86);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:6px 6px 7px;box-shadow:0 8px 22px rgba(0,0,0,.45);}
+#paxPanel{position:fixed;right:10px;top:64px;width:42vw;max-width:186px;max-height:min(60vh,calc(100vh - 268px));overflow-y:auto;display:none;flex-direction:column;gap:4px;z-index:23;pointer-events:auto;background:rgba(8,14,22,.86);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:6px 6px 7px;box-shadow:0 8px 22px rgba(0,0,0,.45);}
 #paxPanel.on{display:flex;}
 #paxPanel .ph{flex:0 0 auto;font:800 12px 'Cairo',system-ui,Tahoma;color:#8fd3ff;text-align:right;direction:rtl;padding:0 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #paxPanel button{pointer-events:auto;flex:0 0 auto;display:flex;flex-direction:column;gap:0;direction:rtl;border:1px solid rgba(140,200,255,.22);background:rgba(16,26,38,.92);color:#eaf2f5;border-radius:9px;padding:4px 6px;font:700 12px 'Cairo',system-ui,Tahoma;cursor:pointer;text-align:right;line-height:1.25;}
@@ -323,7 +323,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #paxToggle{position:fixed;right:10px;top:64px;z-index:24;display:none;pointer-events:auto;
   border:1px solid rgba(120,190,255,.30);background:rgba(10,18,28,.88);color:#8fd3ff;
   border-radius:9px;padding:4px 9px;font:800 11.5px 'Cairo',system-ui,Tahoma;min-height:26px;cursor:pointer;}
-@media (max-width:520px){ #paxPanel{top:100px;max-height:34vh;} }
+@media (max-width:520px){ #paxPanel{top:100px;} }
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

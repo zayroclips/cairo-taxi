@@ -39,8 +39,25 @@ const styleOf = (html) => {
   const a = html.indexOf('<style>'), z = html.indexOf('</style>');
   return a < 0 || z < 0 ? '' : html.slice(a, z);
 };
-// صفحة الديف المقيّدة = المصدر زي ما هو
-writeFileSync('index.html', pageSrc);
+// صفحة الديف المقيّدة = المصدر زي ما هو، في dev.html
+writeFileSync('dev.html', pageSrc);
+// index.html في مجلد الديف يفضل تحويل ثابت للمكان الجديد — البناء كان بيكتب صفحة الديف فوقه
+// فكل بناء بيمسح التحويل وأي حد عنده اللينك القديم كان بيشوف شاشة المفتاح.
+writeFileSync('index.html', `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تاكسي القاهرة 4.0</title>
+<link rel="canonical" href="../">
+<meta http-equiv="refresh" content="0;url=../">
+<script>try { location.replace('../' + location.search + location.hash); } catch (e) { location.replace('../'); }</script>
+</head>
+<body style="margin:0;background:#070b10;color:#8ea6bd;font-family:system-ui,Tahoma;text-align:center;padding:40px 20px">
+<p>اللعبة اتنقلت للصفحة الرئيسية: <a style="color:#8fd3ff" href="../">تاكسي القاهرة</a></p>
+</body>
+</html>
+`);
 // الصفحة العامة: من غير مفتاح، وعامل الخدمة من جذر الموقع
 const gStart = pageSrc.indexOf('<!--GATE:START-->');
 const gEnd = pageSrc.indexOf('<!--GATE:END-->') + '<!--GATE:END-->'.length;
@@ -57,10 +74,11 @@ const check = (file) => {
   if (!h.includes("var B = 'b216'")) throw new Error('bundle ref missing: ' + file);
   return true;
 };
-check('index.html'); check('../index.html');
+check('dev.html'); check('../index.html');
 if (!readFileSync('../index.html', 'utf8').includes("var B = 'b216'")) throw new Error('root page bundle ref');
 if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
-if (!readFileSync('index.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
+if (!readFileSync('dev.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
+if (!readFileSync('index.html', 'utf8').includes('location.replace')) throw new Error('dev folder index.html must stay a redirect');
 console.log('pages ok: dev + public generated from public/index.html');
 // QA-only source must not leak into the production artifact.
 const btxt=readFileSync(`${out}/bundle.b216.js`,'utf8');
@@ -92,6 +110,6 @@ console.log('version.json ok: ' + ver);
   const sw = readFileSync('../sw.js', 'utf8');
   if (sw.includes("addEventListener('fetch'")) throw new Error('sw.js must not intercept fetches');
   if (!sw.includes('unregister')) throw new Error('sw.js must unregister itself');
-  if (!readFileSync('index.html', 'utf8').includes("var B = '" + tag + "'")) throw new Error('index.html tag mismatch');
-  console.log('tag ok: ' + tag + ' in main.js + index.html + sw.js + version.json');
+  if (!readFileSync('dev.html', 'utf8').includes("var B = '" + tag + "'")) throw new Error('dev.html tag mismatch');
+  console.log('tag ok: ' + tag + ' in main.js + dev.html + sw.js + version.json');
 }
