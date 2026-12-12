@@ -1,6 +1,8 @@
 // لوحة المفاتيح + اللمس
 export const input = {
   throttle: 0, brake: 0, steer: 0, handbrake: false, turbo: false,
+  // بنزين تلقائي: العربية بتمشي لوحدها واللاعب بيوجّه بس — ده الوضع الافتراضي على الموبايل
+  autoGas: true,
   keys: Object.create(null),
   touch: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 },
   touchAt: { gas:0, brake:0, left:0, right:0, hand:0, turbo:0 }
@@ -141,7 +143,7 @@ export function initInput(handlers = {}) {
 }
 export function readInput() {
   const k = input.keys, t = input.touch;
-  input.throttle = (k.up ? 1 : 0) || t.gas;
+  input.throttle = (k.up ? 1 : 0) || t.gas || (input.autoGas ? 1 : 0);   // autoGas: البنزين شغال دايمًا
   input.brake = (k.down ? 1 : 0) || t.brake;
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.

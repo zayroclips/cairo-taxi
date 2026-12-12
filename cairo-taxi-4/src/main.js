@@ -110,7 +110,7 @@ async function boot() {
 
   await stage(0.22, 'بناء محرك العرض Babylon.js…');
   engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
-  engine.setHardwareScalingLevel(q.scaling);
+  engine.setHardwareScalingLevel(q.key==='mobile' ? Math.max(q.scaling, window.devicePixelRatio||1) : q.scaling);   // موبايل: ريندر 1:1 مع CSS (DPR 1) — أرخص مكسب في الأداء
   scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -658,7 +658,7 @@ function applySpotCam() {
 
 function setQuality(k) {
   qualityKey = k; q = PRESETS[k]; saveQuality(k);
-  engine.setHardwareScalingLevel(q.scaling);
+  engine.setHardwareScalingLevel(q.key==='mobile' ? Math.max(q.scaling, window.devicePixelRatio||1) : q.scaling);   // موبايل: ريندر 1:1 مع CSS (DPR 1) — أرخص مكسب في الأداء
   if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
   if (QA_REQUESTED && new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
