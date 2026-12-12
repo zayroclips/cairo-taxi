@@ -29,7 +29,7 @@ export const CLASSIC_CARS = [
   { id: 'zalmoka', ar: 'زالموكا', en: 'ZALMOKA', price: 7500, rarity: 4, color: '#7d8f5c',
     L: 4.86, W: 1.80, sill: 0.36, belt: 1.02, roofY: 1.66, hood: 1.20, deck: 2.10, wheelR: 0.34, wb: 2.86,
     rear: 'bed', power: 1.08, speed: 1.02, grip: 1.08 },
-  { id: 'shahreen', ar: 'شاهرين', en: 'SHAHREEN', price: 9000, rarity: 4, color: '#2f3a45',
+  { id: 'shahreen', ar: 'فيات ١٢٨', en: 'FIAT 128', price: 9000, rarity: 4, color: '#2f3a45',
     L: 4.44, W: 1.70, sill: 0.28, belt: 0.90, roofY: 1.42, hood: 1.34, deck: 1.04, wheelR: 0.31, wb: 2.62,
     rear: 'fastback', power: 1.20, speed: 1.12, grip: 1.10 },
   { id: 'americani', ar: 'الأمريكي', en: 'THE AMERICAN', price: 12000, rarity: 4, color: '#7d1f24',
