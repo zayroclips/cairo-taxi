@@ -46,7 +46,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b219';
+const BUILD = 'b220';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -363,13 +363,6 @@ async function boot() {
   try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
   progress(1, 'جاهز');
   if(lobby&&!QA_REQUESTED)lobby.open();
-  // عدّادات البنزين/الضرر/التربو كانت عايمة في نص الشمال — على الموبايل بتبقى جوّه كلستر الأزرار
-  // نفس شرط الميديا كويري بالظبط (عرض ٥٢٠ أو أقل) مش isPhone — الاتنين لازم يتفقوا
-  if (window.innerWidth <= 520) {
-    const ecoEl = document.getElementById('eco');
-    const padL = document.querySelector('#controls .pad.left');
-    if (ecoEl && padL && padL.firstChild !== ecoEl) padL.insertBefore(ecoEl, padL.firstChild);
-  }
   hud.hint('drive', isPhone() ? 'اسحب يمين وشمال · «فرامل يد» للدريفت' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
   if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
@@ -497,6 +490,7 @@ async function boot() {
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
+    tripState: () => (jobs && jobs.state ? jobs.state() : null),
     // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
     jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
     kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
