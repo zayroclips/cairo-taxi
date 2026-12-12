@@ -286,8 +286,9 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   .pad.left,.pad.right{grid-template-columns:repeat(2,50px);}
   button.k{width:50px;height:50px;border-radius:14px;font-size:19px;}
   /* عدّادات البنزين/الضرر/التربو كانت عايمة في نص الشمال — بقت أول صف جوّه كلستر الأزرار */
-  #eco{position:static;left:auto;bottom:auto;width:100%;grid-column:1/-1;gap:3px;}
-  #eco .eb{height:13px;}
+  /* القاعدة مربوطة بإنها جوّه الكلستر فعلًا — لو النقل ماحصلش تفضل زي ما هي */
+  .pad.left>#eco{position:static;left:auto;bottom:auto;width:100%;grid-column:1/-1;gap:3px;}
+  .pad.left>#eco .eb{height:13px;}
 }
 @media (max-height:430px) and (orientation:landscape){
   #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
@@ -608,7 +609,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b217';
+  var B = 'b218';
   var started = false;
   function bundleSrc() {
     var qa = false;
