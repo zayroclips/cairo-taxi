@@ -1,6 +1,7 @@
 // طبقة الميتا: المعرض + الورشة + الشاشة الرئيسية (عملات، ليفل، كؤوس)
 // بتقرا الفلوس من محفظة اللعبة (jobs) وبتخزّن المملوك والتطويرات في مفتاح واحد.
 import { CLASSIC_CARS, carById } from './cars-classic.js';
+import { t as tr, getLang } from './i18n.js';
 
 const META_KEY = 'ct4.meta.v1';
 const GEMS_KEY = 'ct4.gems.v1';
@@ -46,7 +47,7 @@ function upLocked(u, lvl, lvlNow) {
   if (!need) return null;
   const m = /ليفل (\d+)/.exec(need);
   const needLvl = m ? +m[1] : 0;
-  return lvlNow >= needLvl ? null : `بتفتح مع ليفل ${needLvl}`;
+  return lvlNow >= needLvl ? null : `${tr('بتفتح مع ليفل')} ${needLvl}`;
 }
 
 // نسبة تطوير الورشة = مجموع المستويات / أقصى مجموع
@@ -86,6 +87,13 @@ export function createMeta(jobs, taxi, opts) {
   css.textContent = `
   .meta-root{position:fixed;inset:0;z-index:60;display:none;background:linear-gradient(180deg,#0b1118 0%,#131c26 55%,#0d141b 100%);color:#e9f0f6;font-family:Cairo,system-ui,Tahoma,sans-serif;direction:rtl;overflow:hidden}
   .meta-root.on{display:block}
+  /* إنجليزي: نفس الشاشات بتتقلب LTR من غير ما تتكسر */
+  html[dir="ltr"] .meta-root{direction:ltr}
+  html[dir="ltr"] .m-back{transform:scaleX(-1)}
+  html[dir="ltr"] .m-tag{left:auto;right:6px}
+  html[dir="ltr"] .m-logo span{letter-spacing:2px}
+  html[dir="ltr"] .m-hd h2{text-align:left}
+  html[dir="ltr"] .m-mode small{text-align:left}
   .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 18px}
   .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .m-pill{display:flex;align-items:center;gap:6px;background:#16202b;border:1px solid #22303d;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
@@ -164,13 +172,13 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>جنيه</small></div>
-      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>قطع غيار</small></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>${tr('جنيه')}</small></div>
+      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${tr('قطع غيار')}</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>لفل ${lvl}</span><span>${pct}% للمستوى الجاي</span></div>
+      <div class="row"><span>${tr('لفل')} ${lvl}</span><span>${pct}% ${tr('للمستوى الجاي')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -179,22 +187,22 @@ export function createMeta(jobs, taxi, opts) {
     const s = state();
     const lvl = levelOf(trips());
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-logo"><h1>CAIRO TAXI</h1><span>تاكسي القاهرة</span></div>
+      <div class="m-logo"><h1>CAIRO TAXI</h1><span>${tr('تاكسي القاهرة')}</span></div>
       <div class="m-round">
-        <button data-go="workshop"><span>🛠</span>الورشة</button>
-        <button data-go="showroom"><span>🏛</span>المعرض</button>
-        <button disabled title="قريبًا"><span>⭐</span>قريبًا</button>
+        <button data-go="workshop"><span>🛠</span>${tr('الورشة')}</button>
+        <button data-go="showroom"><span>🏛</span>${tr('المعرض')}</button>
+        <button disabled title="${tr('قريبًا')}"><span>⭐</span>${tr('قريبًا')}</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>تحدي يومي</b><small>${D() ? D().challenge().ar : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">العب</span></div>
-        <div class="m-mode"><b>سابق الزمن</b><small>كارت شكل — قريبًا</small><span class="m-soon">قريبًا</span></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${tr('تحدي يومي')}</b><small>${D() ? (getLang() === 'en' ? D().challenge().en : D().challenge().ar) : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${tr('العب')}</span></div>
+        <div class="m-mode"><b>${tr('سابق الزمن')}</b><small>${tr('كارت شكل — قريبًا')}</small><span class="m-soon">${tr('قريبًا')}</span></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b>🚕 ${carById(s.car).ar}</b><small>عربيتك دلوقتي · لفل ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? VEHICLES.find((v) => v.id === s.vehicle).ar : ''}</span></div>
+        <div class="m-mode"><b>🚕 ${carById(s.car).ar}</b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} ${lvl}</small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
-      <button class="m-btn" data-go="close">كمّل اللعب</button>
+      <button class="m-btn" data-go="close">${tr('كمّل اللعب')}</button>
     </div>`;
     wire();
   }
@@ -213,27 +221,27 @@ export function createMeta(jobs, taxi, opts) {
       return `<div class="m-card">
         <div class="ph">
           <img src="thumbs/${c.id}.png" alt="${c.ar}" loading="lazy">
-          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? 'عربيتك' : 'معاك') : 'مقفولة'}</span>
+          <span class="m-tag ${owned ? 'own' : 'lock'}">${owned ? (driving ? tr('عربيتك') : tr('معاك')) : tr('مقفولة')}</span>
         </div>
         <div class="body">
           <div class="nm"><span>${c.ar}</span><em>${c.en}</em></div>
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
-            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ج.م</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ج.م</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
-            : `${c.price.toLocaleString('en')} ج.م`}</div>
+            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
+            : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
           <div class="m-dots">${dots}</div>
           ${owned
-            ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? 'عربيتك' : 'انزل بيها'}</button>`
+            ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
             : (money() < carPrice(c)
-                ? `<button class="m-btn lockbtn" data-try="${c.id}">فلوسك مش كفاية</button>`
-                : `<button class="m-btn" data-buy="${c.id}">اشتري</button>`)}
+                ? `<button class="m-btn lockbtn" data-try="${c.id}">${tr('فلوسك مش كفاية')}</button>`
+                : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
         </div>
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>المعرض · SHOWROOM</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('المعرض')} · SHOWROOM</h2></div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
-      <button class="m-btn" data-go="home">رجوع</button>
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
   }
@@ -245,7 +253,7 @@ export function createMeta(jobs, taxi, opts) {
     const veh = VEHICLES.map((v) => {
       const on = s.vehicle === v.id;
       const locked = lvl < v.gate;
-      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${locked ? 'disabled' : ''}>${v.ar}<small>${locked ? `ليفل ${v.gate}` : (v.price ? `${v.price.toLocaleString('en')} ج.م` : 'مجانًا')}</small></button>`;
+      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${locked ? 'disabled' : ''}>${tr(v.ar)}<small>${locked ? `${tr('ليفل')} ${v.gate}` : (v.price ? `${v.price.toLocaleString('en')} ${tr('ج.م')}` : tr('مجانًا'))}</small></button>`;
     }).join('');
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
@@ -254,22 +262,22 @@ export function createMeta(jobs, taxi, opts) {
       const maxed = l >= u.max;
       return `<div class="m-up">
         <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
-          <div class="tx"><b>${u.ar} · ${u.en}</b><small>مستوى ${l} / ${u.max}</small></div>
+          <div class="tx"><b>${tr(u.ar)} · ${u.en}</b><small>${tr('مستوى')} ${l} / ${u.max}</small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b>${l}/${u.max}</b></div>
-        ${lock ? `<div class="lock">🔒 ${lock}</div>` : ''}
+        ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         <div class="buy">
-          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? 'أقصى مستوى' : (lock ? 'مقفول' : `طوّر · ${cost.toLocaleString('en')} ج.م`)}</button>
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
         </div>
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>الورشة · WORKSHOP</h2></div>
-      <div class="m-lvl"><div class="row"><span>تطوير الورشة</span><span>${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('الورشة')} · WORKSHOP</h2></div>
+      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span>${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>
       ${ups}
-      <button class="m-btn" data-go="home">رجوع</button>
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
   }
@@ -282,28 +290,28 @@ export function createMeta(jobs, taxi, opts) {
     const ch = d.challenge(), st = d.state();
     const pct = Math.min(100, Math.round((st.progress / ch.target) * 100));
     const ad = d.adAvailable();
-    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? 'دهان جديد' : ch.gift === 'nitro' ? 'نيتروس مليان' : ch.gift === 'coins' ? '+٢٠٠ جنيه' : ch.gift.indexOf('coupon:') === 0 ? 'خصم ' + ch.gift.slice(7) + '% على عربية' : ch.gift) : '';
+    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>تحدي اليوم · DAILY</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${tr('تحدي اليوم')} · DAILY</h2></div>
       <div class="m-up">
-        <div class="top"><div class="tx"><b>${ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${ch.en}</small></div>
+        <div class="top"><div class="tx"><b>${getLang() === 'en' ? ch.en : ch.ar}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : ch.en}</small></div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(ch.target, Math.round(st.progress))}/${ch.target}</b></div>
-        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">البونص: <b style="color:#ffd166">${ch.bonus} جنيه</b>${giftTxt ? ' · هدية: <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
+        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${tr('جنيه')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">
-        <div class="top"><div class="tx"><b>تحدي إضافي بإعلان</b><small>بونص مضاعف + الهدية</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
-        <div style="font-size:11px;color:${ad ? '#9fb3c6' : '#ff9f43'};margin:6px 0">${ad ? 'شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢' : 'الإعلانات متاحة على CrazyGames بس'}</div>
-        <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? 'اتفتح خلاص' : (ad ? 'شاهد إعلان · بونص ×٢' : 'مش متاح هنا')}</button></div>
+        <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
+        <div style="font-size:11px;color:${ad ? '#9fb3c6' : '#ff9f43'};margin:6px 0">${ad ? tr('شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢') : tr('الإعلانات متاحة على CrazyGames بس')}</div>
+        <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : (ad ? tr('شاهد إعلان · بونص ×٢') : tr('مش متاح هنا'))}</button></div>
       </div>
-      <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.</div>
-      <button class="m-btn" data-go="home">رجوع</button>
+      <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>
+      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
     const adBtn = root.querySelector('[data-ad]');
     if (adBtn && ad && !st.bonusDone) {
-      adBtn.onclick = () => { const r = d.watchAd(); if (!r.ok) toast('الإعلان مش متاح دلوقتي'); };
+      adBtn.onclick = () => { const r = d.watchAd(); if (!r.ok) toast(tr('الإعلان مش متاح دلوقتي')); };
     }
   }
 
@@ -319,19 +327,19 @@ export function createMeta(jobs, taxi, opts) {
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
-      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast('فلوسك مش كفاية · محتاج ' + carPrice(c).toLocaleString('en') + ' ج.م'); };
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + tr('محتاج') + ' ' + carPrice(c).toLocaleString('en') + ' ' + tr('ج.م')); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
         const id = b.getAttribute('data-buy');
         const c = carById(id);
         if (!jobs || !jobs.spend) return;
-        if (!jobs.spend(carPrice(c))) return toast('فلوسك مش كفاية');
+        if (!jobs.spend(carPrice(c))) return toast(tr('فلوسك مش كفاية'));
         try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
         const s = state(); s.owned[id] = 1; s.car = id; save(s);
         addGems(1);
         applyEffects();
-        toast(`اشتريت ${c.ar} · +1 💎`);
+        toast(`${tr('اشتريت')} ${c.ar} · +1 💎`);
         showroom();
       };
     });
@@ -340,7 +348,7 @@ export function createMeta(jobs, taxi, opts) {
         const id = b.getAttribute('data-drive');
         const s = state(); s.car = id; save(s);
         applyEffects();
-        toast('العربية اللي بتنزل بيها اتغيّرت');
+        toast(tr('العربية اللي بتنزل بيها اتغيّرت'));
         showroom();
       };
     });
@@ -354,10 +362,10 @@ export function createMeta(jobs, taxi, opts) {
         const lock = upLocked(u, l, levelOf(trips()));
         if (lock) return toast(lock);
         const cost = upCost(u, l);
-        if (!jobs || !jobs.spend || !jobs.spend(cost)) return toast('فلوسك مش كفاية');
+        if (!jobs || !jobs.spend || !jobs.spend(cost)) return toast(tr('فلوسك مش كفاية'));
         s.upgrades[id] = l + 1; save(s);
         applyEffects();
-        toast(`${u.ar} بقى مستوى ${l + 1}`);
+        toast(`${tr(u.ar)} ${tr('بقى مستوى')} ${l + 1}`);
         workshop();
       };
     });
@@ -368,12 +376,12 @@ export function createMeta(jobs, taxi, opts) {
         const s = state();
         if (s.vehicle === id) return;
         if (v.price && !s.vehOwned?.[id]) {
-          if (!jobs || !jobs.spend || !jobs.spend(v.price)) return toast('فلوسك مش كفاية');
+          if (!jobs || !jobs.spend || !jobs.spend(v.price)) return toast(tr('فلوسك مش كفاية'));
           s.vehOwned = Object.assign({}, s.vehOwned || {}, { [id]: 1 });
         }
         s.vehicle = id; save(s);
         applyEffects();
-        toast(`المركبة: ${v.ar}`);
+        toast(`${tr('المركبة:')} ${v.ar}`);
         workshop();
       };
     });

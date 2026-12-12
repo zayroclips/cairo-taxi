@@ -39,6 +39,7 @@ import { createAudio } from './audio.js';
 import { createTraffic } from './traffic.js';
 import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
+import { startI18n } from './i18n.js';
 import { createChallenges as createDaily } from './daily.js';
 import { createScreens } from './screens.js';
 import { createLobby } from './lobby.js';
@@ -255,6 +256,7 @@ async function boot() {
       return draw(mode, start, count, instances);
     };
   }
+  startI18n();
   hud.setQuality(qualityKey); hud.setTime(timeKey);
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);

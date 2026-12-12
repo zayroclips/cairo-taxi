@@ -1,0 +1,5313 @@
+{
+ "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
+ "count": 647,
+ "translation": {
+  "translated": 531,
+  "skip": 60,
+  "todo": 0,
+  "skip_keys": [
+   "s0040",
+   "s0041",
+   "s0042",
+   "s0043",
+   "s0044",
+   "s0045",
+   "s0046",
+   "s0047",
+   "s0048",
+   "s0049",
+   "s0050",
+   "s0051",
+   "s0052",
+   "s0053",
+   "s0054",
+   "s0055",
+   "s0056",
+   "s0057",
+   "s0058",
+   "s0059",
+   "s0060",
+   "s0061",
+   "s0062",
+   "s0063",
+   "s0064",
+   "s0065",
+   "s0066",
+   "s0067",
+   "s0068",
+   "s0069",
+   "s0070",
+   "s0071",
+   "s0072",
+   "s0073",
+   "s0074",
+   "s0075",
+   "s0076",
+   "s0077",
+   "s0078",
+   "s0079",
+   "s0080",
+   "s0081",
+   "s0082",
+   "s0083",
+   "s0084",
+   "s0290",
+   "s0291",
+   "s0292",
+   "s0293",
+   "s0294",
+   "s0295",
+   "s0296",
+   "s0297",
+   "s0298",
+   "s0482",
+   "s0488",
+   "s0511",
+   "s0528",
+   "s0540",
+   "s0542"
+  ],
+  "todo_keys": [],
+  "rules": "أسماء الشوارع والميادين والمحلات والمناطق والأرقام المطبوعة على اللوحات: SKIP. أسماء الناس باللاتيني (Bassem, Hoda, Karim, Mostafa, Fatma, Salma, Nadia, Yasmine, Mahmoud, Uncle Saber, Abou El-Magd, Om Khairiya). أسماء الأماكن جوه جملة: نقل صوتي لاتيني (Tahrir, the Corniche, Downtown, Maadi, Bulaq, Baron Palace, City Stars). الوحدات: km/h، EGP، m. الأرقام لاتينية. «زبون» = passenger.",
+  "version": "2026-12-12",
+  "note_resolved": "s0361 = Your location (اسم وقفة الراكب) · s0388 = P (Passenger على الخريطة المصغّرة) — قرار main 12/12."
+ },
+ "strings": [
+  {
+   "key": "s0001",
+   "ar": "راديو كورنيش القاهرة ٨٨٫٥",
+   "en": "Corniche Radio 88.5",
+   "where": [
+    "src/audio.js"
+   ]
+  },
+  {
+   "key": "s0002",
+   "ar": "نجوم إف إم ١٠٠٫٦",
+   "en": "Nogoum FM 100.6",
+   "where": [
+    "src/audio.js"
+   ]
+  },
+  {
+   "key": "s0003",
+   "ar": "مهرجان الأسفلت",
+   "en": "Asphalt Festival",
+   "where": [
+    "src/audio.js"
+   ]
+  },
+  {
+   "key": "s0004",
+   "ar": "راديو الليل الهادي",
+   "en": "Quiet Night Radio",
+   "where": [
+    "src/audio.js"
+   ]
+  },
+  {
+   "key": "s0005",
+   "ar": "تحدي الكورنيش",
+   "en": "Corniche Challenge",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0006",
+   "ar": "٣ بوابات ورا بعض. كل ثانية بتفرق.",
+   "en": "3 gates back to back. Every second counts.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0007",
+   "ar": "وسط البلد في نص الليل",
+   "en": "Downtown at Midnight",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0008",
+   "ar": "٤ بوابات في شوارع وسط البلد.",
+   "en": "4 gates through Downtown streets.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0009",
+   "ar": "بدون خدش",
+   "en": "No Scratches",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0010",
+   "ar": "وصّل من غير ولا خبطة.",
+   "en": "Finish without a single dent.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0011",
+   "ar": "دريفت الليل",
+   "en": "Night Drift",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0012",
+   "ar": "دقيقة كاملة اجمع فيها أعلى سكور دريفت.",
+   "en": "One full minute to score the highest drift.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0013",
+   "ar": "دريفت السوق",
+   "en": "Market Drift",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0014",
+   "ar": "٤٥ ثانية بين الزحمة.",
+   "en": "45 seconds in traffic.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0015",
+   "ar": "لفّة المعادي",
+   "en": "Maadi Lap",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0016",
+   "ar": "٥ بوابات على أطول شارع.",
+   "en": "5 gates on the longest street.",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0017",
+   "ar": "· ابدأ",
+   "en": "· Start",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0018",
+   "ar": "ج.م",
+   "en": "EGP",
+   "where": [
+    "src/challenges.js",
+    "src/economy.js",
+    "src/garage.js",
+    "src/hud.js",
+    "src/jobs.js",
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0019",
+   "ar": "· الجايزة اتقبضت قبل كده",
+   "en": "· Prize already claimed",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0020",
+   "ar": "ث",
+   "en": "s",
+   "where": [
+    "src/challenges.js",
+    "src/hud.js",
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0021",
+   "ar": "سكور",
+   "en": "Score",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0022",
+   "ar": "المسار مش متاح",
+   "en": "Route unavailable",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0023",
+   "ar": "· بوابة",
+   "en": "· Gate",
+   "where": [
+    "src/challenges.js",
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0024",
+   "ar": "· فاضل",
+   "en": "· Left",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0025",
+   "ar": "فات الوقت",
+   "en": "Time's up",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0026",
+   "ar": "· سكور",
+   "en": "· Score",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0027",
+   "ar": "· خدوش",
+   "en": "· Scratches",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0028",
+   "ar": "· اتحرك",
+   "en": "· Go",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0029",
+   "ar": "م",
+   "en": "m",
+   "where": [
+    "src/challenges.js",
+    "src/hud.js",
+    "src/jobs.js",
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0030",
+   "ar": "خدشت العربية",
+   "en": "You scratched the car",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0031",
+   "ar": "وصلت نضيف",
+   "en": "Clean finish",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0032",
+   "ar": "نقطة",
+   "en": "pts",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0033",
+   "ar": "متر",
+   "en": "m",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0034",
+   "ar": "نقطة في",
+   "en": "pts in",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0035",
+   "ar": "متر من غير خدش",
+   "en": "m without a scratch",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0036",
+   "ar": "</span><div class=\"cmeta\"><span class=\"cgoal\">الهدف",
+   "en": "</span><div class=\"cmeta\"><span class=\"cgoal\">Goal",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0037",
+   "ar": "<span class=\"cbest\">أفضل",
+   "en": "<span class=\"cbest\">Best",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0038",
+   "ar": "الجايزة اتقبضت ✓",
+   "en": "Prize claimed ✓",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0039",
+   "ar": "الجايزة +",
+   "en": "Prize +",
+   "where": [
+    "src/challenges.js"
+   ]
+  },
+  {
+   "key": "s0040",
+   "ar": "كورنيش النيل",
+   "en": "SKIP",
+   "where": [
+    "src/city.js",
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0041",
+   "ar": "شارع ٢٦ يوليو",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0042",
+   "ar": "شارع عبد الخالق ثروت",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0043",
+   "ar": "شارع شريف",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0044",
+   "ar": "شارع طلعت حرب",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0045",
+   "ar": "شارع قصر النيل",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0046",
+   "ar": "شارع التحرير",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0047",
+   "ar": "شارع محمد محمود",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0048",
+   "ar": "شارع الشيخ ريحان",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0049",
+   "ar": "شارع بورسعيد",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0050",
+   "ar": "شارع رمسيس",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0051",
+   "ar": "شارع الجلاء",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0052",
+   "ar": "شارع الجمهورية",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0053",
+   "ar": "شارع الألفي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0054",
+   "ar": "شارع عماد الدين",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0055",
+   "ar": "شارع البستان",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0056",
+   "ar": "شارع عبد العزيز",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0057",
+   "ar": "شارع محمد علي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0058",
+   "ar": "شارع الخليفة",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0059",
+   "ar": "شارع الفجالة",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0060",
+   "ar": "شارع الجيش",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0061",
+   "ar": "شارع أحمد ماهر",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0062",
+   "ar": "ميدان التحرير",
+   "en": "SKIP",
+   "where": [
+    "src/city.js",
+    "src/jobs.js",
+    "src/minimap.js",
+    "src/story-data.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0063",
+   "ar": "وسط البلد",
+   "en": "SKIP",
+   "where": [
+    "src/city.js",
+    "src/jobs.js",
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0064",
+   "ar": "قهوة ريتش",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0065",
+   "ar": "جروبي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0066",
+   "ar": "كشري أبو طارق",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0067",
+   "ar": "مطعم فلفلة",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0068",
+   "ar": "صيدلية العزبي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0069",
+   "ar": "مكتبة مدبولي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0070",
+   "ar": "أبو عوف",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0071",
+   "ar": "سينما مترو",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0072",
+   "ar": "عصير القصب",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0073",
+   "ar": "مخبز العيش البلدي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0074",
+   "ar": "بقالة الأمانة",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0075",
+   "ar": "موبايلات الصفا",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0076",
+   "ar": "ورشة نجارة الأسطة",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0077",
+   "ar": "كوافير النجوم",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0078",
+   "ar": "فول وطعمية",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0079",
+   "ar": "تكييفات النصر",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0080",
+   "ar": "حلواني التونسي",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0081",
+   "ar": "صيانة موبايلات",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0082",
+   "ar": "مطعم البرنس",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0083",
+   "ar": "سوبر ماركت النيل",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0084",
+   "ar": "كشري الزعيم",
+   "en": "SKIP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0085",
+   "ar": "أشهر كشري في وسط البلد",
+   "en": "The most famous koshary in Downtown",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0086",
+   "ar": "التوصيل متاح",
+   "en": "Delivery available",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0087",
+   "ar": "مياه نقية",
+   "en": "Pure water",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0088",
+   "ar": "برادة مياه في كل شارع",
+   "en": "Water cooler on every street",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0089",
+   "ar": "اتصل ١٩١٩١",
+   "en": "Call 19191",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0090",
+   "ar": "اتعلم سواقة",
+   "en": "Learn to drive",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0091",
+   "ar": "مدرسة القاهرة للسواقة",
+   "en": "Cairo Driving School",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0092",
+   "ar": "خصم للمجموعات",
+   "en": "Group discount",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0093",
+   "ar": "صيانة تكييفات",
+   "en": "AC maintenance",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0094",
+   "ar": "تركيب وتمديد وشحن فريون",
+   "en": "Install, extend, refill freon",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0095",
+   "ar": "خدمة ٢٤ ساعة",
+   "en": "24-hour service",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0096",
+   "ar": "عصير قصب طازة",
+   "en": "Fresh sugarcane juice",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0097",
+   "ar": "كوباية على الطريق",
+   "en": "A cup on the go",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0098",
+   "ar": "٢ جنيه بس",
+   "en": "Only 2 EGP",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0099",
+   "ar": "مطعم وكبدة",
+   "en": "Grill and liver",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0100",
+   "ar": "فطار مصري أصلي",
+   "en": "Real Egyptian breakfast",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0101",
+   "ar": "من ٦ الصبح",
+   "en": "From 6 am",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0102",
+   "ar": "إدارة مرور مصر",
+   "en": "Egyptian Traffic Authority",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0103",
+   "ar": "ليالي وسط البلد",
+   "en": "Downtown Nights",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0104",
+   "ar": "قهوة ومزيكا في قلب القاهرة",
+   "en": "Coffee and music in the heart of Cairo",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0105",
+   "ar": "كل خميس",
+   "en": "Every Thursday",
+   "where": [
+    "src/city.js"
+   ]
+  },
+  {
+   "key": "s0106",
+   "ar": "بنزين",
+   "en": "Fuel",
+   "where": [
+    "src/economy.js",
+    "src/input.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0107",
+   "ar": "١٫٢ ج.م / وحدة",
+   "en": "1.2 EGP / unit",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0108",
+   "ar": "خبطة",
+   "en": "Dent",
+   "where": [
+    "src/economy.js",
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0109",
+   "ar": "خبطة! الضرر",
+   "en": "Dent! Damage",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0110",
+   "ar": "محطة · تعبئة أولى مجانية · بنزين 100%",
+   "en": "Station · first refuel free · fuel 100%",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0111",
+   "ar": "ممتلئ",
+   "en": "Full",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0112",
+   "ar": "مفيش فلوس كفاية · التفويلة",
+   "en": "Not enough cash · refuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0113",
+   "ar": "محطة · تعبئة ·",
+   "en": "Station · refuel ·",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0114",
+   "ar": "ج.م · بنزين 100%",
+   "en": "EGP · fuel 100%",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0115",
+   "ar": "سليمة",
+   "en": "No damage",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0116",
+   "ar": "مفيش فلوس كفاية · التصليح",
+   "en": "Not enough cash · repair",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0117",
+   "ar": "محطة · تصليح ·",
+   "en": "Station · repair ·",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0118",
+   "ar": "محطة · التفويلة",
+   "en": "Station · refuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0119",
+   "ar": "ج.م · دوس «تعبئة»",
+   "en": "EGP · press Refuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0120",
+   "ar": "محطة · التفويلة مجانية · دوس «تعبئة»",
+   "en": "Station · refuel is free · press Refuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0121",
+   "ar": "البنزين",
+   "en": "Fuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0122",
+   "ar": "% — فولّ من أقرب محطة",
+   "en": "% — refuel at the nearest station",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0123",
+   "ar": "في المية — فولّ من أقرب محطة",
+   "en": "% — refuel at the nearest station",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0124",
+   "ar": "غرامة",
+   "en": "Fine",
+   "where": [
+    "src/economy.js",
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0125",
+   "ar": "ج.م · الونش جاي في ٦ ثواني",
+   "en": "EGP · tow truck in 6 seconds",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0126",
+   "ar": "· خصم",
+   "en": "· deducted",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0127",
+   "ar": "المتاح",
+   "en": "Available",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0128",
+   "ar": "خلص البنزين! ونش بـ",
+   "en": "Out of fuel! Tow truck for",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0129",
+   "ar": "ج.م · جاي في ٦ ثواني",
+   "en": "EGP · arriving in 6 seconds",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0130",
+   "ar": "البنزين خلص! وقّف العربية عشان الونش",
+   "en": "Out of fuel! Stop the car for the tow truck",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0131",
+   "ar": "الونش وصّل · البنزين",
+   "en": "Tow truck arrived · fuel",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0132",
+   "ar": "العربية باظت! استنى ٣ ثواني",
+   "en": "The car broke down! Wait 3 seconds",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0133",
+   "ar": "الكومبو راح — خبطة أو مخالفة",
+   "en": "Combo lost — dent or violation",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0134",
+   "ar": "كومبو ×",
+   "en": "Combo ×",
+   "where": [
+    "src/economy.js",
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0135",
+   "ar": "لجنة/رادار قدامك! هدّي",
+   "en": "Checkpoint/radar ahead! Slow down",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0136",
+   "ar": "ج.م · مخالفة لجنة",
+   "en": "EGP · checkpoint violation",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0137",
+   "ar": "لجنة",
+   "en": "Checkpoint",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0138",
+   "ar": "مخالفة لجنة! -",
+   "en": "Checkpoint violation! -",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0139",
+   "ar": "مخالفة لجنة! -١٥٠ ج.م",
+   "en": "Checkpoint violation! -150 EGP",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0140",
+   "ar": "البنزين قل",
+   "en": "Fuel is low",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0141",
+   "ar": "العربية تعبانة",
+   "en": "The car is beat up",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0142",
+   "ar": "العربية اتضررت. المحطة بتصلّحها",
+   "en": "The car took damage. The station repairs it",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0143",
+   "ar": "البنزين قل. فيه محطة على الخريطة",
+   "en": "Fuel is low. There's a station on the map",
+   "where": [
+    "src/economy.js"
+   ]
+  },
+  {
+   "key": "s0144",
+   "ar": "لادا ٢١٠٧",
+   "en": "Lada 2107",
+   "where": [
+    "src/garage.js",
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0145",
+   "ar": "فيات ١٢٨",
+   "en": "Fiat 128",
+   "where": [
+    "src/garage.js",
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0146",
+   "ar": "هيونداي فيرنا",
+   "en": "Hyundai Verna",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0147",
+   "ar": "تويوتا كامري",
+   "en": "Toyota Camry",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0148",
+   "ar": "كيا سيراتو",
+   "en": "Kia Cerato",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0149",
+   "ar": "جيب رانجلر",
+   "en": "Jeep Wrangler",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0150",
+   "ar": "مرسيدس W124",
+   "en": "Mercedes W124",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0151",
+   "ar": "سواق جديد",
+   "en": "Rookie Driver",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0152",
+   "ar": "سواق معروف",
+   "en": "Known Driver",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0153",
+   "ar": "كابتن الكورنيش",
+   "en": "Corniche Captain",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0154",
+   "ar": "أسطورة الشارع",
+   "en": "Street Legend",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0155",
+   "ar": "ملك الكورنيش",
+   "en": "King of the Corniche",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0156",
+   "ar": "الموتور",
+   "en": "Engine",
+   "where": [
+    "src/garage.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0157",
+   "ar": "الفتيس",
+   "en": "Gearbox",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0158",
+   "ar": "الكاوتش والفرامل",
+   "en": "Tyres & Brakes",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0159",
+   "ar": "<div class=\"ghead\"><div class=\"gttl\">الجراج</div>",
+   "en": "<div class=\"ghead\"><div class=\"gttl\">Garage</div>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0160",
+   "ar": "· سمعة",
+   "en": "· Reputation",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0161",
+   "ar": "ج.م</div></div>",
+   "en": "EGP</div></div>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0162",
+   "ar": "<div class=\"gsec\">العربيات</div><div class=\"gcars\">",
+   "en": "<div class=\"gsec\">Cars</div><div class=\"gcars\">",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0163",
+   "ar": "مختارة",
+   "en": "Selected",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0164",
+   "ar": "جاهزة",
+   "en": "Ready",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0165",
+   "ar": "مجانًا",
+   "en": "Free",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0166",
+   "ar": "· سمعتك",
+   "en": "· Your reputation",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0167",
+   "ar": "\">اختار</button>",
+   "en": "\">Select</button>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0168",
+   "ar": ">اشتري</button>",
+   "en": ">Buy</button>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0169",
+   "ar": "</div><div class=\"gsec\">التعديلات</div><div class=\"gupg\">",
+   "en": "</div><div class=\"gsec\">Upgrades</div><div class=\"gupg\">",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0170",
+   "ar": "<span class=\"max\">أقصى مستوى</span>",
+   "en": "<span class=\"max\">Max level</span>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0171",
+   "ar": "ج.م</button>",
+   "en": "EGP</button>",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0172",
+   "ar": "سمعتك مش كفاية: محتاج سمعة",
+   "en": "Reputation too low: you need",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0173",
+   "ar": "· عندك",
+   "en": "· you have",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0174",
+   "ar": "محتاج",
+   "en": "Need",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0175",
+   "ar": "ج.م · معاك",
+   "en": "EGP · you have",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0176",
+   "ar": "مبروك!",
+   "en": "Congrats!",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0177",
+   "ar": "بقت بتاعتك",
+   "en": "It's yours",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0178",
+   "ar": "اتظبط",
+   "en": "Done",
+   "where": [
+    "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0179",
+   "ar": "الزباين",
+   "en": "Passengers",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0180",
+   "ar": "<div class=\"ph\">اختار راكب</div>",
+   "en": "<div class=\"ph\">Pick a passenger</div>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0181",
+   "ar": "عادي",
+   "en": "Standard",
+   "where": [
+    "src/hud.js",
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0182",
+   "ar": "</u> · المشوار",
+   "en": "</u> · Ride",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0183",
+   "ar": "م</i>",
+   "en": "m</i>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0184",
+   "ar": "<s>عليك",
+   "en": "<s>You owe",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0185",
+   "ar": "· بقشيش ~",
+   "en": "· Tip ~",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0186",
+   "ar": "فاضل",
+   "en": "Left",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0187",
+   "ar": "ث — استعجل!",
+   "en": "s — hurry up!",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0188",
+   "ar": "ث — استعجل",
+   "en": "s — hurry",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0189",
+   "ar": "وقت المشوار",
+   "en": "Ride time",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0190",
+   "ar": "الجودة والوقت والصوت وأوضاع اللعب",
+   "en": "Quality, time, sound and game modes",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0191",
+   "ar": "لوحة التحكم",
+   "en": "Control panel",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0192",
+   "ar": "صوت",
+   "en": "Sound",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0193",
+   "ar": "راديو ·",
+   "en": "Radio ·",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0194",
+   "ar": "راديو مقفول",
+   "en": "Radio off",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0195",
+   "ar": "الراديو شغال —",
+   "en": "Radio on —",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0196",
+   "ar": "الراديو مقفول",
+   "en": "Radio off",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0197",
+   "ar": "راديو",
+   "en": "Radio",
+   "where": [
+    "src/hud.js",
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0198",
+   "ar": "محطة راديو",
+   "en": "Radio station",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0199",
+   "ar": "محطة الراديو التالية",
+   "en": "Next radio station",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0200",
+   "ar": "وقفة وقايمة",
+   "en": "Pause and menu",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0201",
+   "ar": "وقفة",
+   "en": "Pause",
+   "where": [
+    "src/hud.js",
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0202",
+   "ar": "؟",
+   "en": "?",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0203",
+   "ar": "الاختصارات والتحكم",
+   "en": "Shortcuts and controls",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0204",
+   "ar": "الاختصارات",
+   "en": "Shortcuts",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0205",
+   "ar": "تحديات",
+   "en": "Challenges",
+   "where": [
+    "src/hud.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0206",
+   "ar": "سباق",
+   "en": "Race",
+   "where": [
+    "src/hud.js",
+    "src/screens.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0207",
+   "ar": "جراج",
+   "en": "Garage",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0208",
+   "ar": "القصة",
+   "en": "Story",
+   "where": [
+    "src/hud.js",
+    "src/screens.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0209",
+   "ar": "صباح",
+   "en": "Morning",
+   "where": [
+    "src/hud.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0210",
+   "ar": "ظهر",
+   "en": "Noon",
+   "where": [
+    "src/hud.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0211",
+   "ar": "غروب",
+   "en": "Sunset",
+   "where": [
+    "src/hud.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0212",
+   "ar": "مغرب",
+   "en": "Dusk",
+   "where": [
+    "src/hud.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0213",
+   "ar": "ليل",
+   "en": "Night",
+   "where": [
+    "src/hud.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0214",
+   "ar": "حي",
+   "en": "Live",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0215",
+   "ar": "صافي",
+   "en": "Clear",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0216",
+   "ar": "غبار",
+   "en": "Dust",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0217",
+   "ar": "مطر",
+   "en": "Rain",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0218",
+   "ar": "عاصفة",
+   "en": "Storm",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0219",
+   "ar": "عاش يا كابتن!",
+   "en": "Nice driving, captain!",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0220",
+   "ar": "تمام، كمل كده",
+   "en": "Good, keep it up",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0221",
+   "ar": "مقبول، خد بالك",
+   "en": "Not bad, watch it",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0222",
+   "ar": "الراكب مش مبسوط",
+   "en": "The passenger isn't happy",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0223",
+   "ar": "خسارة، حاول تاني",
+   "en": "Too bad, try again",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0224",
+   "ar": "تاكسي القاهرة",
+   "en": "Cairo Taxi",
+   "where": [
+    "src/hud.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0225",
+   "ar": "متر ·",
+   "en": "m ·",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0226",
+   "ar": "ثانية ·",
+   "en": "sec ·",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0227",
+   "ar": "من غير مخالفات",
+   "en": "No violations",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0228",
+   "ar": "مش قادر أجهّز الصورة",
+   "en": "Couldn't prepare the image",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0229",
+   "ar": "بجهّز الصورة…",
+   "en": "Preparing the image…",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0230",
+   "ar": "مش قادر أجهّز الصورة — جرّب تاني",
+   "en": "Couldn't prepare the image — try again",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0231",
+   "ar": "اختار تطبيق المشاركة…",
+   "en": "Choose an app to share…",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0232",
+   "ar": "نتيجة المشوار",
+   "en": "Ride result",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0233",
+   "ar": "اتشاركت ✓",
+   "en": "Shared ✓",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0234",
+   "ar": "صورة النتيجة اتبعتت — شاركها مع أصحابك",
+   "en": "Result image sent — share it with your friends",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0235",
+   "ar": "شارك النتيجة",
+   "en": "Share result",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0236",
+   "ar": "الصورة جاهزة — دوس «شارك النتيجة» تاني",
+   "en": "Image ready — tap Share result again",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0237",
+   "ar": "صورة النتيجة",
+   "en": "Result image",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0238",
+   "ar": "اتنزّلت الصورة ✓",
+   "en": "Image downloaded ✓",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0239",
+   "ar": "صورة النتيجة اتنزّلت — تقدر تبعتها لأصحابك",
+   "en": "Result image downloaded — send it to your friends",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0240",
+   "ar": "مخالفة واحدة",
+   "en": "1 violation",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0241",
+   "ar": "مخالفتين",
+   "en": "2 violations",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0242",
+   "ar": "مخالفات",
+   "en": "violations",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0243",
+   "ar": "مخالفة",
+   "en": "violation",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0244",
+   "ar": "<div style=\"font-size:13px;letter-spacing:.14em;color:#5E6F77\">نتيجة المشوار</div>",
+   "en": "<div style=\"font-size:13px;letter-spacing:.14em;color:#5E6F77\">Ride result</div>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0245",
+   "ar": "ج.م</span></div>",
+   "en": "EGP</span></div>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0246",
+   "ar": "الأجرة",
+   "en": "Fare",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0247",
+   "ar": "مضاعف ×",
+   "en": "Multiplier ×",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0248",
+   "ar": "البقشيش",
+   "en": "Tip",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0249",
+   "ar": "مكافأة كومبو",
+   "en": "Combo bonus",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0250",
+   "ar": "المسافة",
+   "en": "Distance",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0251",
+   "ar": "الوقت",
+   "en": "Time",
+   "where": [
+    "src/hud.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0252",
+   "ar": "ثانية",
+   "en": "sec",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0253",
+   "ar": "<span style=\"color:#9DB2BA\">المخالفات</span><b style=\"color:#eaf2f5\">",
+   "en": "<span style=\"color:#9DB2BA\">Violations</span><b style=\"color:#eaf2f5\">",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0254",
+   "ar": "ولا حاجة",
+   "en": "None",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0255",
+   "ar": "<button id=\"ct4cardShare\" style=\"width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;background:#FFC800;color:#06141A;font-weight:800;font-size:16px;font-family:inherit\">شارك النتيجة</button>",
+   "en": "<button id=\"ct4cardShare\" style=\"width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;background:#FFC800;color:#06141A;font-weight:800;font-size:16px;font-family:inherit\">Share result</button>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0256",
+   "ar": "<button id=\"ct4cardClose\" style=\"width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit\">تمام</button>",
+   "en": "<button id=\"ct4cardClose\" style=\"width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit\">OK</button>",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0257",
+   "ar": "لجنة 2 · خبطة 1",
+   "en": "Checkpoints 2 · Dents 1",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0258",
+   "ar": "لجنة 1",
+   "en": "Checkpoints 1",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0259",
+   "ar": "تعبئة ·",
+   "en": "Refuel ·",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0260",
+   "ar": "تعبئة مجانية",
+   "en": "Free refuel",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0261",
+   "ar": "تصليح ·",
+   "en": "Repair ·",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0262",
+   "ar": "الشحنة هتتلغي بعد",
+   "en": "Job cancelled in",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0263",
+   "ar": "الراكب هينزل بعد",
+   "en": "Passenger leaves in",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0264",
+   "ar": "الشحنة مستنية:",
+   "en": "Job waiting:",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0265",
+   "ar": "الراكب مستني:",
+   "en": "Passenger waiting:",
+   "where": [
+    "src/hud.js"
+   ]
+  },
+  {
+   "key": "s0266",
+   "ar": "فرامل ورجوع",
+   "en": "Brake & reverse",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0267",
+   "ar": "توجيه",
+   "en": "Steering",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0268",
+   "ar": "فرامل يد",
+   "en": "Handbrake",
+   "where": [
+    "src/input.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0269",
+   "ar": "تربو",
+   "en": "Turbo",
+   "where": [
+    "src/input.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0270",
+   "ar": "كلاكس",
+   "en": "Horn",
+   "where": [
+    "src/input.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0271",
+   "ar": "كاميرا",
+   "en": "Camera",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0272",
+   "ar": "الخريطة",
+   "en": "Map",
+   "where": [
+    "src/input.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0273",
+   "ar": "محطة راديو تالية",
+   "en": "Next radio station",
+   "where": [
+    "src/input.js",
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0274",
+   "ar": "كتم الصوت",
+   "en": "Mute",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0275",
+   "ar": "استعادة العربية",
+   "en": "Reset car",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0276",
+   "ar": "استراحة / إيقاف",
+   "en": "Pause / menu",
+   "where": [
+    "src/input.js"
+   ]
+  },
+  {
+   "key": "s0277",
+   "ar": "عيلة/شنطة",
+   "en": "Family/Luggage",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0278",
+   "ar": "مشوار بعيد",
+   "en": "Long ride",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0279",
+   "ar": "مستعجل",
+   "en": "In a hurry",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0280",
+   "ar": "باسم",
+   "en": "Bassem",
+   "where": [
+    "src/jobs.js",
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0281",
+   "ar": "هدى",
+   "en": "Hoda",
+   "where": [
+    "src/jobs.js",
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0282",
+   "ar": "عم صابر",
+   "en": "Uncle Saber",
+   "where": [
+    "src/jobs.js",
+    "src/story-data.js",
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0283",
+   "ar": "سلمى",
+   "en": "Salma",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0284",
+   "ar": "محمود",
+   "en": "Mahmoud",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0285",
+   "ar": "نادية",
+   "en": "Nadia",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0286",
+   "ar": "كريم",
+   "en": "Karim",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0287",
+   "ar": "فاطمة",
+   "en": "Fatma",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0288",
+   "ar": "مصطفى",
+   "en": "Mostafa",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0289",
+   "ar": "ياسمين",
+   "en": "Yasmine",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0290",
+   "ar": "رمسيس",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0291",
+   "ar": "بورسعيد",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0292",
+   "ar": "الجلاء",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0293",
+   "ar": "قصر النيل",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js",
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0294",
+   "ar": "التحرير",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0295",
+   "ar": "محمد محمود",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0296",
+   "ar": "الجمهورية",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0297",
+   "ar": "الألفي",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0298",
+   "ar": "عماد الدين",
+   "en": "SKIP",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0299",
+   "ar": "المشوار أقصر من المعتاد ·",
+   "en": "Ride is shorter than usual ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0300",
+   "ar": "الشحنة هنا لو سمحت",
+   "en": "The job is here, please",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0301",
+   "ar": "على",
+   "en": "to",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0302",
+   "ar": "لو سمحت",
+   "en": "please",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0303",
+   "ar": "شحنة مستنياك",
+   "en": "A job is waiting for you",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0304",
+   "ar": "راكب مستنيك",
+   "en": "A passenger is waiting",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0305",
+   "ar": "في",
+   "en": "in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0306",
+   "ar": "وقّف جنب أي زبون على الأسفلت، هيركب تلقائي",
+   "en": "Pull up next to any passenger on the street and they get in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0307",
+   "ar": "امسك عربية الهروب —",
+   "en": "Catch the getaway car —",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0308",
+   "ar": "· بعدّاد",
+   "en": "· on the meter",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0309",
+   "ar": "· شحنة",
+   "en": "· job",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0310",
+   "ar": "وقفات",
+   "en": "stops",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0311",
+   "ar": "وصّل الشحنة",
+   "en": "Deliver the job",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0312",
+   "ar": "ركب",
+   "en": "got in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0313",
+   "ar": "الشحنة اتحمّلت ·",
+   "en": "Job loaded ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0314",
+   "ar": "ركب معاك ·",
+   "en": "got in ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0315",
+   "ar": "يلا بينا على",
+   "en": "Let's go to",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0316",
+   "ar": "لا لا، أنا نازل هنا. إنت سايب المشوار",
+   "en": "No no, I'm getting out here. You left the ride",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0317",
+   "ar": "الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)",
+   "en": "Passenger got out — ride cancelled (you stopped too far from the drop-off)",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0318",
+   "ar": "المشوار اتلغى ·",
+   "en": "Ride cancelled ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0319",
+   "ar": "نزل ·",
+   "en": "got out ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0320",
+   "ar": "الراكب نزل — مفيش مشوار",
+   "en": "Passenger got out — no ride",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0321",
+   "ar": "الراكب نزل — المشوار اتلغى",
+   "en": "Passenger got out — ride cancelled",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0322",
+   "ar": "لا لا، أنا نازل هنا. اتأخرت عليّا",
+   "en": "No no, I'm getting out here. You're late",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0323",
+   "ar": "خلص الوقت —",
+   "en": "Time's up —",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0324",
+   "ar": "نزل ومشي",
+   "en": "got out and walked off",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0325",
+   "ar": "خلص الوقت ·",
+   "en": "Time's up ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0326",
+   "ar": "نزل · العداد وقف عند",
+   "en": "got out · meter stopped at",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0327",
+   "ar": "دفع",
+   "en": "paid",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0328",
+   "ar": "ج.م عن",
+   "en": "EGP for",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0329",
+   "ar": "% من المشوار",
+   "en": "% of the ride",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0330",
+   "ar": "ج.م ·",
+   "en": "EGP ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0331",
+   "ar": "نزل ومشي من غير ما يدفع",
+   "en": "got out and walked off without paying",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0332",
+   "ar": "(فات الوقت)",
+   "en": "(time's up)",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0333",
+   "ar": "شكراً يا باشا",
+   "en": "Thanks, boss",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0334",
+   "ar": "وصلنا",
+   "en": "We're here",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0335",
+   "ar": "· أجرة",
+   "en": "· fare",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0336",
+   "ar": "+ بقشيش",
+   "en": "+ tip",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0337",
+   "ar": "+ مكافأة",
+   "en": "+ bonus",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0338",
+   "ar": "قرّب من الزبون ·",
+   "en": "Get closer to the passenger ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0339",
+   "ar": "م · وقّف جوّه الدايرة",
+   "en": "m · stop inside the circle",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0340",
+   "ar": "قرّب ناحية الأسفلت عشان الراكب يركب",
+   "en": "Pull over to the curb so your passenger can get in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0341",
+   "ar": "هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي",
+   "en": "Slow below 20 km/h and your passenger gets in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0342",
+   "ar": "قف على الأسفلت جنب الراكب",
+   "en": "Stop on the street next to the passenger",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0343",
+   "ar": "قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب",
+   "en": "Stop inside the ring (under 20 km/h) to pick up the passenger",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0344",
+   "ar": "قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب",
+   "en": "Stop inside the ring — under 20 km/h — to pick up the passenger",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0345",
+   "ar": "شحنة مستنياك في",
+   "en": "A job is waiting for you in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0346",
+   "ar": "راكب مستنيك في",
+   "en": "A passenger is waiting in",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0347",
+   "ar": "الوجهة ثابتة لحد آخر المشوار",
+   "en": "The drop-off stays the same until the ride ends",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0348",
+   "ar": "الراكب زهق — يلا بينا",
+   "en": "The passenger is losing patience — let's go",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0349",
+   "ar": "يلا بينا، أنا مستعجل",
+   "en": "Let's go, I'm in a hurry",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0350",
+   "ar": "الراكب زهق، يلا بينا",
+   "en": "The passenger is losing patience, let's go",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0351",
+   "ar": "وقفة جديدة ·",
+   "en": "New stop ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0352",
+   "ar": "· +٢٠ ثانية",
+   "en": "· +20 seconds",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0353",
+   "ar": "خدني",
+   "en": "Take me",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0354",
+   "ar": "كمان",
+   "en": "another",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0355",
+   "ar": "· +٢٠ ث",
+   "en": "· +20 s",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0356",
+   "ar": "ودّي",
+   "en": "Take me",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0357",
+   "ar": "الشحنة",
+   "en": "Job",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0358",
+   "ar": "م ·",
+   "en": "m ·",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0359",
+   "ar": "ث · العداد",
+   "en": "s · meter",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0360",
+   "ar": "زبون",
+   "en": "passenger",
+   "where": [
+    "src/jobs.js",
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0361",
+   "ar": "مكانك",
+   "en": "Your location",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0362",
+   "ar": "الشارع/حدود الخريطة أقصر من المسافة المطلوبة",
+   "en": "The street/map edge is shorter than the distance needed",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0363",
+   "ar": "مكان تاني",
+   "en": "another place",
+   "where": [
+    "src/jobs.js"
+   ]
+  },
+  {
+   "key": "s0364",
+   "ar": "تحميل الخطوط…",
+   "en": "Loading fonts…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0365",
+   "ar": "تشغيل محرك الفيزياء Rapier…",
+   "en": "Starting Rapier physics…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0366",
+   "ar": "بناء محرك العرض Babylon.js…",
+   "en": "Building the Babylon.js renderer…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0367",
+   "ar": "تحميل بيئة الإضاءة…",
+   "en": "Loading the lighting environment…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0368",
+   "ar": "بناء وسط البلد وميدان التحرير…",
+   "en": "Building Downtown and Tahrir Square…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0369",
+   "ar": "تجهيز الشوارع والحواجز…",
+   "en": "Setting up streets and barriers…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0370",
+   "ar": "التاكسي والمشاة…",
+   "en": "Taxi and pedestrians…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0371",
+   "ar": "تجهيز الإضاءة والجو…",
+   "en": "Setting up light and sky…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0372",
+   "ar": "تجهيز القائمة…",
+   "en": "Setting up the menu…",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0373",
+   "ar": "جاهز",
+   "en": "Ready",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0374",
+   "ar": "أزرار الشاشة للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات",
+   "en": "On-screen buttons to drive · Handbrake to drift · ? for shortcuts",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0375",
+   "ar": "الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات",
+   "en": "Arrows or WASD to drive · Handbrake to drift · ? for shortcuts",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0376",
+   "ar": "تلميح تجريبي — ده شكل التلميح في اللعب",
+   "en": "Test hint — this is how hints look in game",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0377",
+   "ar": "تحذير تجريبي — البنزين بيقل، قرّب من محطة",
+   "en": "Test warning — fuel is low, get to a station",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0378",
+   "ar": "مخالفة لجنة! -150 ج.م",
+   "en": "Checkpoint violation! -150 EGP",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0379",
+   "ar": "تاكسي القاهرة 4.0",
+   "en": "Cairo Taxi",
+   "where": [
+    "src/main.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0380",
+   "ar": "<div style=\"font-size:20px;font-weight:800\">الرسم في المتصفح وقف</div>",
+   "en": "<div style=\"font-size:20px;font-weight:800\">Rendering stopped in the browser</div>",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0381",
+   "ar": "<div style=\"font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6\">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>",
+   "en": "<div style=\"font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6\">This happens when the browser loses the graphics card (too many tabs open or low memory). Press the button and you're back in the ride.</div>",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0382",
+   "ar": "<button id=\"ct4lostBtn\" style=\"background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma\">إعادة تحميل</button>",
+   "en": "<button id=\"ct4lostBtn\" style=\"background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma\">Reload</button>",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0383",
+   "ar": "خارج حدود المدينة — رجّعتك جوّه",
+   "en": "Outside the city limits — you're back inside",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0384",
+   "ar": "البنزين بيقل — قرّب من محطة بنزين",
+   "en": "Fuel is low — get to a petrol station",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0385",
+   "ar": "العربية اتضررت — الجراج بيصلّحها",
+   "en": "The car took damage — the garage repairs it",
+   "where": [
+    "src/main.js"
+   ]
+  },
+  {
+   "key": "s0386",
+   "ar": "خريطة",
+   "en": "Map",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0387",
+   "ar": "قفل الخريطة",
+   "en": "Close map",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0388",
+   "ar": "ب",
+   "en": "P",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0389",
+   "ar": "محطة بنزين",
+   "en": "Petrol station",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0390",
+   "ar": "أقرب محطة",
+   "en": "Nearest station",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0391",
+   "ar": "وصلت",
+   "en": "Arrived",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0392",
+   "ar": "قف هنا",
+   "en": "Stop here",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0393",
+   "ar": "قرّب جوّه الحلقة",
+   "en": "Get inside the ring",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0394",
+   "ar": "على طول",
+   "en": "Straight ahead",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0395",
+   "ar": "لف يمين",
+   "en": "Turn right",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0396",
+   "ar": "لف شمال",
+   "en": "Turn left",
+   "where": [
+    "src/minimap.js"
+   ]
+  },
+  {
+   "key": "s0397",
+   "ar": "على الجمهورية لو سمحت",
+   "en": "To El-Gomhoreya, please",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0398",
+   "ar": "jobs.waiting مش موجودة",
+   "en": "jobs.waiting is missing",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0399",
+   "ar": "مفيش زباين مستنيين",
+   "en": "No passengers waiting",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0400",
+   "ar": "مفيش محطة",
+   "en": "No station",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0401",
+   "ar": "مفيش محطة/سِت",
+   "en": "No station/set",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0402",
+   "ar": "مفيش جراج",
+   "en": "No garage",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0403",
+   "ar": "الجراج مقفول",
+   "en": "Garage is closed",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0404",
+   "ar": "مفيش مشاة",
+   "en": "No pedestrians",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0405",
+   "ar": "ونش",
+   "en": "Tow truck",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0406",
+   "ar": "ركب معاك",
+   "en": "got in",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0407",
+   "ar": "الاختبار ما وصلش لمرحلة التشغيل خلال 40 ثانية",
+   "en": "The test didn't reach running state within 40 seconds",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0408",
+   "ar": "المحرك مش جاهز بعد 80 محاولة",
+   "en": "Engine not ready after 80 attempts",
+   "where": [
+    "src/qa.js"
+   ]
+  },
+  {
+   "key": "s0409",
+   "ar": "خرافي",
+   "en": "Ultra",
+   "where": [
+    "src/quality.js"
+   ]
+  },
+  {
+   "key": "s0410",
+   "ar": "عالي",
+   "en": "High",
+   "where": [
+    "src/quality.js"
+   ]
+  },
+  {
+   "key": "s0411",
+   "ar": "متوسط",
+   "en": "Medium",
+   "where": [
+    "src/quality.js"
+   ]
+  },
+  {
+   "key": "s0412",
+   "ar": "موبايل",
+   "en": "Mobile",
+   "where": [
+    "src/quality.js"
+   ]
+  },
+  {
+   "key": "s0413",
+   "ar": "سباق ·",
+   "en": "Race ·",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0414",
+   "ar": "لفّة واحدة",
+   "en": "1 lap",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0415",
+   "ar": "لفّات",
+   "en": "laps",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0416",
+   "ar": "· 4 بوابات",
+   "en": "· 4 gates",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0417",
+   "ar": "استنى مشوار جديد…",
+   "en": "Waiting for a new ride…",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0418",
+   "ar": "خلصت!",
+   "en": "Finished!",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0419",
+   "ar": "· أفضل زمن جديد",
+   "en": "· new best time",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0420",
+   "ar": "· أفضل",
+   "en": "· best",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0421",
+   "ar": "سباق خلص ·",
+   "en": "Race finished ·",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0422",
+   "ar": "ث · +",
+   "en": "s · +",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0423",
+   "ar": "يلا!",
+   "en": "Go!",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0424",
+   "ar": "سباق · لفّة",
+   "en": "Race · lap",
+   "where": [
+    "src/race.js"
+   ]
+  },
+  {
+   "key": "s0425",
+   "ar": "رجّعتك للطريق",
+   "en": "Back on the road",
+   "where": [
+    "src/rescue.js"
+   ]
+  },
+  {
+   "key": "s0426",
+   "ar": "كنت واقف مكانك — رجّعتك للطريق",
+   "en": "You were stuck — back on the road",
+   "where": [
+    "src/rescue.js"
+   ]
+  },
+  {
+   "key": "s0427",
+   "ar": "دوس فرامل وارجع لورا",
+   "en": "Brake and reverse",
+   "where": [
+    "src/rescue.js"
+   ]
+  },
+  {
+   "key": "s0428",
+   "ar": "الملف مش صالح",
+   "en": "Invalid file",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0429",
+   "ar": "الجراج",
+   "en": "Garage",
+   "where": [
+    "src/screens.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0430",
+   "ar": "التحديات",
+   "en": "Challenges",
+   "where": [
+    "src/screens.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0431",
+   "ar": "الصوت: مقفول",
+   "en": "Sound: off",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0432",
+   "ar": "الصوت: شغال",
+   "en": "Sound: on",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0433",
+   "ar": "الراديو: شغال",
+   "en": "Radio: on",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0434",
+   "ar": "الراديو: مقفول",
+   "en": "Radio: off",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0435",
+   "ar": "<div class=\"stitle\">وقفة</div>",
+   "en": "<div class=\"stitle\">Paused</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0436",
+   "ar": "<button class=\"sbtn primary\" data-act=\"resume\">كمّل</button>",
+   "en": "<button class=\"sbtn primary\" data-act=\"resume\">Resume</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0437",
+   "ar": "<button class=\"sbtn\" data-act=\"controls\">التحكم</button>",
+   "en": "<button class=\"sbtn\" data-act=\"controls\">Controls</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0438",
+   "ar": "<button class=\"sbtn\" data-act=\"settings\">الإعدادات</button>",
+   "en": "<button class=\"sbtn\" data-act=\"settings\">Settings</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0439",
+   "ar": "<button class=\"sbtn\" data-act=\"rescue\">استعادة العربية</button>",
+   "en": "<button class=\"sbtn\" data-act=\"rescue\">Reset car</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0440",
+   "ar": "<button class=\"sbtn\" data-act=\"lobby\">الصفحة الرئيسية</button>",
+   "en": "<button class=\"sbtn\" data-act=\"lobby\">Main menu</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0441",
+   "ar": "<div class=\"ssec\">اللعب</div>",
+   "en": "<div class=\"ssec\">Play</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0442",
+   "ar": "<button class=\"sbtn\" data-act=\"about\">عن اللعبة</button>",
+   "en": "<button class=\"sbtn\" data-act=\"about\">About</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0443",
+   "ar": "<button class=\"sbtn\" data-act=\"main\">رجوع للبداية</button>",
+   "en": "<button class=\"sbtn\" data-act=\"main\">Back to start</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0444",
+   "ar": "<div class=\"stitle\">الإعدادات</div>",
+   "en": "<div class=\"stitle\">Settings</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0445",
+   "ar": "الصوت العام",
+   "en": "Master volume",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0446",
+   "ar": "الراديو",
+   "en": "Radio",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0447",
+   "ar": "<div class=\"srow\"><b>الجودة</b><span class=\"seg\">",
+   "en": "<div class=\"srow\"><b>Quality</b><span class=\"seg\">",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0448",
+   "ar": "<div class=\"srow\"><b>الوقت</b><span class=\"seg\">",
+   "en": "<div class=\"srow\"><b>Time</b><span class=\"seg\">",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0449",
+   "ar": "<div class=\"srow\"><b>الحفظ</b><span class=\"seg\"><button data-act=\"export\">تصدير</button><button data-act=\"import\">استيراد</button></span></div>",
+   "en": "<div class=\"srow\"><b>Save</b><span class=\"seg\"><button data-act=\"export\">Export</button><button data-act=\"import\">Import</button></span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0450",
+   "ar": "<button class=\"sbtn\" data-act=\"back\">رجوع</button>",
+   "en": "<button class=\"sbtn\" data-act=\"back\">Back</button>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0451",
+   "ar": "<div class=\"stitle\">التحكم</div>",
+   "en": "<div class=\"stitle\">Controls</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0452",
+   "ar": "<div class=\"ssec\">على الموبايل</div>",
+   "en": "<div class=\"ssec\">On mobile</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0453",
+   "ar": "<div class=\"srow\"><b>بنزين / فرامل / تربو</b><span>أزرار تحت في ناحية</span></div>",
+   "en": "<div class=\"srow\"><b>Gas / brake / turbo</b><span>buttons at the bottom on one side</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0454",
+   "ar": "<div class=\"srow\"><b>توجيه / فرامل يد</b><span>أزرار تحت في الناحية التانية</span></div>",
+   "en": "<div class=\"srow\"><b>Steering / handbrake</b><span>buttons at the bottom on the other side</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0455",
+   "ar": "<div class=\"srow\"><b>كلاكس / خريطة</b><span>أزرار تحت</span></div>",
+   "en": "<div class=\"srow\"><b>Horn / map</b><span>buttons at the bottom</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0456",
+   "ar": "<div class=\"srow\"><b>سهم الهدف</b><span>على يمين الشاشة بيلف مع العربية</span></div>",
+   "en": "<div class=\"srow\"><b>Target arrow</b><span>on the right of the screen, turns with the car</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0457",
+   "ar": "رجوع",
+   "en": "Back",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0458",
+   "ar": "قفل",
+   "en": "Close",
+   "where": [
+    "src/screens.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0459",
+   "ar": "<div class=\"stitle\">تاكسي القاهرة 4.0</div>",
+   "en": "<div class=\"stitle\">Cairo Taxi</div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0460",
+   "ar": "<div class=\"srow\"><b>المحرك</b><span>Babylon.js + Rapier</span></div>",
+   "en": "<div class=\"srow\"><b>Engine</b><span>Babylon.js + Rapier</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0461",
+   "ar": "<div class=\"srow\"><b>النسخة</b><span>",
+   "en": "<div class=\"srow\"><b>Version</b><span>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0462",
+   "ar": "<div class=\"srow\"><b>الدمج</b><span>أنظمة 3.1.0 على محرك 4.0</span></div>",
+   "en": "<div class=\"srow\"><b>Merge</b><span>3.1.0 systems on the 4.0 engine</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0463",
+   "ar": "<div class=\"srow\"><b>الصور والأصوات</b><span>مولّدة داخليًا، بلا ملفات خارجية</span></div>",
+   "en": "<div class=\"srow\"><b>Art and sound</b><span>generated in-house, no external files</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0464",
+   "ar": "<div class=\"srow\"><b>بيانات الخريطة</b><span>© مساهمو OpenStreetMap</span></div>",
+   "en": "<div class=\"srow\"><b>Map data</b><span>© OpenStreetMap contributors</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0465",
+   "ar": "<div class=\"srow\"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
+   "en": "<div class=\"srow\"><b>Licence</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0466",
+   "ar": "وردية أول مرة",
+   "en": "First Shift",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0467",
+   "ar": "الكورنيش بيعرفك دلوقتي",
+   "en": "The Corniche Knows You Now",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0468",
+   "ar": "اللاسلكي",
+   "en": "Radio",
+   "where": [
+    "src/story-data.js",
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0469",
+   "ar": "كابتن… تاكسي النيل معاك. أول وردية ليك على الكورنيش، اسمع كلامي: إحنا هنا بنبيع سواقة، مش بنبيع كلام.",
+   "en": "Captain… Nile Taxi here. First shift on the Corniche, so listen: we sell driving here, not talk.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0470",
+   "ar": "الراكب اللي بيركب وراك مش عارف اسمك، بس بيحكم عليك في أول ٣٠ ثانية. خليه يفتكرك.",
+   "en": "The passenger in the back doesn't know your name, but they judge you in the first 30 seconds. Make them remember you.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0471",
+   "ar": "إنت",
+   "en": "You",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0472",
+   "ar": "الكابتن",
+   "en": "The Captain",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0473",
+   "ar": "طيب يا عم صابر، والعداد؟",
+   "en": "So, Uncle Saber, what about the meter?",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0474",
+   "ar": "العداد بيكتب اللي إنت بتعمله. سوق نضيف، هيكتب رقم يفرّح. سوق زي الشيطان، هيكتب رقم يكسّف.",
+   "en": "The meter writes down what you do. Drive clean and it writes a number that makes you smile. Drive like a maniac and it writes a number that makes you wince.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0475",
+   "ar": "أول راكب",
+   "en": "First passenger",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0476",
+   "ar": "باسم واقف على الكورنيش بيشاور. عايز يوصل التحرير قبل ما صاحبه يقفل الكافيه.",
+   "en": "Bassem is standing on the Corniche waving. He wants to reach Tahrir before his friend closes the café.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0477",
+   "ar": "راكب",
+   "en": "Passenger",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0478",
+   "ar": "يا كابتن، التحرير وخلّيها طايرة… أصل صاحبي قافل الكافيه وبيدفع الحساب!",
+   "en": "Tahrir, captain, and make it fly… my friend's closing the café and paying the bill!",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0479",
+   "ar": "اركب واقفل الباب، وبلاش تفتح الشباك على البوري.",
+   "en": "Get in and shut the door, and don't open the window on the horn.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0480",
+   "ar": "الراجل متأخر",
+   "en": "The man is late",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0481",
+   "ar": "راجل شغل",
+   "en": "Businessman",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0482",
+   "ar": "سيتي ستارز",
+   "en": "SKIP",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0483",
+   "ar": "عنده اجتماع في سيتي ستارز بعد دقيقتين ونص. العداد شغال والراجل مش بيهزّر.",
+   "en": "He has a meeting in City Stars in two and a half minutes. The meter is running and the man isn't joking.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0484",
+   "ar": "أنا متأخر. كل دقيقة بتاعة الاجتماع بتكلفني أكتر من المشوار كله.",
+   "en": "I'm late. Every minute of that meeting costs me more than the whole ride.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0485",
+   "ar": "سمعت؟ الطريق من كورنيش مدينة نصر. بلاش تدخل جوه الشوارع وتضيّع الوقت.",
+   "en": "You heard? The route is off Nasr City Corniche. Don't cut through the side streets and waste time.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0486",
+   "ar": "شنطة الأدوية",
+   "en": "The medicine bag",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0487",
+   "ar": "أم خيرية",
+   "en": "Om Khairiya",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0488",
+   "ar": "مستشفى القصر العيني",
+   "en": "SKIP",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0489",
+   "ar": "أم خيرية مستنية الدوا. الشنطة فيها حاجات ملهاش بديل، أي خبطة بتبوّظ الشغل.",
+   "en": "Om Khairiya is waiting for the medicine. The bag has things with no replacement, and any dent ruins the job.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0490",
+   "ar": "زبونة",
+   "en": "Passenger",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0491",
+   "ar": "يا ابني الشنطة دي فيها دوا لوحدة تعبانة. خد بالك من المطبات، مش عايزة أسمع صوت حديد.",
+   "en": "Son, this bag has medicine for a sick woman. Watch the speed bumps, I don't want to hear metal.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0492",
+   "ar": "اطمني يا حاجة، الشنطة هتوصل قبل ما الدوا يبرد.",
+   "en": "Don't worry, hagga, the bag gets there before the medicine goes cold.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0493",
+   "ar": "قعدت على الكرسي يا كابتن. ٣ مشاوير والكورنيش بقى يعرف صوت الموتور بتاعك.",
+   "en": "You've settled into the seat, captain. Three rides in and the Corniche knows your engine.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0494",
+   "ar": "بس خد بالك، اللي بيقعد على الكرسي ده بيلاقي اللي يزاحمه. أبو المجد بالتاكسي الأبيض سمع عنك.",
+   "en": "But watch out: whoever sits in that seat finds someone to push him. Abou El-Magd in the white cab has heard about you.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0495",
+   "ar": "الكورنيش بيغيّر",
+   "en": "The Corniche Changes",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0496",
+   "ar": "اللي بيجري ورا الشغل، الشغل بيجري وراه",
+   "en": "Chase the work and the work chases you back",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0497",
+   "ar": "فيه تاكسي أبيض بيلفّ حواليك من الصبح. اسمه أبو المجد، بياخد الزباين من تحت إيدك وبيضحك.",
+   "en": "A white cab has been circling you since morning. His name is Abou El-Magd, he takes passengers from under your nose and laughs.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0498",
+   "ar": "أبو المجد",
+   "en": "Abou El-Magd",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0499",
+   "ar": "سواق قديم",
+   "en": "Old-school driver",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0500",
+   "ar": "يا كابتن، الكورنيش مش بتاع حد. بس أنا فيه من قبل ما تتولد.",
+   "en": "Captain, the Corniche belongs to nobody. But I was here before you were born.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0501",
+   "ar": "ولا يهمك يا معلم، أنا مش بحب أزاحم. أنا بحب أوصل.",
+   "en": "Don't worry, boss, I don't like shoving. I like arriving.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0502",
+   "ar": "امشي ورا الأبيض",
+   "en": "Follow the white cab",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0503",
+   "ar": "المكتب",
+   "en": "The office",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0504",
+   "ar": "التاكسي الأبيض",
+   "en": "The white cab",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0505",
+   "ar": "عم صابر عايز يعرف أبو المجد بيروح فين. امشي وراه من غير ما يحس، ولو بعدت أكتر من ٤٢ متر هتضيعه.",
+   "en": "Uncle Saber wants to know where Abou El-Magd goes. Follow him without being noticed — lose more than 42 m and he's gone.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0506",
+   "ar": "مش عايزين مشاكل، عايزين معلومة. امشي وراه على بعد عربيتين، لو قرّبت هيشمّك.",
+   "en": "We don't want trouble, we want information. Stay two cars behind; get closer and he'll smell you.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0507",
+   "ar": "٣ وقفات ورا بعض",
+   "en": "3 stops back to back",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0508",
+   "ar": "طلب واحد فيه ٣ وقفات. رتّبهم ورا بعض من غير ما ترجع لنفس الشارع مرتين.",
+   "en": "One job with 3 stops. Line them up without driving the same street twice.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0509",
+   "ar": "الطلب ده بتاع شركة، ٣ وقفات. لو خلّصتهم بالترتيب في وقت معقول، بقى عندك زبون دايم.",
+   "en": "This one's a company job, 3 stops. Finish them in order and in decent time and you've got a regular.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0510",
+   "ar": "الطريق سد",
+   "en": "Roadblock",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0511",
+   "ar": "قصر البارون",
+   "en": "SKIP",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0512",
+   "ar": "الشوارع الرئيسية مقفولة، والراكب مستعجل على قصر البارون. الوقت مش في صفك.",
+   "en": "The main streets are closed and the passenger is in a hurry to Baron Palace. Time is not on your side.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0513",
+   "ar": "قصر البارون يا كابتن، وعندي ميعاد. لو خدت الشارع الكبير هتقعد ساعة، فكّر بسرعة.",
+   "en": "Baron Palace, captain, and I have an appointment. Take the main road and you'll sit an hour — think fast.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0514",
+   "ar": "يا كابتن… أنا كنت بفكر إنك واحد من العيال. طلعت بتعرف تختار طريقك.",
+   "en": "Captain… I thought you were one of the kids. Turns out you know how to pick your road.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0515",
+   "ar": "الكلام في الكورنيش بقى عليك. الفصل الجاي مش هزار، ده اللي بيسموه أسطورة.",
+   "en": "The talk on the Corniche is about you now. The next chapter is no joke — they call it a legend.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0516",
+   "ar": "أسطورة الكورنيش",
+   "en": "Legend of the Corniche",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0517",
+   "ar": "آخر وردية، وأول اسم بيتنقل من فم لفم",
+   "en": "Last shift, and the first name passed mouth to mouth",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0518",
+   "ar": "النهاردة ليلة كبيرة. الميكروباص اللي بياخد غسيل المطاعم بيتحرك بليل وبيرجع بضاعة مش قانونية.",
+   "en": "Big night tonight. The microbus that takes the restaurants' laundry moves at night and comes back with goods that aren't legal.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0519",
+   "ar": "كابتنة",
+   "en": "Captain",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0520",
+   "ar": "أنا هدى، كنت بشتغل معاهم. لو لحقت الميكروباص ده قبل الفجر، المكتب هيقفل الملف كله.",
+   "en": "I'm Hoda, I used to work with them. Catch that microbus before dawn and the office closes the whole file.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0521",
+   "ar": "طيب ما دام الليل طويل، يلا بينا نخلّصه.",
+   "en": "Well, the night is long, so let's finish it.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0522",
+   "ar": "مطاردة الميكروباص",
+   "en": "Chasing the Microbus",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0523",
+   "ar": "الميكروباص",
+   "en": "The Microbus",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0524",
+   "ar": "الميكروباص مشي من المعادي. امسك خطه وفضل وراه لحد ما المكتب يحدد مكانه. متسيبهوش يغيب.",
+   "en": "The microbus left Maadi. Pick up its trail and stay on it until the office pins the location. Don't let it disappear.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0525",
+   "ar": "خد بالك، سواقه بيلعب بالفرامل. لو دخل شارع ضيق، دخل وراه ومتقلقش على العربية.",
+   "en": "Careful, the driver plays with the brakes. If he dives into a narrow street, follow him in — don't worry about the car.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0526",
+   "ar": "العفش في السطوح",
+   "en": "Furniture on the Rooftops",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0527",
+   "ar": "عفش العروسة",
+   "en": "The bride's furniture",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0528",
+   "ar": "القلعة",
+   "en": "SKIP",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0529",
+   "ar": "عفش عروسة على السطوح، وطالع من بولاق للقلعة. أي خبطة جامدة والعفش بيتكسر، والفرح يقع.",
+   "en": "A bride's furniture on the roof, going from Bulaq to the Citadel. One hard hit and the furniture breaks, and the wedding falls apart.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0530",
+   "ar": "العفش ده بفلوس وشقى ناس. خد المطبات على مهلك، الفلوس هتتأخر شوية بس الشغل هيكمل.",
+   "en": "This furniture is people's money and sweat. Take the bumps slow — the money comes a bit later, but the job gets done.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0531",
+   "ar": "الليلة الكبيرة",
+   "en": "The Big Night",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0532",
+   "ar": "أربع وقفات في ليلة واحدة، والوقت محدود. ده آخر مشوار في الفصل، وده اللي هيتقال عليه اسمك.",
+   "en": "Four stops in one night, and time is tight. This is the last ride of the chapter, and the one your name gets called on.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0533",
+   "ar": "أربع وقفات… أنا هعدّ معاك من اللاسلكي. خلّي كل وقفة تخلص قبل ما الوقت يخلص.",
+   "en": "Four stops… I'll count with you on the radio. Get every stop done before the clock does.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0534",
+   "ar": "يا كابتن، لو خلّصت الليلة دي، اسمك هيتكتب على الكورنيش قبل اسمي.",
+   "en": "Captain, finish tonight and your name gets written on the Corniche before mine.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0535",
+   "ar": "خلصت يا أسطورة. الميكروباص في القسم، والعفش وصل، والعروسة بتقول ربنا يكرمك.",
+   "en": "You did it, legend. The microbus is at the station, the furniture arrived, and the bride says God bless you.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0536",
+   "ar": "أول مرة أشوف حد يخلّص الأربع وقفات دي في الوقت ده. الكورنيش بقى بتاعك.",
+   "en": "First time I've seen anyone finish those four stops in that time. The Corniche is yours now.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0537",
+   "ar": "اركن العربية، خد نفسك… بكرة الكورنيش هيطلبك بالاسم.",
+   "en": "Park the car, take a breath… tomorrow the Corniche will ask for you by name.",
+   "where": [
+    "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0538",
+   "ar": "الزبون",
+   "en": "The passenger",
+   "where": [
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0539",
+   "ar": "خلصت القصة كلها يا كابتن. الشارع مفتوح ليك.",
+   "en": "You finished the whole story, captain. The street is open to you.",
+   "where": [
+    "src/story.js"
+   ]
+  },
+  {
+   "key": "s0540",
+   "ar": "٧٣٤٥",
+   "en": "SKIP",
+   "where": [
+    "src/taxi.js",
+    "src/vehicle/taxi-model.js"
+   ]
+  },
+  {
+   "key": "s0541",
+   "ar": "تاكسي",
+   "en": "TAXI",
+   "where": [
+    "src/tex.js",
+    "src/vehicle/taxi-model.js",
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0542",
+   "ar": "٢٨٤٧ ط ق",
+   "en": "SKIP",
+   "where": [
+    "src/tex.js"
+   ]
+  },
+  {
+   "key": "s0543",
+   "ar": "تاكسي أحمر",
+   "en": "Red taxi",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0544",
+   "ar": "تاكسي أبيض",
+   "en": "White taxi",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0545",
+   "ar": "ميكروباص",
+   "en": "Microbus",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0546",
+   "ar": "نقل صغيرة",
+   "en": "Small truck",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0547",
+   "ar": "هاتشباك",
+   "en": "Hatchback",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0548",
+   "ar": "توك توك",
+   "en": "Tuk-tuk",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0549",
+   "ar": "أتوبيس هيئة النقل",
+   "en": "Transit bus",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0550",
+   "ar": "عامل توصيل",
+   "en": "Delivery rider",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0551",
+   "ar": "موتوسيكل توصيل",
+   "en": "Delivery bike",
+   "where": [
+    "src/vehicle/traffic-models.js"
+   ]
+  },
+  {
+   "key": "s0552",
+   "ar": "استنى راكب…",
+   "en": "Waiting for a passenger…",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0553",
+   "ar": "ضرر",
+   "en": "Damage",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0554",
+   "ar": "كومبو ×2",
+   "en": "Combo ×2",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0555",
+   "ar": "الجودة",
+   "en": "Quality",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0556",
+   "ar": "الصوت",
+   "en": "Sound",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0557",
+   "ar": "الرئيسية",
+   "en": "Home",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0558",
+   "ar": "0 ج.م",
+   "en": "0 EGP",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0559",
+   "ar": "كم/س",
+   "en": "km/h",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0560",
+   "ar": "الإعدادات",
+   "en": "Settings",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0561",
+   "ar": "التحكم",
+   "en": "Controls",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0562",
+   "ar": "عن اللعبة",
+   "en": "About",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0563",
+   "ar": "القاهرة",
+   "en": "Cairo",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0564",
+   "ar": "هتلعب إيه؟",
+   "en": "What are you driving?",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0565",
+   "ar": "عالم حر",
+   "en": "Free Roam",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0566",
+   "ar": "اتحرك في التحرير ووسط البلد براحتك. المشوار مستنيك على الطريق.",
+   "en": "Drive around Tahrir and Downtown at your own pace. Your next fare is on the street.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0567",
+   "ar": "ادخل المدينة",
+   "en": "Enter the city",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0568",
+   "ar": "ألعاب",
+   "en": "Games",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0569",
+   "ar": "مشاوير الركاب، وسباقات، وتحديات قصيرة، وحكايات المدينة.",
+   "en": "Passenger rides, races, short challenges, and stories from the city.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0570",
+   "ar": "مشاوير",
+   "en": "Rides",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0571",
+   "ar": "جاري التحميل…",
+   "en": "Loading…",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0572",
+   "ar": "بنحمّل المدينة… استنى ثانية",
+   "en": "Loading the city… just a second",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0573",
+   "ar": "إعادة المحاولة",
+   "en": "Retry",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0574",
+   "ar": "ميدان التحرير ووسط البلد",
+   "en": "Tahrir Square & Downtown",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0575",
+   "ar": "اضغط للمتابعة",
+   "en": "Tap to continue",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0576",
+   "ar": "نسخة الديف",
+   "en": "Dev build",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0577",
+   "ar": "دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi",
+   "en": "This is the test build. The official game is at zayroclips.github.io/cairo-taxi",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0578",
+   "ar": "/* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.\n   الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر\n   بيلد منشور، بنعمل replace للينك بـ?v=",
+   "en": "/* Loading + build guard — shared by the dev page and the public page. The guard runs *before* the game loads: if the cached page is older than the last published build, we replace the link with ?v= to force a fresh fetch. */",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0579",
+   "ar": "٣ حاجات وتبقى عارف تلعب",
+   "en": "Three things and you're driving",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0580",
+   "ar": "١",
+   "en": "1",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0581",
+   "ar": "وقّف جنب أي زبون على الأسفلت — هيركب لوحده.",
+   "en": "Pull up next to any passenger on the street — they get in on their own.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0582",
+   "ar": "٢",
+   "en": "2",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0583",
+   "ar": "وصّله لنقطة النزول.",
+   "en": "Get them to their stop.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0584",
+   "ar": "٣",
+   "en": "3",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0585",
+   "ar": "التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.",
+   "en": "Controls: gas to move, brake to stop, left and right to steer.",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0586",
+   "ar": "فرامل",
+   "en": "Brake",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0587",
+   "ar": "يمين",
+   "en": "Right",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0588",
+   "ar": "شمال",
+   "en": "Left",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0589",
+   "ar": "ابدأ",
+   "en": "Start",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0590",
+   "ar": "شرح",
+   "en": "Help",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0591",
+   "ar": "شرح اللعبة",
+   "en": "How to play",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
+   "key": "s0592",
+   "ar": "جنيه",
+   "en": "EGP",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0593",
+   "ar": "قطع غيار",
+   "en": "Parts",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0594",
+   "ar": "لفل",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0595",
+   "ar": "للمستوى الجاي",
+   "en": "to next level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0596",
+   "ar": "الورشة",
+   "en": "Workshop",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0597",
+   "ar": "المعرض",
+   "en": "Showroom",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0598",
+   "ar": "قريبًا",
+   "en": "Soon",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0599",
+   "ar": "تحدي يومي",
+   "en": "Daily Challenge",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0600",
+   "ar": "العب",
+   "en": "Play",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0601",
+   "ar": "سابق الزمن",
+   "en": "Time Trial",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0602",
+   "ar": "كارت شكل — قريبًا",
+   "en": "Placeholder card — soon",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0603",
+   "ar": "عربيتك دلوقتي",
+   "en": "Your car now",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0604",
+   "ar": "كمّل اللعب",
+   "en": "Resume",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0605",
+   "ar": "تحدي اليوم",
+   "en": "Today's Challenge",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0606",
+   "ar": "عربيتك",
+   "en": "Your car",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0607",
+   "ar": "معاك",
+   "en": "Owned",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0608",
+   "ar": "مقفولة",
+   "en": "Locked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0609",
+   "ar": "انزل بيها",
+   "en": "Drive it",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0610",
+   "ar": "فلوسك مش كفاية",
+   "en": "Not enough money",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0611",
+   "ar": "اشتري",
+   "en": "Buy",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0612",
+   "ar": "تطوير الورشة",
+   "en": "Workshop upgrades",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0613",
+   "ar": "مستوى",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0614",
+   "ar": "أقصى مستوى",
+   "en": "Max level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0615",
+   "ar": "مقفول",
+   "en": "Locked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0616",
+   "ar": "طوّر",
+   "en": "Upgrade",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0617",
+   "ar": "ليفل",
+   "en": "Level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0618",
+   "ar": "البونص:",
+   "en": "Bonus:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0619",
+   "ar": "هدية:",
+   "en": "Gift:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0620",
+   "ar": "تحدي إضافي بإعلان",
+   "en": "Bonus challenge with an ad",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0621",
+   "ar": "بونص مضاعف + الهدية",
+   "en": "Double bonus + the gift",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0622",
+   "ar": "شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢",
+   "en": "Watch an ad to unlock a second challenge today with a ×2 bonus",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0623",
+   "ar": "الإعلانات متاحة على CrazyGames بس",
+   "en": "Ads are only available on CrazyGames",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0624",
+   "ar": "اتفتح خلاص",
+   "en": "Already unlocked",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0625",
+   "ar": "شاهد إعلان · بونص ×٢",
+   "en": "Watch ad · ×2 bonus",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0626",
+   "ar": "مش متاح هنا",
+   "en": "Not available here",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0627",
+   "ar": "التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.",
+   "en": "The free challenge always works — the ad is optional.",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0628",
+   "ar": "دهان جديد",
+   "en": "New paint",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0629",
+   "ar": "نيتروس مليان",
+   "en": "Nitro full",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0630",
+   "ar": "+٢٠٠ جنيه",
+   "en": "+200 EGP",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0631",
+   "ar": "خصم",
+   "en": "off",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0632",
+   "ar": "على عربية",
+   "en": "on a car",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0633",
+   "ar": "الإعلان مش متاح دلوقتي",
+   "en": "Ad not available right now",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0634",
+   "ar": "اشتريت",
+   "en": "Bought",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0635",
+   "ar": "العربية اللي بتنزل بيها اتغيّرت",
+   "en": "Your car changed",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0636",
+   "ar": "بقى مستوى",
+   "en": "reached level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0637",
+   "ar": "المركبة:",
+   "en": "Vehicle:",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0638",
+   "ar": "بتفتح مع ليفل",
+   "en": "Unlocks at level",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0639",
+   "ar": "موتور",
+   "en": "Engine",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0640",
+   "ar": "نيتروس",
+   "en": "Nitro",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0641",
+   "ar": "شاسيه",
+   "en": "Chassis",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0642",
+   "ar": "ملكي",
+   "en": "Private",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0643",
+   "ar": "كلاسيك",
+   "en": "Classic",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0644",
+   "ar": "تروسيكل",
+   "en": "Tricycle",
+   "where": [
+    "src/meta.js"
+   ]
+  },
+  {
+   "key": "s0645",
+   "ar": "خلص",
+   "en": "done",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "s0646",
+   "ar": "خصم على عربية",
+   "en": "Discount on a car",
+   "where": [
+    "src/daily.js"
+   ]
+  },
+  {
+   "key": "s0647",
+   "ar": "تحدي اليوم خلص",
+   "en": "Daily challenge complete",
+   "where": [
+    "src/daily.js"
+   ]
+  }
+ ]
+}

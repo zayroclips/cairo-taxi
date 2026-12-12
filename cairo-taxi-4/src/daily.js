@@ -1,6 +1,7 @@
 // التحديات اليومية: ٣٠ تحدٍّ، واحد في اليوم، بيتقاس من أحداث حقيقية في اللعب
 // (مشوار خلص · ضرر حصل · كومبو وصل · سرعة · مسافة)، وبيخلص في جلسة واحدة.
 import { saveKey } from './qa-mode.js';
+import { t as tr, getLang } from './i18n.js';
 
 const KEY = 'ct4.daily.v1';
 const MONTH_KEY = 'ct4.daily.month.v1';
@@ -96,32 +97,34 @@ export function createChallenges(ctx) {
     hudEl = document.createElement('div');
     hudEl.id = 'dailyChip';
     hudEl.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 10px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:center;max-width:46vw;pointer-events:none';
+    hudEl.dir = getLang() === 'en' ? 'ltr' : 'rtl';
     document.body.appendChild(hudEl);
     renderHud();
   }
   function renderHud() {
     if (!hudEl) return;
     const v = Math.min(ch.target, st.progress);
-    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + ch.target + ' م') : (v + ' / ' + ch.target);
+    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + ch.target + ' ' + tr('م')) : (v + ' / ' + ch.target);
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
-    hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + ch.ar + '</div>' +
+    const nm = getLang() === 'en' ? ch.en : ch.ar;
+    hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + nm + '</div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
-      '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · خلص' : '') + '</div>';
+      '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>';
   }
 
   function grant(gift) {
     if (!gift) return '';
-    if (gift === 'nitro') { if (turbo && turbo.set) turbo.set(1); return 'نيتروس مليان'; }
-    if (gift === 'coins') { if (jobs && jobs.addMoney) jobs.addMoney(200); return '+٢٠٠ جنيه'; }
+    if (gift === 'nitro') { if (turbo && turbo.set) turbo.set(1); return tr('نيتروس مليان'); }
+    if (gift === 'coins') { if (jobs && jobs.addMoney) jobs.addMoney(200); return tr('+٢٠٠ جنيه'); }
     if (gift.indexOf('paint:') === 0) {
       const hex = gift.slice(6);
       if (taxi && taxi.setPaint) taxi.setPaint(hex);
       write('ct4.gift.paint.v1', hex);
-      return 'دهان جديد';
+      return tr('دهان جديد');
     }
     if (gift.indexOf('coupon:') === 0) {
       write('ct4.coupon.v1', { percent: parseInt(gift.slice(7), 10), day: dayKey() });
-      return 'خصم على عربية';
+      return tr('خصم على عربية');
     }
     return '';
   }
@@ -133,7 +136,7 @@ export function createChallenges(ctx) {
     const bonus = Math.round(ch.bonus * (mult || 1));
     if (jobs && jobs.addMoney) jobs.addMoney(bonus);
     const giftTxt = mult > 1 ? grant(ch.gift) : '';
-    if (hud && hud.toast) hud.toast('✅ تحدي اليوم خلص · +' + bonus + ' جنيه' + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
+    if (hud && hud.toast) hud.toast(tr('تحدي اليوم خلص') + ' · +' + bonus + ' ' + tr('جنيه') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
     write(KEY, st);
     renderHud();
   }
