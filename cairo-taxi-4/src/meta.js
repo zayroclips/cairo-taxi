@@ -172,7 +172,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .pr{flex:0 0 auto;font-size:12px;font-weight:800;color:#ffd166;white-space:nowrap}
   .m-up .buy{flex:0 0 auto;margin:0}
   .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
-  .m-up .buy button:disabled{background:#1c2a36;color:#7d8f9f}
+  .m-up .buy button:disabled,.m-up .buy button.is-blocked{background:#1c2a36;color:#7d8f9f}
   .daily-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
   .daily-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
   .daily-card .tx{display:grid;gap:3px;min-width:0;font-size:13px}
@@ -197,7 +197,9 @@ export function createMeta(jobs, taxi, opts) {
   .m-mode b{font-size:12px}
   .m-mode small{color:#7d8f9f;font-size:10px}
   .m-soon{align-self:flex-start;font-size:9px;font-weight:800;color:#8fa4b8;background:#1c2a36;border:1px solid #2b3d4e;border-radius:999px;padding:2px 7px}
-  .m-toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
+  /* z-index أعلى من .meta-root (٦٠): من غيره التوست كان بيرسم تحت طبقة الميتا ومحدش بيشوفه.
+     عرض max-content عشان مايتقفلش في نص الشاشة، وفوق سطر الليفل مباشرة عشان مايغطيش أي زرار (الرجوع تحت). */
+  .m-toast{position:fixed;top:72px;right:50%;transform:translateX(50%);width:max-content;max-width:min(88vw,420px);text-align:center;background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;z-index:70;pointer-events:none}
   .m-toast.on{opacity:1}
   .m-veh button:disabled:not(.on){opacity:.65;cursor:not-allowed}
   .m-challenge-list{list-style:none;padding:0;margin:14px 0}.m-challenge-list li small,.m-challenge-list li .m-soon{display:block;margin-top:5px}
@@ -334,6 +336,8 @@ export function createMeta(jobs, taxi, opts) {
     const repairLabel = en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة';
     const repairsShort = parts < 1 ? label('قطع الغيار مش كفاية','Not enough spare parts') : '';
     const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${num(Math.round(damage * 100))}%`) : (en ? 'No damage' : 'العربية سليمة');
+    // الزرار بيفضل قابل للضغط حتى وهو مقفول، عشان اللاعب ياخد سبب واضح بدل ما الضغط يعدي ساكت
+    const repairLocked = parts < 1 || damage <= 0;
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
       const cost = upCost(u, l);
@@ -355,7 +359,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة'}${repairsShort ? ' · ' + repairsShort : ''}</div></div><div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${en ? 'Repair' : 'تصليح'}</button></div></div>
+      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة'}${repairsShort ? ' · ' + repairsShort : ''}</div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
@@ -449,10 +453,14 @@ export function createMeta(jobs, taxi, opts) {
   function wire() {
     const repair = root.querySelector('[data-workshop-repair]');
     if (repair) repair.onclick = () => {
-      if (gems() < 1 || !opts?.workshopRepair?.()) return;
+      const en = getLang() === 'en';
+      // كل مسار (نجاح أو فشل) لازم يقول للاعب حصل إيه — قبل كده الضغط كان بيرجع ساكت
+      if ((opts?.damage?.() || 0) <= 0) return toast(en ? 'No damage · nothing to repair' : 'العربية سليمة · مفيش حاجة محتاجة تصليح');
+      if (gems() < 1) return toast(en ? 'Not enough spare parts · repair needs 1 part' : 'قطع الغيار مش كفاية · محتاج قطعة غيار واحدة للتصليح');
+      if (!opts?.workshopRepair?.()) return toast(en ? "Couldn't repair the car · try again" : 'مش قادر أصلّح العربية دلوقتي · جرّب تاني');
       addGems(-1);
       workshop();
-      toast(getLang() === 'en' ? 'Car repaired. No EGP charged.' : 'العربية اتصلحت من غير خصم جنيهات');
+      toast(en ? 'Car repaired. No EGP charged.' : 'العربية اتصلحت من غير خصم جنيهات');
     };
     root.querySelectorAll('[data-play]').forEach((b) => {
       b.onclick = () => {
