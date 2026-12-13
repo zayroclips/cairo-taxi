@@ -215,7 +215,7 @@ html[lang="en"] .ltitle-en{display:block;}
   #job{max-width:100%;display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;}
   #job .jline{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;}
   #job .jtail{flex:0 0 auto;white-space:nowrap;display:block;}
-  #job.jwrap{display:block;white-space:normal;line-height:1.35;}
+  #job.jwrap{display:block;white-space:normal;line-height:1.4;max-height:3em;overflow:hidden;font-size:11px;}
   /* شاشات الموبايل القصيرة: باد التحكم بيتصغّر شوية عشان العربية تبان كاملة فوقه */
   .sbtn{min-height:46px;}
   .seg button{min-height:40px;padding:6px 11px;}
@@ -314,10 +314,11 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 .seg{display:flex;gap:5px;flex-wrap:wrap;}
 .seg button{border-radius:9px;border:1px solid rgba(140,200,255,.28);background:rgba(12,20,30,.6);color:#cfe3f7;font-family:'Cairo',sans-serif;font-size:11.5px;padding:6px 9px;}
 .seg button.on{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);color:#fff;border-color:#8fd3ff;font-weight:700;}
-#eco{position:fixed;left:10px;bottom:244px;top:auto;width:106px;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
-#eco .eb{position:relative;height:15px;border-radius:8px;background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);overflow:hidden;}
+#eco{position:fixed;left:10px;bottom:244px;top:auto;width:auto;min-width:106px;max-width:46vw;display:flex;flex-direction:column;gap:5px;z-index:20;pointer-events:none;}
+/* عرض الشريط من المحتوى مش رقم ثابت — في RTL «ضرر/تربو» بتتقص لو العمود ضاق */
+#eco .eb{position:relative;height:15px;border-radius:8px;background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);overflow:hidden;min-width:max-content;}
 #eco .eb i{position:absolute;left:0;top:0;bottom:0;width:100%;display:block;background:linear-gradient(90deg,#38e08a,#8fe3ff);}
-#eco .eb b{position:relative;font-size:10px;color:#f2f8ff;display:block;text-align:center;line-height:13px;font-weight:700;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.8);}
+#eco .eb b{position:relative;font-size:10px;color:#f2f8ff;display:block;text-align:center;line-height:13px;font-weight:700;white-space:nowrap;padding:0 8px;text-shadow:0 1px 2px rgba(0,0,0,.8);}
 #eco .eb.low i{background:linear-gradient(90deg,#ff5a5a,#ffb15a);}
 #eco .eb.turbo i{background:linear-gradient(90deg,#ffb03a,#ffe680);}
 #eco .eb.turbo.on i{background:linear-gradient(90deg,#ff7a18,#ffd84a);box-shadow:0 0 10px rgba(255,180,60,.7);}
@@ -684,7 +685,7 @@ function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
 var EARLY = {
   'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
   'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
-  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Press ▲',
+  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
   "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
@@ -762,7 +763,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b256';
+  var B = 'b257';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -803,7 +804,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2816092, qa: 2906838 };
+    var bundleSizes = { normal: 2816018, qa: 2906764 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
