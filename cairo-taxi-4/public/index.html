@@ -462,8 +462,15 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 /* b307: في الرأسي التوست كان بيقع على العربية في نص الشاشة
    → بنزّله تحت العربية وفوق عدّاد السرعة، مفيش تغطية للعربية ولا للبانل. */
 @media (orientation:portrait){
-  #ct4toast{top:auto !important;bottom:172px !important;left:8px !important;right:8px !important;transform:none !important;}
+  /* b309: التوست وسطر المهمة مربوطين بأعلى كلستر الدواسات المقاس فعليًا (--padBottom من
+     hud.js، = ارتفاع الشاشة − #controls.top) بدل ١٧٢/٢٣٦ الثابتين. الكلستر بيبدأ عند
+     شرايط البنزين/الضرر/تربو مش عند أول زرار، فالتوست بقى فوق الشرايط مش فوقها.
+     +12 للتوست و+70 للسطر: التلميح «دوس ▲» بيقعد على +60 من نفس المرجع، فالاتنين
+     بيعملوا فوقه بفراغ من غير أي حالة JS. */
+  #ct4toast{top:auto !important;bottom:calc(var(--padBottom, 166px) + 12px) !important;left:8px !important;right:8px !important;transform:none !important;}
+  #job{bottom:calc(var(--padBottom, 166px) + 70px) !important;}
 }
+
 
 /* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */
 /* الكانفس والزرار بيحطوا z-index inline، فالقاعدة محتاجة !important عشان تكسبهم */

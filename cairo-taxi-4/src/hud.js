@@ -342,6 +342,26 @@ export function createHUD(opts) {
   const toastPos = (slot) => (window.innerWidth <= 520)
     ? 'position:fixed;left:10px;right:10px;bottom:' + (toastBase() + slot * 46) + 'px;max-width:none;'
     : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
+  /* b309: أعلى كلستر الدواسات المقاس فعليًا، منشور على :root باسم --padTop.
+     قبل كده الـCSS في الرأسي كان بيحط bottom ثابت (172 للتوست و236 للسطر) — أي
+     زرار جديد أو مقاس أكبر أو نص بيلف سطرين كان بيخلّيهم يقعوا فوق الدواسات.
+     دلوقتي الاتنين محسوبين من القياس، فالعلاقة بينهم وبين الأزرار ثابتة مهما اتغير. */
+  let padTopPx = -1;
+  function syncPadTop() {
+    const ct = document.getElementById('controls');
+    if (!ct) return;
+    const t = Math.round(ct.getBoundingClientRect().top);
+    if (!t || Math.abs(t - padTopPx) < 1) return;
+    padTopPx = t;
+    try {
+      const r = document.documentElement.style;
+      r.setProperty('--padTop', t + 'px');
+      // المسافة من أعلى الكلستر لأسفل الشاشة — هي اللي الـCSS بيبني عليها، من غير 100vh
+      r.setProperty('--padBottom', Math.round((window.innerHeight || 0) - t) + 'px');
+    } catch (e) {}
+  }
+  try { syncPadTop(); } catch (e) {}
+  try { window.addEventListener('resize', syncPadTop); window.addEventListener('orientationchange', syncPadTop); } catch (e) {}
   const toastLook = () => (window.innerWidth <= 520)
     ? 'padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;'
     : 'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;';
@@ -383,7 +403,9 @@ export function createHUD(opts) {
     for (const s of TOASTS) {
       // نفس النص = نفس التوست مهما كان الـgroup: نفس السطر كان بيطلع مرتين فوق بعض
       // لما مصدرين مختلفين (الاقتصاد والـHUD) بيقولوا نفس الكلام
-      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; return; }
+      // b309: كان بيرجع قبل toastUp(true) — فلو الكلاس اتشال بتايمر توست قديم،
+      // التوست بيفضل ظاهر والكلاس مش راجع، وأي قاعدة مبنية عليه (تلميح ▲) تفضل مكسورة
+      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; toastUp(true); return; }
     }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {
@@ -424,6 +446,7 @@ export function createHUD(opts) {
   let lastKmh = -1;
   let lastStreet = '';
   let lastNow = 0;
+  let padTick = 0;
   // ---------- كارت نتيجة المشوار + مشاركته كصورة ----------
   let tripViols = 0;
   let tripKinds = {};
@@ -777,6 +800,7 @@ export function createHUD(opts) {
       if (!lastNow) lastNow = nowMs;
       const delta = (nowMs - lastNow) / 1000;
       lastNow = nowMs;
+      if ((padTick = (padTick + 1) % 12) === 0) syncPadTop();
       const kv = Math.round(Math.abs(taxi.speed) * 3.6);
       curKmh = kv;
       if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }

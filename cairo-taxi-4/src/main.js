@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b308';
+const BUILD = 'b309';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -482,7 +482,7 @@ async function boot() {
   /* b307: في وضع الإيماءات اللاعب مش عارف إن الشاشة بتسوق — التلميح نفسه بيقولها.
      (كان في تلميح تاني بيظهر في نفس اللحظة وبيتكتب فوقه، فبقى تلميح واحد صح.) */
   const driveTip = () => {
-    const padTip = isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت';
+    const padTip = isEn() ? 'Tap ◀ ▶ to steer · «Handbrake» to drift' : 'دوس ◀ ▶ للدريكسيون · «فرامل يد» للدريفت';
     const gesTip = isEn() ? 'Press and drag to drive · «Handbrake» to drift' : 'دوس واسحب على الشاشة للسواقة · «فرامل يد» للدريفت';
     const touchTip = getControlsScheme() === 'gestures' ? gesTip : padTip;
     hud.hint('drive', isPhone() ? touchTip : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
