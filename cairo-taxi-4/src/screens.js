@@ -68,8 +68,8 @@ export function createScreens(opts) {
     parent = from === undefined ? null : from;
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
-      body.innerHTML = '<div class="stitle">' + t('وقفة') + '</div>' +
-        '<button class="sclose" data-act="resume" aria-label="' + t('قفل') + '">×</button>' +
+      body.innerHTML = '<div class="shead"><div class="stitle">' + t('وقفة') + '</div>' +
+        '<button class="sclose" data-act="resume" aria-label="' + t('قفل') + '">×</button></div>' +
         '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
         '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
