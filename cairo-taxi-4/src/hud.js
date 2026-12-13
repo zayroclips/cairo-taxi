@@ -348,11 +348,11 @@ export function createHUD(opts) {
   // البادج ميقعدش على الخريطة الكبيرة: بنقيس مستطيل #ct4map ونبعّده عنه
   function placePausedChip(el) {
     const W = window.innerWidth || 0, H = window.innerHeight || 0;
-    // مكان افتراضي بعيد عن تايمر المشوار وأسماء الشارع: تحت في النص
+    // مكان ثابت فاضي: شمال بانل الزباين، تحت أسماء الشارع وفوق أزرار التحكم
     el.style.transform = 'translateX(-50%)';
-    el.style.left = '50%';
-    el.style.top = 'auto';
-    el.style.bottom = '22%';
+    el.style.left = '30%';
+    el.style.top = '34%';
+    el.style.bottom = 'auto';
     const mapEl = document.getElementById('ct4map');
     if (!mapEl) return;
     const mr = mapEl.getBoundingClientRect();
@@ -655,7 +655,7 @@ export function createHUD(opts) {
       if (!pausedChip) {
         pausedChip = document.createElement('div');
         pausedChip.id = 'ct4paused';
-        pausedChip.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:58;background:rgba(8,14,22,.9);border:1px solid rgba(140,200,255,.4);border-radius:14px;padding:10px 18px;font:800 14px Cairo,system-ui,Tahoma;color:#dbeaff;display:none;pointer-events:none';
+        pausedChip.style.cssText = 'position:fixed;top:34%;left:30%;transform:translateX(-50%);z-index:58;background:rgba(8,14,22,.9);border:1px solid rgba(140,200,255,.4);border-radius:14px;padding:10px 18px;font:800 14px Cairo,system-ui,Tahoma;color:#dbeaff;display:none;pointer-events:none';
         document.body.appendChild(pausedChip);
       }
       pausedChip.textContent = isEn() ? '⏸ Paused' : '⏸ إيقاف مؤقت';
