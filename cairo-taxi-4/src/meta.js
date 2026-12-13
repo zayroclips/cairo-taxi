@@ -367,7 +367,7 @@ export function createMeta(jobs, taxi, opts) {
         <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div></div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</b></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${num(ch.bonus)} ${label('ج.م', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">
