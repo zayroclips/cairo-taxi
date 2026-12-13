@@ -126,11 +126,13 @@ export function createChallenges(ctx) {
     if (!hudEl) return;
     const tg = target();
     const v = Math.min(tg, st.progress);
-    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${(Math.floor(v * 10) / 10).toFixed(1)} / ${tg} ${getLang() === 'en' ? 's' : 'ث'}` : `${v} / ${tg}`;
+    // الشيب ده عربي-هندي بالكامل في العربي (قرار b264): العنوان والعدّاد. باقي الـHUD لاتيني.
+    const N = (x) => getLang() === 'en' ? String(x) : String(x).replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + (+d)));
+    const label = ch.kind === 'meters' ? (N(Math.round(v)) + ' / ' + N(tg) + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${N((Math.floor(v * 10) / 10).toFixed(1))} / ${N(tg)} ${getLang() === 'en' ? 's' : 'ث'}` : `${N(v)} / ${N(tg)}`;
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
-    // الأرقام في شريط HUD لاتينية دايمًا (حتى لو العنوان نفسه مكتوب بأرقام عربية للمنيو)
-    const nm = title().replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+    // عنوان التحدي بلغة الواجهة: عربي-هندي في العربي، لاتيني في الإنجليزي (زي المنيو)
+    const nm = getLang() === 'en' ? title() : title().replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + (+d)));
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     const driftText = ch.kind === 'driftSec' && !st.done ? (getLang() === 'en' ? (driftActive ? 'Drifting' : 'Drift not counting') : (driftActive ? 'الدريفت بيتحسب' : 'الدريفت مش بيتحسب')) : '';
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +

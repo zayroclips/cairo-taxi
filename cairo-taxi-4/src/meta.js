@@ -261,7 +261,7 @@ export function createMeta(jobs, taxi, opts) {
   // «كمان» لوحدها بتترجم "another" وبتطلع جملة مكسّرة في الإنجليزي
   function needMore(c) {
     const n = (carPrice(c) - money());
-    return getLang() === 'en' ? `Need ${n} EGP more` : `${tr('محتاج')} ${n} ${tr('ج.م')} ${tr('كمان')}`;
+    return getLang() === 'en' ? `Need ${n} EGP more` : `${tr('محتاج')} ${num(n)} ${tr('ج.م')} ${tr('كمان')}`;
   }
 
   function showroom() {
@@ -289,7 +289,7 @@ export function createMeta(jobs, taxi, opts) {
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
             : (money() < carPrice(c)
-                ? `<div class="short" style="font-size:10.5px;color:#ff9b6a;margin-top:2px">${needMore(c)}</div><button class="m-btn lockbtn" data-try="${c.id}" disabled style="opacity:.55;cursor:not-allowed">${tr('مقفول')}</button>`
+                ? `<div class="short" style="font-size:10.5px;color:#ff9b6a;margin-top:2px">${needMore(c)}</div><button class="m-btn lockbtn" data-try="${c.id}" disabled style="opacity:.55;cursor:not-allowed">${tr('مقفولة')}</button>`
                 : `<button class="m-btn" data-buy="${c.id}">${tr('اشتري')}</button>`)}
         </div>
       </div>`;
