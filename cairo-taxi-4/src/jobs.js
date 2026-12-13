@@ -507,7 +507,7 @@ export function createJobs(scene, taxi, hud) {
     if (J.state !== 'drop' && J.state !== 'pickup') return false;
     if (hud && hud.setTimer) hud.setTimer(null);
     if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
-    const msg = isEn() ? 'Trip cancelled — the car was towed' : 'المشوار اتلغى — العربية اتسحبت';
+    const msg = isEn() ? 'Trip cancelled · passenger got out' : 'المشوار اتلغى · الراكب نزل';
     say(msg);
     try { leavePax(); } catch (e) {}
     const spec = J.spec; J.spec = null;

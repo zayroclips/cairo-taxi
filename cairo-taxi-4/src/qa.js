@@ -11,6 +11,23 @@ export function initQA(ctx, opts) {
   const errors = [];
   const qa = { active: test };
   window.__qa = qa;
+  // رينج بافر للتوستات: hud.toast بيضيف هنا، والهوكس ترجّعها في الـreturn
+  qa.__toasts = [];
+  qa.toasts = () => qa.__toasts.slice(-40);
+  qa.toastsSince = (t) => qa.__toasts.filter((x) => x.at >= t);
+  // بنلفّ hud.toast من هنا (مسار QA بس) عشان أي توست يتسجل قبل ما يتمسح
+  let toastHooked = false;
+  function hookToasts() {
+    if (toastHooked) return;
+    const H = ctx.hud;
+    if (!H || typeof H.toast !== 'function') return;
+    const orig = H.toast.bind(H);
+    H.toast = (txt, ms, type, group) => {
+      try { qa.__toasts.push({ at: Date.now(), txt: String(txt), type: type || '', group: group || '' }); } catch (e) {}
+      return orig(txt, ms, type, group);
+    };
+    toastHooked = true;
+  }
 
   // كل غلط من أول لحظة، عشان الفحص يشوف اللي بيحصل في التحميل كمان
   try {
@@ -50,20 +67,22 @@ export function initQA(ctx, opts) {
 
   // تقديم المحاكاة: بنشغّل نفس دالة الحلقة، بس بإحنا اللي بنحدد dt
   qa.step = (n, dtms) => {
+    hookToasts();
     n = Math.max(1, n | 0); dtms = dtms || 16.7;
     const old = ctx.engine.getDeltaTime;
     ctx.engine.getDeltaTime = () => dtms;
     const t0 = performance.now();
-    let ran = 0;
+    let ran = 0, timeout = false;
     try {
       for (let i = 0; i < n; i++) {
+        if (performance.now() - t0 > 5000) { timeout = true; break; }   // سقف ٥ ثواني: الهوك يرجع بدل ما يعلّق الصفحة
         try { ctx.loop(); ran++; } catch (e) {
           errors.push('loop: ' + String((e && e.message) || e).slice(0, 140));
           break;
         }
       }
     } finally { ctx.engine.getDeltaTime = old; }
-    return { frames: ran, ms: Math.round(performance.now() - t0) };
+    return { frames: ran, ms: Math.round(performance.now() - t0), timeout };
   };
 
   // ---- هوك سواقة للاختبار الآلي (qa فقط) ----
@@ -549,13 +568,18 @@ export function initQA(ctx, opts) {
     if (ctx.eco.setFree) ctx.eco.setFree(false);
     ctx.eco.setFuel(20);
     qa.teleport(st.x, st.z + 8, 0, Math.PI);
+    const beforeT = Date.now();
     qa.step(10, 16.7);
     const before = ctx.eco.state();
     const moneyBefore = ctx.jobs ? ctx.jobs.money() : null;
     qa.step(240, 16.7);
+    const idle = ctx.eco.state();
+    const moneyIdle = ctx.jobs ? ctx.jobs.money() : null;
+    // التعبئة مش أوتوماتيك في اللعبة: الاختبار بيدوس الزرار بنفسه
+    const rr = ctx.eco.refuel ? ctx.eco.refuel() : null;
     const after = ctx.eco.state();
     const moneyAfter = ctx.jobs ? ctx.jobs.money() : null;
-    return { fuelBefore: before.fuel, fuelAfter: after.fuel, moneyBefore, moneyAfter, spent: after.spent, free: ctx.eco.free(), pass: after.fuel > before.fuel + 5 && moneyAfter === moneyBefore };
+    return { fuelBefore: before.fuel, fuelIdle: idle.fuel, fuelAfter: after.fuel, moneyBefore, moneyIdle, moneyAfter, refuel: rr, spent: after.spent, free: ctx.eco.free(), toasts: qa.toastsSince(beforeT), pass: after.fuel > before.fuel + 5 && moneyAfter === moneyBefore };
   };
 
 
@@ -1854,7 +1878,7 @@ export function initQA(ctx, opts) {
     const E = ctx.eco; const st = (E.stations || [])[0];
     if (!st) return { error: 'no station' };
     if (E.qaSet) E.qaSet({ fuel: 60, money: 200 });
-    qa.teleport(st.x + 3, st.z);
+    qa.teleport(st.x + 8, st.z);   // ٨ متر بره الأجسام: ٣ متر كانت جوه كوليدر المضخة والفيزيكس بيتقل كل فريم
     qa.step(25, 16.7);
     const s0 = E.state(), m0 = E.money();
     qa.step(150, 16.7);                    // ~٢.٥ ثانية واقف على المضخة

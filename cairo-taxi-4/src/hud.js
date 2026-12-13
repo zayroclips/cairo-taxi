@@ -343,6 +343,28 @@ export function createHUD(opts) {
   const toastLook = () => (window.innerWidth <= 520)
     ? 'padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;'
     : 'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;';
+  // البادج ميقعدش على الخريطة الكبيرة: بنقيس مستطيل #ct4map ونبعّده عنه
+  function placePausedChip(el) {
+    const W = window.innerWidth || 0, H = window.innerHeight || 0;
+    el.style.transform = 'translateX(-50%)';
+    el.style.left = '50%';
+    el.style.top = '96px';
+    const mapEl = document.getElementById('ct4map');
+    if (!mapEl) return;
+    const mr = mapEl.getBoundingClientRect();
+    if (!(mr.width > 4 && mr.height > 4)) return;
+    const cr = el.getBoundingClientRect();
+    const overlaps = !(cr.right < mr.left || cr.left > mr.right || cr.bottom < mr.top || cr.top > mr.bottom);
+    if (!overlaps) return;
+    const h = cr.height || 40, w = cr.width || 110;
+    const put = (l, t) => { el.style.transform = 'none'; el.style.left = Math.round(l) + 'px'; el.style.top = Math.round(t) + 'px'; };
+    if (mr.top - h - 10 >= 8) return put((W - w) / 2, mr.top - h - 10);
+    if (mr.bottom + h + 10 <= H - 8) return put((W - w) / 2, mr.bottom + 10);
+    if (mr.left - w - 10 >= 8) return put(mr.left - w - 10, mr.top + 10);
+    if (mr.right + w + 10 <= W - 8) return put(mr.right + 10, mr.top + 10);
+    put((W - w) / 2, H - h - 12);
+  }
+
   function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
   function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }
   function showToast(txt, ms, type, group) {
@@ -632,6 +654,7 @@ export function createHUD(opts) {
         document.body.appendChild(pausedChip);
       }
       pausedChip.textContent = isEn() ? '⏸ Paused' : '⏸ إيقاف مؤقت';
+      if (on) placePausedChip(pausedChip);
       pausedChip.style.display = on ? 'block' : 'none';
     },
     // حالة بانل الزباين + إغلاقه (Esc / سجل الطبقات)

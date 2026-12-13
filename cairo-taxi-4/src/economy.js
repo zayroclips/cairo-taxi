@@ -298,15 +298,21 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       E.towT -= dt;
       if (E.towT <= 0) {
         E.towT = 0; E.fuel = CFG.towRefill;
-        // العربية اتسحبت = المشوار اتلغى. كان job بيفضل مفتوح على 'drop' والراكب لسه معاه
+        // الونش بيرجّع البنزين ويخصم الغرامة ويشيل الراكب — العربية نفسها مش بتتحرك من مكانها.
         const cancelled = !!(jobs && jobs.towCancel && jobs.towCancel());
-        const msg = (isEn() ? 'Tow arrived · fuel ' : 'الونش وصّل · البنزين ') + CFG.towRefill + '%' + (cancelled ? (isEn() ? ' · trip cancelled' : ' · المشوار اتلغى') : '');
+        const msg = (isEn() ? 'Tow arrived · fuel ' : 'الونش جه · البنزين ') + CFG.towRefill + '%' + (cancelled ? (isEn() ? ' · trip cancelled' : ' · المشوار اتلغى') : '');
         if (hud && hud.toast) hud.toast(msg, 4200, 'warn');
         say(msg);
       }
     }
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say(t('العربية باظت! استنى ٣ ثواني')); }
-    if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
+    if (deadT > 0) {
+      deadT -= dt;
+      if (deadT <= 0) {
+        deadT = 0; E.dmg = 0.5;
+        if (hud && hud.toast) hud.toast(isEn() ? 'The car runs again · damage 50%' : 'العربية اشتغلت · الضرر 50%', 2600, 'info');
+      }
+    }
 
     // أداء العربية حسب الضرر
     const limK = E.dmg >= CFG.dmgHeavy ? 0.65 : (E.dmg >= CFG.dmgStop ? 0.85 : 1);
