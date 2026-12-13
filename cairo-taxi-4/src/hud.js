@@ -350,7 +350,19 @@ export function createHUD(opts) {
   function syncPadTop() {
     const ct = document.getElementById('controls');
     if (!ct) return;
-    const t = Math.round(ct.getBoundingClientRect().top);
+    const cr = ct.getBoundingClientRect();
+    // وضع الإيماءات بيخفي الدواسات فالكلستر بيرجع ارتفاعه صفر — لو حسبنا عليه
+    // التوست وسطر المهمة بينزلوا تحت فوق العدّاد. بنرجّع المتغير للـfallback بتاع
+    // الـCSS بدل ما نسيب آخر قياس، عشان لو اللاعب بدّل من «أزرار» لإيماءات في نفس
+    // الجلسة ما يفضلش مربوط بمكان الدواسات القديم.
+    if (cr.height < 8) {
+      if (padTopPx !== -1) {
+        padTopPx = -1;
+        try { const r = document.documentElement.style; r.removeProperty('--padTop'); r.removeProperty('--padBottom'); } catch (e) {}
+      }
+      return;
+    }
+    const t = Math.round(cr.top);
     if (!t || Math.abs(t - padTopPx) < 1) return;
     padTopPx = t;
     try {
