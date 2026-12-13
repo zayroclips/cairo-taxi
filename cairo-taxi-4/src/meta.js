@@ -175,6 +175,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .buy{flex:0 0 auto;margin:0}
   .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
   .m-up .buy button:disabled,.m-up .buy button.is-blocked{background:#1c2a36;color:#7d8f9f}
+  .m-up.m-repair{max-height:none}
+  .m-up.m-repair .lock .partbuy{background:none;border:0;padding:0;color:#7ee0ff;font:800 10px Cairo,system-ui;text-decoration:underline;cursor:pointer}
   .daily-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
   .daily-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
   .daily-card .tx{display:grid;gap:3px;min-width:0;font-size:13px}
@@ -360,8 +362,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${repairLocked ? (en ? 'Nothing to repair' : 'مفيش حاجة محتاجة تصليح') : parts >= 1 ? (en ? 'Repair · free with 1 spare part' : 'تصليح · مجاني بقطعة غيار') : (en ? `Repair · ${num(Math.round(damage * 200))} EGP` : `تصليح · ${num(Math.round(damage * 200))} ج.م`)}</div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
-      <div class="m-up m-repair"><div class="tx"><b>${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${en ? '1 spare part = one free repair' : 'القطعة الواحدة = تصليح مجاني'}</div></div><div class="buy"><button data-buy-part class="${money() < PART_PRICE ? 'is-blocked' : ''}" aria-disabled="${money() < PART_PRICE ? 'true' : 'false'}">${en ? `Buy · ${num(PART_PRICE)} EGP` : `اشتري · ${num(PART_PRICE)} ج.م`}</button></div></div>
+      <div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairLocked ? (en ? 'Nothing to repair' : 'مفيش حاجة محتاجة تصليح') : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(Math.round(damage * 200))} EGP` : `تصليح كامل — أرخص · ${num(Math.round(damage * 200))} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;

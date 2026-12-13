@@ -570,7 +570,7 @@ export function createHUD(opts) {
     const f = info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية');
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
-    const r = tr('تصليح') + ' · ' + money(info.repairCost);
+    const r = (isEn() ? 'Quick fix · costs more' : 'تصليح سريع — أغلى') + ' · ' + money(info.repairCost);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
     stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
   }

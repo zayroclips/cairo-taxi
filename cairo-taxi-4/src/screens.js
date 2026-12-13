@@ -66,6 +66,7 @@ export function createScreens(opts) {
   function render(name, from) {
     if (!body) return;
     parent = from === undefined ? null : from;
+    body.classList.remove('sfoot');   // وضع «محتوى بيسكرول + زرار ثابت» للتحكم بس
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
       body.innerHTML = '<div class="shead"><div class="stitle">' + t('وقفة') + '</div>' +
@@ -94,15 +95,19 @@ export function createScreens(opts) {
         '<div class="srow"><b>' + t('الحفظ') + '</b><span class="seg"><button data-act="export">' + t('تصدير') + '</button><button data-act="import">' + t('استيراد') + '</button></span></div>' +
         '<button class="sbtn" data-act="back">' + t('رجوع') + '</button>';
     } else if (name === 'controls') {
+      // الشيت طويل: المحتوى بيسكرول جوه .sscroll وزرار الرجوع ثابت تحت بره منطقة السكرول
       const rows = keyHelp().map((r) => '<div class="srow"><b>' + r.ar + '</b><span class="kbd">' + r.keys + '</span></div>').join('');
-      body.innerHTML = '<div class="stitle">' + t('التحكم') + '</div>' +
+      body.innerHTML = '<div class="sscroll">' +
+        '<div class="stitle">' + t('التحكم') + '</div>' +
         rows +
         '<div class="ssec">' + t('على الموبايل') + '</div>' +
         '<div class="srow"><b>' + t('بنزين / فرامل / تربو') + '</b><span>' + t('أزرار تحت في ناحية') + '</span></div>' +
         '<div class="srow"><b>' + t('توجيه / فرامل يد') + '</b><span>' + t('أزرار تحت في الناحية التانية') + '</span></div>' +
         '<div class="srow"><b>' + t('كلاكس / خريطة') + '</b><span>' + t('أزرار تحت') + '</span></div>' +
         '<div class="srow"><b>' + t('سهم الهدف') + '</b><span>' + t('على يمين الشاشة بيلف مع العربية') + '</span></div>' +
-        '<button class="sbtn" data-act="back">' + (parent ? t('رجوع') : t('قفل')) + '</button>';
+        '</div>' +
+        '<div class="sfoot"><button class="sbtn" data-act="back">' + t('رجوع') + '</button></div>';
+      body.classList.add('sfoot');
     } else if (name === 'about') {
       body.innerHTML = '<div class="stitle">' + t('تاكسي القاهرة 4.0') + '</div>' +
         '<div class="srow"><b>' + t('المحرك') + '</b><span>Babylon.js + Rapier</span></div>' +
