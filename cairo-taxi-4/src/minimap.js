@@ -307,10 +307,13 @@ export function createMinimap(opts) {
         if (placed >= maxN) break;
         for (const txt of [c.full, c.short]) {
           const w = g.measureText(txt).width;
-          if (w > W - 12 * dpr) continue;                       // أطول من اللوحة: جرّب المختصر
-          if (hitsAny(c.cx, c.cy, w + 6 * dpr, lh)) continue;    // تصادم: جرّب المختصر
-          g.strokeText(txt, c.cx, c.cy); g.fillText(txt, c.cx, c.cy);
-          boxes.push({ x0: c.cx - w / 2 - 3 * dpr, x1: c.cx + w / 2 + 3 * dpr, y0: c.cy - lh / 2, y1: c.cy + lh / 2 });
+          // نزحلق الليبل جوه الحدود بدل ما يتقص (العربي أعرض بالبكسل)، ولو مش داخل نجرّب المختصر
+          if (w > W - 28 * dpr) continue;
+          const cx = Math.min(Math.max(c.cx, w / 2 + 14 * dpr), W - w / 2 - 14 * dpr);
+          const cy = Math.min(Math.max(c.cy, lh + 4 * dpr), H - lh - 4 * dpr);
+          if (hitsAny(cx, cy, w + 18 * dpr, lh + 6 * dpr)) continue;   // تصادم: جرّب المختصر
+          g.strokeText(txt, cx, cy); g.fillText(txt, cx, cy);
+          boxes.push({ x0: cx - w / 2 - 9 * dpr, x1: cx + w / 2 + 9 * dpr, y0: cy - lh / 2 - 3 * dpr, y1: cy + lh / 2 + 3 * dpr });
           placed++;
           break;
         }

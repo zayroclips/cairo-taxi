@@ -12,7 +12,7 @@ import { createVendors } from './vendors.js';
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
   refuelRate: 35, repairRate: 0.25, repairFare: 0.5,
-  towPct: 0.25, towRefill: 20,   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
+  towPct: 0.25, towRefill: 25,   // فوق سقف تحذير البنزين (٢٠) بـ٥ نقط، فالتحذير مايطلعش في نفس لحظة الونش   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
   violFine: 60, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
   comboMax: 6, comboPct: 0.02   // بونص = نسبة من أجرة المشوار (2% لكل درجة، سقف 6 درجات = 12%)
