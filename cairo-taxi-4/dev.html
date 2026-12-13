@@ -214,7 +214,7 @@ html[lang="en"] .ltitle-en{display:block;}
   #top{max-width:calc(100% - 156px);}
   #job{max-width:100%;display:block;min-width:0;white-space:normal;line-height:1.4;max-height:2.9em;overflow:hidden;}
   #job .jline{display:inline;white-space:normal;}
-  #job .jtail{display:inline;white-space:nowrap;}
+  #job .jtail{display:block;white-space:nowrap;}
   #job.jwrap{display:block;white-space:normal;line-height:1.4;max-height:3em;overflow:hidden;font-size:11px;}
   /* شاشات الموبايل القصيرة: باد التحكم بيتصغّر شوية عشان العربية تبان كاملة فوقه */
   .sbtn{min-height:46px;}
@@ -763,7 +763,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b261';
+  var B = 'b262';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -804,7 +804,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2816694, qa: 2907435 };
+    var bundleSizes = { normal: 2816769, qa: 2907542 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

@@ -216,7 +216,7 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b class="amt">${num(money())} ${label('جنيه', 'EGP')}</b></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b class="amt">${num(money())} ${label('ج.م', 'EGP')}</b></div>
       <div class="m-pill"><span class="m-gem">🔧</span><b>${num(gems())}</b><small>${label('قطع غيار', 'Parts')}</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
@@ -322,7 +322,7 @@ export function createMeta(jobs, taxi, opts) {
     const damage = opts?.damage?.() || 0;
     const repairLabel = en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة';
     const repairsShort = parts < 1 ? label('قطع الغيار مش كفاية','Not enough spare parts') : '';
-    const repairInfo = damage > 0 ? (en ? `Damage: ${Math.round(damage * 100)}%` : `الضرر: ${Math.round(damage * 100)}%`) : (en ? 'No damage' : 'العربية سليمة');
+    const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${num(Math.round(damage * 100))}%`) : (en ? 'No damage' : 'العربية سليمة');
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
       const cost = upCost(u, l);
@@ -331,7 +331,7 @@ export function createMeta(jobs, taxi, opts) {
       return `<div class="m-up">
         <div class="ic">${u.icon || '⚙'}</div>
         <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : u.ar}</b>
-          <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
+          <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(l)}/${num(u.max)}</b></div>
           ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         </div>
         <b class="pr amt">${num(cost)} ${tr('ج.م')}</b>
@@ -368,7 +368,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(Math.min(tg, Math.round(st.progress)))}/${num(tg)}</b></div>
-        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${label('جنيه', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
+        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${num(ch.bonus)} ${label('ج.م', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>

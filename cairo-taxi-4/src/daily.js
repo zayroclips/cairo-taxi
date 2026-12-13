@@ -25,8 +25,8 @@ export const CHALLENGES = [
 
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
-  { id: 't15', ar: '١٠٠ جنيه في اليوم', en: '100 EGP', kind: 'fare', target: 100, bonus: 180, gift: null },
-  { id: 't16', ar: '١٨٠ جنيه في اليوم', en: '180 EGP', kind: 'fare', target: 180, bonus: 260, gift: null },
+  { id: 't15', ar: '١٠٠ ج.م في اليوم', en: '100 EGP', kind: 'fare', target: 100, bonus: 180, gift: null },
+  { id: 't16', ar: '١٨٠ ج.م في اليوم', en: '180 EGP', kind: 'fare', target: 180, bonus: 260, gift: null },
   { id: 't17', ar: 'دقيقة بدون خبطة', en: '1 MIN CLEAN', kind: 'noDmgSec', target: 60, bonus: 200, gift: null },
   { id: 't18', ar: 'دقيقتين بدون خبطة', en: '2 MIN CLEAN', kind: 'noDmgSec', target: 120, bonus: 280, gift: 'paint:#7ee0ff' },
   { id: 't19', ar: '٣ مشاوير بوقت أو بقشيش', en: '3 timed or tipped trips', kind: 'fastTrips', target: 3, bonus: 240, gift: null },
@@ -38,7 +38,7 @@ export const CHALLENGES = [
   { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
   { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
   { id: 't27', ar: 'سرعة ١٢٩ كم/س', en: 'Top speed 129 km/h', kind: 'speed', target: 129, bonus: 200, gift: null },
-  { id: 't28', ar: '٢٥٠ جنيه في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
+  { id: 't28', ar: '٢٥٠ ج.م في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
   { id: 't29', ar: '٣ مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
   { id: 't30', ar: '١٢ ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }
 ];
@@ -129,7 +129,8 @@ export function createChallenges(ctx) {
     const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${(Math.floor(v * 10) / 10).toFixed(1)} / ${tg} ${getLang() === 'en' ? 's' : 'ث'}` : `${v} / ${tg}`;
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
-    const nm = title();
+    // الأرقام في شريط HUD لاتينية دايمًا (حتى لو العنوان نفسه مكتوب بأرقام عربية للمنيو)
+    const nm = title().replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660));
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     const driftText = ch.kind === 'driftSec' && !st.done ? (getLang() === 'en' ? (driftActive ? 'Drifting' : 'Drift not counting') : (driftActive ? 'الدريفت بيتحسب' : 'الدريفت مش بيتحسب')) : '';
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +
@@ -140,7 +141,7 @@ export function createChallenges(ctx) {
   function grant(gift) {
     if (!gift) return '';
     if (gift === 'nitro') { if (turbo && turbo.set) turbo.set(1); return tr('نيتروس مليان'); }
-    if (gift === 'coins') { if (jobs && jobs.addMoney) jobs.addMoney(200); return tr('+٢٠٠ جنيه'); }
+    if (gift === 'coins') { if (jobs && jobs.addMoney) jobs.addMoney(200); return '+200 ' + tr('ج.م'); }
     if (gift.indexOf('paint:') === 0) {
       const hex = gift.slice(6);
       if (taxi && taxi.setPaint) taxi.setPaint(hex);
@@ -164,7 +165,7 @@ export function createChallenges(ctx) {
         const extra = Math.round(ch.bonus * (m - 1));
         if (jobs && jobs.addMoney) jobs.addMoney(extra);
         const giftTxt = grant(ch.gift);
-        if (hud && hud.toast) hud.toast(tr('بونص مضاعف + الهدية') + ' · +' + extra + ' ' + tr('جنيه') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
+        if (hud && hud.toast) hud.toast(tr('بونص مضاعف + الهدية') + ' · +' + extra + ' ' + tr('ج.م') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
         write(KEY, st);
         renderHud();
       }
@@ -175,7 +176,7 @@ export function createChallenges(ctx) {
     const bonus = Math.round(ch.bonus * m);
     if (jobs && jobs.addMoney) jobs.addMoney(bonus);
     const giftTxt = m > 1 ? grant(ch.gift) : '';
-    if (hud && hud.toast) hud.toast(tr('تحدي اليوم خلص') + ' · +' + bonus + ' ' + tr('جنيه') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
+    if (hud && hud.toast) hud.toast(tr('تحدي اليوم خلص') + ' · +' + bonus + ' ' + tr('ج.م') + (giftTxt ? ' · ' + giftTxt : ''), 5200, 'good');
     write(KEY, st);
     renderHud();
   }
@@ -218,7 +219,7 @@ export function createChallenges(ctx) {
       driftActive = driftSeconds > 0;
       if (driftActive && !st.done) st.progress = Math.min(target(), st.progress + driftSeconds);
     }
-    // جنيه
+    // ج.م
     if (ch.kind === 'fare') {
       const m = money();
       if (m > (last.fare || 0)) st.progress += (m - last.fare);

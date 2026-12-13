@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b261';
+const BUILD = 'b262';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -604,6 +604,8 @@ async function boot() {
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
     hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
     openModals: () => modalList().filter((l) => l.on()).map((l) => l.n),
+    // للفحص فقط: وقفة من غير أي قايمة (زي حالة الجهاز اللي بيسيب اللعبة paused)
+    setPaused: (v) => { if (qaActive()) qaPaused = !!v; },
     lobbyOpen: () => { if (lobby) lobby.open(); },
     lobbyClose: () => { if (lobby) lobby.close(); },
     nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
@@ -1122,7 +1124,13 @@ function loop() {
   setZoomable(zoomMenuOpen());
   const pausedNow = isPaused();
   // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
-  if (hud && hud.setPausedChip) hud.setPausedChip(pausedNow && openModals().length === 0 && !elShown('lobby'));
+  // الشيب بيظهر لما اللعبة واقفة ومفيش قايمة/كارت/لوبي قدام اللاعب.
+  // (الشرط القديم كان بيمنع الظهور خالص لأن كل مصادر الوقفة مودالات.)
+  const chipOn = pausedNow && !elShown('lobby')
+    && !(screens && screens.isOpen && screens.isOpen())
+    && !document.querySelector('.meta-root.on')
+    && !(hud && hud.cardOpen && hud.cardOpen());
+  if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
   if (pausedNow) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
