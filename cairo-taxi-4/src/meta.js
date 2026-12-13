@@ -179,7 +179,8 @@ export function createMeta(jobs, taxi, opts) {
   html[lang="en"] .m-pill b,html[lang="en"] .pr,html[lang="en"] .lock{unicode-bidi:isolate}
   html[lang="en"] .m-pill b,html[lang="en"] .pr{direction:ltr}
   .m-up.m-repair{max-height:none}
-  .m-up.m-repair .lock .partbuy{background:none;border:0;padding:0;color:#7ee0ff;font:800 10px Cairo,system-ui;text-decoration:underline;cursor:pointer}
+  .m-up.m-repair .lock{white-space:normal;overflow:visible}
+  .m-up.m-repair .lock .partbuy{min-height:32px;padding:0 12px;border-radius:10px;border:1px solid #2b3d4e;background:#1f2d3b;color:#7ee0ff;font:800 11px/1 Cairo,system-ui;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
   .daily-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
   .daily-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
   .daily-card .tx{display:grid;gap:3px;min-width:0;font-size:13px}
