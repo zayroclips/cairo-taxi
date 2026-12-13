@@ -35,8 +35,14 @@ const NAME_EN = { 'باسم': 'Bassem', 'هدى': 'Hoda', 'عم صابر': 'Uncl
 const nmOut = (n) => (isEn() && NAME_EN[n]) ? NAME_EN[n] : n;
 const nameAt = (i) => (isEn() ? NAMES_EN[i % NAMES_EN.length] : NAMES[i % NAMES.length]);
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
-// أسماء الأماكن بتفضل عربي، والاتجاه معزول داخل الجمل الإنجليزية.
-const plc = (p) => isEn() ? '\u2067' + p + '\u2069' : p;
+const PLACES_EN = {
+  'وسط البلد': 'Downtown Cairo', 'ميدان التحرير': 'Tahrir Square', 'كورنيش النيل': 'Nile Corniche',
+  'رمسيس': 'Ramses', 'بورسعيد': 'Port Said', 'الجلاء': 'El Galaa', 'قصر النيل': 'Qasr El Nil',
+  'التحرير': 'El Tahrir', 'محمد محمود': 'Mohamed Mahmoud', 'الجمهورية': 'El Gomhoreya',
+  'الألفي': 'El Alfy', 'عماد الدين': 'Emad El Din', 'مكانك': 'Your location'
+};
+const plc = (p) => isEn() ? (PLACES_EN[p] || p) : p;
+const streetLabel = s => !s ? '' : isEn() ? (s.en || plc(s.ar)) : s.ar;
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
@@ -696,7 +702,7 @@ export function createJobs(scene, taxi, hud) {
       } else {
         J.ringHint = false;
         say(isEn()
-          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + plc(J.pick.s.ar) + ' · ' + Math.round(d) + ' m'
+          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + ' · ' + Math.round(d) + ' m'
           : (J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
       }
     } else if (J.state === 'drop') {
@@ -872,7 +878,7 @@ export function createJobs(scene, taxi, hud) {
         return { id: w.id, name: nmOut(w.pname) || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
           road: roadM,
           tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * (vehFareMul || 1) * kd.tip) : 0,
-          street: w.pick.s ? w.pick.s.ar : '' };
+          street: streetLabel(w.pick.s) };
       }).sort((a,b)=>a.dist-b.dist);
     },
     choose: (id) => {

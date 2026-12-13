@@ -29,7 +29,7 @@ import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState } from './input.js';
-import { startI18n, isEn, t, setLang, translateTree } from './i18n.js';
+import { startI18n, isEn, t, setLang } from './i18n.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b246';
+const BUILD = 'b247';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -411,24 +411,9 @@ async function boot() {
       }
     }
   } catch (e) {}
-  // زرار اللغة على شاشة البداية: اللاعب مش عارف يكتب ?lang= في اللينك
-  try {
-    const lb = document.getElementById('langBtn');
-    const paintLang = () => {
-      if (!lb) return;
-      lb.innerHTML = '<span aria-hidden="true">⇄</span> ' + (isEn() ? '<span lang="ar">العربية</span>' : '<span lang="en">English</span>');
-      lb.setAttribute('aria-label', isEn() ? 'Switch to Arabic' : 'بدّل للإنجليزية');
-    };
-    paintLang();
-    document.addEventListener('ct4:lang', paintLang);
-    if (lb) lb.addEventListener('click', () => {
-      setLang(isEn() ? 'ar' : 'en');   // بيحفظ الاختيار وبيرجّع/بيترجم كل النصوص والاتجاه
-      paintLang();
-      translateTree(document.body, true);
-      try { document.title = isEn() ? 'Cairo Taxi' : 'تاكسي القاهرة 4.0'; } catch (e) {}
-      if (hud && hud.repaintLang) hud.repaintLang();
-    });
-  } catch (e) {}   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
+  // The HTML owns the button from first paint; the engine takes over translation once loaded.
+  document.addEventListener('ct4:lang', () => { window.ct4PaintIntroLanguage?.(); });
+  window.ct4PaintIntroLanguage?.();
   progress(1, t('جاهز'));
   if(lobby&&!QA_REQUESTED)lobby.open();
   const driveTip = () => {

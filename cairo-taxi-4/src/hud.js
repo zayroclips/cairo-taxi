@@ -700,10 +700,11 @@ export function createHUD(opts) {
       curKmh = kv;
       if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
-      if (s.id !== lastStreet) {
-        lastStreet = s.id;
-        streetAr.textContent = s.ar;
-        streetAr.dir = 'rtl';
+      const streetKey = s.id + (isEn() ? ':en' : ':ar');
+      if (streetKey !== lastStreet) {
+        lastStreet = streetKey;
+        streetAr.textContent = isEn() ? s.en : s.ar;
+        streetAr.dir = isEn() ? 'ltr' : 'rtl';
         streetEn.hidden = true;
       }
       paxAcc += delta;

@@ -646,72 +646,76 @@ try {
 document.documentElement.lang = CT4_LANG;
 document.documentElement.dir = CT4_LANG === 'en' ? 'ltr' : 'rtl';
 function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
-try {
-  if (CT4_LANG === 'en') {
-    var _bm = document.getElementById('bmsg'), _bn = document.getElementById('bootNote'), _br = document.getElementById('bootRetry');
-    if (_bm) _bm.textContent = 'Loading…';
-    if (_bn) _bn.textContent = 'Loading the city… one sec';
-    if (_br) _br.textContent = 'Try again';
+// The intro exists before the engine bundle, so it can handle both directions on its own.
+var EARLY = {
+  'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
+  'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
+  'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
+  'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
+  "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
+  "١": "1",
+  "٢": "2",
+  "٣": "3",
+  "وقّف جنب أي زبون على الأسفلت — هيركب لوحده.": "Pull up next to any passenger on the street — they get in on their own.",
+  "وصّله لنقطة النزول.": "Get them to their stop.",
+  "التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.": "Controls: gas to move, brake to stop, left and right to steer.",
+  "فرامل": "Brake",
+  "يمين": "Right",
+  "شمال": "Left",
+  "ابدأ": "Start"
+};
+function ct4EarlyTranslate(n) {
+  if (!n) return;
+  if (n.nodeType === 3) {
+    var original = CT4_ORIG_TEXT.get(n);
+    if (original != null) { n.nodeValue = original; CT4_ORIG_TEXT.delete(n); }
+    if (CT4_LANG !== 'en') return;
+    var k = n.nodeValue.trim();
+    if (Object.prototype.hasOwnProperty.call(EARLY, k)) {
+      CT4_ORIG_TEXT.set(n, n.nodeValue);
+      n.nodeValue = n.nodeValue.replace(k, EARLY[k]);
+    }
+    return;
   }
-} catch (e) {}
-/* شاشة التحميل بتظهر قبل ما الباندل (والـi18n) يتحمّلوا، واللاعب بيشوف الـHUD
-   الثابت تحتها. من غير الترجمة المبكرة دي بيفضل عربي أول ٥ ثواني في وضع en. */
-try {
-  if (CT4_LANG === 'en') {
-    var _bm2 = document.getElementById('bmsg');
-    if (_bm2) { _bm2.dir = 'ltr'; _bm2.style.direction = 'ltr'; }   // «…Loading» مكانتش تتقرا صح في RTL
-    var EARLY = {
-      'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
-      'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
-      'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
-      'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
-      "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
-      "١": "1",
-      "٢": "2",
-      "٣": "3",
-      "وقّف جنب أي زبون على الأسفلت — هيركب لوحده.": "Pull up next to any passenger on the street — they get in on their own.",
-      "وصّله لنقطة النزول.": "Get them to their stop.",
-      "التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.": "Controls: gas to move, brake to stop, left and right to steer.",
-      "فرامل": "Brake",
-      "يمين": "Right",
-      "شمال": "Left",
-      "ابدأ": "Start"
-    };
-    var walk = function (n) {
-      if (!n) return;
-      if (n.nodeType === 3) {
-        var k = (n.nodeValue || '').trim();
-        if (k && Object.prototype.hasOwnProperty.call(EARLY, k)) {
-          CT4_ORIG_TEXT.set(n, n.nodeValue);
-          n.nodeValue = n.nodeValue.replace(k, EARLY[k]);
-        }
-        return;
-      }
-      if (n.nodeType !== 1) return;
-      if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
-      for (var i = 0; i < n.childNodes.length; i++) walk(n.childNodes[i]);
-    };
-    var early = function () { try { walk(document.body); } catch (e) {} };
-    var dirFix = function () {
-      try {
-        var card = document.querySelector('#intro .icard');
-        if (card) { card.dir = 'ltr'; card.style.textAlign = 'left'; }
-        var lines = document.querySelectorAll('#intro .iline, #intro .isub, #intro .ititle');
-        for (var i = 0; i < lines.length; i++) lines[i].dir = 'ltr';
-        var boot = document.getElementById('boot'); if (boot) boot.dir = 'ltr';
-        var keys = document.querySelector('#intro .ikeys');
-        if (keys) { keys.dir = 'ltr'; keys.style.flexDirection = 'row-reverse'; }
-      } catch (e) {}
-    };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { early(); dirFix(); }); else { early(); dirFix(); }
+  if (n.nodeType !== 1 || /^(?:SCRIPT|STYLE)$/.test(n.tagName) || n.hasAttribute('data-no-i18n')) return;
+  for (var i = 0; i < n.childNodes.length; i++) ct4EarlyTranslate(n.childNodes[i]);
+}
+function ct4PaintIntroLanguage() {
+  var ltr = CT4_LANG === 'en', dir = ltr ? 'ltr' : 'rtl';
+  var box = document.getElementById('intro');
+  ct4EarlyTranslate(box);
+  var card = box && box.querySelector('.icard');
+  if (card) { card.dir = dir; card.style.textAlign = ltr ? 'left' : 'right'; }
+  if (box) box.querySelectorAll('.iline,.isub,.ititle,.ikeys').forEach(function (el) { el.dir = dir; });
+  var keys = box && box.querySelector('.ikeys');
+  if (keys) {
+    keys.style.flexDirection = ltr ? 'row-reverse' : 'row';
+    keys.querySelectorAll('b[data-control]').forEach(function (key) { key.textContent = ltr ? key.dataset.en : key.dataset.ar; });
   }
-} catch (e) {}
+  var boot = document.getElementById('boot'); if (boot) boot.dir = dir;
+  var btn = document.getElementById('langBtn');
+  if (btn) {
+    btn.innerHTML = '<span aria-hidden="true">⇄</span> ' + (ltr ? '<span lang="ar">العربية</span>' : '<span lang="en">English</span>');
+    btn.setAttribute('aria-label', ltr ? 'Switch to Arabic' : 'بدّل للإنجليزية');
+  }
+}
+function ct4ApplyEarlyLanguage() {
+  document.documentElement.lang = CT4_LANG;
+  document.documentElement.dir = L('rtl', 'ltr');
+  ct4EarlyTranslate(document.getElementById('boot'));
+  ct4PaintIntroLanguage();
+  var retry = document.getElementById('bootRetry');
+  if (retry) retry.textContent = L('إعادة المحاولة', 'Try again');
+  var step = document.getElementById('bmsg');
+  if (step && !step.dataset.ct4DownloadProgress) step.textContent = L('جاري التحميل…', 'Loading…');
+}
+if (CT4_LANG === 'en') ct4ApplyEarlyLanguage();
 
 /* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b246';
+  var B = 'b247';
   var started = false;
   var stale = false, doneChecking;
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
@@ -727,7 +731,7 @@ function ct4Load() {
     var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
     function paint(pct, text) {
       if (bar) bar.style.width = pct + '%';
-      if (msg) msg.textContent = text;
+      if (msg) { msg.textContent = text; msg.dataset.ct4DownloadProgress = '1'; }
     }
     async function inject(blob) {
       await versionChecked;
@@ -984,7 +988,7 @@ function ct4Load() {
     <div class="iline"><span class="inum">١</span><span>وقّف جنب أي زبون على الأسفلت — هيركب لوحده.</span></div>
     <div class="iline"><span class="inum">٢</span><span>وصّله لنقطة النزول.</span></div>
     <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
-    <div class="ikeys"><b>بنزين</b><b>فرامل</b><b>يمين</b><b>شمال</b></div>
+    <div class="ikeys" data-no-i18n><b data-control="bg" data-ar="بنزين" data-en="Fuel">بنزين</b><b data-control="bb" data-ar="فرامل" data-en="Brake">فرامل</b><b data-control="br" data-ar="يمين" data-en="Right">يمين</b><b data-control="bl" data-ar="شمال" data-en="Left">شمال</b></div>
     <button id="langBtn" type="button" aria-label="بدّل للإنجليزية"><span aria-hidden="true">⇄</span> English</button>
     <button id="istart" type="button">ابدأ</button>
   </div>
@@ -998,12 +1002,19 @@ function ct4Load() {
   var help = document.getElementById('ihelp');
   var boot = document.getElementById('boot');
   if (!box) return;
-  if (CT4_LANG === 'en') {
-    walk(box);
-    dirFix();
-    var langBtn = document.getElementById('langBtn');
-    if (langBtn) { langBtn.innerHTML = '<span aria-hidden="true">⇄</span> <span lang="ar">العربية</span>'; langBtn.setAttribute('aria-label', 'Switch to Arabic'); }
-  }
+  ct4PaintIntroLanguage();
+  var langBtn = document.getElementById('langBtn');
+  if (langBtn) langBtn.addEventListener('click', function () {
+    var next = L('en', 'ar');
+    if (window.ct4SetUiLanguage) { window.ct4SetUiLanguage(next); return; }
+    CT4_LANG = next;
+    try { localStorage.setItem(_langKey, next); } catch (e) {}
+    try {
+      var u = new URL(location.href);
+      if (u.searchParams.has('lang')) { u.searchParams.set('lang', next); history.replaceState(history.state, '', u); }
+    } catch (e) {}
+    ct4ApplyEarlyLanguage();
+  });
   var dismissed = false;   // اللاعب قفل الشاشة بنفسه: مفيش أي مؤقت يفتحها تاني بعد كده
   function show() { if (dismissed) return; box.hidden = false; if (help) help.className = ''; }
   function hide() {
@@ -1034,15 +1045,10 @@ function ct4Load() {
   for (var i = 0; i < keys.length; i++) {
     (function (k) {
       k.onclick = function () {
-        var label = (k.textContent || '').trim();
-        var all = document.querySelectorAll('button');
-        for (var j = 0; j < all.length; j++) {
-          if ((all[j].textContent || '').trim() === label) {
-            all[j].classList.add('pulseKey');
-            (function (el) { setTimeout(function () { el.classList.remove('pulseKey'); }, 1200); })(all[j]);
-            return;
-          }
-        }
+        var target = document.getElementById(k.dataset.control);
+        if (!target) return;
+        target.classList.add('pulseKey');
+        setTimeout(function () { target.classList.remove('pulseKey'); }, 1200);
       };
     })(keys[i]);
   }

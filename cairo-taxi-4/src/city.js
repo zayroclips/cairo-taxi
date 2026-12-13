@@ -21,31 +21,31 @@ const gz = (j) => GRID.g0 + j * GRID.sp;
 
 // شوارع طول (محور z، x ثابت) من الغرب للشرق — أول واحد كورنيش النيل
 const NS_DEF = [
-  { ar: 'كورنيش النيل',        en: 'NILE CORNICHE',    w: 24 },
-  { ar: 'شارع ٢٦ يوليو',        en: '26 JULY ST',        w: 20 },
-  { ar: 'شارع عبد الخالق ثروت', en: 'THARWAT ST',       w: 16 },
-  { ar: 'شارع شريف',            en: 'SHERIF ST',        w: 16 },
-  { ar: 'شارع طلعت حرب',        en: 'TALAAT HARB ST',   w: 16 },
-  { ar: 'شارع قصر النيل',       en: 'KASR EL NIL ST',   w: 24 },
-  { ar: 'شارع التحرير',         en: 'EL TAHRIR ST',     w: 20 },
-  { ar: 'شارع محمد محمود',      en: 'MAHMOUD BASSIOUNY', w: 16 },
-  { ar: 'شارع الشيخ ريحان',     en: 'SHEIKH RIHAN ST',  w: 16 },
-  { ar: 'شارع بورسعيد',         en: 'PORT SAID ST',     w: 20 },
-  { ar: 'شارع رمسيس',           en: 'RAMSEES ST',       w: 24 }
+  { ar: 'كورنيش النيل',        en: 'Nile Corniche',    w: 24 },
+  { ar: 'شارع ٢٦ يوليو',        en: '26 July Street',        w: 20 },
+  { ar: 'شارع عبد الخالق ثروت', en: 'Abdel Khaleq Tharwat Street',       w: 16 },
+  { ar: 'شارع شريف',            en: 'Sherif Street',        w: 16 },
+  { ar: 'شارع طلعت حرب',        en: 'Talaat Harb Street',   w: 16 },
+  { ar: 'شارع قصر النيل',       en: 'Qasr El Nil',   w: 24 },
+  { ar: 'شارع التحرير',         en: 'El Tahrir Street',     w: 20 },
+  { ar: 'شارع محمد محمود',      en: 'Mohamed Mahmoud Street', w: 16 },
+  { ar: 'شارع الشيخ ريحان',     en: 'Sheikh Rihan Street',  w: 16 },
+  { ar: 'شارع بورسعيد',         en: 'Port Said Street',     w: 20 },
+  { ar: 'شارع رمسيس',           en: 'Ramses Street',       w: 24 }
 ];
 // شوارع عرض (محور x، z ثابت) من الشمال للجنوب
 const EW_DEF = [
-  { ar: 'شارع الجلاء',      en: 'EL GALA ST',     w: 24 },
-  { ar: 'شارع الجمهورية',   en: 'GOMHOREYA ST',   w: 20 },
-  { ar: 'شارع الألفي',      en: 'EL ALFI ST',     w: 16 },
-  { ar: 'شارع عماد الدين',  en: 'EMAD EL DIN ST', w: 16 },
-  { ar: 'شارع البستان',     en: 'EL BOSTAN ST',   w: 16 },
-  { ar: 'شارع عبد العزيز',  en: 'ABDEL AZIZ ST',  w: 24 },
-  { ar: 'شارع محمد علي',    en: 'MOHAMED ALI ST', w: 20 },
-  { ar: 'شارع الخليفة',     en: 'EL KHALIFA ST',  w: 16 },
-  { ar: 'شارع الفجالة',     en: 'EL FAGALA ST',   w: 16 },
-  { ar: 'شارع الجيش',       en: 'EL GESH ST',     w: 20 },
-  { ar: 'شارع أحمد ماهر',   en: 'AHMED MAHER ST', w: 24 }
+  { ar: 'شارع الجلاء',      en: 'El Galaa Street',     w: 24 },
+  { ar: 'شارع الجمهورية',   en: 'El Gomhoreya Street',   w: 20 },
+  { ar: 'شارع الألفي',      en: 'El Alfy Street',     w: 16 },
+  { ar: 'شارع عماد الدين',  en: 'Emad El Din Street', w: 16 },
+  { ar: 'شارع البستان',     en: 'El Bostan Street',   w: 16 },
+  { ar: 'شارع عبد العزيز',  en: 'Abdel Aziz Street',  w: 24 },
+  { ar: 'شارع محمد علي',    en: 'Mohamed Ali Street', w: 20 },
+  { ar: 'شارع الخليفة',     en: 'El Khalifa Street',  w: 16 },
+  { ar: 'شارع الفجالة',     en: 'El Fagala Street',   w: 16 },
+  { ar: 'شارع الجيش',       en: 'El Geish Street',     w: 20 },
+  { ar: 'شارع أحمد ماهر',   en: 'Ahmed Maher Street', w: 24 }
 ];
 
 export const STREETS = [];
@@ -82,9 +82,9 @@ export function streetAt(x, z) {
   }
   if (best) return best;
   if (x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1)
-    return { id: 'tahrirSq', ar: 'ميدان التحرير', en: 'TAHRIR SQUARE' };
-  if (x < NILE_X) return { id: 'nile', ar: 'كورنيش النيل', en: 'NILE CORNICHE' };
-  return { id: 'downtown', ar: 'وسط البلد', en: 'DOWNTOWN CAIRO' };
+    return { id: 'tahrirSq', ar: 'ميدان التحرير', en: 'Tahrir Square' };
+  if (x < NILE_X) return { id: 'nile', ar: 'كورنيش النيل', en: 'Nile Corniche' };
+  return { id: 'downtown', ar: 'وسط البلد', en: 'Downtown Cairo' };
 }
 
 // ---------- محلات بأسماء مصرية حقيقية ----------

@@ -172,6 +172,13 @@ export function createMeta(jobs, taxi, opts) {
   .m-soon{align-self:flex-start;font-size:9px;font-weight:800;color:#8fa4b8;background:#1c2a36;border:1px solid #2b3d4e;border-radius:999px;padding:2px 7px}
   .m-toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
   .m-toast.on{opacity:1}
+  .m-confirm{width:min(360px,calc(100vw - 28px));max-width:none;margin:auto;padding:20px;border:1px solid #4b5e72;border-radius:16px;background:#0b1a22;color:#eaf2f5;font:inherit;direction:inherit}
+  .m-confirm::backdrop{background:rgba(4,10,16,.78)}
+  .m-confirm h2{margin:0 0 10px;font-size:20px}.m-confirm .item{font-weight:700;overflow-wrap:anywhere}
+  .m-confirm dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:16px 0}.m-confirm dd{margin:0;font-weight:800;unicode-bidi:isolate}
+  .m-confirm .actions{display:flex;gap:8px}.m-confirm button{flex:1;padding:10px 6px;border:1px solid #4b5e72;border-radius:9px;background:#172933;color:inherit;font:inherit;cursor:pointer}
+  .m-confirm [data-confirm]{background:#ffd166;color:#091119;border-color:#ffd166;font-weight:800}
+
   `;
   document.head.appendChild(css);
 
@@ -354,6 +361,36 @@ export function createMeta(jobs, taxi, opts) {
     }
   }
 
+  function confirmPurchase(trigger, item, cost, commit) {
+    const en = getLang() === 'en';
+    const balance = money();
+    if (!(cost > 0) || balance < cost) return toast(tr('فلوسك مش كفاية'));
+    if (root.querySelector('.m-confirm')) return;
+    const amt = n => n.toLocaleString('en') + (en ? ' EGP' : ' ج.م');
+    const d = document.createElement('dialog');
+    d.className = 'm-confirm';
+    d.setAttribute('aria-labelledby', 'm-confirm-title');
+    d.innerHTML = `<h2 id="m-confirm-title">${en ? 'Confirm purchase' : 'تأكيد الشراء'}</h2>
+      <div class="item"></div>
+      <dl><dt>${en ? 'Price' : 'السعر'}</dt><dd dir="ltr">${amt(cost)}</dd>
+      <dt>${en ? 'Balance after purchase' : 'الرصيد بعد الشراء'}</dt><dd dir="ltr">${amt(balance - cost)}</dd></dl>
+      <div class="actions"><button autofocus type="button" data-cancel>${en ? 'Cancel' : 'إلغاء'}</button>
+      <button type="button" data-confirm>${en ? 'Confirm purchase' : 'أكد الشراء'}</button></div>`;
+    d.querySelector('.item').textContent = item;
+    d.querySelector('[data-cancel]').onclick = () => d.close();
+    d.querySelector('[data-confirm]').onclick = () => {
+      if (!d.open) return;
+      d.close();
+      if (money() !== balance) { toast(en ? 'Balance changed. Review the purchase again.' : 'الرصيد اتغيّر. راجع الشراء تاني.'); return; }
+      commit(cost);
+    };
+    d.addEventListener('close', () => { d.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
+    d.addEventListener('cancel', event => event.stopPropagation());
+    d.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); });
+    root.appendChild(d);
+    d.showModal();
+  }
+
   function wire() {
     const repair = root.querySelector('[data-workshop-repair]');
     if (repair) repair.onclick = () => {
@@ -379,14 +416,17 @@ export function createMeta(jobs, taxi, opts) {
       b.onclick = () => {
         const id = b.getAttribute('data-buy');
         const c = carById(id);
-        if (!jobs || !jobs.spend) return;
-        if (!jobs.spend(carPrice(c))) return toast(tr('فلوسك مش كفاية'));
-        try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
-        const s = state(); s.owned[id] = 1; s.car = id; save(s);
-        addGems(1);
-        applyEffects();
-        toast(`${tr('تم الشراء')} · ${carPrice(c).toLocaleString('en')} ${tr('ج.م')}`);
-        showroom();
+        confirmPurchase(b, getLang() === 'en' ? c.en : c.ar, carPrice(c), cost => {
+          const s = state();
+          if (s.owned[id] || carPrice(c) !== cost) { showroom(); return; }
+          if (!jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
+          s.owned[id] = 1; s.car = id; save(s);
+          addGems(1);
+          applyEffects();
+          toast(`${tr('تم الشراء')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`);
+          showroom();
+        });
       };
     });
     root.querySelectorAll('[data-drive]').forEach((b) => {
@@ -407,12 +447,15 @@ export function createMeta(jobs, taxi, opts) {
         if (l >= u.max) return;
         const lock = upLocked(u, l, levelOf(trips()));
         if (lock) return toast(lock);
-        const cost = upCost(u, l);
-        if (!jobs || !jobs.spend || !jobs.spend(cost)) return toast(tr('فلوسك مش كفاية'));
-        s.upgrades[id] = l + 1; save(s);
-        applyEffects();
-        toast(`${tr(u.ar)} ${tr('بقى مستوى')} ${l + 1}`);
-        workshop();
+        confirmPurchase(b, `${getLang() === 'en' ? u.en : u.ar} · ${l + 1}`, upCost(u, l), cost => {
+          const next = state();
+          if ((next.upgrades[id] || 0) !== l) { workshop(); return; }
+          if (!jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          next.upgrades[id] = l + 1; save(next);
+          applyEffects();
+          toast(`${tr(u.ar)} · ${l + 1}`);
+          workshop();
+        });
       };
     });
     root.querySelectorAll('[data-veh]').forEach((b) => {
@@ -421,14 +464,18 @@ export function createMeta(jobs, taxi, opts) {
         const v = VEHICLES.find((x) => x.id === id);
         const s = state();
         if (s.vehicle === id) return;
-        if (v.price && !s.vehOwned?.[id]) {
-          if (!jobs || !jobs.spend || !jobs.spend(v.price)) return toast(tr('فلوسك مش كفاية'));
-          s.vehOwned = Object.assign({}, s.vehOwned || {}, { [id]: 1 });
-        }
-        s.vehicle = id; save(s);
-        applyEffects();
-        toast(`${tr('المركبة:')} ${v.ar}`);
-        workshop();
+        const select = cost => {
+          const next = state();
+          if (cost && next.vehOwned[id]) { workshop(); return; }
+          if (cost && !jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          if (cost) next.vehOwned[id] = 1;
+          next.vehicle = id; save(next);
+          applyEffects();
+          toast(`${tr('المركبة:')} ${getLang() === 'en' ? v.en : v.ar}`);
+          workshop();
+        };
+        if (v.price && !s.vehOwned?.[id]) confirmPurchase(b, getLang() === 'en' ? v.en : v.ar, v.price, select);
+        else select(0);
       };
     });
   }

@@ -42,6 +42,7 @@ export function setLang(v) {
   try { document.dispatchEvent(new CustomEvent('ct4:lang', { detail: lang })); } catch (e) {}
   return lang;
 }
+globalThis.ct4SetUiLanguage = setLang;
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)
 export const isEn = () => lang === 'en';
 // الاتجاه مش بس على <html>: كارت شاشة البداية كان بيفضل RTL فالنص الإنجليزي بيتقري غلط

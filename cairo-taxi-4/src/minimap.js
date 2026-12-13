@@ -1,7 +1,8 @@
 // خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
 // بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
 import { STREETS, AREA, SQUARE, streetAt } from './city.js';
-import { t as tr } from './i18n.js';
+import { t as tr, isEn } from './i18n.js';
+const streetLabel = s => s ? (isEn() ? s.en : s.ar) : '';
 
 export function createMinimap(opts) {
   const { taxi, jobs, eco } = opts;
@@ -14,6 +15,7 @@ export function createMinimap(opts) {
   const stCv = document.createElement('canvas');
   const stx = stCv.getContext('2d');
   let stale = true;
+  document.addEventListener('ct4:lang', () => { stale = true; draw(true); });
   const withCtx = (ctx, fn) => { const prev = g; g = ctx; try { fn(); } finally { g = prev; } };
   // view: مركز الكادر بالعالم + زوم (0.75× = الخريطة كلها)
   let zoom = 1, viewX = null, viewZ = null;
@@ -195,7 +197,7 @@ export function createMinimap(opts) {
       g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
       g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
       g.fillStyle = 'rgba(200,220,235,.85)';
-      g.fillText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
+      g.fillText(isEn() ? 'Tahrir Square' : 'ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
     }
 
     // الشوارع
@@ -223,11 +225,11 @@ export function createMinimap(opts) {
           g.save();
           g.translate(px(s.c) + 11 * dpr, pz(s.from + (s.to - s.from) * 0.3));
           g.rotate(-Math.PI / 2);
-          g.strokeText(s.ar, 0, 0); g.fillText(s.ar, 0, 0);
+          g.strokeText(streetLabel(s), 0, 0); g.fillText(streetLabel(s), 0, 0);
           g.restore();
         } else {
           const tx = px(s.from + (s.to - s.from) * 0.72), tz = pz(s.c) - 9 * dpr;
-          g.strokeText(s.ar, tx, tz); g.fillText(s.ar, tx, tz);
+          g.strokeText(streetLabel(s), tx, tz); g.fillText(streetLabel(s), tx, tz);
         }
       }
     }
@@ -357,7 +359,7 @@ export function createMinimap(opts) {
       g.fillStyle = '#cfe6ff';
       g.font = '700 ' + Math.round((big ? 14 : 10) * dpr) + 'px system-ui,Tahoma';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText((s && s.ar) || '', W / 2, H - 10 * dpr);
+      g.fillText(streetLabel(s), W / 2, H - 10 * dpr);
     }
   }
 
@@ -400,7 +402,7 @@ export function createMinimap(opts) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     const st = streetAt(goal.x, goal.z);
-    const nm = (st && st.ar) ? ' · ' + st.ar : '';
+    const nm = st ? ' · ' + streetLabel(st) : '';
     if (Math.abs(diff) < 0.3) return 'على طول' + nm;
     return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
   }
