@@ -206,8 +206,7 @@ export function createMinimap(opts) {
     g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
     const tw = g.measureText(tr('محطة بنزين')).width;
     g.font = prevFont;
-    const ly = sz0 + rr + 11 * dpr;
-    return { x0: Math.min(sx0 - rr, sx0 - tw / 2 - 4 * dpr), x1: Math.max(sx0 + rr, sx0 + tw / 2 + 4 * dpr), y0: sz0 - rr - 2 * dpr, y1: ly + 6 * dpr };
+    return { x0: sx0 - rr - 2 * dpr, x1: sx0 + rr + 6 * dpr + tw + 4 * dpr, y0: sz0 - rr - 2 * dpr, y1: sz0 + rr + 2 * dpr };
   }
 
   function drawStatic() {
@@ -229,7 +228,7 @@ export function createMinimap(opts) {
       g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
       const sqTxt = isEn() ? 'Tahrir Square' : 'ميدان التحرير';
       // اسم الميدان مش شارع: لازم يخضع لنفس قاعدة ليبل المحطة وإلا يركب عليه
-      if (!stationBox || !boxHits(stationBox, sqx + sqw / 2, sqz + sqh / 2, g.measureText(sqTxt).width, 12 * dpr)) {
+      if (!stationBox || !boxHits(stationBox, sqx + sqw / 2, sqz + sqh / 2, g.measureText(sqTxt).width + 16 * dpr, 22 * dpr)) {
         g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
         g.fillStyle = 'rgba(200,220,235,.85)';
         g.fillText(sqTxt, sqx + sqw / 2, sqz + sqh / 2);
@@ -250,6 +249,17 @@ export function createMinimap(opts) {
       const boxes = [];
       const pad = 4 * dpr;
       if (stationBox) boxes.push(stationBox);
+      // كل شارات المحطات — مش الأقرب بس: الشارات بتترسم فوق الأسماء فكانت بتركب عليها
+      try {
+        if (eco && eco.stations) {
+          const rr = (big ? 9 : 6.5) * dpr + 4 * dpr;
+          for (const st of eco.stations) {
+            const bx = px(st.x), bz = pz(st.z);
+            if (bx < -rr || bz < -rr || bx > W + rr || bz > H + rr) continue;
+            boxes.push({ x0: bx - rr, x1: bx + rr, y0: bz - rr, y1: bz + rr });
+          }
+        }
+      } catch (e) {}
       // زرار الإغلاق ✕ (DOM فوق الكانفس) — بنحجز مكانه قبل أي اسم
       try {
         const cr = closeX.getBoundingClientRect(), mr = cv.getBoundingClientRect();
@@ -311,9 +321,9 @@ export function createMinimap(opts) {
           if (w > W - 28 * dpr) continue;
           const cx = Math.min(Math.max(c.cx, w / 2 + 14 * dpr), W - w / 2 - 14 * dpr);
           const cy = Math.min(Math.max(c.cy, lh + 4 * dpr), H - lh - 4 * dpr);
-          if (hitsAny(cx, cy, w + 18 * dpr, lh + 6 * dpr)) continue;   // تصادم: جرّب المختصر
+          if (hitsAny(cx, cy, w + 24 * dpr, lh + 8 * dpr)) continue;   // تصادم (مسافة أفقية ١٢px على الأقل): جرّب المختصر
           g.strokeText(txt, cx, cy); g.fillText(txt, cx, cy);
-          boxes.push({ x0: cx - w / 2 - 9 * dpr, x1: cx + w / 2 + 9 * dpr, y0: cy - lh / 2 - 3 * dpr, y1: cy + lh / 2 + 3 * dpr });
+          boxes.push({ x0: cx - w / 2 - 12 * dpr, x1: cx + w / 2 + 12 * dpr, y0: cy - lh / 2 - 4 * dpr, y1: cy + lh / 2 + 4 * dpr });
           placed++;
           break;
         }
@@ -353,16 +363,18 @@ export function createMinimap(opts) {
         if (big && i === nearI) {
           g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
           g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
-          const ly = z + r + 11 * dpr;
+          // الليبل جنب الشارة على اليمين، مش فوقها — كان بيركب على شارته
+          const lx = x + r + 6 * dpr, ly = z + 0.5 * dpr;
+          g.textAlign = 'left';
           try {
             const tw = g.measureText(tr('محطة بنزين')).width;
-            g.fillStyle = 'rgba(4,11,17,.82)';
-            if (g.roundRect) { g.beginPath(); g.roundRect(x - tw / 2 - 4 * dpr, ly - 11 * dpr, tw + 8 * dpr, 15 * dpr, 4 * dpr); g.fill(); }
-            else g.fillRect(x - tw / 2 - 4 * dpr, ly - 11 * dpr, tw + 8 * dpr, 15 * dpr);
+            g.fillStyle = 'rgba(4,11,17,.85)';
+            if (g.roundRect) { g.beginPath(); g.roundRect(lx - 3 * dpr, ly - 9 * dpr, tw + 6 * dpr, 16 * dpr, 4 * dpr); g.fill(); }
+            else g.fillRect(lx - 3 * dpr, ly - 9 * dpr, tw + 6 * dpr, 16 * dpr);
           } catch (e) {}
-          g.strokeText(tr('محطة بنزين'), x, ly);
+          g.strokeText(tr('محطة بنزين'), lx, ly);
           g.fillStyle = 'rgba(57,217,138,.98)';
-          g.fillText(tr('محطة بنزين'), x, ly);
+          g.fillText(tr('محطة بنزين'), lx, ly);
         }
       }
       // المسافة لأقرب محطة على الخريطة الكبيرة
