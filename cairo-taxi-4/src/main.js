@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b275';
+const BUILD = 'b276';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -342,7 +342,8 @@ async function boot() {
     screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
     onMode: (m) => {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
-      else if (m === 'race') { if (race) race.start(2); }
+      // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
+      else if (m === 'race') { setTimeout(() => { if (race) race.start(2); }, 180); }
       else if (m === 'chals') { if (meta) meta.open('challenges'); }
       else if (m === 'daily') { if (meta) meta.open('daily'); }
       else if (m === 'garage') { if (meta) meta.open('showroom'); else if (garage) garage.open(); }

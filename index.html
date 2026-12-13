@@ -308,7 +308,7 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 @media (max-height:900px){#screen .sbtn{padding:8px;font-size:12.5px;min-height:0}#screen .stitle{margin:2px 0 4px;font-size:15px}#screen .ssec{margin:2px 0}}
 /* شيت طويل (التحكم): المحتوى بيسكرول والزرار ثابت تحت بره السكرول */
 #screen .sbody.sfoot{flex:1 1 auto;overflow:hidden}
-#screen .sbody.sfoot > .sscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
+#screen .sbody.sfoot > .sscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding:0 12px 8px}
 #screen .sbody.sfoot > .sfoot{flex:0 0 auto;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.08)}
 .sbtn.primary{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);border-color:#8fd3ff;font-weight:700;}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-top:1px solid rgba(255,255,255,.06);}
@@ -769,7 +769,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b275';
+  var B = 'b276';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -810,7 +810,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2822443, qa: 2913243 };
+    var bundleSizes = { normal: 2823211, qa: 2914011 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
