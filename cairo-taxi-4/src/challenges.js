@@ -75,7 +75,8 @@ export function createChallenges(scene, taxi, hud, jobs) {
         meshes.push(ring); gates.push({ x: g.x, z: g.z, mat });
       }
     }
-    if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · ابدأ');
+    // سطر البداية كان عربي دايمًا حتى في وضع en
+    if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) + ' · Start' : c.name + ' · ابدأ'));
     if (box) box.hidden = true;
   }
 
@@ -96,7 +97,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       writeRec(rec);
     }
     const tail = ok ? (reward ? ' · +' + reward + ' ج.م' : ' · الجايزة اتقبضت قبل كده') : '';
-    if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + c.name + ' · ' + text + tail);
+    if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail);
     st.id = null; st.kind = null;
     dispose();
     // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
@@ -169,7 +170,9 @@ export function createChallenges(scene, taxi, hud, jobs) {
         if (st.idx >= gates.length) { finishTrial(c,secs); return; }
       }
       const left = Math.max(0, Math.round(c.target - secs));
-      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · بوابة ' + (st.idx + 1) + '/' + gates.length + ' · فاضل ' + left + ' ث');
+      if (hud.setJob) hud.setJob(getLang() === 'en'
+        ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
+        : `${c.icon} ${c.name} · بوابة ${st.idx + 1}/${gates.length} · فاضل ${left} ث`);
       if (secs > c.target) finish(false, 'فات الوقت');
       return;
     }

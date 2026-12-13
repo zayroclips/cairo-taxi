@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b255';
+const BUILD = 'b256';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -304,7 +304,7 @@ async function boot() {
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
-  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip') });
+  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({

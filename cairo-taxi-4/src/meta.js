@@ -4,6 +4,7 @@ import { CLASSIC_CARS, carById } from './cars-classic.js';
 import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang } from './i18n.js';
 import { CHALLENGES } from './daily.js';
+import { CHALLENGES as PLAYABLE } from './challenges.js';
 const label = (ar, en) => getLang() === 'en' ? en : ar;
 const vehicleName = v => label(v.ar, v.en);
 const speedCar = goal => CLASSIC_CARS.slice().sort((a,b)=>a.price-b.price).find(c => Math.round(100*c.speed) >= goal+2);
@@ -152,6 +153,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-btn:disabled{background:#1c2a36;color:#7d8f9f}.m-btn.lockbtn{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
   .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
   .m-hd h2{font-size:16px;margin:0;flex:1}
+  .m-play{flex:0 0 auto;min-height:30px;padding:0 14px;border-radius:9px;border:1px solid #39d98a;background:rgba(57,217,138,.16);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
+  .m-play:hover{background:rgba(57,217,138,.28)}
   .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #39d98a;background:rgba(57,217,138,.14);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
   .m-back{width:34px;height:34px;border-radius:10px;border:1px solid #22303d;background:#16202b;color:#e9f0f6;font-size:15px;cursor:pointer}
   /* صف التطوير: سطر واحد. أيقونة + اسم + شريط المستوى تحته + السعر + زرار 110px. */
@@ -382,12 +385,21 @@ export function createMeta(jobs, taxi, opts) {
 
   function challengeList() {
     const active = D()?.challenge()?.id;
+    // كل تحدي معاه زرار «العب» — قبل كده الشاشة دي كانت بتعرض القواعد بس
+    // واللاعب ميعرفش إن أي تحدي منهم بيتلعب من Time Trials.
     const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="${label('rtl','ltr')}">${i+1}. ${label(c.ar,c.en)}</bdi>
       ${c.kind === 'speed' ? `<small>${speedRequirement(c.target)}</small>` : c.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}
       ${c.id === active ? `<span class="m-soon">${label('تحدي اليوم','Today')}</span>` : ''}</li>`).join('');
+    // التحديات اللي بتتلعب فعلًا (٦) — نفس اللي في Time Trials، بنفس الـid اللي chals.start بياخده.
+    // الـ٣٠ اللي تحت تعريفات أهداف اليوم مش تحدي بيتلعب، فمكانهاش زرار «العب».
+    const playRows = PLAYABLE.map((c) => `<li class="m-up m-playable"><bdi dir="${label('rtl','ltr')}">${c.icon} ${label(c.name, tr(c.name))}</bdi>
+      <small>${label(c.desc, tr(c.desc))}</small>
+      <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2></div>
-      <p>${label('دي قائمة شروط الـ٣٠ تحدي. المكافأة لتحدي اليوم بس.','Browse the rules for all 30 challenges. Only the daily challenge earns a reward.')}</p>
-      <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button><ol class="m-challenge-list">${rows}</ol></div>`;
+      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة أهداف الـ٣٠ تحدي، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
+      <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
+      <ol class="m-challenge-list m-play-list">${playRows}</ol>
+      <ol class="m-challenge-list">${rows}</ol></div>`;
     wire();
   }
 
@@ -429,6 +441,13 @@ export function createMeta(jobs, taxi, opts) {
       workshop();
       toast(getLang() === 'en' ? 'Car repaired. No EGP charged.' : 'العربية اتصلحت من غير خصم جنيهات');
     };
+    root.querySelectorAll('[data-play]').forEach((b) => {
+      b.onclick = () => {
+        const id = b.getAttribute('data-play');
+        close();
+        if (opts && opts.onPlayChallenge) opts.onPlayChallenge(id);
+      };
+    });
     root.querySelectorAll('[data-go]').forEach((b) => {
       b.onclick = () => {
         const g = b.getAttribute('data-go');

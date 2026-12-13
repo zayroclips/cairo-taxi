@@ -368,7 +368,7 @@ export function createJobs(scene, taxi, hud) {
     markAt(J.pick, false);
     if (aud && aud.say) aud.say(kind === 'delivery' ? tr('الشحنة هنا لو سمحت') : (tr('على ') + J.pick.s.ar + tr(' لو سمحت')));
     say(isEn()
-      ? (kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + ' · ' + Math.round(dist(J.pick)) + ' m'
+      ? (kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(dist(J.pick)) + '\u00A0m'
       : (kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');
     return true;
   }
@@ -401,6 +401,8 @@ export function createJobs(scene, taxi, hud) {
   function board() {
     J.state = 'drop'; J.leg = 0;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
+    // العدّاد ميرجعش يظهر غير بعد ما العربية تتحرك بعد الركوب
+    J.droveSinceBoard = false;
     // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
     J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
     // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
@@ -717,7 +719,7 @@ export function createJobs(scene, taxi, hud) {
       } else {
         J.ringHint = false;
         say(isEn()
-          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + ' · ' + Math.round(d) + ' m'
+          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(d) + '\u00A0m'
           : (J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
       }
     } else if (J.state === 'drop') {
@@ -747,7 +749,8 @@ export function createJobs(scene, taxi, hud) {
       const left = Math.max(0, Math.round(J.limit - (simMs - J.t0) / 1000));
       if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : left);
       // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
-      if(stopped&&d>60){
+      if(taxi.speed > 5/3.6) J.droveSinceBoard = true;
+      if(stopped&&d>60&&J.droveSinceBoard){
         J.idleT=(J.idleT||0)+dt;
         const leftAb=Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT));
         if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery',leftAb<=30);
@@ -776,7 +779,7 @@ export function createJobs(scene, taxi, hud) {
       } else if (simMs >= (J.announceUntil || 0)) {
         say(isEn()
           ? 'Take ' + (J.kind === 'delivery' ? 'the parcel' : nmOut(J.name)) + ' to ' + plc(leg.place) +
-            ' · ' + Math.round(d) + ' m · ' + left + ' sec · meter ' + J.fare + ' EGP'
+            '\u00A0·\u00A0' + Math.round(d) + '\u00A0m\u00A0·\u00A0' + left + ' sec · meter ' + J.fare + ' EGP'
           : 'ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + plc(leg.place) +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }

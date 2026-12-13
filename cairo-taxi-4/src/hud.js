@@ -47,6 +47,7 @@ export function createHUD(opts) {
       const want = paxCollapsed ? (isEn() ? ('Passengers ' + list.length) : ('الزباين ' + list.length)) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
+    syncPaxChip();
     if (paxCollapsed) { if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
@@ -56,6 +57,12 @@ export function createHUD(opts) {
       '<i><u class="k-' + (o.kindId || 'normal') + '">' + tr(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
+  }
+  function syncPaxChip() {
+    const chip = document.getElementById('dailyChip');
+    if (!chip) return;
+    const openNow = !!(paxEl && paxEl.classList.contains('on') && !paxCollapsed);
+    chip.style.visibility = openNow ? 'hidden' : '';
   }
   const paxTog = document.getElementById('paxToggle');
   // تبديل اللغة من الإعدادات: البانل والزرار لازم يتعاد رسمهم بالنص الجديد
@@ -594,7 +601,23 @@ export function createHUD(opts) {
     },
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
-    setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    setJob(t) {
+      if (!jobEl) return;
+      const str = String(t == null ? '' : t);
+      if (jobEl.dataset.jobText === str) return;
+      jobEl.dataset.jobText = str;
+      const i = str.lastIndexOf('\u00b7');
+      const tail = i < 0 ? '' : str.slice(i + 1).trim();
+      const valueTail = i >= 0 && (tail.length <= 8 || /^\d+(?:[.,]\d+)?\s*(?:m|km|sec|s|EGP|\u062c\.\u0645|\u062b|\u0645)$/i.test(tail));
+      jobEl.classList.toggle('jwrap', !valueTail);
+      if (!valueTail) { jobEl.textContent = str; return; }
+      jobEl.innerHTML = '';
+      const a = document.createElement('span'); a.className = 'jline';
+      a.textContent = str.slice(0, i).replace(/\s+$/, '');
+      const b = document.createElement('span'); b.className = 'jtail';
+      b.textContent = '\u00b7 ' + str.slice(i + 1).replace(/^\s+/, '');
+      jobEl.appendChild(a); jobEl.appendChild(b);
+    },
     // لافتة الإيقاف: أي حالة paused لازم تبان على الشاشة، مش لاعب يلاقي العربية ميتة
     setPausedChip(on) {
       if (!pausedChip) {
