@@ -100,7 +100,11 @@ export function createRescue(opts) {
     // وسط المشوار منبعدش اللاعب: أقصى مسافة 45 م. برّه المشوار 80 م.
     const maxD = fareOn ? 45 : 80;
     // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
-    let spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
+    // وسط المشوار: نرجّعه لآخر نقطة أسفلت كان عليها (أقرب لهدفه) مش نقطة عشوائية
+    let spot = null;
+    if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
+        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
+    if (!spot) spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
     if (!spot) spot = clearSpot(p.x, p.z, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2, MIN_MOVE);
@@ -129,6 +133,13 @@ export function createRescue(opts) {
 
   function update(dt, inp) {
     if(opts.isPaused?.())return;
+    // شاشة/بانل مفتوح = اللاعب مش خامل: قراءة لستة الزباين مش وقوف على الطريق
+    try {
+      if ((hud && hud.paxOpen && hud.paxOpen()) || (typeof document !== 'undefined' && document.querySelector('.meta-root.on'))) {
+        sinceTry = 0; noProgT = 0; offT = 0; stuck = 0; winT = 0; winD = 0; gasT = 0; kerbT = 0;
+        return;
+      }
+    } catch (e) {}
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3) { flipT = 0; rescue('auto'); return; }
