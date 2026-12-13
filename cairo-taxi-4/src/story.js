@@ -1,6 +1,7 @@
 import { saveKey } from './qa-mode.js';
 // القصة: شباتر بحوارات وأهداف — المحتوى منقول من 3.1.0 (story-data.js)
 import { CHAPTERS } from './story-data.js';
+import { t as tr, isEn } from './i18n.js';
 
 const KEY = 'cairo-taxi4.story.v1';
 
@@ -20,8 +21,9 @@ export function createStory(scene, taxi, hud, jobs) {
   }
   function show() {
     const l = lines[i];
-    if (who) who.textContent = l.who + (l.role ? ' · ' + l.role : '');
-    if (txt) txt.textContent = l.text;
+    // كل نص الستوري بيعدي على القاموس — كان بيتكتب عربي على طول فبيظهر عربي في الواجهة الإنجليزية
+    if (who) who.textContent = tr(l.who) + (l.role ? ' · ' + tr(l.role) : '');
+    if (txt) txt.textContent = tr(l.text);
   }
   function next() {
     i++;
@@ -41,8 +43,8 @@ export function createStory(scene, taxi, hud, jobs) {
     const kind = m.type === 'chase' ? 'chase' : (m.type === 'timed' ? 'timed' : 'ride');
     jobs.startMission({
       kind,
-      pickLabel: m.client ? ('زبون ' + m.client) : 'الزبون',
-      place: m.destination || 'وسط البلد',
+      pickLabel: m.client ? (isEn() ? 'Fare · ' + tr(m.client) : 'زبون ' + m.client) : tr('الزبون'),
+      place: tr(m.destination || 'وسط البلد'),
       cash: (m.payout && m.payout.cash) || 60,
       onEnd: () => { playLines(m.lines || [], advance); }
     });

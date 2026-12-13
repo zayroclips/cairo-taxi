@@ -4,6 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
+import { isEn } from './i18n.js';
 
 const BEST_KEY = 'cairo-taxi4.race.best.v1';
 
@@ -60,7 +61,7 @@ export function createRace(scene, taxi, hud, jobs) {
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
     try { document.body.classList.add('racing'); } catch (e) {}
-    if (hud.setJob) hud.setJob('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · 4 بوابات');
+    if (hud.setJob) hud.setJob(isEn() ? ('Race · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 4 gates') : ('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · 4 بوابات'));
   }
 
   function stop() {
@@ -68,7 +69,7 @@ export function createRace(scene, taxi, hud, jobs) {
     state = 'idle'; dispose();
     try { document.body.classList.remove('racing'); } catch (e) {}
     if (box) box.hidden = true;
-    if (hud.setJob) hud.setJob('استنى مشوار جديد…');
+    if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
   }
 
   function finish(secs=(performance.now()-t0)/1000) {
@@ -81,9 +82,9 @@ export function createRace(scene, taxi, hud, jobs) {
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     try { document.body.classList.remove('racing'); } catch (e) {}
-    if (big) big.textContent = 'خلصت! ' + secs.toFixed(1) + ' ث';
-    if (sub) sub.textContent = '+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث');
-    if (hud.setJob) hud.setJob('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م');
+    if (big) big.textContent = isEn() ? ('Done! ' + secs.toFixed(1) + ' s') : ('خلصت! ' + secs.toFixed(1) + ' ث');
+    if (sub) sub.textContent = isEn() ? ('+' + prize + ' EGP' + (isBest ? ' · New best time' : ' · Best ' + best.toFixed(1) + ' s')) : ('+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث'));
+    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + secs.toFixed(1) + ' s · +' + prize + ' EGP') : ('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م'));
     finishTimer=setTimeout(stop, 3500);
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
@@ -93,8 +94,8 @@ export function createRace(scene, taxi, hud, jobs) {
     if (state === 'count') {
       cd -= dt;
       const n = Math.max(1, Math.ceil(cd));
-      if (big) big.textContent = cd > 0 ? String(n) : 'يلا!';
-      if (sub) sub.textContent = 'سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات');
+      if (big) big.textContent = cd > 0 ? String(n) : (isEn() ? 'Go!' : 'يلا!');
+      if (sub) sub.textContent = isEn() ? ('Race · ' + (laps === 1 ? '1 lap' : laps + ' laps')) : ('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات'));
       if (cd <= 0) { state = 'run'; t0 = performance.now(); if (box) box.hidden = true; }
       return;
     }
@@ -112,7 +113,7 @@ export function createRace(scene, taxi, hud, jobs) {
       highlight();
     }
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    if (hud.setJob) hud.setJob('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث');
+    if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
   }
 
   return {start,stop,update,state:()=>state,best:()=>best??0,

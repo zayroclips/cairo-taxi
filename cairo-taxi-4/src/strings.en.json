@@ -1,6 +1,6 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 708,
+ "count": 709,
  "translation": {
   "translated": 531,
   "skip": 60,
@@ -576,22 +576,23 @@
   {
    "key": "s0062",
    "ar": "ميدان التحرير",
-   "en": "SKIP",
+   "en": "Tahrir Square",
    "where": [
+    "public/index.html",
     "src/city.js",
     "src/jobs.js",
     "src/minimap.js",
-    "src/story-data.js",
-    "public/index.html"
+    "src/story-data.js"
    ]
   },
   {
    "key": "s0063",
    "ar": "وسط البلد",
-   "en": "SKIP",
+   "en": "Downtown",
    "where": [
     "src/city.js",
     "src/jobs.js",
+    "src/story-data.js",
     "src/story.js"
    ]
   },
@@ -3981,7 +3982,7 @@
   {
    "key": "s0482",
    "ar": "سيتي ستارز",
-   "en": "SKIP",
+   "en": "City Stars",
    "where": [
     "src/story-data.js"
    ]
@@ -4029,7 +4030,7 @@
   {
    "key": "s0488",
    "ar": "مستشفى القصر العيني",
-   "en": "SKIP",
+   "en": "Kasr El Aini Hospital",
    "where": [
     "src/story-data.js"
    ]
@@ -4213,7 +4214,7 @@
   {
    "key": "s0511",
    "ar": "قصر البارون",
-   "en": "SKIP",
+   "en": "Baron Palace",
    "where": [
     "src/story-data.js"
    ]
@@ -4349,7 +4350,7 @@
   {
    "key": "s0528",
    "ar": "القلعة",
-   "en": "SKIP",
+   "en": "The Citadel",
    "where": [
     "src/story-data.js"
    ]
@@ -5731,6 +5732,14 @@
    "en": "Time Trials",
    "where": [
     "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0709",
+   "ar": "خد بالك، سواقه بيلعب بالفرامل. لو دخل شارع ضيق، دخل وراه ومتقليش على العربية.",
+   "en": "Careful, he plays with the brakes. If he turns into a narrow street, follow him in and do not baby the car.",
+   "where": [
+    "src/story-data.js"
    ]
   }
  ]
