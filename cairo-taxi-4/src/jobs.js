@@ -61,14 +61,17 @@ const writeTrips = (v) => { try { localStorage.setItem(TRIPS_KEY, JSON.stringify
 
 // نقطة الوقوف على حرف الرصيف (مش نص الشارع) + مكان الزبون على الرصيف نفسه
 // قاعدة التقييم (مكتوبة عشان تبقى مرجع):
-//   كل مخالفة = نقطة، وكل خبطة = نقطتين (الخبطة أخطر).
+//   كل مخالفة = نقطة، وكل خبطة = نقطة.
 //   النقاط: 0 → A · 1 → B · 2-3 → C · 4-5 → D · 6+ → F
 //   البقشيش: 25% ناقص 5% لكل نقطة (5 نقاط = صفر بقشيش).
 //   مشوار فاشل (ok=false) → F وأجرة صفر. تعدية الوقت → C كحد أقصى.
 export function gradeFor(o) {
   const viols = Math.max(0, o.viols || 0);
-  const bumps = Math.max(0, Math.min(viols, o.bumps || 0));
-  const score = (viols - bumps) + bumps * 2;
+  // المخالفات والخبطات عدّادين منفصلين: tripViols مش بيعدّ الخبطات (hud.violTick).
+  // الحبس القديم Math.min(viols, bumps) كان بيصفّر الخبطات لما مفيش مخالفات،
+  // فمشوار بـ4 خبطات طلع A وبقشيش 25% بدل D وصفر.
+  const bumps = Math.max(0, o.bumps || 0);
+  const score = viols + bumps;   // الخبطة نقطة واحدة زي المخالفة (قرار b265): 4 خبطات = D +5%
   if (o.ok === false) return { grade: 'F', score, tipRate: 0 };
   const grade = score >= 6 ? 'F' : score >= 4 ? 'D' : score >= 2 ? 'C' : score === 1 ? 'B' : (o.inTime ? 'A' : 'C');
   const tipRate = o.inTime ? Math.max(0, 0.25 - score * 0.05) : 0;

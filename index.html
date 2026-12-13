@@ -765,7 +765,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b264';
+  var B = 'b265';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -806,7 +806,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2816933, qa: 2907706 };
+    var bundleSizes = { normal: 2817036, qa: 2907809 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
@@ -1104,6 +1104,36 @@ function ct4Load() {
   if (help) {
     help.onclick = function () { dismissed = false; closeScreens(); show(); };   // زرار «شرح» هو الطريق الوحيد لإعادة فتحها
     if (seen) help.className = 'on';
+  }
+  /* على الشاشات الواسعة زرار «شرح» بيقف في نفس سطر أزرار اللوبي (بين المجموعتين)
+     بدل ما يقع لوحده تحت الشريط. جوّه اللعب (اللوبي مقفول) بيفضل مكانه القديم. */
+  function placeHelp() {
+    if (!help) return;
+    var lb = document.getElementById('lobby');
+    var top = lb && lb.querySelector('.ltop');
+    if (!lb || lb.hidden || !top || window.innerWidth <= 520) {
+      help.style.left = help.style.top = help.style.transform = '';
+      return;
+    }
+    var gs = top.querySelectorAll('.lgrp');
+    if (gs.length < 2) return;
+    var a = gs[0].getBoundingClientRect(), b = gs[1].getBoundingClientRect();
+    if (!a.width || !b.width) { help.style.left = help.style.top = help.style.transform = ''; return; }
+    var mid = (Math.min(a.right, b.right) + Math.max(a.left, b.left)) / 2;
+    var w = help.offsetWidth || 58;
+    help.style.left = Math.round(mid - w / 2) + 'px';
+    help.style.top = Math.round(Math.min(a.top, b.top)) + 'px';
+    help.style.transform = 'none';
+  }
+  if (help) {
+    placeHelp();
+    addEventListener('resize', placeHelp);
+    addEventListener('orientationchange', placeHelp);
+    document.addEventListener('ct4:lang', function () { setTimeout(placeHelp, 60); });
+    var lbEl = document.getElementById('lobby');
+    if (lbEl && window.MutationObserver) {
+      new MutationObserver(placeHelp).observe(lbEl, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
+    }
   }
   var keys = box.querySelectorAll('.ikeys b');
   for (var i = 0; i < keys.length; i++) {

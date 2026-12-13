@@ -238,7 +238,7 @@ export function createMeta(jobs, taxi, opts) {
         <button disabled title="${label('قريبًا','Soon')}"><span>⭐</span>${label('قريبًا','Soon')}</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي يومي', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</span></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي يومي', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
         <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('كارت شكل قريبًا','Cosmetic reward coming soon')}</small><span class="m-soon">${label('قريبًا','Soon')}</span></div>
       </div>
       <div style="height:10px"></div>
@@ -389,7 +389,7 @@ export function createMeta(jobs, taxi, opts) {
     const active = D()?.challenge()?.id;
     // كل تحدي معاه زرار «العب» — قبل كده الشاشة دي كانت بتعرض القواعد بس
     // واللاعب ميعرفش إن أي تحدي منهم بيتلعب من Time Trials.
-    const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="${label('rtl','ltr')}">${i+1}. ${label(c.ar,c.en)}</bdi>
+    const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="${label('rtl','ltr')}">${num(i+1)}. ${label(c.ar,c.en)}</bdi>
       ${c.kind === 'speed' ? `<small>${speedRequirement(c.target)}</small>` : c.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}
       ${c.id === active ? `<span class="m-soon">${label('تحدي اليوم','Today')}</span>` : ''}</li>`).join('');
     // التحديات اللي بتتلعب فعلًا (٦) — نفس اللي في Time Trials، بنفس الـid اللي chals.start بياخده.
