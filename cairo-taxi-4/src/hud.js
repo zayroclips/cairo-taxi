@@ -80,6 +80,7 @@ export function createHUD(opts) {
     }
   });
   const perf = opts.perf || { draws: 0, max: 0 };
+  let lastCash = null;
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
   const jobEl = document.querySelector('#job .ar');
@@ -676,7 +677,12 @@ export function createHUD(opts) {
         if (!timerInt) timerInt = setInterval(paintTimer, 250);
       } catch (e) {}
     },
-    setCash(n) { if (cashEl) cashEl.textContent = money(n); },
+    setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n); },
+    refreshLang() {
+      lastStreet = '';
+      if (jobEl) jobEl.dataset.jobText = '';
+      if (cashEl && lastCash != null) cashEl.textContent = money(lastCash);
+    },
     setEco(o) {
       if (fuelBar) {
         fuelBar.style.width = Math.max(0, Math.min(100, o.fuel)) + '%';

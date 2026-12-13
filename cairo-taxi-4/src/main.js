@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b257';
+const BUILD = 'b258';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -426,7 +426,13 @@ async function boot() {
     }
   } catch (e) {}
   // The HTML owns the button from first paint; the engine takes over translation once loaded.
-  document.addEventListener('ct4:lang', () => { window.ct4PaintIntroLanguage?.(); });
+  document.addEventListener('ct4:lang', () => {
+    window.ct4PaintIntroLanguage?.();
+    // الـHUD بيتحدّث من حلقة اللعب، والحلقة واقفة طول ما القايمة مفتوحة — فتبديل اللغة
+    // من Settings كان يسيب اللافتة واسم الشارع والعداد بلغة قديمة لحد إعادة التشغيل.
+    try { hud && hud.refreshLang && hud.refreshLang(); } catch (e) {}
+    try { jobs && jobs.update && jobs.update(0); } catch (e) {}
+  });
   window.ct4PaintIntroLanguage?.();
   window.ct4BootPhase?.('ready');
   progress(1, t('جاهز'));
@@ -1115,7 +1121,8 @@ function loop() {
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   const pausedNow = isPaused();
-  if (hud && hud.setPausedChip) hud.setPausedChip(pausedNow);
+  // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
+  if (hud && hud.setPausedChip) hud.setPausedChip(pausedNow && openModals().length === 0 && !elShown('lobby'));
   if (pausedNow) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }

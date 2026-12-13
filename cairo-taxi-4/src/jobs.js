@@ -45,7 +45,11 @@ const toLatin = (v) => String(v == null ? '' : v)
   .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
   .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06F0));
 const plc = (p) => isEn() ? toLatin(PLACES_EN[p] || p) : p;
-const streetLabel = s => !s ? '' : isEn() ? toLatin(s.en || plc(s.ar)) : s.ar;
+// أسماء الشوارع بتتقصّر بدل ما تتقطع بنقط: Street→St. و«شارع» بتتشال في العربي.
+const shortStreet = (t) => String(t || '')
+  .replace(/\s+Street$/i, ' St.').replace(/\s+Road$/i, ' Rd.').replace(/\s+Avenue$/i, ' Ave.')
+  .replace(/^شارع\s+/, '').replace(/\s+$/, '');
+const streetLabel = s => !s ? '' : isEn() ? shortStreet(toLatin(s.en || plc(s.ar))) : shortStreet(s.ar);
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
@@ -368,7 +372,7 @@ export function createJobs(scene, taxi, hud) {
     markAt(J.pick, false);
     if (aud && aud.say) aud.say(kind === 'delivery' ? tr('الشحنة هنا لو سمحت') : (tr('على ') + J.pick.s.ar + tr(' لو سمحت')));
     say(isEn()
-      ? (kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(dist(J.pick)) + '\u00A0m'
+      ? (kind === 'delivery' ? 'Parcel at ' : 'Passenger at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(dist(J.pick)) + '\u00A0m'
       : (kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + ' م');
     return true;
   }
@@ -719,7 +723,7 @@ export function createJobs(scene, taxi, hud) {
       } else {
         J.ringHint = false;
         say(isEn()
-          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(d) + '\u00A0m'
+          ? (J.kind === 'delivery' ? 'Parcel at ' : 'Passenger at ') + streetLabel(J.pick.s) + '\u00A0·\u00A0' + Math.round(d) + '\u00A0m'
           : (J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
       }
     } else if (J.state === 'drop') {
