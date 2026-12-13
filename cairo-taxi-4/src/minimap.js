@@ -222,19 +222,6 @@ export function createMinimap(opts) {
     g.strokeStyle = 'rgba(120,160,190,.3)';
     g.lineWidth = Math.max(1, 1.4 * dpr);
     g.strokeRect(sqx, sqz, sqw, sqh);
-    if (big) {
-      g.font = '700 ' + Math.round(11 * dpr) + 'px system-ui,Tahoma';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
-      const sqTxt = isEn() ? 'Tahrir Square' : 'ميدان التحرير';
-      // اسم الميدان مش شارع: لازم يخضع لنفس قاعدة ليبل المحطة وإلا يركب عليه
-      if (!stationBox || !boxHits(stationBox, sqx + sqw / 2, sqz + sqh / 2, g.measureText(sqTxt).width + 16 * dpr, 22 * dpr)) {
-        g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
-        g.fillStyle = 'rgba(200,220,235,.85)';
-        g.fillText(sqTxt, sqx + sqw / 2, sqz + sqh / 2);
-      }
-    }
-
     // الشوارع
     for (const s of STREETS) road(s, 0.34);
     for (const s of STREETS) {
@@ -244,96 +231,116 @@ export function createMinimap(opts) {
       else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
     }
 
-    // أسماء الشوارع: كلها أفقية، بتصادم واحد شامل، وبأولوية — مفيش تدوير ومفيش تراكب
-    if (big) {
-      const boxes = [];
-      const pad = 4 * dpr;
-      if (stationBox) boxes.push(stationBox);
-      // كل شارات المحطات — مش الأقرب بس: الشارات بتترسم فوق الأسماء فكانت بتركب عليها
-      try {
-        if (eco && eco.stations) {
-          const rr = (big ? 9 : 6.5) * dpr + 4 * dpr;
-          for (const st of eco.stations) {
-            const bx = px(st.x), bz = pz(st.z);
-            if (bx < -rr || bz < -rr || bx > W + rr || bz > H + rr) continue;
-            boxes.push({ x0: bx - rr, x1: bx + rr, y0: bz - rr, y1: bz + rr });
-          }
-        }
-      } catch (e) {}
-      // زرار الإغلاق ✕ (DOM فوق الكانفس) — بنحجز مكانه قبل أي اسم
-      try {
-        const cr = closeX.getBoundingClientRect(), mr = cv.getBoundingClientRect();
-        if (cr.width > 2) boxes.push({ x0: cr.left - mr.left - pad, x1: cr.right - mr.left + pad, y0: cr.top - mr.top - pad, y1: cr.bottom - mr.top + pad });
-      } catch (e) {}
-      const hitsAny = (cx, cy, w, h) => boxes.some((b) => !(cx + w / 2 < b.x0 || cx - w / 2 > b.x1 || cy + h / 2 < b.y0 || cy - h / 2 > b.y1));
 
-      const narrow = (cv.clientWidth || W / dpr) < 520;
-      const maxN = narrow ? 4 : 8;
-      const goal = (jobs && jobs.goal) ? jobs.goal() : null;
-      let stationPt = null;
-      try {
-        if (eco && eco.stations && eco.stations.length) {
-          const p0 = taxi.root.position;
-          let nd = Infinity;
-          for (const st of eco.stations) { const d = Math.hypot(st.x - p0.x, st.z - p0.z); if (d < nd) { nd = d; stationPt = st; } }
+  }
+
+  // أسماء الشوارع والميدان: بتترسم كل إطار مع حجز موقع السهم الحالي (كانت طبقة ثابتة والسهم بيتحرك)
+  function drawNames() {
+    if (!big) return;
+    stationBox = stationLabelBox();
+    const boxes = [];
+    const pad = 4 * dpr;
+    if (stationBox) boxes.push(stationBox);
+    // كل شارات المحطات
+    try {
+      if (eco && eco.stations) {
+        const rr = 9 * dpr + 4 * dpr;
+        for (const st of eco.stations) {
+          const bx = px(st.x), bz = pz(st.z);
+          if (bx < -rr || bz < -rr || bx > W + rr || bz > H + rr) continue;
+          boxes.push({ x0: bx - rr, x1: bx + rr, y0: bz - rr, y1: bz + rr });
         }
-      } catch (e) {}
-      const streetOf = (pt) => {
-        if (!pt) return null;
-        let best = null, bd = Infinity;
-        for (const s of STREETS) {
-          const d = s.axis === 'z' ? Math.abs(pt.x - s.c) : Math.abs(pt.z - s.c);
-          if (d < bd) { bd = d; best = s; }
-        }
-        return bd <= 45 ? best : null;
-      };
-      const goalSt = streetOf(goal), stSt = streetOf(stationPt);
-      // السهم/نقطة الهدف بتترسم فوق الأسماء — بنحجز مكانها زي الشارات بالظبط
-      if (goal) {
-        try {
-          const gx = px(goal.x), gz = pz(goal.z), gr = 14 * dpr;
-          boxes.push({ x0: gx - gr, x1: gx + gr, y0: gz - gr, y1: gz + gr });
-        } catch (e) {}
       }
-      const cands = [];
-      for (const s of STREETS) {
-        const full = streetLabel(s);
-        if (!full) continue;
-        const short = full.replace(/^شارع\s+/, '').replace(/\s+Street$/i, '').trim() || full;
-        let cx, cy;
-        if (s.axis === 'z') { cx = px(s.c); cy = pz(s.from + (s.to - s.from) * 0.3); }
-        else { cx = px(s.from + (s.to - s.from) * 0.72); cy = pz(s.c) - 9 * dpr; }
-        if (cx < 20 * dpr || cx > W - 20 * dpr || cy < 14 * dpr || cy > H - 14 * dpr) continue;
-        let score = s.major ? 2 : 0;
-        if (goalSt && s.id === goalSt.id) score += 100;
-        if (stSt && s.id === stSt.id) score += 50;
-        score += Math.abs((s.to - s.from)) / 1000;
-        cands.push({ s, full, short, cx, cy, score });
-      }
-      cands.sort((a, b) => b.score - a.score);
-      g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
-      g.fillStyle = 'rgba(215,232,245,.92)';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      g.lineWidth = 3.4 * dpr;
-      g.strokeStyle = 'rgba(4,11,17,.92)';
-      let placed = 0;
-      const lh = 13 * dpr;
-      for (const c of cands) {
-        if (placed >= maxN) break;
-        for (const txt of [c.full, c.short]) {
-          const w = g.measureText(txt).width;
-          // نزحلق الليبل جوه الحدود بدل ما يتقص (العربي أعرض بالبكسل)، ولو مش داخل نجرّب المختصر
-          if (w > W - 28 * dpr) continue;
-          const cx = Math.min(Math.max(c.cx, w / 2 + 14 * dpr), W - w / 2 - 14 * dpr);
-          const cy = Math.min(Math.max(c.cy, lh + 4 * dpr), H - lh - 4 * dpr);
-          if (hitsAny(cx, cy, w + 24 * dpr, lh + 8 * dpr)) continue;   // تصادم (مسافة أفقية ١٢px على الأقل): جرّب المختصر
-          g.strokeText(txt, cx, cy); g.fillText(txt, cx, cy);
-          boxes.push({ x0: cx - w / 2 - 12 * dpr, x1: cx + w / 2 + 12 * dpr, y0: cy - lh / 2 - 4 * dpr, y1: cy + lh / 2 + 4 * dpr });
-          placed++;
-          break;
+    } catch (e) {}
+    // زرار الإغلاق ✕
+    try {
+      const cr = closeX.getBoundingClientRect(), mr = cv.getBoundingClientRect();
+      if (cr.width > 2) boxes.push({ x0: cr.left - mr.left - pad, x1: cr.right - mr.left + pad, y0: cr.top - mr.top - pad, y1: cr.bottom - mr.top + pad });
+    } catch (e) {}
+    const goal = (jobs && jobs.goal) ? jobs.goal() : null;
+    // السهم/نقطة الهدف — موقعها الحالي، مش موقعها وقت بناء الطبقة الثابتة
+    if (goal) {
+      try { const gx = px(goal.x), gz = pz(goal.z), gr = 16 * dpr; boxes.push({ x0: gx - gr, x1: gx + gr, y0: gz - gr, y1: gz + gr }); } catch (e) {}
+    }
+    const hitsAny = (cx, cy, w, h) => boxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
+
+    // اسم الميدان
+    try {
+      if (SQUARE) {
+        const sqx2 = px(SQUARE.x0), sqz2 = pz(SQUARE.z0);
+        const sqw2 = (SQUARE.x1 - SQUARE.x0) * sx, sqh2 = (SQUARE.z1 - SQUARE.z0) * sz;
+        const sqTxt = isEn() ? 'Tahrir Square' : 'ميدان التحرير';
+        g.font = '700 ' + Math.round(11 * dpr) + 'px system-ui,Tahoma';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
+        const cx2 = sqx2 + sqw2 / 2, cy2 = sqz2 + sqh2 / 2;
+        const w2 = g.measureText(sqTxt).width;
+        const inside = cx2 - w2 / 2 > 4 * dpr && cx2 + w2 / 2 < W - 4 * dpr && cy2 > 12 * dpr && cy2 < H - 12 * dpr;
+        if (inside && !hitsAny(cx2, cy2, w2 + 16 * dpr, 22 * dpr)) {
+          g.strokeText(sqTxt, cx2, cy2);
+          g.fillStyle = 'rgba(200,220,235,.85)';
+          g.fillText(sqTxt, cx2, cy2);
         }
+      }
+    } catch (e) {}
+
+    // أسماء الشوارع
+    let stationPt = null;
+    try {
+      if (eco && eco.stations && eco.stations.length) {
+        const p0 = taxi.root.position;
+        let nd = Infinity;
+        for (const st of eco.stations) { const dd = Math.hypot(st.x - p0.x, st.z - p0.z); if (dd < nd) { nd = dd; stationPt = st; } }
+      }
+    } catch (e) {}
+    const streetOf = (pt) => {
+      if (!pt) return null;
+      let best = null, bd = Infinity;
+      for (const st2 of STREETS) {
+        const dd = st2.axis === 'z' ? Math.abs(pt.x - st2.c) : Math.abs(pt.z - st2.c);
+        if (dd < bd) { bd = dd; best = st2; }
+      }
+      return bd <= 45 ? best : null;
+    };
+    const goalSt = streetOf(goal), stSt = streetOf(stationPt);
+    const narrow = (cv.clientWidth || W / dpr) < 520;
+    const maxN = narrow ? 4 : 8;
+    const cands = [];
+    for (const st3 of STREETS) {
+      const full = streetLabel(st3);
+      if (!full) continue;
+      const short = full.replace(/^شارع\s+/, '').replace(/\s+Street$/i, '').trim() || full;
+      let cx, cy;
+      if (st3.axis === 'z') { cx = px(st3.c); cy = pz(st3.from + (st3.to - st3.from) * 0.3); }
+      else { cx = px(st3.from + (st3.to - st3.from) * 0.72); cy = pz(st3.c) - 9 * dpr; }
+      let score = st3.major ? 2 : 0;
+      if (goalSt && st3.id === goalSt.id) score += 100;
+      if (stSt && st3.id === stSt.id) score += 50;
+      score += Math.abs(st3.to - st3.from) / 1000;
+      cands.push({ full, short, cx, cy, score });
+    }
+    cands.sort((x, y) => y.score - x.score);
+    g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
+    g.fillStyle = 'rgba(215,232,245,.92)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 3.4 * dpr;
+    g.strokeStyle = 'rgba(4,11,17,.92)';
+    const lh = 13 * dpr;
+    let placed = 0;
+    for (const c2 of cands) {
+      if (placed >= maxN) break;
+      for (const txt of [c2.full, c2.short]) {
+        const w = g.measureText(txt).width;
+        if (w > W - 28 * dpr) continue;
+        const cx = Math.min(Math.max(c2.cx, w / 2 + 14 * dpr), W - w / 2 - 14 * dpr);
+        const cy = Math.min(Math.max(c2.cy, lh + 6 * dpr), H - lh - 6 * dpr);
+        if (hitsAny(cx, cy, w + 24 * dpr, lh + 8 * dpr)) continue;
+        g.strokeText(txt, cx, cy); g.fillText(txt, cx, cy);
+        boxes.push({ x0: cx - w / 2 - 12 * dpr, x1: cx + w / 2 + 12 * dpr, y0: cy - lh / 2 - 4 * dpr, y1: cy + lh / 2 + 4 * dpr });
+        placed++;
+        break;
       }
     }
   }
@@ -494,6 +501,7 @@ export function createMinimap(opts) {
     g.clearRect(0, 0, W, H);
     g.drawImage(stCv, 0, 0);
     drawDynamic();
+    drawNames();
   }
 
   // إرشاد ناحية الهدف: على طول / لف يمين / لف شمال + اسم الشارع

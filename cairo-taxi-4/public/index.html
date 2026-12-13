@@ -353,6 +353,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
   #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:3em;}
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
+  /* لو البانل مفتوح، سطر المهمة ميمرّش تحته */
+  body:has(#paxPanel.on) #job{right:212px;}
 }
 
 /* ---- تخطيط الـHUD: الركن الشمال الشرقي للشارع بس، والرسالة تحت قريب من إيد اللاعب ---- */
@@ -410,6 +412,13 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   #job .ar{font-size:11.5px;}
   #ct4guide{font-size:11px !important;}
 }
+/* ---- أفقي: أوامر البانل بعد القواعد الأساسية عشان تكسبها ---- */
+@media (max-height:430px) and (orientation:landscape){
+  #paxPanel{top:46px;right:12px;width:34vw;max-width:200px;max-height:calc(100vh - 58px);}
+  #paxToggle{right:12px;top:10px;}
+  body:has(#paxPanel.on) #job{right:216px;}
+}
+
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

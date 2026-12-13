@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html data-build="b293" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -353,6 +353,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
   #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:3em;}
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
+  /* لو البانل مفتوح، سطر المهمة ميمرّش تحته */
+  body:has(#paxPanel.on) #job{right:212px;}
 }
 
 /* ---- تخطيط الـHUD: الركن الشمال الشرقي للشارع بس، والرسالة تحت قريب من إيد اللاعب ---- */
@@ -410,6 +412,13 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   #job .ar{font-size:11.5px;}
   #ct4guide{font-size:11px !important;}
 }
+/* ---- أفقي: أوامر البانل بعد القواعد الأساسية عشان تكسبها ---- */
+@media (max-height:430px) and (orientation:landscape){
+  #paxPanel{top:46px;right:12px;width:34vw;max-width:200px;max-height:calc(100vh - 58px);}
+  #paxToggle{right:12px;top:10px;}
+  body:has(#paxPanel.on) #job{right:216px;}
+}
+
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -775,7 +784,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b292';
+  var B = 'b293';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -816,7 +825,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2830163, qa: 2921723 };
+    var bundleSizes = { normal: 2830193, qa: 2921753 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

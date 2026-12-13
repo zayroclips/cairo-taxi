@@ -56,6 +56,6 @@ cpSync(join(root, 'models'), join(out, 'models'), { recursive: true });
 cpSync(join(root, 'models'), join(out, 'cairo-taxi-4/models'), { recursive: true });
 
 const page = templateTokens.reduce((html, token, i) => substitute(html, token, [tag, prodBytes, qaBytes, wasm][i]), htmlTemplate);
-writeFileSync(join(out, 'index.html'), page);
+writeFileSync(join(out, 'index.html'), page.replace('<html', '<html data-build="' + tag + '"'));
 writeFileSync(join(out, 'version.json'), JSON.stringify({ build: tag, at: new Date().toISOString() }));
 console.log(`Built ${tag} in dist/local/ (${prodBytes} bytes production, ${qaBytes} bytes QA). Deployed files unchanged.`);
