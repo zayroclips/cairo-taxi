@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b286';
+const BUILD = 'b287';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -306,7 +306,7 @@ async function boot() {
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud });
-  map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
+  map = createMinimap({ taxi, jobs, eco, hud, onOpen: (isBig) => { try { if (hud && hud.setPaxLock) hud.setPaxLock(!!isBig); if (isBig && hud && hud.closePax) hud.closePax(); } catch (e) {} } });
   screens = createScreens({
     audio,
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),

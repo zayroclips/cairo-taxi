@@ -48,6 +48,7 @@ export function createHUD(opts) {
       if (tog.textContent !== want) tog.textContent = want;
     }
     syncPaxChip();
+    if (paxLocked) { if (paxEl && paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
     if (paxCollapsed) { if (paxEl.classList.contains('on')) { paxEl.classList.remove('on'); paxSig = ''; } return; }
     const sig = list.map(o => o.id + ':' + o.dist + ':' + o.fare + ':' + o.kindId + ':' + o.tipExp + ':' + o.road).join('|');
     if (sig === paxSig && paxEl.classList.contains('on')) return;
@@ -58,6 +59,7 @@ export function createHUD(opts) {
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
+  let paxLocked = false;   // الخريطة الكبيرة مفتوحة = البانل مقفول وميقدرش يرجع لوحده
   function syncPaxChip() {
     const chip = document.getElementById('dailyChip');
     if (!chip) return;
@@ -658,6 +660,7 @@ export function createHUD(opts) {
       pausedChip.style.display = on ? 'block' : 'none';
     },
     // حالة بانل الزباين + إغلاقه (Esc / سجل الطبقات)
+    setPaxLock(v) { paxLocked = !!v; if (paxLocked) { paxCollapsed = true; if (paxEl) { paxEl.classList.remove('on'); paxSig = ''; } } },
     paxOpen() { return !!(paxEl && paxEl.classList.contains('on') && !paxCollapsed); },
     closePax() { paxCollapsed = true; paxSig = ''; if (paxEl) paxEl.classList.remove('on'); return true; },
     setAbandonTimer(sec,delivery=false,warn=false){

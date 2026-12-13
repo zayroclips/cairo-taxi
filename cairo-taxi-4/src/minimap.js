@@ -93,6 +93,12 @@ export function createMinimap(opts) {
     }
   }
 
+  // لو الشاشة اتغيرت والخريطة مفتوحة، الكانفس لازم يتقاس من جديد (وإلا بيفضل بمقاسه القديم)
+  try {
+    window.addEventListener('resize', () => resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => resize(), 250));
+  } catch (e) {}
+
   function toggle(v) {
     big = typeof v === 'boolean' ? v : !big;
     if (big) { viewX = null; viewZ = null; zoom = 1; }
@@ -239,55 +245,77 @@ export function createMinimap(opts) {
       else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
     }
 
-    // أسماء الشوارع (في الوضع الكبير بس عشان تبقى مقروءة)
+    // أسماء الشوارع: كلها أفقية، بتصادم واحد شامل، وبأولوية — مفيش تدوير ومفيش تراكب
     if (big) {
-      // مستطيل ليبل المحطة: أي اسم شارع بيتقاطع معاه بيتخطى رسمه، عشان النصين مايركبوش على بعض
-      const skipBoxes = [];
+      const boxes = [];
+      const pad = 4 * dpr;
+      if (stationBox) boxes.push(stationBox);
+      // زرار الإغلاق ✕ (DOM فوق الكانفس) — بنحجز مكانه قبل أي اسم
+      try {
+        const cr = closeX.getBoundingClientRect(), mr = cv.getBoundingClientRect();
+        if (cr.width > 2) boxes.push({ x0: cr.left - mr.left - pad, x1: cr.right - mr.left + pad, y0: cr.top - mr.top - pad, y1: cr.bottom - mr.top + pad });
+      } catch (e) {}
+      const hitsAny = (cx, cy, w, h) => boxes.some((b) => !(cx + w / 2 < b.x0 || cx - w / 2 > b.x1 || cy + h / 2 < b.y0 || cy - h / 2 > b.y1));
+
+      const narrow = (cv.clientWidth || W / dpr) < 520;
+      const maxN = narrow ? 4 : 8;
+      const goal = (jobs && jobs.goal) ? jobs.goal() : null;
+      let stationPt = null;
       try {
         if (eco && eco.stations && eco.stations.length) {
           const p0 = taxi.root.position;
-          let ni = 0, nd = Infinity;
-          for (let i = 0; i < eco.stations.length; i++) {
-            const d = Math.hypot(eco.stations[i].x - p0.x, eco.stations[i].z - p0.z);
-            if (d < nd) { nd = d; ni = i; }
-          }
-          const st = eco.stations[ni];
-          const sx0 = px(st.x), sz0 = pz(st.z), rr = 9 * dpr;
-          g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
-          const tw = g.measureText(tr('محطة بنزين')).width;
-          const ly = sz0 + rr + 11 * dpr;
-          skipBoxes.push({ x0: Math.min(sx0 - rr, sx0 - tw / 2 - 4 * dpr), x1: Math.max(sx0 + rr, sx0 + tw / 2 + 4 * dpr), y0: sz0 - rr - 2 * dpr, y1: ly + 6 * dpr });
+          let nd = Infinity;
+          for (const st of eco.stations) { const d = Math.hypot(st.x - p0.x, st.z - p0.z); if (d < nd) { nd = d; stationPt = st; } }
         }
       } catch (e) {}
-      g.font = '700 ' + Math.round((big ? 13 : 9) * dpr) + 'px system-ui,Tahoma';
-      g.fillStyle = 'rgba(215,232,245,.9)';
+      const streetOf = (pt) => {
+        if (!pt) return null;
+        let best = null, bd = Infinity;
+        for (const s of STREETS) {
+          const d = s.axis === 'z' ? Math.abs(pt.x - s.c) : Math.abs(pt.z - s.c);
+          if (d < bd) { bd = d; best = s; }
+        }
+        return bd <= 45 ? best : null;
+      };
+      const goalSt = streetOf(goal), stSt = streetOf(stationPt);
+      const cands = [];
+      for (const s of STREETS) {
+        const full = streetLabel(s);
+        if (!full) continue;
+        const short = full.replace(/^شارع\s+/, '').replace(/\s+Street$/i, '').trim() || full;
+        let cx, cy;
+        if (s.axis === 'z') { cx = px(s.c); cy = pz(s.from + (s.to - s.from) * 0.3); }
+        else { cx = px(s.from + (s.to - s.from) * 0.72); cy = pz(s.c) - 9 * dpr; }
+        if (cx < 20 * dpr || cx > W - 20 * dpr || cy < 14 * dpr || cy > H - 14 * dpr) continue;
+        let score = s.major ? 2 : 0;
+        if (goalSt && s.id === goalSt.id) score += 100;
+        if (stSt && s.id === stSt.id) score += 50;
+        score += Math.abs((s.to - s.from)) / 1000;
+        cands.push({ s, full, short, cx, cy, score });
+      }
+      cands.sort((a, b) => b.score - a.score);
+      g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
+      g.fillStyle = 'rgba(215,232,245,.92)';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineJoin = 'round';
       g.lineWidth = 3.4 * dpr;
       g.strokeStyle = 'rgba(4,11,17,.92)';
-      for (const s of STREETS) {
-        // شبكة كبيرة: الأسماء على الشوارع الرئيسية بس عشان تفضل مقروءة
-        if (STREETS.length > 8 && !s.major) continue;
-        const lbl = streetLabel(s);
-        const lw = g.measureText(lbl).width, lh = 13 * dpr;
-        const hits = (cx, cy, w, h) => skipBoxes.some((b) => !(cx + w / 2 < b.x0 || cx - w / 2 > b.x1 || cy + h / 2 < b.y0 || cy - h / 2 > b.y1));
-        if (s.axis === 'z') {
-          const cx = px(s.c) + 11 * dpr, cy = pz(s.from + (s.to - s.from) * 0.3);
-          if (hits(cx, cy, lh, lw)) continue;   // الليبل مدوّر: العرض والارتفاع متبدلين
-          g.save();
-          g.translate(cx, cy);
-          g.rotate(-Math.PI / 2);
-          g.strokeText(lbl, 0, 0); g.fillText(lbl, 0, 0);
-          g.restore();
-        } else {
-          const tx = px(s.from + (s.to - s.from) * 0.72), tz = pz(s.c) - 9 * dpr;
-          if (hits(tx, tz, lw, lh)) continue;
-          g.strokeText(lbl, tx, tz); g.fillText(lbl, tx, tz);
+      let placed = 0;
+      const lh = 13 * dpr;
+      for (const c of cands) {
+        if (placed >= maxN) break;
+        for (const txt of [c.full, c.short]) {
+          const w = g.measureText(txt).width;
+          if (w > W - 12 * dpr) continue;                       // أطول من اللوحة: جرّب المختصر
+          if (hitsAny(c.cx, c.cy, w + 6 * dpr, lh)) continue;    // تصادم: جرّب المختصر
+          g.strokeText(txt, c.cx, c.cy); g.fillText(txt, c.cx, c.cy);
+          boxes.push({ x0: c.cx - w / 2 - 3 * dpr, x1: c.cx + w / 2 + 3 * dpr, y0: c.cy - lh / 2, y1: c.cy + lh / 2 });
+          placed++;
+          break;
         }
       }
     }
-
   }
 
   function drawDynamic() {
