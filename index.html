@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b295" lang="ar" dir="rtl">
+<html data-build="b296" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -424,6 +424,11 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   body.mapbig #job{display:none;}
 }
 
+/* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */
+body.mapbig #ct4map{z-index:70;}
+body.mapbig #ct4mapx{z-index:72;}
+body.mapbig #ct4mapback{z-index:69;}
+
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -789,7 +794,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b295';
+  var B = 'b296';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -830,7 +835,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2830364, qa: 2921924 };
+    var bundleSizes = { normal: 2830505, qa: 2922065 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

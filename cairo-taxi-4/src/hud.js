@@ -348,9 +348,11 @@ export function createHUD(opts) {
   // البادج ميقعدش على الخريطة الكبيرة: بنقيس مستطيل #ct4map ونبعّده عنه
   function placePausedChip(el) {
     const W = window.innerWidth || 0, H = window.innerHeight || 0;
+    // مكان افتراضي بعيد عن تايمر المشوار وأسماء الشارع: تحت في النص
     el.style.transform = 'translateX(-50%)';
     el.style.left = '50%';
-    el.style.top = '96px';
+    el.style.top = 'auto';
+    el.style.bottom = '22%';
     const mapEl = document.getElementById('ct4map');
     if (!mapEl) return;
     const mr = mapEl.getBoundingClientRect();
@@ -360,6 +362,7 @@ export function createHUD(opts) {
     if (!overlaps) return;
     const h = cr.height || 40, w = cr.width || 110;
     const put = (l, t) => { el.style.transform = 'none'; el.style.left = Math.round(l) + 'px'; el.style.top = Math.round(t) + 'px'; };
+    el.style.bottom = 'auto';
     if (mr.top - h - 10 >= 8) return put((W - w) / 2, mr.top - h - 10);
     if (mr.bottom + h + 10 <= H - 8) return put((W - w) / 2, mr.bottom + 10);
     if (mr.left - w - 10 >= 8) return put(mr.left - w - 10, mr.top + 10);
@@ -656,6 +659,8 @@ export function createHUD(opts) {
         document.body.appendChild(pausedChip);
       }
       pausedChip.textContent = isEn() ? '⏸ Paused' : '⏸ إيقاف مؤقت';
+      // الخريطة الكبيرة مفتوحة = اللعبة واقفة واللاعب شايف الخريطة؛ البادج مش محتاج يبان ومش هيركب على التايمر
+      if (on && document.body && document.body.classList.contains('mapbig')) { pausedChip.style.display = 'none'; return; }
       if (on) placePausedChip(pausedChip);
       pausedChip.style.display = on ? 'block' : 'none';
     },
