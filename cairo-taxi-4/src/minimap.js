@@ -101,6 +101,7 @@ export function createMinimap(opts) {
 
   function toggle(v) {
     big = typeof v === 'boolean' ? v : !big;
+    try { document.body.classList.toggle('mapbig', !!big); } catch (e) {}
     if (big) { viewX = null; viewZ = null; zoom = 1; }
     stale = true;
     resize();
@@ -260,8 +261,14 @@ export function createMinimap(opts) {
     const goal = (jobs && jobs.goal) ? jobs.goal() : null;
     // السهم/نقطة الهدف — موقعها الحالي، مش موقعها وقت بناء الطبقة الثابتة
     if (goal) {
-      try { const gx = px(goal.x), gz = pz(goal.z), gr = 16 * dpr; boxes.push({ x0: gx - gr, x1: gx + gr, y0: gz - gr, y1: gz + gr }); } catch (e) {}
+      try { const gx = px(goal.x), gz = pz(goal.z); boxes.push({ x0: gx - 20 * dpr, x1: gx + 20 * dpr, y0: gz - 20 * dpr, y1: gz + 30 * dpr }); } catch (e) {}
     }
+    // سهم العربية نفسها (البرتقالي) — بيتحرك كل فريم وبيقع على الأسماء
+    try {
+      const tp = taxi.root.position;
+      const tx = px(tp.x), tz = pz(tp.z), tr2 = 13 * dpr;
+      boxes.push({ x0: tx - tr2, x1: tx + tr2, y0: tz - tr2 - 6 * dpr, y1: tz + tr2 });
+    } catch (e) {}
     const hitsAny = (cx, cy, w, h) => boxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
 
     // اسم الميدان
