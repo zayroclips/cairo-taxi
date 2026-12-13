@@ -1313,7 +1313,11 @@ export function initQA(ctx, opts) {
   // الونش والمحفظة فاضية: لازم رسالة + بنزين ٢٠٪
   qa.towProbe = (money) => {
     const eco = ctx.eco;
-    eco.qaSet({ fuel: 0, money: money == null ? 0 : money });
+    const moneyBefore = eco.money();
+    const set = { fuel: 0 };
+    // من غير رقم: الفلوس تفضل زي ما هي (كان بيصفّرها وده كان بيلخبط أي قياس)
+    if (money != null && Number.isFinite(Number(money))) set.money = Number(money);
+    eco.qaSet(set);
     qa.teleport(500, -60, 0, 0);
     qa.step(30, 16.7);
     let toast = '';
@@ -1324,7 +1328,7 @@ export function initQA(ctx, opts) {
       if (t) { toast = t.slice(0, 80); break; }
     }
     const st = eco.state();
-    return { setMoney: money, fuel: st.fuel, money: eco.money(), towed: st.towed, toast };
+    return { setMoney: money == null ? null : money, moneyBefore, fuel: st.fuel, money: eco.money(), towed: st.towed, jobState: ctx.jobs && ctx.jobs.debug ? ctx.jobs.debug().state : null, toast };
   };
 
   qa.chalState=()=>test?ctx.chals?.snapshot()??null:null;

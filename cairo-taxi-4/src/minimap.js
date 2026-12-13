@@ -283,7 +283,8 @@ export function createMinimap(opts) {
         g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
         g.fillStyle = 'rgba(57,217,138,.95)';
         g.textAlign = 'left'; g.textBaseline = 'top';
-        g.fillText(tr('أقرب محطة ') + Math.round(nearD) + tr(' م'), 8 * dpr, 8 * dpr);
+        // مسافة صريحة بين الكلمة والرقم والوحدة — كانت بتطلع «Nearest station99m»
+        g.fillText((isEn() ? 'Nearest station ' : tr('أقرب محطة ')) + Math.round(nearD) + (isEn() ? ' m' : tr(' م')), 8 * dpr, 8 * dpr);
       }
     }
 

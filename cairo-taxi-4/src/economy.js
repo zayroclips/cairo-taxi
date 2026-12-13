@@ -298,8 +298,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       E.towT -= dt;
       if (E.towT <= 0) {
         E.towT = 0; E.fuel = CFG.towRefill;
-        if (hud && hud.toast) hud.toast('الونش وصّل · البنزين ' + CFG.towRefill + '%', 3200, 'warn');
-        say('الونش وصّل · البنزين ' + CFG.towRefill + '%');
+        // العربية اتسحبت = المشوار اتلغى. كان job بيفضل مفتوح على 'drop' والراكب لسه معاه
+        const cancelled = !!(jobs && jobs.towCancel && jobs.towCancel());
+        const msg = (isEn() ? 'Tow arrived · fuel ' : 'الونش وصّل · البنزين ') + CFG.towRefill + '%' + (cancelled ? (isEn() ? ' · trip cancelled' : ' · المشوار اتلغى') : '');
+        if (hud && hud.toast) hud.toast(msg, 4200, 'warn');
+        say(msg);
       }
     }
     if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }

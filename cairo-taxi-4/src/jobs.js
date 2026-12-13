@@ -501,6 +501,22 @@ export function createJobs(scene, taxi, hud) {
     if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: false, abandoned: true, fare: 0, tip: 0, total: 0 });
   }
 
+  // الونش سحب العربية: المشوار بيتلغي فورًا (مينفعش يفضل مفتوح على drop) ومفيش أي خصم زيادة
+  function towCancel() {
+    if (J.state !== 'drop' && J.state !== 'pickup') return false;
+    if (hud && hud.setTimer) hud.setTimer(null);
+    if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
+    const msg = isEn() ? 'Trip cancelled — the car was towed' : 'المشوار اتلغى — العربية اتسحبت';
+    say(msg);
+    try { leavePax(); } catch (e) {}
+    const spec = J.spec; J.spec = null;
+    J.state = 'done'; J.wait = 1.6; J.idleT = 0; J.abandonWarned = false;
+    ring.setEnabled(false); pin.setEnabled(false);
+    for (const m of chase) m.setEnabled(false);
+    if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: false, abandoned: true, fare: 0, tip: 0, total: 0 });
+    return true;
+  }
+
   function failLate() {
     if (J.failed) return;
     if (hud && hud.setTimer) hud.setTimer(null);
@@ -999,6 +1015,7 @@ export function createJobs(scene, taxi, hud) {
     },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
+    towCancel,
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },
     gradeFor,
     // للفحص: خلّي وقت المشوار الحالي ثانية واحدة
