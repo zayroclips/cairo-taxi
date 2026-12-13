@@ -255,11 +255,10 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-round">
         <button data-go="workshop"><span>🛠</span>${label('الورشة', 'Workshop')}</button>
         <button data-go="showroom"><span>🏛</span>${label('المعرض', 'Showroom')}</button>
-        <button disabled title="${label('قريبًا','Soon')}"><span>⭐</span>${label('قريبًا','Soon')}</button>
       </div>
       <div class="m-grid">
         <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي يومي', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
-        <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('كارت شكل قريبًا','Cosmetic reward coming soon')}</small><span class="m-soon">${label('قريبًا','Soon')}</span></div>
+        <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('من قايمة الوقفة','From the pause menu')}</small></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
