@@ -249,7 +249,8 @@ export function readInput() {
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand);
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
-  if (input.brake > 0 || input.handbrake) input.throttle = 0;
+  // Moving drift may use held manual throttle; taxi.js still cuts all power at standstill.
+  if (input.brake > 0) input.throttle = 0;
   input.turbo = !!(k.turbo || t.turbo);
   return input;
 }

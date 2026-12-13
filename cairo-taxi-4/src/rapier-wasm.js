@@ -19,6 +19,7 @@ export function initRapierWasm(url, timeoutMs = 40000) {
   const loading = (async () => {
     const src = url || wasmUrl;
     const res = await fetch(src, { signal });
+    window.ct4BootPhase?.('wasm-headers', { status: res.status, contentType: res.headers.get('content-type'), contentLength: res.headers.get('content-length'), contentEncoding: res.headers.get('content-encoding') });
     if (!res.ok) throw new Error('rapier wasm ' + res.status + ' ' + src);
     const imports = { './rapier_wasm3d_bg.js': bg, './rapier_wasm3d.js': bg };
     let inst = null;
@@ -33,6 +34,8 @@ export function initRapierWasm(url, timeoutMs = 40000) {
     if (signal.aborted) throw new Error('Rapier init cancelled');
     bg.__wbg_set_wasm(inst.exports);
     if (typeof inst.exports.__wbindgen_start === 'function') inst.exports.__wbindgen_start();
+    const entry = performance.getEntriesByName(new URL(src, location.href).href).at(-1);
+    window.ct4BootPhase?.('wasm-loaded', { encodedBytes:entry?.encodedBodySize ?? null, decodedBytes:entry?.decodedBodySize ?? null, responseEndMs:entry ? Math.round(entry.responseEnd) : null });
     return { bytes: inst.exports.memory ? inst.exports.memory.buffer.byteLength : 0 };
   })();
   started = Promise.race([loading, timedOut]).catch(error => {

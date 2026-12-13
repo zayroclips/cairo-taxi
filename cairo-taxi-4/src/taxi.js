@@ -103,14 +103,32 @@ export class Taxi {
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
     this.prevSpeed = 0; this.dive = 0;
+    this.handTime = 0; this.driftActive = false; this.driftAngle = 0; this.driftSigned = 0; this.driftSpeed = 0; this.driftLockout = 0;
   }
 
   // قياس بس — من غير أي تعديل على الفيزيا. بيسجّل الـyaw بعد خطوة الفيزيا
   // عشان نقدر نقارن اللي بنكتبه في update() باللي الكونترولر بيعمله جوه world.step().
   // (القصّ على السقف مش هنا: ده شغل مرحلة إحساس اللعب، ومحتاج قياس حاسم الأول.)
-  postStep() {
+  postStep(dt, inp, before) {
     this.yawRawAfterStep = this.body.angvel().y;
     this.yawAfterStep = this.yawRawAfterStep;
+    const v = this.body.linvel(), q = this.body.rotation();
+    const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const norm = Math.hypot(fx, fz) || 1;
+    const forward = (v.x * fx + v.z * fz) / norm;
+    const side = (v.x * fz - v.z * fx) / norm;
+    this.driftSigned = Math.atan2(side, Math.abs(forward));
+    this.driftAngle = Math.abs(this.driftSigned);
+    this.driftLockout = Math.max(0, this.driftLockout - dt);
+    if (Math.hypot(v.x - before.x, v.z - before.z) >= 1.6) this.driftLockout = 0.30;
+    let grounded = 0;
+    for (let i = 0; i < 4; i++) if (this.vc.wheelIsInContact(i)) grounded++;
+    const was = this.driftActive;
+    this.driftSpeed = Math.hypot(v.x, v.z);
+    this.driftActive = grounded >= 2 && this.driftLockout === 0 && forward > 3 && this.driftSpeed >= (was ? 5.2 : 6.2) &&
+      this.driftAngle < 1.20 && this.driftAngle >= (was ? 0.09 : 0.15) &&
+      (inp.handbrake || (was && this.driftAngle >= 0.14));
+
   }
 
   update(dt, inp) {
@@ -143,9 +161,11 @@ export class Taxi {
     // فرك الدركسيون: على الآخر العربية لازم تخسر سرعة مش تكسبها.
     // بنقلل قوة الموتور وبنضيف مقاومة دوران بتزيد مع زاوية الدركسيون والسرعة.
     // السحب على زاوية الدركسيون اللي السواق بيدخلها (مش على steerAngle اللي بيقل مع السرعة)
+    const movingHand = inp.handbrake && speed >= 3 && (Math.abs(inp.steer) > 0.15 || this.driftActive);
+    this.handTime = movingHand ? this.handTime + dt : 0;
     const lockIn = Math.min(1, Math.abs(inp.steer || 0));
     const lockFrac = lockIn;
-    if (lockIn > 0.3 && Math.abs(speed) > 4) {
+    if (lockIn > 0.3 && Math.abs(speed) > 4 && !movingHand && !this.driftActive) {
       // السحب بيتدرج مع مربع الزاوية: نص الدركسيون تقريبًا من غير خسارة،
       // وعلى الآخر خسارة محسوسة بس مش قفل السرعة على رقم ثابت.
       const k = (lockFrac - 0.3) / 0.7;
@@ -161,7 +181,7 @@ export class Taxi {
         engine *= 0.35;
       }
     }
-    let throttle = inp.throttle, brake = inp.brake;
+    let throttle = inp.handbrake && !movingHand ? 0 : inp.throttle, brake = inp.brake;
     if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
     const reverseBraking=throttle>0&&speed<-.5;
     const reverseAssist=speed<-1&&!(inp.handbrake);
@@ -212,29 +232,30 @@ export class Taxi {
       const hold = Math.abs(speed) < 2.5 ? 700 : 8;
       for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
     }
+    const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
+    const BRAKE_GRIP = 1.28;
+    const slipF = (braking ? 1.45 * BRAKE_GRIP : 4.1) * this.tuning.grip;
+    const slipR = (braking ? 1.05 * BRAKE_GRIP : 3.1) * this.tuning.grip;
+    vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
+    for (let i = 2; i < 4; i++) {
+      vc.setWheelFrictionSlip(i, slipR);
+      vc.setWheelSideFrictionStiffness(i, 1.5);
+    }
     if (inp.handbrake) {
-      // الهاند بريك بيمنع الانطلاق من الثبات (بنقطع عزم الموتور) وبيسيب الدريفت وهو ماشي
       const slow = Math.abs(speed) < 3;
-      vc.setWheelBrake(2, slow ? 1500 : 300); vc.setWheelBrake(3, slow ? 1500 : 300);
-      vc.setWheelFrictionSlip(2, 0.8); vc.setWheelFrictionSlip(3, 0.8);
+      const kick = movingHand && this.handTime <= 0.20;
+      const rearBrake = slow ? 1500 : movingHand ? (kick ? 56 : 8) : 300;
+      for (let i = 2; i < 4; i++) {
+        vc.setWheelBrake(i, rearBrake);
+        vc.setWheelFrictionSlip(i, movingHand ? (kick ? 0.68 : 0.95) : 0.8);
+        if (movingHand) vc.setWheelSideFrictionStiffness(i, kick ? 0.18 : 0.38);
+      }
       if (slow) {
-        vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
-        vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
+        for (let i = 0; i < 4; i++) vc.setWheelEngineForce(i, 0);
         vc.setWheelBrake(0, 600); vc.setWheelBrake(1, 600);
       }
-    } else {
-      // وقت الفرملة الجريب هو اللي بيحدد مسافة الوقوف (مش قوة الفرامل)،
-      // فبننزّله لحوالي 1 g بدل 1.7 g — 75 كم/س بتقف في ~22 م مش 13.
-      const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
-      // معامل الفرملة الوحيد: 1.35 بيقرّب الوقفة من 100 لـ0 من ~2.6 ث لـ~1.9 ث.
-      // مابيلمسش التسارع ولا السقف ولا الجريب في الوضع العادي — الفرملة بس.
-      const BRAKE_GRIP = 1.28;
-      const slip = (braking ? 1.05 * BRAKE_GRIP : 3.1) * this.tuning.grip;
-      vc.setWheelFrictionSlip(2, slip); vc.setWheelFrictionSlip(3, slip);
-      // جريب أمامي أعلى: كان الافتراضي هو اللي بيحدد نصف قطر اللفة (understeer)
-      const slipF = (braking ? 1.45 * BRAKE_GRIP : 4.1) * this.tuning.grip;
-      vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
     }
+    const yawAssist = movingHand || this.driftActive ? 0.28 : 1;
     // توجيه حساس للسرعة
     // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
     const spd = Math.abs(this.speed || 0);   // م/ث
@@ -246,7 +267,7 @@ export class Taxi {
     const REV_YAW_MAX = 45 * Math.PI / 180;   // راد/ث
     const revOmegaCap = reverseAssist ? Math.min(Math.min(16.0, 3.0 + spd * 0.45) / Math.max(0.5, spd), REV_YAW_MAX) : 0;
     const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revOmegaCap/Math.max(1,spd))):maxSteer;
-    const target = inp.steer * reverseSteer;
+    const target = inp.steer * reverseSteer * (movingHand ? 0.62 : 1);
     this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
@@ -270,7 +291,7 @@ export class Taxi {
       const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
       const cap2 = Math.min(Math.abs(want), (reverseAssist ? revOmegaCap : 25.3 / Math.abs(spd))) * Math.sign(want || 1);
       const cur2 = this.body.angvel();
-      const k2 = Math.min(1, dt * 22);
+      const k2 = Math.min(1, dt * 22 * yawAssist);
       const ny2 = cur2.y + (cap2 - cur2.y) * k2;
       this.body.setAngvel({ x: cur2.x, y: ny2, z: cur2.z }, true);
       this.yawCapTarget = cap2;
@@ -297,8 +318,12 @@ export class Taxi {
       const aLatMax = reverseAssist?Math.min(16.0,3.0+spd*0.45):25.3;   // ~2 g لقدام: لازم عشان نصف القطر 6/12/22 م
       const omegaCap = Math.min(Math.abs(omegaWant), reverseAssist ? revOmegaCap : aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
       const cur = this.body.angvel();
-      const k = Math.min(1, dt * 40);
-      const ny = cur.y + (omegaCap - cur.y) * k;
+      const k = Math.min(1, dt * 40 * yawAssist);
+      // Rear lock lets the chassis rotate ahead of its velocity. Ramp out below drift speed.
+      const slipError = -Math.sign(inp.steer) * 0.27 - (this.driftSigned || 0);
+      const assistRear = movingHand ? -Math.max(-2.5, Math.min(2.5, slipError * 9)) * Math.min(1, Math.max(0, (spd - 4.5) / 3.5)) : 0;
+      const ny = movingHand ? cur.y + (omegaCap * 0.62 + assistRear - cur.y) * Math.min(1, dt * 14) : cur.y + (omegaCap - cur.y) * k;
+
       this.body.setAngvel({ x: cur.x, y: ny, z: cur.z }, true);
     }
     // Reverse-only roll / pitch damping keeps the suspension planted without forcing the body level on a curb.
@@ -366,6 +391,7 @@ export class Taxi {
     // العجلات بتفضل بتلف من السرعة القديمة لو منعناهاش
     if (this.wheelRot) for (let i = 0; i < this.wheelRot.length; i++) this.wheelRot[i] = 0;
     this.speed = 0;
+    this.handTime = 0; this.driftActive = false; this.driftAngle = 0; this.driftSigned = 0; this.driftSpeed = 0; this.driftLockout = 0;
     if (this.syncVisual) this.syncVisual();
   }
 }

@@ -150,7 +150,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       score:c?st.score:0,best:c?bestFor(c):null};
   }
 
-  function update(dt, inp) {
+  function update(dt, driftMeters) {
     if (!st.kind) return;
     const c = CHALLENGES.find((x) => x.id === st.id);
     const p = taxi.root.position;
@@ -175,8 +175,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
     }
 
     if (st.kind === 'drift') {
-      const hand = Math.abs(sp) > 6 && !!(inp && inp.handbrake);
-      if (hand) st.score += sp * dt * 12;
+      if (driftMeters > 0) st.score += driftMeters * 12;
       const left = Math.max(0, Math.round(c.duration - secs));
       if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' · سكور ' + Math.round(st.score) + ' · فاضل ' + left + ' ث');
       if (secs >= c.duration) finishDrift(c);

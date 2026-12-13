@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b253';
+const BUILD = 'b254';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -85,7 +85,7 @@ const progress = (p, msg) => {
 };
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
 const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
-async function stage(p, msg) { progress(p, t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
+async function stage(p, msg) { window.ct4BootPhase?.(p === 0.12 ? 'wasm' : 'initializing', { progress:p, message:t(msg) }); progress(p, t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
 const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
@@ -98,6 +98,13 @@ const TOD = {
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let daily, dailyAcc = 0, driftAcc = 0;
+let driftHud = null;
+function showDrift(active) {
+  if (!driftHud) return;
+  const label = active ? (isEn() ? "Drifting" : "زحلقة") : "";
+  if (driftHud.textContent !== label) driftHud.textContent = label;
+  driftHud.hidden = !active;
+}
 // مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
 let assistOff = false;
 let qualityKey = loadQuality();
@@ -123,6 +130,7 @@ async function boot() {
   try { await initRapierWasm(undefined, 5000); }
   catch (firstError) {
     console.warn('Rapier first attempt failed', firstError);
+    window.ct4BootPhase?.('wasm', { retry:true });
     progress(0.12, isEn() ? 'Retrying the physics engine…' : 'بنحاول نشغّل محرك الفيزياء تاني…');
     try { await initRapierWasm(); }
     catch (error) {
@@ -132,6 +140,7 @@ async function boot() {
     }
   }
 
+  window.ct4BootPhase?.('wasm-ready');
   await stage(0.22, 'بناء محرك العرض Babylon.js…');
   engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
   engine.setHardwareScalingLevel(q.key==='mobile' ? Math.max(q.scaling, window.devicePixelRatio||1) : q.scaling);   // موبايل: ريندر 1:1 مع CSS (DPR 1) — أرخص مكسب في الأداء
@@ -268,6 +277,9 @@ async function boot() {
       if (screens) screens.esc();
     }
   } });
+  driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
+  driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
+  document.body.appendChild(driftHud);
   hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
@@ -416,6 +428,7 @@ async function boot() {
   // The HTML owns the button from first paint; the engine takes over translation once loaded.
   document.addEventListener('ct4:lang', () => { window.ct4PaintIntroLanguage?.(); });
   window.ct4PaintIntroLanguage?.();
+  window.ct4BootPhase?.('ready');
   progress(1, t('جاهز'));
   if(lobby&&!QA_REQUESTED)lobby.open();
   const driveTip = () => {
@@ -551,6 +564,7 @@ async function boot() {
     map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
+    drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),
     camMode: () => camMode,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
@@ -1061,20 +1075,20 @@ function loop() {
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
-  if (isPaused()) { hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  if (isPaused()) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) traffic.update(dt);
   physAcc += dt;
-  let steps = 0;
+  let steps = 0, driftMeters = 0;
   while (physAcc >= FIXED && steps < 15) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
     taxi.update(FIXED, inp);
     const v0 = taxi.body.linvel();
     world.step();
-    taxi.postStep();
-    if (inp.handbrake && Math.abs(inp.steer) > .15 && taxi.speed > 6) driftAcc += FIXED;
+    taxi.postStep(FIXED, inp, v0);
+    if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
     if (eco) {
@@ -1149,7 +1163,8 @@ function loop() {
   if (garage) garage.update();
   if (race) race.update(dt);
   if (audio) audio.update(taxi, inp);
-  if (chals) chals.update(dt, inp);
+  if (chals) chals.update(dt, driftMeters);
+  showDrift(taxi.driftActive);
   peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
   updateCamera(dt);
   renderFrame();

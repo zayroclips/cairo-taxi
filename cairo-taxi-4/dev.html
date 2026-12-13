@@ -754,9 +754,17 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b253';
+  var B = 'b254';
   var started = false;
   var stale = false, doneChecking;
+  var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
+  window.ct4BootPhase = function (phase, details) {
+    bootLog.phase = phase;
+    bootLog.events.push({ phase:phase, ms:Math.round(performance.now()), details:details || null });
+    if (bootLog.events.length > 40) bootLog.events.shift();
+  };
+  var STREAM_IDLE_MS = 28000;
+
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
   function bundleSrc() {
     var qa = false;
@@ -787,25 +795,64 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2795248, qa: 2885998 };
+    var bundleSizes = { normal: 2797661, qa: 2888456 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
-    fetch(src, { cache: 'force-cache' }).then(async function (r) {
-      if (!r.ok || !r.body || !r.body.getReader) { inject(); return; }
-      var got = 0, reader = r.body.getReader(), chunks = [];
-      for (;;) {
-        var x = await reader.read();
-        if (x.done) break;
-        chunks.push(x.value); got += x.value.byteLength;
-        if (total > 0 && got <= total) {
-          var pct = Math.min(99, Math.floor(100 * got / total));
-          paint(pct, L('بننزّل اللعبة… ', 'Downloading the game… ') + pct + '%');
-        }
+    if (!window.AbortController) { inject(); return; }
+    async function download(attempt) {
+      var ctrl = new AbortController(), watchdog, idle = false, retryable = false;
+      var record = { attempt:attempt + 1, bytes:0, lastChunkMs:null, startMs:Math.round(performance.now()) };
+      bootLog.attempts.push(record);
+      window.ct4BootPhase('bundle-download', { attempt:attempt + 1 });
+      function arm() {
+        clearTimeout(watchdog);
+        watchdog = setTimeout(function () { idle = true; ctrl.abort(); }, STREAM_IDLE_MS);
       }
-      if (bar) bar.style.width = '100%';
-      if (msg) msg.textContent = L('بنشغّل اللعبة…', 'Starting the game…');
-      inject(new Blob(chunks, {type:'text/javascript'}));
-    }).catch(function () { inject(); });
+      arm();
+      try {
+        var u = new URL(src, location.href);
+        if (attempt) u.searchParams.set('ct4retry', String(Date.now()));
+        var r = await fetch(u, { cache:attempt ? 'no-store' : 'force-cache', signal:ctrl.signal });
+        record.status = r.status;
+        record.headers = {};
+        ['content-type','content-length','content-encoding','cache-control','age','x-cache','x-request-id'].forEach(function (key) {
+          var value = r.headers.get(key); if (value !== null) record.headers[key] = value;
+        });
+        if (!r.ok || !r.body || !r.body.getReader) {
+          if (!attempt && r.ok) { window.ct4BootPhase('bundle-starting'); inject(); return; }
+          throw new Error('Bundle HTTP ' + r.status);
+        }
+        var reader = r.body.getReader(), chunks = [];
+        arm();
+        for (;;) {
+          var x;
+          try { x = await reader.read(); } catch (e) { retryable = true; throw e; }
+          if (x.done) break;
+          if (!x.value.byteLength) continue;
+          arm(); chunks.push(x.value); record.bytes += x.value.byteLength;
+          record.lastChunkMs = Math.round(performance.now());
+          if (total > 0) {
+            var pct = Math.min(99, Math.floor(100 * record.bytes / total));
+            paint(pct, L('بننزّل اللعبة… ', 'Downloading the game… ') + pct + '%');
+          }
+        }
+        if (record.bytes !== total) { retryable = true; throw new Error('Incomplete bundle'); }
+        record.complete = true;
+        window.ct4BootPhase('bundle-starting');
+        if (bar) bar.style.width = '100%';
+        if (msg) msg.textContent = L('بنشغّل اللعبة…', 'Starting the game…');
+        inject(new Blob(chunks, {type:'text/javascript'}));
+      } catch (e) {
+        record.error = idle ? 'idle' : (retryable ? 'interrupted' : 'request-error');
+        if (!attempt && (idle || retryable)) {
+          paint(0, L('بنعيد تحميل اللعبة…', 'Retrying the game download…'));
+          return download(1);
+        }
+        window.ct4BootPhase('bundle-failed', { reason:record.error });
+        showRetry(L('تحميل اللعبة ما كملش. جرّب إعادة المحاولة.', 'The game download did not finish. Try again.'));
+      } finally { clearTimeout(watchdog); }
+    }
+    download(0);
   }
 
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
@@ -927,12 +974,8 @@ function ct4Load() {
     }).catch(function () {}).finally(doneChecking);
   } catch (e) { doneChecking(); }
   setTimeout(doneChecking, 1200);   // Don't wait indefinitely for the version check.
-  /* حارس التعليق: التحذير بيظهر لما الشريط يقف عن التقدّم فعلًا، مش بعد وقت ثابت.
-     جهاز بطيء بياخد وقته والشريط بيمشي = مفيش تحذير. الشريط وقف 13 ث = تحذير. */
+  // Streaming JS has its own byte-idle timer. The shell watchdog covers startup after the download.
   (function () {
-    /* 75 ثانية مش 13: الباندل لوحده على نت موبايل بطيء بياخد 35 ثانية، والـwasm بعده
-       25 ثانية، وفي المرحلتين الشريط ممكن يفضل ثابت. الحارس كان بيفتكر ده تعليق ويعمل
-       reload في نص التحميل. التقدّم الحقيقي بقى بالبايت من الـfetch، والسقف الكلي 90 ثانية. */
     var STALL_MS = 75000, HARD_MS = 90000, TICK = 500;
     var last = null, lastAt = Date.now(), warned = false, startedAt = Date.now();
     function sig() {
@@ -941,9 +984,9 @@ function ct4Load() {
     }
     var iv = setInterval(function () {
       var b = document.getElementById('boot');
-      if (!b || b.style.display === 'none' || warned) { clearInterval(iv); return; }
-      /* سقف كلي: بعد 90 ثانية من غير ما اللعبة تفتح، رسالة وزرار محاولة تانية —
-         مش reload تلقائي. اللاعب على نت بطيء ميفضلش في لوب. */
+      if (!b || b.style.display === 'none' || warned || window.__ct4Failed) { clearInterval(iv); return; }
+      if (bootLog.phase === 'bundle-download') { lastAt = startedAt = Date.now(); return; }
+      // After the JS arrives, bound initialization without reloading the page.
       if (Date.now() - startedAt >= HARD_MS) {
         warned = true; clearInterval(iv);
         showRetry(L('النت بطيء جدًا. جرّب إعادة المحاولة.', 'Your connection is very slow. Try again.'));
