@@ -108,7 +108,8 @@ function placeGasHint() {
   left = Math.max(8, Math.min(left, Math.round(vw - 8 - w)));
   h.style.left = left + 'px';
   // كان لازق على زرار ▲ ومغطّيه — بنرفعه فوقه بمسافة واضحة
-  h.style.top = Math.max(4, Math.round(r.top - 48)) + 'px';
+  // b308: كان بيلزق في حرف زرار ▲ — بنرفعه أعلى شوية
+  h.style.top = Math.max(4, Math.round(r.top - 60)) + 'px';
 }
 
 /* b306: طريقة التحكم — إيماءات (الافتراضي، إيد واحدة) أو أزرار.

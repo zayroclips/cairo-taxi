@@ -253,6 +253,9 @@ export function createMinimap(opts) {
   }
 
   // أسماء الشوارع والميدان: بتترسم كل إطار مع حجز موقع السهم الحالي (كانت طبقة ثابتة والسهم بيتحرك)
+  // b308: نقط الزباين بتترسم قبل أسماء الشوارع، فاسم الشارع كان بيقع فوق نقطة
+  // وأول حرف مايتقراش. بنسجّل النقط وأسماء الشوارع بتتفادى مكانها.
+  let lastPeopleDots = [];
   function drawNames() {
     if (!big) return;
     stationBox = stationLabelBox();
@@ -275,6 +278,11 @@ export function createMinimap(opts) {
       const cr = closeX.getBoundingClientRect(), mr = cv.getBoundingClientRect();
       if (cr.width > 2) boxes.push({ x0: cr.left - mr.left - pad, x1: cr.right - mr.left + pad, y0: cr.top - mr.top - pad, y1: cr.bottom - mr.top + pad });
     } catch (e) {}
+    // نقط الزباين المرسومة آخر فريم: الاسم بيتفاداها بدل ما يتكتب تحتها
+    for (let i = 0; i < lastPeopleDots.length; i++) {
+      const d = lastPeopleDots[i];
+      boxes.push({ x0: d[0] - d[2] - pad, x1: d[0] + d[2] + pad, y0: d[1] - d[2] - pad, y1: d[1] + d[2] + pad });
+    }
     const goal = (jobs && jobs.goal) ? jobs.goal() : null;
     const hitsAny = (cx, cy, w, h) => boxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
 
@@ -463,6 +471,7 @@ export function createMinimap(opts) {
     g.restore();
 
     // All six idle passengers have the same icon. Never promote one to a navigation arrow.
+    lastPeopleDots = [];
     const people=jobs?.waiting?.()||[];
     const placedPeople=reserved.slice();
     for(const person of people){
@@ -481,6 +490,7 @@ export function createMinimap(opts) {
         }
       }
       placedPeople.push([xx,yy,r+3*dpr]);
+      lastPeopleDots.push([xx, yy, r]);
       g.fillStyle='#5ce1ff';g.strokeStyle='#08222c';g.lineWidth=2*dpr;
       g.beginPath();g.arc(xx,yy,r,0,Math.PI*2);g.fill();g.stroke();
       g.fillStyle='#ffffff';
