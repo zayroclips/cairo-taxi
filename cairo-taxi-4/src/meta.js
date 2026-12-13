@@ -175,6 +175,9 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .buy{flex:0 0 auto;margin:0}
   .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
   .m-up .buy button:disabled,.m-up .buy button.is-blocked{background:#1c2a36;color:#7d8f9f}
+  /* الإنجليزي: العملة بعد الرقم في كل مكان (كانت بتتقلب لـ«EGP 400» بسبب اتجاه السطر) */
+  html[lang="en"] .m-pill b,html[lang="en"] .pr,html[lang="en"] .lock{unicode-bidi:isolate}
+  html[lang="en"] .m-pill b,html[lang="en"] .pr{direction:ltr}
   .m-up.m-repair{max-height:none}
   .m-up.m-repair .lock .partbuy{background:none;border:0;padding:0;color:#7ee0ff;font:800 10px Cairo,system-ui;text-decoration:underline;cursor:pointer}
   .daily-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
@@ -203,7 +206,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-soon{align-self:flex-start;font-size:9px;font-weight:800;color:#8fa4b8;background:#1c2a36;border:1px solid #2b3d4e;border-radius:999px;padding:2px 7px}
   /* z-index أعلى من .meta-root (٦٠): من غيره التوست كان بيرسم تحت طبقة الميتا ومحدش بيشوفه.
      عرض max-content عشان مايتقفلش في نص الشاشة، وتحط تحت سطر الليفل مباشرة عشان مايغطيش البار ولا أي زرار. */
-  .m-toast{position:fixed;top:120px;right:50%;transform:translateX(50%);width:max-content;max-width:min(80vw,420px);text-align:center;background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;z-index:70;pointer-events:none}
+  .m-toast{position:fixed;top:160px;right:50%;transform:translateX(50%);width:max-content;max-width:min(80vw,420px);text-align:center;background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;z-index:70;pointer-events:none}
   .m-toast.on{opacity:1}
   .m-veh button:disabled:not(.on){opacity:.65;cursor:not-allowed}
   .m-challenge-list{list-style:none;padding:0;margin:14px 0}.m-challenge-list li small,.m-challenge-list li .m-soon{display:block;margin-top:5px}
