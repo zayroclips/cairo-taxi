@@ -4,6 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS,SQUARE } from './city.js';
+import { getLang } from './i18n.js';
 
 const KEY = 'cairo-taxi4.chal.v1';
 
@@ -187,7 +188,10 @@ export function createChallenges(scene, taxi, hud, jobs) {
       const drop = st.lastSpeed - sp;
       if (drop > 7) st.damage += drop;
       st.lastSpeed = sp;
-      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · خدوش ' + Math.round(st.damage) + ' · اتحرك '+c.target+' م');
+      // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
+      const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
+      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · خدوش ' + Math.round(st.damage) + ' · ' +
+        (aboard ? 'اتحرك ' + c.target + ' م' : (getLang() === 'en' ? 'needs a passenger' : 'لازم زبون في العربية')));
       st.score += sp * dt;
       if (st.damage > 12) { finish(false, 'خدشت العربية'); return; }
       if (st.score > c.target) finish(true, 'وصلت نضيف');

@@ -7,6 +7,26 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>
+/* اللغة قبل أول رسم: الغلاف الثابت (اللوبي/التحميل/شاشة الشرح) مكتوب عربي في الماركب،
+   فلازم نقرا ?lang قبل ما المتصفح يرسم أي حاجة. مع ?lang=en بنخفي الصفحة لحد ما
+   ct4ApplyEarlyLanguage تترجم النصوص (في آخر السكربت اللي تحت)، فمفيش ومضة عربي بعدين
+   إنجليزي. الـtimeout شبكة أمان لو السكربت اللي تحت وقع لأي سبب. */
+(function () {
+  try {
+    var p = new URLSearchParams(location.search), q = p.get('lang');
+    var k = p.get('qa') === '1' ? 'ct4.qa.lang' : 'ct4.lang';
+    var en = (q === 'en') || (q !== 'ar' && localStorage.getItem(k) === 'en');
+    document.documentElement.lang = en ? 'en' : 'ar';
+    document.documentElement.dir = en ? 'ltr' : 'rtl';
+    if (en) {
+      document.documentElement.className += ' ct4-pre';
+      setTimeout(function () { document.documentElement.classList.remove('ct4-pre'); }, 2000);
+    }
+  } catch (e) {}
+})();
+</script>
+<style>html.ct4-pre body{visibility:hidden;}</style>
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>تاكسي القاهرة 4.0</title>
@@ -704,6 +724,9 @@ function ct4ApplyEarlyLanguage() {
   document.documentElement.lang = CT4_LANG;
   document.documentElement.dir = L('rtl', 'ltr');
   ct4EarlyTranslate(document.getElementById('boot'));
+  var ih = document.getElementById('ihelp'); if (ih) ct4EarlyTranslate(ih);   // «شرح» واقف بره #boot و#intro
+  var note = document.getElementById('bootNote');
+  if (note) note.textContent = L('بنحمّل المدينة… استنى ثانية', 'Loading the city… one sec');
   ct4PaintIntroLanguage();
   var retry = document.getElementById('bootRetry');
   if (retry) retry.textContent = L('إعادة المحاولة', 'Try again');
@@ -711,12 +734,15 @@ function ct4ApplyEarlyLanguage() {
   if (step && !step.dataset.ct4DownloadProgress) step.textContent = L('جاري التحميل…', 'Loading…');
 }
 if (CT4_LANG === 'en') ct4ApplyEarlyLanguage();
+try { document.documentElement.classList.remove('ct4-pre'); } catch (e) {}   // الغلاف اتكلم لغته: نعرض الصفحة
+/* عناصر بعد السكربت ده (#ihelp مثلاً) بتتولد بعده — بنعيد الترجمة أول ما الـDOM يخلص، قبل الباندل */
+try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG === 'en') ct4ApplyEarlyLanguage(); }); } catch (e) {}
 
 /* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b249';
+  var B = 'b250';
   var started = false;
   var stale = false, doneChecking;
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
@@ -749,7 +775,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2791817, qa: 2882567 };
+    var bundleSizes = { normal: 2792104, qa: 2882854 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     fetch(src, { cache: 'force-cache' }).then(async function (r) {

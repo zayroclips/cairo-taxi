@@ -37,7 +37,7 @@ export const CHALLENGES = [
   { id: 't24', ar: '٤ مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
   { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
   { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
-  { id: 't27', ar: 'سرعة ١٤٠ كم/س', en: 'Top speed 140 km/h', kind: 'speed', target: 140, bonus: 200, gift: null },
+  { id: 't27', ar: 'سرعة ١٢٩ كم/س', en: 'Top speed 129 km/h', kind: 'speed', target: 129, bonus: 200, gift: null },
   { id: 't28', ar: '٢٥٠ جنيه في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
   { id: 't29', ar: '٣ مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
   { id: 't30', ar: '١٢ ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }

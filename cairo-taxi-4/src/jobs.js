@@ -905,7 +905,8 @@ export function createJobs(scene, taxi, hud) {
     // لو العربية على شارع: الوجهة على نفس الشارع في خط مستقيم (سواقة من غير لفّ).
     // الراكب واقف عند العربية فبيركب أول ما تقف. الأجرة بتتحسب بالمتر المتحرك زي أي مشوار.
     setTrip(meters) {
-      const m = Math.max(60, Math.min(1500, Number(meters) || 400));
+      // أي مشوار تحت ٨٠م بيتبني هنا كمان مش في المولّد بس (كان setTrip(30) بيطلع ٥٧م)
+      const m = Math.max(MIN_LEG, Math.min(1500, Number(meters) || 400));
       if (!resetJob('ride', null)) return { error: 'No valid pickup or destination' };
       const p = pos();
       const fw = fwdOf();
@@ -947,9 +948,15 @@ export function createJobs(scene, taxi, hud) {
         sd = Math.hypot(drop.x - p.x, drop.z - p.z);
       }
       if (!drop || !safeSpot(drop.x, drop.z) || sd < 20) {
-        const alternative = spotOnStreet(p, 60, Math.max(120, m));
+        const alternative = spotOnStreet(p, MIN_LEG, Math.max(120, m));
         if (!alternative) { newJob(); return { error: 'No valid QA destination' }; }
         drop = alternative; sd = Math.hypot(drop.x - p.x, drop.z - p.z);
+      }
+      // الشارع ممكن يكون قصير في الاتجاه ده فالوجهة تطلع أقرب من ٨٠م — بناخد وجهة من
+      // المولّد بدل ما نقبل مشوار قصير. أي مشوار تحت ٨٠م بيتبني هنا بيترفض.
+      if (sd < MIN_LEG) {
+        const far = rideDestination(p, J.trips, null);
+        if (far && straight(far, p) >= MIN_LEG) { drop = { x: far.x, z: far.z }; sd = straight(far, p); }
       }
       J.pick = { x: p.x, z: p.z, qaFixture:true, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
       J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];

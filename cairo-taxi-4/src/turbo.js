@@ -1,5 +1,9 @@
 // التربو: دفعة سرعة أقوى بمقياس بيتفضّى مع الاستخدام وبيترجع لوحده
 // مفيش أي ملف صوت أو أصل خارجي — كله أرقام وحالة.
+// النيترو بيرفع سقف السرعة نفسه بنسبة ثابتة حتى من غير تطوير: من غير الرفعة دي
+// السقف بيفضل سقف العربية والقوة الزيادة بتتقصّ عليه، فأقصى سرعة كانت زي ما هي
+// بالنيترو ومن غيره. 10% = 100 → 110 كم/س، ونفس سقف «التربو 110 بالكتير».
+export const TURBO_CEIL_LIFT = 0.10;
 export function createTurbo(opts) {
   const { taxi, hud } = opts;
   const DRAIN = 0.40;    // المقياس بيفضى في ~2.5 ثانية — الدفعة محددة بالمدة دي
@@ -22,7 +26,7 @@ export function createTurbo(opts) {
     // سقف الدفعة = 1 + (nitroMul - 1) × 0.35: نيترو ٦ (×1.72) = سقف ×1.25 بس.
     // لو اتفتح كامل، لادا ستوك + نيترو = 172 وتعدّي كل أهداف التحديات وسلّم العربيات كله.
     const nm = (typeof taxi.nitroMul === 'number' && isFinite(taxi.nitroMul)) ? taxi.nitroMul : 1;
-    taxi.boostCeil = st.active ? 1 + (nm - 1) * 0.35 : 1;
+    taxi.boostCeil = st.active ? 1 + TURBO_CEIL_LIFT + (nm - 1) * 0.35 : 1;
     if (hud && hud.setTurbo) hud.setTurbo(st.meter, st.active);
   }
 
