@@ -248,7 +248,7 @@ export function createMeta(jobs, taxi, opts) {
       <div style="height:10px"></div>
       <!-- «كمّل» بقى في قايمة الوقفة بس (كان هنا زرار Resume تاني بيتلخبط معاه) -->
       <div style="height:6px"></div>
-      <button class="m-btn" data-go="close">${label('إغلاق', 'Close')}</button>
+      <button class="m-btn" data-go="close">${label('كمّل اللعب', 'Resume')}</button>
     </div>`;
     wire();
   }
