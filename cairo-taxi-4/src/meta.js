@@ -173,6 +173,17 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .buy{flex:0 0 auto;margin:0}
   .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
   .m-up .buy button:disabled{background:#1c2a36;color:#7d8f9f}
+  .daily-card{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:10px 12px;margin-bottom:8px;overflow-wrap:anywhere}
+  .daily-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+  .daily-card .tx{display:grid;gap:3px;min-width:0;font-size:13px}
+  .daily-card .tx small{color:#9fb3c6;font-size:11px}
+  .daily-card .m-icon{flex:0 0 30px}
+  .daily-card .lvlrow{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
+  .daily-card .lvlrow .bar{flex:1;min-width:0;height:6px;background:#0c141c;border:1px solid #273b4e;border-radius:999px;overflow:hidden}
+  .daily-card .lvlrow .bar i{display:block;height:100%;background:#7ee0ff}
+  .daily-card .lvlrow b{flex:0 0 auto;color:#9fb3c6;font-size:11px}
+  .daily-card .buy button{max-width:100%;border:0;border-radius:10px;padding:8px 14px;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer;white-space:normal}
+  .daily-card .buy button:disabled{background:#1c2a36;color:#9fb3c6;cursor:default}
   .m-veh{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:4px;margin-bottom:10px}
   /* موبايل: صفين ٣+٣ بدل ما النص يتكسر عشوائي */
   @media (max-width:560px){.m-veh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.m-veh button{width:100%}}
@@ -363,14 +374,14 @@ export function createMeta(jobs, taxi, opts) {
     const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2></div>
-      <div class="m-up">
+      <div class="daily-card">
         <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</b></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${num(ch.bonus)} ${label('ج.م', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
-      <div class="m-up">
+      <div class="daily-card">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
         <div style="font-size:11px;color:${ad ? '#9fb3c6' : '#ff9f43'};margin:6px 0">${ad ? tr('شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×٢') : tr('الإعلانات متاحة على CrazyGames بس')}</div>
         <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : (ad ? tr('شاهد إعلان · بونص ×٢') : tr('مش متاح هنا'))}</button></div>
