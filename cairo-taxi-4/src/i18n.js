@@ -70,11 +70,18 @@ function applyDir() {
   } catch (e) {}
 }
 // وحدة الفلوس: EGP في الإنجليزي، ج.م في العربي — نفس الوحدة في كل شاشة
-export const money = (n) => {
-  // أي رقم فلوس بيتقرّب لـ٢ عشري قبل العرض — كان بيطلع 6.8700000000000045 و +-0.165
+// أرقام الواجهة من مكان واحد. القاعدة اللي جرجس طلبها:
+//  - «hud»: لاتيني دايمًا (العداد، السرعة، المسافة، الوقت) — الأرقام الهندية على شاشة
+//    صغيرة بتتقرأ أبطأ، ومش عايزين نبطّأ اللعب.
+//  - «menu»: بلغة الصفحة (عربي-هندي في العربي) للقوائم والكروت.
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+export const num = (n, where = 'menu') => {
   const v = Math.round((Number(n) || 0) * 100) / 100;
-  return (v < 0 ? '-' + Math.abs(v) : String(v)) + (isEn() ? ' EGP' : ' ج.م');
+  const s = v < 0 ? '-' + Math.abs(v) : String(v);
+  if (where === 'hud' || isEn()) return s;
+  return s.replace(/\d/g, (d) => AR_DIGITS[+d]);
 };
+export const money = (n, where = 'menu') => num(n, where) + (isEn() ? ' EGP' : ' ج.م');
 export const t = (ar) => (lang === 'en' ? (MAP.get(String(ar).trim()) || ar) : ar);
 // ترجمة أي جملة مركّبة: بنقسّمها على الفواصل ونترجم الأجزاء المعروفة
 export function tLine(str) {

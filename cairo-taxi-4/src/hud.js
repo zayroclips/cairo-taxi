@@ -53,7 +53,7 @@ export function createHUD(opts) {
     if (sig === paxSig && paxEl.classList.contains('on')) return;
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : tr('اختار راكب')) + '</div>' + list.map(o =>
-      '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare) : '—') + '</em></b>' +
+      '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare, 'hud') : '—') + '</em></b>' +
       '<i><u class="k-' + (o.kindId || 'normal') + '">' + tr(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
       '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
@@ -645,7 +645,7 @@ export function createHUD(opts) {
       }
       // أرقام لاتينية في الوضع الإنجليزي: كانت Intl('ar-EG') بتحوّل ٥٩ لـ٥٩ حتى في en،
       // والخط اللاتيني بيعرضها كـ«0v» فالنص بيتكسر.
-      const n=isEn()?String(sec):new Intl.NumberFormat('ar-EG').format(sec);
+      const n=String(sec);   // HUD: أرقام لاتينية دايمًا
       // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
       // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
       abandonEl.textContent=warn
@@ -677,11 +677,11 @@ export function createHUD(opts) {
         if (!timerInt) timerInt = setInterval(paintTimer, 250);
       } catch (e) {}
     },
-    setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n); },
+    setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n, 'hud'); },
     refreshLang() {
       lastStreet = '';
       if (jobEl) jobEl.dataset.jobText = '';
-      if (cashEl && lastCash != null) cashEl.textContent = money(lastCash);
+      if (cashEl && lastCash != null) cashEl.textContent = money(lastCash, 'hud');
     },
     setEco(o) {
       if (fuelBar) {

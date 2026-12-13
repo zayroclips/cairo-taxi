@@ -2,7 +2,7 @@
 // بتقرا الفلوس من محفظة اللعبة (jobs) وبتخزّن المملوك والتطويرات في مفتاح واحد.
 import { CLASSIC_CARS, carById } from './cars-classic.js';
 import { CARS as GARAGE_CARS } from './garage.js';
-import { t as tr, getLang } from './i18n.js';
+import { t as tr, getLang, num } from './i18n.js';
 import { CHALLENGES } from './daily.js';
 import { CHALLENGES as PLAYABLE } from './challenges.js';
 const label = (ar, en) => getLang() === 'en' ? en : ar;
@@ -214,7 +214,7 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>${label('جنيه', 'EGP')}</small></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b>${num(money())}</b><small>${label('جنيه', 'EGP')}</small></div>
       <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${label('قطع غيار', 'Parts')}</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
@@ -258,7 +258,7 @@ export function createMeta(jobs, taxi, opts) {
   // «محتاج ٣٠٬٠٠٠ ج.م كمان» بالعربي، و«Need 30,000 EGP more» بالإنجليزي —
   // «كمان» لوحدها بتترجم "another" وبتطلع جملة مكسّرة في الإنجليزي
   function needMore(c) {
-    const n = (carPrice(c) - money()).toLocaleString('en');
+    const n = (carPrice(c) - money());
     return getLang() === 'en' ? `Need ${n} EGP more` : `${tr('محتاج')} ${n} ${tr('ج.م')} ${tr('كمان')}`;
   }
 
@@ -280,8 +280,8 @@ export function createMeta(jobs, taxi, opts) {
             : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
 
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
-            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
-            : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
+            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${num(c.price)} ${tr('ج.م')}</s> <b style="color:#39d98a">${num(carPrice(c))} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
+            : `${num(c.price)} ${tr('ج.م')}`}</div>
           <small>${label('السرعة القصوى بدون تطوير', 'Stock top speed')}: <bdi dir="ltr">${Math.round(c.speed*100)} ${label('كم/س','km/h')}</bdi></small>
           <div class="m-dots">${dots}</div>
           ${owned
@@ -313,7 +313,7 @@ export function createMeta(jobs, taxi, opts) {
     const veh = VEHICLES.map((v) => {
       const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
       const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
-      const requirement = v.price ? label(`مستوى ${v.gate} · ${v.price.toLocaleString('en')} ج.م`, `Level ${v.gate} · ${v.price.toLocaleString('en')} EGP`) : label('مجانًا','Free');
+      const requirement = v.price ? label(`مستوى ${v.gate} · ${num(v.price)} ج.م`, `Level ${v.gate} · ${num(v.price)} EGP`) : label('مجانًا','Free');
       return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مُختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('المستوى مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
     }).join('');
     const parts = gems();
@@ -332,7 +332,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
           ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         </div>
-        <b class="pr" dir="ltr" style="unicode-bidi:isolate">${cost.toLocaleString('en')} ${tr('ج.م')}</b>
+        <b class="pr" dir="ltr" style="unicode-bidi:isolate">${num(cost)} ${tr('ج.م')}</b>
         <div class="buy">
           <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
         </div>
@@ -408,7 +408,7 @@ export function createMeta(jobs, taxi, opts) {
     const balance = money();
     if (!(cost > 0) || balance < cost) return toast(tr('فلوسك مش كفاية'));
     if (root.querySelector('.m-confirm')) return;
-    const amt = n => n.toLocaleString('en') + (en ? ' EGP' : ' ج.م');
+    const amt = n => num(n) + (en ? ' EGP' : ' ج.م');
     const d = document.createElement('dialog');
     d.className = 'm-confirm';
     d.setAttribute('aria-labelledby', 'm-confirm-title');
@@ -474,7 +474,7 @@ export function createMeta(jobs, taxi, opts) {
           s.owned[id] = 1; s.car = id; save(s);
           addGems(1);
           applyEffects();
-          toast(`${tr('تم الشراء')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`);
+          toast(`${tr('تم الشراء')} · ${num(cost)} ${tr('ج.م')}`);
           showroom();
         });
       };
