@@ -10,3 +10,4 @@ node_modules/
 
 # Local QA link-gate settings; never commit a raw preview code.
 .dev-access-key
+.dev-access-key.*
