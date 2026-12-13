@@ -241,7 +241,9 @@ export function createMeta(jobs, taxi, opts) {
         <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
-      <button class="m-btn" data-go="close">${label('كمّل اللعب', 'Resume')}</button>
+      <!-- «كمّل» بقى في قايمة الوقفة بس (كان هنا زرار Resume تاني بيتلخبط معاه) -->
+      <div style="height:6px"></div>
+      <button class="m-btn" data-go="close">${label('إغلاق', 'Close')}</button>
     </div>`;
     wire();
   }

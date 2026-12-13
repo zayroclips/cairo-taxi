@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b251';
+const BUILD = 'b252';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -310,9 +310,9 @@ async function boot() {
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
-    onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())),
-    onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())),
-    onTrials: () => (chals && chals.open()),
+    onGarage: () => (screens && screens.close(), meta ? meta.open('showroom') : (garage && garage.open())),
+    onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
+    onTrials: () => (screens && screens.close(), chals && chals.open()),
     onRace: () => race && race.start(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
@@ -1006,12 +1006,30 @@ function modalList() {
 }
 let modalTop = null;
 // المفتوحة دلوقتي — بترتيب: اللي فوق الأول
+// أي قايمة/بانل مفتوح = خطوة في الـhistory، وزرار رجوع المتصفح يقفلها بدل ما يسيب اللعبة
+let ct4HistPushed = false;
+function syncMenuHistory() {
+  const any = openModals().length > 0;
+  if (any && !ct4HistPushed) { try { history.pushState({ ct4menu: 1 }, ''); ct4HistPushed = true; } catch (e) {} }
+  else if (!any && ct4HistPushed) { ct4HistPushed = false; }
+}
+try {
+  window.addEventListener('popstate', () => {
+    if (openModals().length > 0) {
+      ct4HistPushed = false;
+      const top = openModals()[0];
+      try { top.close(); } catch (e) {}
+    }
+  });
+} catch (e) {}
+
 function openModals() {
   const on = modalList().filter((l) => l.on());
   if (modalTop) on.sort((a, b) => (a.n === modalTop ? -1 : b.n === modalTop ? 1 : 0));
   return on;
 }
 function modalTick() {
+  try { syncMenuHistory(); } catch (e) {}
   const on = modalList().filter((l) => l.on());
   if (on.length > 1) {
     // آخر واحدة ظهرت هي اللي تفضل، والباقي يتقفل

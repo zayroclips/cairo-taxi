@@ -69,6 +69,7 @@ export function createScreens(opts) {
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
       body.innerHTML = '<div class="stitle">' + t('وقفة') + '</div>' +
+        '<button class="sclose" data-act="resume" aria-label="' + t('قفل') + '">×</button>' +
         '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
         '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
@@ -125,8 +126,9 @@ export function createScreens(opts) {
   function esc() {
     if (!open && opts.isBlocked && opts.isBlocked()) return false;
     if (open) {
-      if (parent) render(parent);
-      else close();
+      // Esc = إغلاق كامل لأي شاشة (الإعدادات/التحكم/عن اللعبة كانت بترجع للوقفة وتفضل مفتوحة).
+      // الرجوع خطوة واحدة بيفضل شغل زرار «رجوع» اللي جوه الشاشة.
+      close();
       return true;
     }
     render('pause');

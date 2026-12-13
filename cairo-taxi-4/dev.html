@@ -292,6 +292,11 @@ html[lang="en"] .ltitle-en{display:block;}
 #screen .swrap{width:100%;max-width:430px;max-height:100%;overflow:auto;background:rgba(10,17,26,.99);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;}
 .stitle{font-size:18px;font-weight:700;margin-bottom:4px;}
 .sbtn{width:100%;border-radius:12px;border:1px solid rgba(140,200,255,.28);background:rgba(255,255,255,.05);color:#eaf2ff;font-family:'Cairo',sans-serif;font-size:13.5px;padding:11px;}
+.sclose{position:absolute;top:8px;inset-inline-end:10px;width:34px;height:34px;border-radius:10px;border:1px solid rgba(140,200,255,.35);background:rgba(16,26,38,.92);color:#cfe6ff;font:800 18px/1 system-ui;cursor:pointer;z-index:2}
+/* القايمة على قد الشاشة من غير سكرول داخلي على 390×844 و1600×813 */
+#screen .swrap{max-height:calc(100vh - 16px)}
+#screen .sbody{display:flex;flex-direction:column;gap:6px;position:relative;min-height:0}
+@media (max-height:900px){#screen .sbtn{padding:8px;font-size:12.5px;min-height:0}#screen .stitle{margin:2px 0 4px;font-size:15px}#screen .ssec{margin:2px 0}}
 .sbtn.primary{background:linear-gradient(180deg,#2b7fd4,#1b5fa8);border-color:#8fd3ff;font-weight:700;}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px;border-top:1px solid rgba(255,255,255,.06);}
 .srow b{font-size:13px;}
@@ -745,7 +750,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b251';
+  var B = 'b252';
   var started = false;
   var stale = false, doneChecking;
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
@@ -778,7 +783,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2794495, qa: 2885245 };
+    var bundleSizes = { normal: 2795223, qa: 2885973 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     fetch(src, { cache: 'force-cache' }).then(async function (r) {
