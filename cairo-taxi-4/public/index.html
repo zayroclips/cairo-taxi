@@ -425,9 +425,11 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 }
 
 /* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */
-body.mapbig #ct4map{z-index:70;}
-body.mapbig #ct4mapx{z-index:72;}
-body.mapbig #ct4mapback{z-index:69;}
+/* الكانفس والزرار بيحطوا z-index inline، فالقاعدة محتاجة !important عشان تكسبهم */
+body.mapbig #ct4map{z-index:70 !important;}
+body.mapbig #ct4mapx{z-index:72 !important;}
+body.mapbig #ct4mapback{z-index:69 !important;}
+body.mapbig #ct4toast{display:none !important;}
 
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
