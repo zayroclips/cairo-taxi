@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b302';
+const BUILD = 'b303';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -65,14 +65,28 @@ const colliderNames = new Map();
 const boundaryWalls = [];
 const perf = { draws: 0, max: 0, triangles: 0 };
 
+let lastErrToast = 0;
 function fail(e) {
   console.error(e);
+  /* اللعبة خلصت تحميل = اللاعب شايف المدينة. أي خطأ بعد كده مينفعش يرجّعه لشاشة التحميل
+     ولا يعرضله stack (blob: و TypeError) — ده اللي كان بيحصل لما زرار التفويلة كراش. */
+  const inBoot = !!(bootEl && bootEl.style.display !== 'none');
+  if (!inBoot) {
+    const now = Date.now();
+    if (now - lastErrToast > 5000) {
+      lastErrToast = now;
+      try {
+        if (hud && hud.toast) hud.toast(isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة', 3500, 'warn');
+      } catch (x) {}
+    }
+    return;
+  }
   const message = e && e.bootMessage;
   if (!message) {
     errEl.style.display = 'block';
     errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
   }
-  // شاشة التحميل لازم تفضل فيها طريقة للخروج: زرار إعادة المحاولة
+  // شاشة التحميل لازم تفضل فيها طريقة للخروج: زرار إعادة التحميل
   try { if (window.ct4BootFail) window.ct4BootFail(message); } catch (x) {}
 }
 addEventListener('error', (ev) => fail(ev.error || ev.message));
@@ -574,6 +588,9 @@ async function boot() {
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({ dc: perf.draws, triangles: Math.round(perf.triangles), max: perf.max, active: scene.getActiveMeshes().length }),
     eco: () => eco.state(),
+    // ?qa=1 بس: نفس مسار زرار التفويلة/الإصلاح في المحطة بالحرف — لاختبار الدخان من الكونسول
+    ecoRefuel: () => (qaActive() && eco && eco.refuel ? eco.refuel() : null),
+    ecoRepair: () => (qaActive() && eco && eco.repair ? eco.repair() : null),
     rescue: () => (rescue ? rescue.rescue('manual') : null),
     rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
     turbo: () => (turbo ? turbo.state() : null),

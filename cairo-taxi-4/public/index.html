@@ -423,8 +423,10 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   /* الخريطة الكبيرة طبقة كاملة في الأفقي: التنبيه يختفي بدل ما يبان نصّه */
   body.mapbig #job{display:none;}
   /* شريط الإشعار كان بيركب على الميني-ماب في الأفقي (z 59 فوق 22) — بيبدأ بعدها */
-  /* التوست في الأفقي فوق خالص: كان بيغطي سطر المهمة (تداخل ١٧px) */
-  #ct4toast{left:150px !important; right:8px !important; top:6px !important; bottom:auto !important; transform:none !important;}
+  /* التوست في الأفقي: مكان تالت بين الشريحة وسطر الشغل — مش فوق ولا تحت.
+     الشريحة (#top/#street) بتخلص عند y=42، سطر الشغل #job عند y=123، والميني-ماب س=١٠–١٣٨.
+     top:48 وارتفاع ٤٨ → 48..96: تحت الشريحة بـ٦px وفوق سطر الشغل بـ٢٧px، ومفيش تقاطع أفقي مع الميني-ماب. */
+  #ct4toast{left:150px !important; right:8px !important; top:48px !important; bottom:auto !important; transform:none !important;}
 }
 
 /* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */

@@ -223,8 +223,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   }
 
   function refuelNow() {
-    const money = jobs.money();
-    if (money <= 1 && !E.freeDone) {          // أول تفويلة للاعب الجديد ببلاش
+    // الاسم كان `money` — وده كان بيعمل shadow على `money()` المنسّقة المستوردة من i18n،
+    // فأول تفويلة بفلوس كانت بتنادي رقم كأنه دالة: TypeError: money is not a function
+    // (في الـbundle كان بيظهر «N is not a function»). الاسم بقى `wallet`.
+    const wallet = jobs.money();
+    if (wallet <= 1 && !E.freeDone) {          // أول تفويلة للاعب الجديد ببلاش
       E.fuel = 100; E.freeDone = true; E.refuels++;
       say(isEn() ? 'Station · first fill is free · fuel 100%' : 'محطة · تعبئة أولى مجانية · بنزين 100%');
       return { ok: true, paid: 0 };
