@@ -20,8 +20,8 @@ export const CHALLENGES = [
   { id: 't9',  ar: 'كومبو ×٤', en: 'COMBO x4', kind: 'combo', target: 4, bonus: 200, gift: null },
   { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
 
-  { id: 't11', ar: 'سرعة ١١٢ كم/س', en: 'Top speed 112 km/h', kind: 'speed', target: 112, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ٩٨ كم/س', en: 'Top speed 98 km/h', kind: 'speed', target: 98, bonus: 240, gift: null },
+  { id: 't11', ar: 'سرعة ١٢٥ كم/س', en: 'Top speed 125 km/h', kind: 'speed', target: 125, bonus: 160, gift: null },
+  { id: 't12', ar: 'سرعة ١١٠ كم/س', en: 'Top speed 110 km/h', kind: 'speed', target: 110, bonus: 240, gift: null },
 
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
@@ -29,15 +29,15 @@ export const CHALLENGES = [
   { id: 't16', ar: '١٨٠ جنيه في اليوم', en: '180 EGP', kind: 'fare', target: 180, bonus: 260, gift: null },
   { id: 't17', ar: 'دقيقة بدون خبطة', en: '1 MIN CLEAN', kind: 'noDmgSec', target: 60, bonus: 200, gift: null },
   { id: 't18', ar: 'دقيقتين بدون خبطة', en: '2 MIN CLEAN', kind: 'noDmgSec', target: 120, bonus: 280, gift: 'paint:#7ee0ff' },
-  { id: 't19', ar: '٣ مشاوير مستعجلة', en: '3 TIMED', kind: 'fastTrips', target: 3, bonus: 240, gift: null },
-  { id: 't20', ar: 'مشوارين لمسافة بعيدة', en: '2 LONG TRIPS', kind: 'longTrips', target: 2, bonus: 260, gift: null },
-  { id: 't21', ar: 'مشوار واحد بسرعة', en: 'QUICK TRIP', kind: 'fastTrips', target: 1, bonus: 150, gift: null },
+  { id: 't19', ar: '٣ مشاوير بوقت أو بقشيش', en: '3 timed or tipped trips', kind: 'fastTrips', target: 3, bonus: 240, gift: null },
+  { id: 't20', ar: 'مشوارين، كل واحد أكتر من ٩٠٠ متر', en: '2 trips over 900 m each', kind: 'longTrips', target: 2, bonus: 260, gift: null },
+  { id: 't21', ar: 'مشوار بوقت أو بقشيش', en: '1 timed or tipped trip', kind: 'fastTrips', target: 1, bonus: 150, gift: null },
   { id: 't22', ar: '٢.٥ كم في المدينة', en: '2.5 KM', kind: 'meters', target: 2500, bonus: 240, gift: null },
   { id: 't23', ar: '١٠ مشاوير نظيفة', en: '10 CLEAN TRIPS', kind: 'cleanTrips', target: 10, bonus: 260, gift: null },
   { id: 't24', ar: '٤ مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
   { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
   { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
-  { id: 't27', ar: '١٢٨ كم/س في المدينة', en: 'Top speed 128 km/h', kind: 'speed', target: 128, bonus: 200, gift: null },
+  { id: 't27', ar: 'سرعة ١٤٠ كم/س', en: 'Top speed 140 km/h', kind: 'speed', target: 140, bonus: 200, gift: null },
   { id: 't28', ar: '٢٥٠ جنيه في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
   { id: 't29', ar: '٣ مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
   { id: 't30', ar: '١٢ ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }
@@ -103,6 +103,7 @@ export function createChallenges(ctx) {
   };
   let last = { trips: null, dmg: null, fare: null, meters: 0, cleanStreak: 0, lastDmgAt: Date.now() };
   let hudEl = null;
+  let driftActive = false;
   // الدهان المكسوب من تحدي سابق بيفضل على العربية بعد ما اللعبة تقفل وتفتح
   try {
     const savedPaint = read('ct4.gift.paint.v1', null);
@@ -125,14 +126,15 @@ export function createChallenges(ctx) {
     if (!hudEl) return;
     const tg = target();
     const v = Math.min(tg, st.progress);
-    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : (v + ' / ' + tg);
+    const label = ch.kind === 'meters' ? (Math.round(v) + ' / ' + tg + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${(Math.floor(v * 10) / 10).toFixed(1)} / ${tg} ${getLang() === 'en' ? 's' : 'ث'}` : `${v} / ${tg}`;
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
     const nm = title();
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
+    const driftText = ch.kind === 'driftSec' && !st.done ? (getLang() === 'en' ? (driftActive ? 'Drifting' : 'Drift not counting') : (driftActive ? 'الدريفت بيتحسب' : 'الدريفت مش بيتحسب')) : '';
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
-      '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>';
+      '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>' + (driftText ? `<div style="color:${driftActive ? '#39d98a' : '#bdd5e6'}">${driftText}</div>` : '');
   }
 
   function grant(gift) {
@@ -179,7 +181,7 @@ export function createChallenges(ctx) {
   }
 
   // التقدّم من أحداث اللعبة الحقيقية
-  function tick() {
+  function tick(dt = 0.25, driftSeconds = 0) {
     ensureHud();
     const j = jobs && jobs.state ? jobs.state() : null;
     const e = eco && eco.state ? eco.state() : null;
@@ -197,8 +199,8 @@ export function createChallenges(ctx) {
       if (ch.kind === 'cleanTrips') { if (!dmgUp) st.progress += newTrips; }
       // «مستعجل» = مشوار خلص في وقته. قبل كده كان بيستنى مهمة kind='timed' اللي مش موجودة
       // في اللعب الحر خالص (اتنين بس في القصة) — فالتحدي كان مستحيل.
-      if (ch.kind === 'fastTrips' && (j.kind === 'timed' || (j.paid || 0) > (j.fare || 0))) st.progress += newTrips;
-      if (ch.kind === 'longTrips' && (j.meters || 0) > 900) st.progress += newTrips;
+      if (ch.kind === 'fastTrips' && j.lastCompleted?.ok && ((j.lastCompleted.kind === 'timed' && j.lastCompleted.inTime) || j.lastCompleted.tip > 0)) st.progress += newTrips;
+      if (ch.kind === 'longTrips' && j.lastCompleted?.ok && j.lastCompleted.meters > 900) st.progress += newTrips;
       last.trips = j.trips || 0;
     }
     // مسافة
@@ -213,8 +215,8 @@ export function createChallenges(ctx) {
     if (ch.kind === 'speed' && taxi) st.progress = Math.max(st.progress, Math.round(Math.abs(taxi.speed || 0) * 3.6));
     // دريفت
     if (ch.kind === 'driftSec') {
-      const drifting = taxi && Math.abs(taxi.speed || 0) > 6 && ctx.isHandbrake && ctx.isHandbrake();
-      if (drifting) st.progress += 0.25;
+      driftActive = driftSeconds > 0;
+      if (driftActive && !st.done) st.progress = Math.min(target(), st.progress + driftSeconds);
     }
     // جنيه
     if (ch.kind === 'fare') {
@@ -225,10 +227,10 @@ export function createChallenges(ctx) {
     // دقايق بدون خبطة
     if (ch.kind === 'noDmgSec') {
       if (dmgUp) st.progress = 0;
-      else st.progress += 0.25;
+      else st.progress += dt;
     }
     last.dmg = dmgNow;
-    if (st.progress >= target() && !st.done) complete(1);
+    if (st.progress + 1e-6 >= target() && !st.done) complete(1);
     else if (!st.done) { write(KEY, st); }
     renderHud();
   }

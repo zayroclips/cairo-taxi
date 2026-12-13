@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b247';
+const BUILD = 'b249';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -97,7 +97,7 @@ const TOD = {
 };
 
 let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
-let daily, dailyAcc = 0;
+let daily, dailyAcc = 0, driftAcc = 0;
 // مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
 let assistOff = false;
 let qualityKey = loadQuality();
@@ -268,7 +268,7 @@ async function boot() {
       if (screens) screens.esc();
     }
   } });
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('daily') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -293,7 +293,7 @@ async function boot() {
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip') });
-  daily = createDaily({ jobs, eco, taxi, turbo, hud, isHandbrake: () => !!input.handbrake });
+  daily = createDaily({ jobs, eco, taxi, turbo, hud });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
     audio,
@@ -311,7 +311,8 @@ async function boot() {
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
     onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())),
-    onChallenges: () => (meta ? meta.open('daily') : (chals && chals.open())),
+    onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())),
+    onTrials: () => (chals && chals.open()),
     onRace: () => race && race.start(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
@@ -330,7 +331,7 @@ async function boot() {
     onMode: (m) => {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       else if (m === 'race') { if (race) race.start(2); }
-      else if (m === 'chals') { if (chals) chals.open(); }
+      else if (m === 'chals') { if (meta) meta.open('challenges'); }
       else if (m === 'daily') { if (meta) meta.open('daily'); }
       else if (m === 'garage') { if (garage) garage.open(); }
       else if (m === 'story') startStoryMode();
@@ -1050,6 +1051,7 @@ function loop() {
     const v0 = taxi.body.linvel();
     world.step();
     taxi.postStep();
+    if (inp.handbrake && Math.abs(inp.steer) > .15 && taxi.speed > 6) driftAcc += FIXED;
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
     if (eco) {
@@ -1118,7 +1120,7 @@ function loop() {
     guideAcc = 0;
   }
   if (jobs) jobs.update(dt);
-  if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { dailyAcc = 0; daily.tick(); } }
+  if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) eco.update(dt);
   if (garage) garage.update();

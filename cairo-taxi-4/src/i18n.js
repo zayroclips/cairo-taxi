@@ -59,6 +59,14 @@ function applyDir() {
     if (keys) { keys.dir = ltr ? 'ltr' : 'rtl'; keys.style.flexDirection = ltr ? 'row-reverse' : 'row'; }
     const boot = document.getElementById('boot');
     if (boot) boot.dir = ltr ? 'ltr' : 'rtl';
+    // زرار اللغة في شاشة البداية: لازم يقول اللغة اللي هيروحلها، مش اللي هو فيها.
+    // applyDir بتشتغل من setLang مباشرة، فمن غير السطور دي الزرار بيفضل على لغة الضغطة اللي قبلها
+    // لحد ما الباندل يخلص تحميل ويعيد الرسم.
+    const lb = document.getElementById('langBtn');
+    if (lb) {
+      lb.innerHTML = '<span aria-hidden="true">⇄</span> ' + (ltr ? '<span lang="ar">العربية</span>' : '<span lang="en">English</span>');
+      lb.setAttribute('aria-label', ltr ? 'Switch to Arabic' : 'بدّل للإنجليزية');
+    }
   } catch (e) {}
 }
 // وحدة الفلوس: EGP في الإنجليزي، ج.م في العربي — نفس الوحدة في كل شاشة

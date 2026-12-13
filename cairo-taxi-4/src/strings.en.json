@@ -1,6 +1,6 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 707,
+ "count": 708,
  "translation": {
   "translated": 531,
   "skip": 60,
@@ -5723,6 +5723,14 @@
    "en": "Top speed 90 km/h",
    "where": [
     "src/daily.js"
+   ]
+  },
+  {
+   "key": "s0708",
+   "ar": "تحديات الزمن",
+   "en": "Time Trials",
+   "where": [
+    "src/screens.js"
    ]
   }
  ]

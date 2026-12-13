@@ -15,7 +15,11 @@ export function createMinimap(opts) {
   const stCv = document.createElement('canvas');
   const stx = stCv.getContext('2d');
   let stale = true;
-  document.addEventListener('ct4:lang', () => { stale = true; draw(true); });
+  document.addEventListener('ct4:lang', () => {
+    btn.textContent = tr(big ? 'قفل الخريطة' : 'خريطة');
+    closeX.setAttribute('aria-label', tr('قفل الخريطة'));
+    stale = true; draw(true);
+  });
   const withCtx = (ctx, fn) => { const prev = g; g = ctx; try { fn(); } finally { g = prev; } };
   // view: مركز الكادر بالعالم + زوم (0.75× = الخريطة كلها)
   let zoom = 1, viewX = null, viewZ = null;

@@ -3,6 +3,12 @@
 import { CLASSIC_CARS, carById } from './cars-classic.js';
 import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang } from './i18n.js';
+import { CHALLENGES } from './daily.js';
+const label = (ar, en) => getLang() === 'en' ? en : ar;
+const vehicleName = v => label(v.ar, v.en);
+const speedCar = goal => CLASSIC_CARS.slice().sort((a,b)=>a.price-b.price).find(c => Math.round(100*c.speed) >= goal+2);
+const speedRequirement = goal => { const c = speedCar(goal); return c ? label(`من غير تطوير: ${c.ar} أو عربية أسرع.`, `Stock: ${c.en} or faster.`) : label('محتاجة تطوير موتور.','Requires an engine upgrade.'); };
+const driftRequirement = () => label('لف وإنت ضاغط فرامل اليد وماشي لقدّام أسرع من ٢١.٦ كم/س. الوقت بيتجمع.', 'Steer with the handbrake held while moving forward above 21.6 km/h. Time adds up.');
 
 const META_KEY = 'ct4.meta.v1';
 const GEMS_KEY = 'ct4.gems.v1';
@@ -172,6 +178,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-soon{align-self:flex-start;font-size:9px;font-weight:800;color:#8fa4b8;background:#1c2a36;border:1px solid #2b3d4e;border-radius:999px;padding:2px 7px}
   .m-toast{position:fixed;bottom:16px;right:50%;transform:translateX(50%);background:#1d2a37;border:1px solid #2b3d4e;color:#e9f0f6;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s}
   .m-toast.on{opacity:1}
+  .m-veh button:disabled:not(.on){opacity:.65;cursor:not-allowed}
+  .m-challenge-list{list-style:none;padding:0;margin:14px 0}.m-challenge-list li small,.m-challenge-list li .m-soon{display:block;margin-top:5px}
   .m-confirm{width:min(360px,calc(100vw - 28px));max-width:none;margin:auto;padding:20px;border:1px solid #4b5e72;border-radius:16px;background:#0b1a22;color:#eaf2f5;font:inherit;direction:inherit}
   .m-confirm::backdrop{background:rgba(4,10,16,.78)}
   .m-confirm h2{margin:0 0 10px;font-size:20px}.m-confirm .item{font-weight:700;overflow-wrap:anywhere}
@@ -182,6 +190,7 @@ export function createMeta(jobs, taxi, opts) {
   `;
   document.head.appendChild(css);
 
+  root.setAttribute('data-no-i18n', ''); // Meta renders its strings; never translate an already-localized dom tree.
   const money = () => (jobs && jobs.money ? jobs.money() : 0);
   // التوست لازم يعيش برّه root: كل رندر بيعمل root.innerHTML = '' فيمسحه قبل ما اللاعب يشوفه
   const toast = (t) => {
@@ -197,13 +206,13 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>${tr('جنيه')}</small></div>
-      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${tr('قطع غيار')}</small></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b>${money().toLocaleString('en')}</b><small>${label('جنيه', 'EGP')}</small></div>
+      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${label('قطع غيار', 'Parts')}</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>${tr('لفل')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${pct}%</span> ${tr('للمستوى الجاي')}</span></div>
+      <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${pct}%</span> ${label('للمستوى الجاي', 'to next level')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -212,22 +221,22 @@ export function createMeta(jobs, taxi, opts) {
     const s = state();
     const lvl = levelOf(trips());
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-logo"><h1>CAIRO TAXI</h1>${getLang() === 'en' ? '' : `<span>${tr('تاكسي القاهرة')}</span>`}</div>
+      <div class="m-logo"><h1>${label('تاكسي القاهرة','CAIRO TAXI')}</h1></div>
       <div class="m-round">
-        <button data-go="workshop"><span>🛠</span>${tr('الورشة')}</button>
-        <button data-go="showroom"><span>🏛</span>${tr('المعرض')}</button>
-        <button disabled title="${tr('قريبًا')}"><span>⭐</span>${tr('قريبًا')}</button>
+        <button data-go="workshop"><span>🛠</span>${label('الورشة', 'Workshop')}</button>
+        <button data-go="showroom"><span>🏛</span>${label('المعرض', 'Showroom')}</button>
+        <button disabled title="${label('قريبًا','Soon')}"><span>⭐</span>${label('قريبًا','Soon')}</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${tr('تحدي يومي')}</b><small>${D() && D().label ? D().label() : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${tr('العب')}</span></div>
-        <div class="m-mode"><b>${tr('سابق الزمن')}</b><small>${tr('كارت شكل — قريبًا')}</small><span class="m-soon">${tr('قريبًا')}</span></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي يومي', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><span class="m-soon" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</span></div>
+        <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('كارت شكل قريبًا','Cosmetic reward coming soon')}</small><span class="m-soon">${label('قريبًا','Soon')}</span></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${tr('لفل')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? tr(VEHICLES.find((v) => v.id === s.vehicle).ar) : ''}</span></div>
+        <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
-      <button class="m-btn" data-go="close">${tr('كمّل اللعب')}</button>
+      <button class="m-btn" data-go="close">${label('كمّل اللعب', 'Resume')}</button>
     </div>`;
     wire();
   }
@@ -245,7 +254,7 @@ export function createMeta(jobs, taxi, opts) {
 
   function showroom() {
     const s = state();
-    const cards = CLASSIC_CARS.map((c) => {
+    const cards = CLASSIC_CARS.slice().sort((a,b) => a.price-b.price).map((c) => {
       const owned = !!s.owned[c.id];
       const driving = s.car === c.id;
       const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
@@ -263,6 +272,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
             ? `<s style="opacity:.45;font-size:11px;font-weight:600">${c.price.toLocaleString('en')} ${tr('ج.م')}</s> <b style="color:#39d98a">${carPrice(c).toLocaleString('en')} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
             : `${c.price.toLocaleString('en')} ${tr('ج.م')}`}</div>
+          <small>${label('السرعة القصوى بدون تطوير', 'Stock top speed')}: <bdi dir="ltr">${Math.round(c.speed*100)} ${label('كم/س','km/h')}</bdi></small>
           <div class="m-dots">${dots}</div>
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
@@ -273,7 +283,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('المعرض') : 'المعرض · SHOWROOM'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2></div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
@@ -288,16 +298,18 @@ export function createMeta(jobs, taxi, opts) {
     // المركبة بتعدّل الأجرة — من غير السطر ده اللاعب بيدفع ٢٥٠٠ ج.م على حاجة مش شايف فايدتها
     const curVeh = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
     const farePct = Math.round((curVeh.fare - 1) * 100);
-    const vehNote = farePct === 0 ? '' : `<div class="m-vnote">${tr(curVeh.ar)} · ${tr('الأجرة')} <b dir="ltr" style="unicode-bidi:isolate">${farePct > 0 ? '+' : ''}${farePct}%</b></div>`;
-    const veh = VEHICLES.map((v) => {
-      const on = s.vehicle === v.id;
-      const locked = lvl < v.gate;
-      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${locked ? 'disabled' : ''}>${tr(v.ar)}<small>${locked ? `${tr('ليفل')} ${v.gate}` : (v.price ? `${v.price.toLocaleString('en')} ${tr('ج.م')}` : tr('مجانًا'))}</small></button>`;
-    }).join('');
+    const vehNote = farePct === 0 ? '' : `<div class="m-vnote">${vehicleName(curVeh)} · ${tr('الأجرة')} <b dir="ltr" style="unicode-bidi:isolate">${farePct > 0 ? '+' : ''}${farePct}%</b></div>`;
     const en = getLang() === 'en';
+    const veh = VEHICLES.map((v) => {
+      const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
+      const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
+      const requirement = v.price ? label(`مستوى ${v.gate} · ${v.price.toLocaleString('en')} ج.م`, `Level ${v.gate} · ${v.price.toLocaleString('en')} EGP`) : label('مجانًا','Free');
+      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مُختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('المستوى مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
+    }).join('');
     const parts = gems();
     const damage = opts?.damage?.() || 0;
     const repairLabel = en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة';
+    const repairsShort = parts < 1 ? label('قطع الغيار مش كفاية','Not enough spare parts') : '';
     const repairInfo = damage > 0 ? (en ? `Damage: ${Math.round(damage * 100)}%` : `الضرر: ${Math.round(damage * 100)}%`) : (en ? 'No damage' : 'العربية سليمة');
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
@@ -306,21 +318,21 @@ export function createMeta(jobs, taxi, opts) {
       const maxed = l >= u.max;
       return `<div class="m-up">
         <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
-          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : tr(u.ar) + ' · ' + u.en}</b><small>${tr('مستوى')} <span dir="ltr" style="unicode-bidi:isolate">${l} / ${u.max}</span></small></div>
+          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : u.ar}</b><small>${tr('مستوى')} <span dir="ltr" style="unicode-bidi:isolate">${l} / ${u.max}</span></small></div>
           <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
         ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         <div class="buy">
-          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
         </div>
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('الورشة') : 'الورشة · WORKSHOP'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up"><div>${repairInfo}</div><div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${repairLabel}</button></div></div>
+      <div class="m-up"><div>${repairInfo}</div>${repairsShort ? `<small>${repairsShort}</small>` : ''}<div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${repairLabel}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
@@ -338,13 +350,13 @@ export function createMeta(jobs, taxi, opts) {
     const ad = d.adAvailable();
     const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم · DAILY'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2></div>
       <div class="m-up">
-        <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : (d.label ? d.label('en') : ch.en)}</small></div>
+        <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(tg, Math.round(st.progress))}/${tg}</b></div>
-        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${tr('جنيه')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
+        <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${label('جنيه', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
@@ -359,6 +371,17 @@ export function createMeta(jobs, taxi, opts) {
     if (adBtn && ad && !st.bonusDone) {
       adBtn.onclick = () => { const r = d.watchAd(); if (!r.ok) toast(tr('الإعلان مش متاح دلوقتي')); };
     }
+  }
+
+  function challengeList() {
+    const active = D()?.challenge()?.id;
+    const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="${label('rtl','ltr')}">${i+1}. ${label(c.ar,c.en)}</bdi>
+      ${c.kind === 'speed' ? `<small>${speedRequirement(c.target)}</small>` : c.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}
+      ${c.id === active ? `<span class="m-soon">${label('تحدي اليوم','Today')}</span>` : ''}</li>`).join('');
+    root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2></div>
+      <p>${label('دي قائمة شروط الـ٣٠ تحدي. المكافأة لتحدي اليوم بس.','Browse the rules for all 30 challenges. Only the daily challenge earns a reward.')}</p>
+      <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button><ol class="m-challenge-list">${rows}</ol></div>`;
+    wire();
   }
 
   function confirmPurchase(trigger, item, cost, commit) {
@@ -403,10 +426,11 @@ export function createMeta(jobs, taxi, opts) {
       b.onclick = () => {
         const g = b.getAttribute('data-go');
         if (g === 'close') return close();
-        if (g === 'home') return home();
-        if (g === 'showroom') return showroom();
-        if (g === 'workshop') return workshop();
-        if (g === 'daily') return dailyScreen();
+        if (g === 'home') { screen = 'home'; return home(); }
+        if (g === 'showroom') { screen = g; return showroom(); }
+        if (g === 'workshop') { screen = g; return workshop(); }
+        if (g === 'daily') { screen = g; return dailyScreen(); }
+        if (g === 'challenges') { screen = g; return challengeList(); }
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
@@ -490,6 +514,15 @@ export function createMeta(jobs, taxi, opts) {
     if (opts && opts.onEffects) opts.onEffects(e);
   }
 
+  document.addEventListener('ct4:lang', () => {
+    if (!root.classList.contains('on') || root.querySelector('.m-confirm[open]')) return;
+    if (screen === 'showroom') showroom();
+    else if (screen === 'workshop') workshop();
+    else if (screen === 'daily') dailyScreen();
+    else if (screen === 'challenges') challengeList();
+    else home();
+  });
+
   function open(which) {
     opts?.onOpen?.();
     root.classList.add('on');
@@ -497,6 +530,7 @@ export function createMeta(jobs, taxi, opts) {
     if (screen === 'showroom') showroom();
     else if (screen === 'workshop') workshop();
     else if (screen === 'daily') dailyScreen();
+    else if (screen === 'challenges') challengeList();
     else home();
     applyEffects();
   }

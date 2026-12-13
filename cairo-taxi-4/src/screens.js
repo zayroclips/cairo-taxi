@@ -52,6 +52,8 @@ export function createScreens(opts) {
     const out = [];
     if (opts.onGarage) out.push(['garage', 'الجراج']);
     if (opts.onChallenges) out.push(['chals', 'التحديات']);
+    // «التحديات» بقت تفتح شاشة التحدي اليومي، فالـ٦ تحديات الزمنية محتاجة مدخلها الخاص
+    if (opts.onTrials) out.push(['trials', 'تحديات الزمن']);
     if (opts.onRace) out.push(['race', 'سباق']);
     if (opts.onStory) out.push(['story', 'القصة']);
     const s = aud();
@@ -148,6 +150,7 @@ export function createScreens(opts) {
       // زراير اللعب: نقفل الوقفة الأول (الشاشة z-index أعلى من الجراج والتحديات)
       if (act === 'garage') { close(); if (opts.onGarage) opts.onGarage(); return; }
       if (act === 'chals') { close(); if (opts.onChallenges) opts.onChallenges(); return; }
+      if (act === 'trials') { close(); if (opts.onTrials) opts.onTrials(); return; }
       if (act === 'race') { close(); if (opts.onRace) opts.onRace(); return; }
       if (act === 'story') { close(); if (opts.onStory) opts.onStory(); return; }
       if (act === 'mute') { if (opts.onMute) opts.onMute(); render('pause'); return; }

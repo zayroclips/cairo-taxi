@@ -86,7 +86,7 @@ function roadDist(a, b) {
   const dx = Math.abs(a.x - b.x), dz = Math.abs(a.z - b.z);
   return (dx + dz) * 1.02;
 }
-function spotOnStreet(near, minD, maxD) {
+function spotOnStreet(near, minD, maxD, minStraight = 0) {
   const make = (s, t, side) => {
     const off = side * (s.w / 2 - 1.5);
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
@@ -100,6 +100,7 @@ function spotOnStreet(near, minD, maxD) {
     const p = make(s, t, side);
     if (!safeSpot(p.x, p.z)) return;
     if (!near) { best = p; return; }
+    if (straight(p, near) < minStraight) return;
     const d = roadDist(p, near);
     if (d < minD) return;  // Never relax the minimum, even when random sampling misses.
     if (d > maxD) {
@@ -125,10 +126,15 @@ function spotOnStreet(near, minD, maxD) {
   return best || beyond;
 }
 
+// أقل مسافة مستقيمة بين الاستلام والتوصيل. roadDist مانهاتن، فالنقطة اللي على الناحية
+// التانية من الشارع أو على نفس التقاطع بتعدّي المدى وهي على أمتار من اللاعب — والمشوار
+// بيخلص قبل ما يبدأ (كان بيطلع «نقطة الاستلام = نقطة التوصيل»).
+const MIN_LEG = 80;
+const straight = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 function rideDestination(pick, trips, requested) {
   const [lo, hi] = tripRange(trips);
-  if (requested && safeSpot(requested.x, requested.z) && roadDist(pick, requested) >= lo) return requested;
-  return spotOnStreet(pick, lo, hi);
+  if (requested && safeSpot(requested.x, requested.z) && roadDist(pick, requested) >= lo && straight(pick, requested) >= MIN_LEG) return requested;
+  return spotOnStreet(pick, lo, hi, MIN_LEG);
 }
 
 export function createJobs(scene, taxi, hud) {
@@ -556,6 +562,7 @@ export function createJobs(scene, taxi, hud) {
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
     money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total;
+    J.lastCompleted = { kind: J.kind, inTime, tip, meters: Math.round(J.meters), ok: ok !== false };
     if (J.trips === 1) {
       // Keep the quoted destinations in sync with the longer range after the first ride.
       for (const slot of waiting) if (slot.pick) slot.dest = rideDestination(slot.pick, J.trips, slot.dest);
@@ -780,7 +787,7 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     upd: () => updN, wait: () => J.wait,   // تشخيص: هل الحلقة شغالة، وقيمة عدّاد الانتظار الحالية
-    state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg }),
+    state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg, lastCompleted: J.lastCompleted }),
     setAudio(a) { aud = a; return true; },
     // الهدف بيتقرأ من الوقفة المقفولة نفسها، مش من موضع الحلقة —
     // كده أي حاجة بتلعب في الحلقة ما تقدرش تغيّر وجهة المشوار في عين اللاعب
