@@ -81,7 +81,9 @@ export const num = (n, where = 'menu') => {
   if (where === 'hud' || isEn()) return s;
   return s.replace(/\d/g, (d) => AR_DIGITS[+d]);
 };
-export const money = (n, where = 'menu') => num(n, where) + (isEn() ? ' EGP' : ' ج.م');
+// الرقم معزول LTR (U+2066 … U+2069): من غير العزل، «١٢٠ ج.م» و«120 ج.م» بيطلعوا
+// بترتيب مختلف لنفس السطر في الوضع العربي.
+export const money = (n, where = 'menu') => '\u2066' + num(n, where) + '\u2069' + (isEn() ? ' EGP' : ' ج.م');
 export const t = (ar) => (lang === 'en' ? (MAP.get(String(ar).trim()) || ar) : ar);
 // ترجمة أي جملة مركّبة: بنقسّمها على الفواصل ونترجم الأجزاء المعروفة
 export function tLine(str) {

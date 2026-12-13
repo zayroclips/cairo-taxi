@@ -220,7 +220,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${pct}%</span> ${label('للمستوى الجاي', 'to next level')}</span></div>
+      <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</span> ${label('للمستوى الجاي', 'to next level')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -241,7 +241,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
-        <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${lvl}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
+        <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
       <!-- «كمّل» بقى في قايمة الوقفة بس (كان هنا زرار Resume تاني بيتلخبط معاه) -->
@@ -280,7 +280,7 @@ export function createMeta(jobs, taxi, opts) {
             : `<span dir="rtl" style="unicode-bidi:isolate">${c.ar}</span><em>${c.en}</em>`}</div>
 
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
-            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${num(c.price)} ${tr('ج.م')}</s> <b style="color:#39d98a">${num(carPrice(c))} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${couponPct()}%</span>`
+            ? `<s style="opacity:.45;font-size:11px;font-weight:600">${num(c.price)} ${tr('ج.م')}</s> <b style="color:#39d98a">${num(carPrice(c))} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${num(couponPct())}%</span>`
             : `${num(c.price)} ${tr('ج.م')}`}</div>
           <small>${label('السرعة القصوى بدون تطوير', 'Stock top speed')}: <bdi dir="ltr">${Math.round(c.speed*100)} ${label('كم/س','km/h')}</bdi></small>
           <div class="m-dots">${dots}</div>
@@ -308,12 +308,12 @@ export function createMeta(jobs, taxi, opts) {
     // المركبة بتعدّل الأجرة — من غير السطر ده اللاعب بيدفع ٢٥٠٠ ج.م على حاجة مش شايف فايدتها
     const curVeh = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
     const farePct = Math.round((curVeh.fare - 1) * 100);
-    const vehNote = farePct === 0 ? '' : `<div class="m-vnote">${vehicleName(curVeh)} · ${tr('الأجرة')} <b dir="ltr" style="unicode-bidi:isolate">${farePct > 0 ? '+' : ''}${farePct}%</b></div>`;
+    const vehNote = farePct === 0 ? '' : `<div class="m-vnote">${vehicleName(curVeh)} · ${tr('الأجرة')} <b dir="ltr" style="unicode-bidi:isolate">${farePct > 0 ? '+' : ''}${num(farePct)}%</b></div>`;
     const en = getLang() === 'en';
     const veh = VEHICLES.map((v) => {
       const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
       const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
-      const requirement = v.price ? label(`مستوى ${v.gate} · ${num(v.price)} ج.م`, `Level ${v.gate} · ${num(v.price)} EGP`) : label('مجانًا','Free');
+      const requirement = v.price ? label(`مستوى ${num(v.gate)} · ${num(v.price)} ج.م`, `Level ${num(v.gate)} · ${num(v.price)} EGP`) : label('مجانًا','Free');
       return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مُختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('المستوى مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
     }).join('');
     const parts = gems();
@@ -340,7 +340,7 @@ export function createMeta(jobs, taxi, opts) {
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
-      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
+      <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
       <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة'}${repairsShort ? ' · ' + repairsShort : ''}</div></div><div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${en ? 'Repair' : 'تصليح'}</button></div></div>
       ${ups}
@@ -365,7 +365,7 @@ export function createMeta(jobs, taxi, opts) {
         <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(tg, Math.round(st.progress))}/${tg}</b></div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(Math.min(tg, Math.round(st.progress)))}/${num(tg)}</b></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${ch.bonus} ${label('جنيه', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">

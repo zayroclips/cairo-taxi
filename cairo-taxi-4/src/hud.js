@@ -614,7 +614,7 @@ export function createHUD(opts) {
       if (!valueTail) { jobEl.textContent = str; return; }
       jobEl.innerHTML = '';
       const a = document.createElement('span'); a.className = 'jline';
-      a.textContent = str.slice(0, i).replace(/\s+$/, '');
+      a.textContent = str.slice(0, i);   // بنسيب المسافة اللي قبل «·» مكانها
       const b = document.createElement('span'); b.className = 'jtail';
       b.textContent = '\u00b7 ' + str.slice(i + 1).replace(/^\s+/, '');
       jobEl.appendChild(a); jobEl.appendChild(b);
