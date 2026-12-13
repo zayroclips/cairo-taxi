@@ -48,7 +48,7 @@ const styleOf = (html) => {
   return a < 0 || z < 0 ? '' : html.slice(a, z);
 };
 // صفحة الديف المقيّدة = المصدر زي ما هو، في dev.html
-writeFileSync('dev.html', pageSrc);
+writeFileSync('dev.html', pageSrc.replace('../dev-link-gate.js', 'dev-link-gate.js'));
 // index.html في مجلد الديف يفضل تحويل ثابت للمكان الجديد — البناء كان بيكتب صفحة الديف فوقه
 // فكل بناء بيمسح التحويل وأي حد عنده اللينك القديم كان بيشوف شاشة المفتاح.
 writeFileSync('index.html', `<!doctype html>
@@ -84,8 +84,8 @@ const check = (file) => {
 };
 check('dev.html'); check('../index.html');
 if (!readFileSync('../index.html', 'utf8').includes("var B = 'b245'")) throw new Error('root page bundle ref');
-if (readFileSync('../index.html', 'utf8').includes('k4dc15ee')) throw new Error('root page still gated');
-if (!readFileSync('dev.html', 'utf8').includes('k4dc15ee')) throw new Error('dev page lost its gate');
+if (readFileSync('../index.html', 'utf8').includes('ct4PreviewLinkAllowed')) throw new Error('root page still gated');
+if (!readFileSync('dev.html', 'utf8').includes('ct4PreviewLinkAllowed')) throw new Error('dev page lost its gate');
 if (!readFileSync('index.html', 'utf8').includes('location.replace')) throw new Error('dev folder index.html must stay a redirect');
 console.log('pages ok: dev + public generated from public/index.html');
 // QA-only source must not leak into the production artifact.

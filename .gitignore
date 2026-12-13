@@ -7,3 +7,6 @@ Thumbs.db
 
 # nothing to install here, but keep these out if they ever appear
 node_modules/
+
+# Local QA link-gate settings; never commit a raw preview code.
+.dev-access-key

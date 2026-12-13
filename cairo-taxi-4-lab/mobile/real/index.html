@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<meta name="referrer" content="no-referrer">
 <base href="../../../cairo-taxi-4/">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -124,13 +125,12 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #gate h1 { margin: 0; font-size: 22px; }
 #gate p { margin: 0; max-width: 320px; font-size: 14px; line-height: 1.7; color: #b9b3a4; }
 </style>
+<script src="../../../cairo-taxi-4/dev-link-gate.js"></script>
 <script>
-/* قفل مرحلة التطوير — نفس كود النسخة الرئيسية:
-   من غير ?k=<الكود> مفيش bundle بيتحمّل خالص ومفيش لعبة بتشتغل، بس صفحة «قيد التطوير». */
-(function () {
-  var KEY = 'k4dc15ee044f1e43091abf0d9d0102a2e';
+/* بوابة رابط المعاينة فقط، ملفات اللعبة نفسها عامة. */
+(async function () {
   var ok = false;
-  try { ok = new URLSearchParams(location.search).get('k') === KEY; } catch (e) {}
+  try { ok = await window.ct4PreviewLinkAllowed(); } catch (e) {}
   if (!ok) {
     var g = document.getElementById('gate');
     if (g) g.hidden = false;
