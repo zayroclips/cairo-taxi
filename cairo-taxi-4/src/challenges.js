@@ -177,7 +177,10 @@ export function createChallenges(scene, taxi, hud, jobs) {
     if (st.kind === 'drift') {
       if (driftMeters > 0) st.score += driftMeters * 12;
       const left = Math.max(0, Math.round(c.duration - secs));
-      if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' · سكور ' + Math.round(st.score) + ' · فاضل ' + left + ' ث');
+      if (hud.setJob) {
+        const score = Math.round(st.score);
+        hud.setJob(getLang() === 'en' ? `${c.icon} ${t(c.name)} · Score ${score} · ${left}s left` : `${c.icon} ${c.name} · سكور ${score} · فاضل ${left} ث`);
+      }
       if (secs >= c.duration) finishDrift(c);
       return;
     }
