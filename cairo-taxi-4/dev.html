@@ -924,36 +924,7 @@ function ct4Load() {
   })();
 }
 </script>
-<!--GATE:START-->
-<script src="dev-link-gate.js?v=3"></script>
-<script>
-/* بوابة رابط المعاينة فقط، ملفات اللعبة نفسها عامة. */
-(async function () {
-  window.ct4PreviewRejected = false;
-  var ok = false;
-  try { ok = await window.ct4PreviewLinkAllowed(); } catch (e) {}
-  if (ok) {
-    ct4Load();
-  } else {
-    var g = document.getElementById('gate');
-    window.ct4PreviewRejected = true;
-    var boot = document.getElementById('boot');
-    if (boot) boot.style.display = 'none';
-    var intro = document.getElementById('intro');
-    if (intro) intro.hidden = true;
-    var help = document.getElementById('ihelp');
-    if (help) help.hidden = true;
-    if (g) {
-      g.querySelector('h1').textContent = L('اللينك مش صالح', 'Invalid preview link');
-      g.querySelector('p').textContent = L('اطلب رابط المعاينة الحالي من الفريق.', 'Ask the team for the current preview link.');
-      g.setAttribute('role', 'alert');
-      g.hidden = false;
-    }
-    document.title = L('نسخة الديف — تاكسي القاهرة', 'Dev build — Cairo Taxi');
-  }
-})();
-</script>
-<!--GATE:END-->
+<script>ct4Load();</script>
 <script>
 /* حارس النسخة: لو الصفحة اللي اتقدّمت أقدم من آخر بيلد منشور (كاش/تاب قديم)،
    بنعمل تحديث واحد تلقائي — عشان مفيش حد يقيس على بناء قديم من غير ما ياخد باله. */
@@ -1055,7 +1026,7 @@ function ct4Load() {
   }
   /* الشاشة تظهر فورًا مع التحميل (هي فوق شاشة التحميل بـz-index) بدل ما تستنى اللوبي،
      واللي شافها مرة ما تظهرلهوش خالص — لا بمؤقت ولا بعد التحميل. */
-  if (seen || window.ct4PreviewRejected) box.hidden = true;
+  if (seen) box.hidden = true;
   else show();
 })();
 </script>
