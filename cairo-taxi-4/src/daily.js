@@ -21,7 +21,7 @@ export const CHALLENGES = [
   { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
 
   { id: 't11', ar: 'سرعة ١١٢ كم/س', en: 'Top speed 112 km/h', kind: 'speed', target: 112, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ١٠٠ كم/س', en: 'Top speed 100 km/h', kind: 'speed', target: 100, bonus: 240, gift: null },
+  { id: 't12', ar: 'سرعة ٩٨ كم/س', en: 'Top speed 98 km/h', kind: 'speed', target: 98, bonus: 240, gift: null },
 
   { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
   { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
@@ -57,7 +57,9 @@ const monthKey = () => dayKey().slice(0, 7);
 // تحدي سرعته أعلى من سقف العربية الحالية بيتشال من الاختيار — لاعب جديد على لادا (١٠٠)
 // ما ينفعش ياخد تحدي ١٢٨ ويحس إن اللعبة باظت. بيتحسب من capKmh وقت الاختيار.
 function reachable(capKmh) {
-  return CHALLENGES.filter((c) => c.kind !== 'speed' || c.target <= capKmh + 1);
+  // الهدف لازم يبقى تحت السقف بـ2 على الأقل: العربية بتقف على السقف ناقص 0.2
+  // (قِسنا 99.8 على سقف 100)، فهدف عند السقف بالحرف بيتحقق بالحظ مش بالسواقة.
+  return CHALLENGES.filter((c) => c.kind !== 'speed' || c.target <= capKmh - 2);
 }
 function pickForToday(cap) {
   const mk = monthKey();
@@ -80,26 +82,17 @@ function pickForToday(cap) {
 
 export function createChallenges(ctx) {
   const { jobs, eco, taxi, turbo, hud } = ctx;
-  const today = () => {
-    const p = pickForToday(taxi && taxi.maxSpeed ? Math.round(taxi.maxSpeed * 3.6) : 100);
-    return CHALLENGES.find((c) => c.id === p.id) || CHALLENGES[0];
-  };
-  let ch = today();
-  // أهداف السرعة أرقام مطلقة فوق سقف الستوك (١٠٠) وفوق النيتروس (١١٠):
-  // ١١٢ يحتاج موتور ليفل ٤، ١٢٢ ليفل ٧، ١٢٨ ليفل ٩ (السقف ١٣١.٥). النسبة من السقف (٩٧%) كانت بتخلي الهدف بيتحقق على الستوك
-  // بالبنزين للآخر، وعلى المطوّرة برضو نسبة من سقف أعلى — فالتطوير كان بلا معنى.
-  const capKmh = () => {
-    try { return Math.max(60, Math.round((taxi && taxi.maxSpeed ? taxi.maxSpeed : 100 / 3.6) * 3.6)); }
-    catch (e) { return 100; }
-  };
-  const targetFor = (c) => (c ? c.target : 0);
+  const capKmh = () => Math.max(60, Math.floor((taxi?.maxSpeed || 100 / 3.6) * 3.6 + 1e-6));
+  const day = dayKey();
   let st = read(KEY, null);
-  if (!st || st.day !== dayKey() || st.id !== ch.id) {
-    st = { day: dayKey(), id: ch.id, target: targetFor(ch), progress: 0, done: false, claimed: false, bonusDone: false, last: {} };
+  const kept = st?.day === day ? CHALLENGES.find(c => c.id === st.id) : null;
+  // Keep a reachable same-day draw, and never pay a completed draw twice.
+  const draw = () => CHALLENGES.find(c => c.id === pickForToday(capKmh()).id) || CHALLENGES[0];
+  let ch = kept && (st.done || reachable(capKmh()).includes(kept)) ? kept : draw();
+  if (!st || st.day !== day || st.id !== ch.id) {
+    st = { day, id: ch.id, progress: 0, done: false, claimed: false, bonusDone: false, last: {} };
     write(KEY, st);
   }
-  // تحديث من بيلد قديم: الهدف المخزّن مكانش موجود
-  if (!st.target || typeof st.target !== 'number') { st.target = targetFor(ch); write(KEY, st); }
   const target = () => (ch.target || 0);
   // اسم التحدي بلغته: تحدي السرعة رقمه هو الهدف المحسوب (نسبة من السقف) مش رقم الجدول
   // اسم التحدي (title) — متسمّهاش label: جوه renderHud فيه const label للنص بتاع التقدّم
@@ -124,7 +117,7 @@ export function createChallenges(ctx) {
     hudEl = document.createElement('div');
     hudEl.id = 'dailyChip';
     hudEl.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 10px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:center;max-width:46vw;pointer-events:none';
-    hudEl.dir = getLang() === 'en' ? 'ltr' : 'rtl';
+    hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     document.body.appendChild(hudEl);
     renderHud();
   }
@@ -136,7 +129,8 @@ export function createChallenges(ctx) {
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
     const nm = title();
-    hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + nm + '</div>' +
+    hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
+    hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
       '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>';
   }

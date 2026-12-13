@@ -364,7 +364,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (jobs && jobs.setBonusHook && !comboHook) {
       comboHook = true;
       jobs.setBonusHook(() => {
-        if (violTrip) { E.combo = 0; say('الكومبو راح — خبطة أو مخالفة'); return 0; }
+        if (violTrip) {
+          say(isEn() ? 'No combo bonus for this trip' : 'المشوار ده من غير مكافأة كومبو');
+          return 0;
+        }
         E.combo = Math.min(CFG.comboMax, E.combo + 1);
         // نسبة من أجرة المشوار اللي لسه خلصانة، مش رقم ثابت (كان +8 على مشوار 30 ج = 27%)
         const tripFare = (jobs.state().fare || 0);
@@ -452,6 +455,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         laneCenter:c?+c.laneCenter.toFixed(2):null,axis:c?c.axis:null,
         headingDot:+dot.toFixed(2),sameLane,sameDirection,
         violation,fine:violation?CFG.violFine:0,charged:0,dryRun:true};
+    },
+    workshopRepair: () => {
+      if (E.dmg <= 0) return false;
+      E.dmg = 0; E.repairs++; saveEco();
+      if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });
+      return true;
     },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),

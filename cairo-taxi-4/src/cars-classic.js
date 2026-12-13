@@ -49,17 +49,24 @@ export const CLASSIC_CARS = [
     rear: 'trunk', power: 1.40, speed: 1.30, grip: 1.05 },
   { id: 'bmw', ar: 'بي إم', en: 'BMW E30', price: 3200, rarity: 5, color: '#1f5fa8',
     L: 4.36, W: 1.68, sill: 0.24, belt: 0.84, roofY: 1.32, hood: 1.40, deck: 0.98, wheelR: 0.31, wb: 2.60,
-    rear: 'fastback', power: 1.60, speed: 1.32, grip: 1.20 }
+    rear: 'fastback', power: 1.60, speed: 1.32, grip: 1.20 },
+  { id: 'verna', ar: 'هيونداي فيرنا', en: 'HYUNDAI VERNA', price: 10800, rarity: 5, color: '#4b6880', solidBody: true,
+    L: 4.25, W: 1.67, sill: 0.32, belt: 0.95, roofY: 1.43, hood: 1.20, deck: 0.96, wheelR: 0.29, wb: 2.44,
+    rear: 'trunk', power: 1.12, speed: 1.08, grip: 1.02 },
+  { id: 'camry', ar: 'تويوتا كامري', en: 'TOYOTA CAMRY', price: 12500, rarity: 5, color: '#eeeeee', solidBody: true,
+    L: 4.79, W: 1.82, sill: 0.33, belt: 0.96, roofY: 1.49, hood: 1.40, deck: 1.02, wheelR: 0.32, wb: 2.78,
+    rear: 'trunk', power: 1.25, speed: 1.15, grip: 1.10 }
 ];
 
 export const carById = (id) => CLASSIC_CARS.find((c) => c.id === id) || CLASSIC_CARS[0];
 
-function mats(scene, color) {
+function mats(scene, color, twoSided) {
   const cache = scene.__classicMats || (scene.__classicMats = {});
-  const key = 'p' + color;
+  const key = 'p' + color + (twoSided ? ':2' : '');
   if (!cache[key]) {
     const m = new StandardMaterial('classicPaint' + color, scene);
     m.diffuseColor = Color3.FromHexString(color);
+    if (twoSided) m.backFaceCulling = false;
     m.specularColor = new Color3(0.5, 0.5, 0.55);
     m.specularPower = 120;
     cache[key] = m;
@@ -132,7 +139,7 @@ function extrude(scene, name, pts, w) {
 
 export function buildClassic(scene, id, opts) {
   const c = carById(id);
-  const M = mats(scene, (opts && opts.color) || c.color);
+  const M = mats(scene, (opts && opts.color) || c.color, c.solidBody);
   const parts = { paint: [], glass: [], chrome: [], tyre: [], hub: [], lamp: [], red: [], dark: [] };
   const box = (list, name, w, h, dp, x, y, z, rot) => {
     const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: dp }, scene);

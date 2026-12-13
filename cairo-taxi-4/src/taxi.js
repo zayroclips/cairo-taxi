@@ -16,6 +16,7 @@ const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial
 
 const WHEEL_R = 0.31, WHEEL_W = 0.22;
 const WHEEL_X = 0.76, WHEEL_Z = 1.34;
+const ABSOLUTE_MAX_SPEED = 200 / 3.6;
 const REVERSE_CAP = 100 / 3.6;   // 100 كم/س للخلف (كان 50)
 
 export class Taxi {
@@ -128,7 +129,7 @@ export class Taxi {
       this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
     }
     // التربو بيرفع السقف نفسه شوية (مش بس القوة) — وإلا كان بيوصل لنفس السرعة بس أسرع
-    const maxS = this.maxSpeed * (this.boostCeil || 1);
+    const maxS = Math.min(ABSOLUTE_MAX_SPEED, this.maxSpeed * (this.boostCeil || 1));
     const forward = Math.max(0, Math.min(1, speed / maxS));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
@@ -278,7 +279,7 @@ export class Taxi {
     {
       const sp2 = this.body.linvel();
       const sNow = sp2.x * fx0 + sp2.z * fz0;
-      const capS = this.maxSpeed * (this.boostCeil || 1);   // التربو بيرفع الحاكم نفسه
+      const capS = maxS;   // السقف المطلق بيتطبّق بعد دفعة النيترو
       if (sNow < -REVERSE_CAP) {
         const ex = (-REVERSE_CAP - sNow)/Math.max(.8,fx0*fx0+fz0*fz0);
         this.body.setLinvel({x:sp2.x+fx0*ex,y:sp2.y,z:sp2.z+fz0*ex},true);
@@ -318,11 +319,7 @@ export class Taxi {
     // التطويرات بترفع السقف لحد ١٣١.٥ كم/س (موتور ليفل ٩ = ×1.315 فوق الستوك ١٠٠).
     // قبل كده كان السقف مقفول على ١٠٠، فشراء ليفل موتور كان بيزوّد السحب بس
     // و capKmh بيفضل ١٠٠ — يعني التطوير مش بيغيّر حاجة في السرعة القصوى.
-    // السقف المطلق = أقصى تركيبة حقيقية في اللعبة: كامري (×1.15) + موتور ليفل ٩ (×1.315)
-    // + نيترو (×1.1) = 166.4 كم/س. أي رقم أقل من ده بيقص عربية أو نيترو من غير سبب:
-    // كان 131.5، وده كان بيخلّي الفيرنا والكامري بنفس سقف اللادا مهما طوّرت.
-    // السقف المطلق فوق أقصى تركيبة حقيقية (بي إم ×1.32 · موتور ٩ ×1.315 · نيترو ×1.25 ≈ 217)
-    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, 200 / 3.6);
+    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, ABSOLUTE_MAX_SPEED);
   }
 
   setPaint(hex) {

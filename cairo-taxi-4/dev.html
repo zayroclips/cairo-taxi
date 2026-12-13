@@ -744,7 +744,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2782500, qa: 2873203 };
+    var bundleSizes = { normal: 2783148, qa: 2873897 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     fetch(src, { cache: 'force-cache' }).then(async function (r) {

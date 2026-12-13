@@ -74,7 +74,7 @@ export function createRescue(opts) {
         const z = s.axis === 'z' ? t : s.c;
         const d = Math.hypot(x - px, z - pz);
         if (d > maxD || d < minD) continue;
-        if (!roadClear(x, z)) continue;
+        if (!inside(x, z) || !roadClear(x, z)) continue;
         if (!best || d < best.d) best = { x, z, d, axis: s.axis, street: s.ar };
       }
     }
@@ -99,24 +99,11 @@ export function createRescue(opts) {
     const fareOn = !!(opts.inFare && opts.inFare());
     // وسط المشوار منبعدش اللاعب: أقصى مسافة 45 م. برّه المشوار 80 م.
     const maxD = fareOn ? 45 : 80;
-    let spot = clearSpot(p.x, p.z, maxD, MIN_MOVE);
-    if (spot && !inside(spot.x, spot.z)) spot = null;   // مفيش استعادة برّه حدود المدينة
-    if (!spot) spot = clearSpot(p.x, p.z, maxD, 4);
-    if (spot && !inside(spot.x, spot.z)) spot = null;
-    if (!spot) {
-      // مفيش أسفلت فاضي قريب: نرفع العربية وننزّلها في أقرب نقطة طريق (أحسن من إنها تفضل محبوسة)
-      const r = nearestRoad(p.x, p.z);
-      if (r) spot = { x: Math.max(AREA.x0 + 6, Math.min(AREA.x1 - 6, r.x)), z: Math.max(AREA.z0 + 6, Math.min(AREA.z1 - 6, r.z)), d: r.d, axis: r.axis, street: r.street };
-    }
-    // آخر حل: آخر نقطة صالحة كانت العربية واقفة عليها جوه الحدود
-    if (!spot && lastValid) spot = { x: lastValid.x, z: lastValid.z, d: 0, axis: lastValid.axis, street: lastValid.street };
-    // آخر حل مضمون: أقرب طريق لمركز المدينة. من غير ده، عربية عالقة عند حرف الخريطة
-    // كان الإنقاذ بيرجع null كل مرة (مفيش نقطة جوه الحدود) فما كانش بيشتغل تاني أبدًا.
-    if (!spot) {
-      const cx = (AREA.x0 + AREA.x1) / 2, cz = (AREA.z0 + AREA.z1) / 2;
-      const c = nearestRoad(cx, cz);
-      if (c) spot = { x: Math.max(AREA.x0 + 6, Math.min(AREA.x1 - 6, c.x)), z: Math.max(AREA.z0 + 6, Math.min(AREA.z1 - 6, c.z)), d: c.d, axis: c.axis, street: c.street };
-    }
+    // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
+    let spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
+    if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
+        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
+    if (!spot) spot = clearSpot(p.x, p.z, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2, MIN_MOVE);
     if (!spot) return null;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);

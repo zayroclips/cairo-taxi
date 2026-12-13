@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b245';
+const BUILD = 'b246';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -67,18 +67,21 @@ const perf = { draws: 0, max: 0, triangles: 0 };
 
 function fail(e) {
   console.error(e);
-  errEl.style.display = 'block';
-  errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
+  const message = e && e.bootMessage;
+  if (!message) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
+  }
   // شاشة التحميل لازم تفضل فيها طريقة للخروج: زرار إعادة المحاولة
-  try { if (window.ct4BootFail) window.ct4BootFail(e); } catch (x) {}
+  try { if (window.ct4BootFail) window.ct4BootFail(message); } catch (x) {}
 }
 addEventListener('error', (ev) => fail(ev.error || ev.message));
 addEventListener('unhandledrejection', (ev) => fail(ev.reason));
 // شريط التحميل بالنسبة المئوية: الرقم ظاهر جنب اسم المرحلة، مش بس شريط بيتحرك
 const progress = (p, msg) => {
-  const pct = Math.max(0, Math.min(100, Math.round(p * 100)));
-  barEl.style.width = pct + '%';
-  if (msg) bmsgEl.textContent = msg + ' · ' + pct + '%';
+  // The download bar measured bytes. Rendering phases are shown by name, not a guessed percent.
+  if (p >= 1) barEl.style.width = '100%';
+  if (msg) bmsgEl.textContent = msg;
 };
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
 const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
@@ -117,7 +120,17 @@ async function boot() {
   } catch (e) { console.warn('font', e); }
 
   await stage(0.12, 'تشغيل محرك الفيزياء Rapier…');
-  await withTimeout(initRapierWasm(), 15000, 'Rapier init');
+  try { await initRapierWasm(undefined, 5000); }
+  catch (firstError) {
+    console.warn('Rapier first attempt failed', firstError);
+    progress(0.12, isEn() ? 'Retrying the physics engine…' : 'بنحاول نشغّل محرك الفيزياء تاني…');
+    try { await initRapierWasm(); }
+    catch (error) {
+      throw Object.assign(new Error('Rapier failed after two attempts', { cause: error }), {
+        bootMessage: isEn() ? 'The physics engine did not load. Check your connection and try again.' : 'محرك الفيزياء ما اتحمّلش. اتأكد من النت وجرّب تاني.'
+      });
+    }
+  }
 
   await stage(0.22, 'بناء محرك العرض Babylon.js…');
   engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
@@ -279,8 +292,8 @@ async function boot() {
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
+  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip') });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, isHandbrake: () => !!input.handbrake });
-  meta = createMeta(jobs, taxi, { daily: () => daily });
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: () => {} });
   screens = createScreens({
     audio,
@@ -318,6 +331,7 @@ async function boot() {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       else if (m === 'race') { if (race) race.start(2); }
       else if (m === 'chals') { if (chals) chals.open(); }
+      else if (m === 'daily') { if (meta) meta.open('daily'); }
       else if (m === 'garage') { if (garage) garage.open(); }
       else if (m === 'story') startStoryMode();
       else if (m === 'map') { if (map) map.toggle(true); }
@@ -400,8 +414,13 @@ async function boot() {
   // زرار اللغة على شاشة البداية: اللاعب مش عارف يكتب ?lang= في اللينك
   try {
     const lb = document.getElementById('langBtn');
-    const paintLang = () => { if (lb) { lb.textContent = isEn() ? 'عربي' : 'EN'; lb.setAttribute('aria-label', isEn() ? 'Switch to Arabic' : 'التبديل للإنجليزية'); } };
+    const paintLang = () => {
+      if (!lb) return;
+      lb.innerHTML = '<span aria-hidden="true">⇄</span> ' + (isEn() ? '<span lang="ar">العربية</span>' : '<span lang="en">English</span>');
+      lb.setAttribute('aria-label', isEn() ? 'Switch to Arabic' : 'بدّل للإنجليزية');
+    };
     paintLang();
+    document.addEventListener('ct4:lang', paintLang);
     if (lb) lb.addEventListener('click', () => {
       setLang(isEn() ? 'ar' : 'en');   // بيحفظ الاختيار وبيرجّع/بيترجم كل النصوص والاتجاه
       paintLang();
@@ -412,7 +431,12 @@ async function boot() {
   } catch (e) {}   // الترجمة: ?lang=en|ar أو localStorage أو لغة المتصفح
   progress(1, t('جاهز'));
   if(lobby&&!QA_REQUESTED)lobby.open();
-  hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات', 5200);
+  const driveTip = () => {
+    hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
+  };
+  const intro = document.getElementById('intro');
+  if (intro && !intro.hidden) document.getElementById('istart')?.addEventListener('click', driveTip, { once: true });
+  else driveTip();
   // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
   if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
     const N = Number(new URLSearchParams(location.search).get('acclive')) || 100;
@@ -544,6 +568,7 @@ async function boot() {
     camMode: () => camMode,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
+    choosePax: (id) => qaActive() && jobs && jobs.choose ? jobs.choose(id) : false,
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     tripState: () => (jobs && jobs.state ? jobs.state() : null),

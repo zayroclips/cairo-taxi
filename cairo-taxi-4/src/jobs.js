@@ -11,6 +11,8 @@ import { STREETS, AREA, GRID } from './city.js';
 import { createPassenger } from './passenger.js';
 
 const KEY = 'cairo-taxi4.wallet.v1';
+// مضاعف أجرة المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥ …) — بيتظبط من طبقة الميتا
+let vehFareMul = 1;
 const PICKUP_RANGE=7.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
 // مدى طول المشوار (متر طريق) حسب عدد المشاوير المكتملة: المشوار الأول قصير، وبعده الطول العادي.
 // نفس الجدول بيستخدمه restock (وجهة الزبون المستني) وresetJob، فالأجرة في القائمة = الأجرة الفعلية.
@@ -33,14 +35,8 @@ const NAME_EN = { 'باسم': 'Bassem', 'هدى': 'Hoda', 'عم صابر': 'Uncl
 const nmOut = (n) => (isEn() && NAME_EN[n]) ? NAME_EN[n] : n;
 const nameAt = (i) => (isEn() ? NAMES_EN[i % NAMES_EN.length] : NAMES[i % NAMES.length]);
 const PLACES = ['وسط البلد', 'ميدان التحرير', 'كورنيش النيل', 'رمسيس', 'بورسعيد', 'الجلاء', 'قصر النيل', 'التحرير', 'محمد محمود', 'الجمهورية', 'الألفي', 'عماد الدين'];
-// أسماء الأماكن كانت بتفضل عربي جوه جملة إنجليزي — دلوقتي ليها مقابل إنجليزي
-const PLACES_EN = {
-  'وسط البلد': 'Downtown', 'ميدان التحرير': 'Tahrir Square', 'كورنيش النيل': 'Nile Corniche',
-  'رمسيس': 'Ramses', 'بورسعيد': 'Port Said St', 'الجلاء': 'El Galaa', 'قصر النيل': 'Kasr El Nil',
-  'التحرير': 'El Tahrir', 'محمد محمود': 'Mohamed Mahmoud', 'الجمهورية': 'El Gomhoreya',
-  'الألفي': 'El Alfy', 'عماد الدين': 'Emad El Din'
-};
-const plc = (p) => (isEn() ? (PLACES_EN[p] || p) : p);
+// أسماء الأماكن بتفضل عربي، والاتجاه معزول داخل الجمل الإنجليزية.
+const plc = (p) => isEn() ? '\u2067' + p + '\u2069' : p;
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
 const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
@@ -85,11 +81,6 @@ function roadDist(a, b) {
   return (dx + dz) * 1.02;
 }
 function spotOnStreet(near, minD, maxD) {
-  // بنقيس بمسافة الطريق (مانهاتن) مش بالخط المستقيم: اللاعب بيسوق في الشوارع،
-  // والمشوار اللي بيعدّ في اللعبة هو ده. قبل كده كنا بنقصّ المسافة لما مفيش نقطة
-  // في المدى، فمشوار ٤٠٠ م كان بيطلع ٨٤ م. دلوقتي: بناخد أقرب نقطة للهدف من
-  // ٢٦٠ محاولة جوّه حدود الخريطة، ولو مفيش نقطة في المدى بناخد الأبعد اللي لقيناه
-  // — مش الأقرب.
   const make = (s, t, side) => {
     const off = side * (s.w / 2 - 1.5);
     const p = s.axis === 'z' ? { x: s.c + off, z: t } : { x: t, z: s.c + off };
@@ -97,29 +88,41 @@ function spotOnStreet(near, minD, maxD) {
     const walk = s.axis === 'z' ? { x: s.c + wo, z: t } : { x: t, z: s.c + wo };
     return { x: p.x, z: p.z, s, walk, side };
   };
-  const target = near ? minD + Math.random() * (maxD - minD) : 0;   // كل مشوار بطول مختلف
-  let best = null, bestErr = Infinity, far = null, farD = -1;
+  const target = near ? minD + Math.random() * (maxD - minD) : 0;
+  let best = null, bestErr = Infinity, beyond = null, beyondD = Infinity;
+  function consider(s, t, side) {
+    const p = make(s, t, side);
+    if (!safeSpot(p.x, p.z)) return;
+    if (!near) { best = p; return; }
+    const d = roadDist(p, near);
+    if (d < minD) return;  // Never relax the minimum, even when random sampling misses.
+    if (d > maxD) {
+      if (d < beyondD) { beyondD = d; beyond = p; }
+      return;
+    }
+    const err = Math.abs(d - target);
+    if (err < bestErr) { bestErr = err; best = p; }
+  }
   for (let i = 0; i < 260; i++) {
     const st = STREETS[(Math.random() * STREETS.length) | 0];
-    const t = st.from + 6 + Math.random() * (st.to - st.from - 12);
-    const side = Math.random() < 0.5 ? -1 : 1;
-    const off = side * (st.w / 2 - 1.5);
-    const px = st.axis === 'z' ? st.c + off : t;
-    const pz = st.axis === 'z' ? t : st.c + off;
-    if (!safeSpot(px, pz)) continue;                 // مفيش نقطة على المية ولا بره الخريطة
-    if (!near) return make(st, t, side);
-    const d = roadDist({ x: px, z: pz }, near);
-    if (d >= minD && d <= maxD) {
-      const err = Math.abs(d - target);
-      if (err < bestErr) { bestErr = err; best = make(st, t, side); }
-    }
-    if (d > farD) { farD = d; far = make(st, t, side); }
+    consider(st, st.from + 6 + Math.random() * (st.to - st.from - 12), Math.random() < 0.5 ? -1 : 1);
+    if (!near && best) return best;
   }
   if (best) return best;
-  // مفيش نقطة في المدى: الأبعد اللي لقيناه (مش الأقصر)، وبس لو عدّى حد أدنى معقول
-  // الأبعد اللي لقيناه، ومعلَّم relaxed لو أقصر من المدى المطلوب (عشان اللاعب يتحذّر)
-  if (far) { far.relaxed = farD < minD; return far; }
-  return null;
+  // A failed random sample must not produce a zero-length trip.
+  for (const st of STREETS) {
+    for (let t = st.from + 6; t <= st.to - 6; t += 12) {
+      consider(st, t, -1); consider(st, t, 1);
+      if (!near && best) return best;
+    }
+  }
+  return best || beyond;
+}
+
+function rideDestination(pick, trips, requested) {
+  const [lo, hi] = tripRange(trips);
+  if (requested && safeSpot(requested.x, requested.z) && roadDist(pick, requested) >= lo) return requested;
+  return spotOnStreet(pick, lo, hi);
 }
 
 export function createJobs(scene, taxi, hud) {
@@ -244,7 +247,7 @@ export function createJobs(scene, taxi, hud) {
       slot.pname=NAMES[ni];
     }
     slot.kind=kindOf(slot);
-    try { const [lo, hi] = tripRange(J.trips); slot.dest=spotOnStreet(slot.pick, lo, hi); } catch(e) { slot.dest=null; }
+    try { slot.dest=rideDestination(slot.pick, J.trips); } catch(e) { slot.dest=null; }
     const p=slot.pick, yaw=Math.atan2(p.x-p.walk.x,p.z-p.walk.z);
     slot.actor.root.position.set(p.walk.x,0.06,p.walk.z);slot.actor.root.rotation.y=yaw;
     slot.actor.tone(slot.id+(slot.generation||0));
@@ -320,30 +323,22 @@ export function createJobs(scene, taxi, hud) {
     J.name = (spec && spec.name) ? spec.name : nameAt((Math.random() * NAMES.length) | 0);
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
     J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
-    J.shortLeg = 0; J.slot = null;
+    J.slot = null;
     const kd = (spec && spec.kind) || null;
-    J.fareMul = kd ? kd.fare : 1; J.tipBonus = kd ? kd.tip : 0; J.timeMul = kd ? kd.timeMul : 1;
+    J.vehicleFareMul = vehFareMul;
+    J.fareMul = (kd ? kd.fare : 1) * J.vehicleFareMul; J.tipBonus = kd ? kd.tip : 0; J.timeMul = kd ? kd.timeMul : 1;
     J.paxKind = kd ? kd.ar : 'عادي';
     J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : (spotOnStreet(p, 150, 600) || spotOnStreet(null, 0, 0)));
-    if (!J.pick) { newJob(); return; }   // مفيش نقطة صالحة: منكمّلش بمشوار ناقص
+    if (!J.pick) { newJob(); return false; }   // مفيش نقطة صالحة: منكمّلش بمشوار ناقص
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
     let from = J.pick;
     for (let i = 0; i < n; i++) {
-      // أول مشوار قصير: اللاعب يفهم اللعبة قبل مشوار طويل (المدى من TRIP_RANGES)
-      const [lo, hi] = tripRange(J.trips);
-      const s = test ? { x: p.x + 2, z: p.z + 2 }
-        : (spec && spec.dest ? spec.dest : spotOnStreet(from, lo, hi));
-      if (!s) { newJob(); return; }
+      const s = rideDestination(from, J.trips, i === 0 ? spec?.dest : null);
+      if (!s) { newJob(); return false; }
       J.legs.push({ x: s.x, z: s.z, place: (spec && spec.place && i === n - 1) ? spec.place : PLACES[(Math.random() * PLACES.length) | 0] });
-      if (s.relaxed) J.shortLeg = Math.round(Math.hypot(s.x - from.x, s.z - from.z));
       from = s;
-    }
-    // المشوار اتقصّ؟ اللاعب لازم يعرف، مش يتفاجئ بأجرة ووقت على مسافة أصغر
-    if (J.shortLeg) {
-      if (hud && hud.toast) hud.toast(tr('المشوار أقصر من المعتاد · ') + J.shortLeg + tr(' م'), 3600, 'warn');
-      say(tr('المشوار أقصر من المعتاد · ') + J.shortLeg + tr(' م'));
     }
     const hidePax = kind === 'delivery';
     const wp = J.pick.walk || { x: J.pick.x, z: J.pick.z };
@@ -354,11 +349,12 @@ export function createJobs(scene, taxi, hud) {
       paxModel.place(wp.x, wp.z, Math.atan2(p.x - wp.x, p.z - wp.z));
       paxModel.show();
     }
-    if (pickup) return;
+    if (pickup) return true;
     markAt(J.pick, false);
     if (aud && aud.say) aud.say(kind === 'delivery' ? tr('الشحنة هنا لو سمحت') : (tr('على ') + J.pick.s.ar + tr(' لو سمحت')));
     const label = kind === 'delivery' ? 'شحنة مستنياك' : 'راكب مستنيك';
     say(label + tr(' في ') + J.pick.s.ar + ' · ' + Math.round(dist(J.pick)) + tr(' م'));
+    return true;
   }
 
   function newJob() {
@@ -544,6 +540,7 @@ export function createJobs(scene, taxi, hud) {
     const mult = tripMult(inTime);
     // مُعدّل نوع الزبون (fareMul) لازم يدخل في المدفوع زي ما دخل في البانل
     let fare = Math.round(base * (J.fareMul || 1) * mult);
+    const vehicleBase = base * (J.vehicleFareMul || 1);
     if (J.spec && typeof J.spec.cash === 'number') fare = J.spec.cash;
     if (ok === false) fare = 0;
     const bumpsN = hud && hud.bumpCount ? hud.bumpCount() : 0;
@@ -553,6 +550,10 @@ export function createJobs(scene, taxi, hud) {
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
     money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total;
+    if (J.trips === 1) {
+      // Keep the quoted destinations in sync with the longer range after the first ride.
+      for (const slot of waiting) if (slot.pick) slot.dest = rideDestination(slot.pick, J.trips, slot.dest);
+    }
     newJob();
   if (hud.setCash) hud.setCash(money);
     const why = (J.kind !== 'chase' && !inTime) ? (isEn() ? ' (late)' : ' (فات الوقت)') : '';
@@ -568,7 +569,7 @@ export function createJobs(scene, taxi, hud) {
       hud.tripResult({
         grade: gr.grade,
         fare, tip, combo, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail,
-        base, mult, bonus: fare - base
+        base: vehicleBase, mult, bonus: fare - vehicleBase
       });
     }
     J.state = 'done'; J.wait = 3.5;
@@ -647,7 +648,8 @@ export function createJobs(scene, taxi, hud) {
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
-        resetJob('ride',{dest:best.dest,name:best.pname,kind:best.kind||PAX_KINDS[0]},pickup);board();
+        if (!resetJob('ride',{dest:best.dest,name:best.pname,kind:best.kind||PAX_KINDS[0]},pickup)) return;
+        board();
         // Keep six waiting slots. Only the rider just taken is replaced; other spots never move.
         restock(best,p);showWaiting();
       }
@@ -694,7 +696,7 @@ export function createJobs(scene, taxi, hud) {
       } else {
         J.ringHint = false;
         say(isEn()
-          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + J.pick.s.en + ' · ' + Math.round(d) + ' m'
+          ? (J.kind === 'delivery' ? 'Parcel waiting at ' : 'Passenger waiting at ') + plc(J.pick.s.ar) + ' · ' + Math.round(d) + ' m'
           : (J.kind === 'delivery' ? 'شحنة مستنياك في ' : 'راكب مستنيك في ') + J.pick.s.ar + ' · ' + Math.round(d) + ' م');
       }
     } else if (J.state === 'drop') {
@@ -789,6 +791,7 @@ export function createJobs(scene, taxi, hud) {
       return { x: Math.round(l.x * 10) / 10, z: Math.round(l.z * 10) / 10, kind: J.state, place: l.place };
     },
     start() { newJob(true); return true; },
+    setFareMul(x) { vehFareMul = (isFinite(x) && x > 0) ? x : 1; return vehFareMul; },
     spend(n) {
       if (!(n > 0) || money < n) return false;
       money -= n; writeMoney(money); if (hud.setCash) hud.setCash(money); return true;
@@ -863,10 +866,12 @@ export function createJobs(scene, taxi, hud) {
         // نفس مسافة الطريق المقرّبة اللي finish() بيحسب عليها — فرق التقريب كان بيعمل جنيه فرق
         const roadM = w.dest ? Math.round(roadDist(w.pick, w.dest)) : null;
         const base = roadM != null ? 20 + roadM * 0.045 : null;
-        const fare = base != null ? Math.round(base * kd.fare) : null;
+        // البانل لازم يعرض نفس اللي هيتدفع: مضاعف المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥)
+        // كان ناقص هنا بس، فاللي بيشوفه اللاعب غير اللي بيقبضه.
+        const fare = base != null ? Math.round(base * kd.fare * (vehFareMul || 1)) : null;
         return { id: w.id, name: nmOut(w.pname) || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
           road: roadM,
-          tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * kd.tip) : 0,
+          tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * (vehFareMul || 1) * kd.tip) : 0,
           street: w.pick.s ? w.pick.s.ar : '' };
       }).sort((a,b)=>a.dist-b.dist);
     },
@@ -874,7 +879,7 @@ export function createJobs(scene, taxi, hud) {
       const w = waiting.find(x => x.id === id && x.pick);
       if (!w) return false;
       if (J.state !== 'idle' && J.state !== 'done') return false;
-      resetJob('ride', { dest: w.dest, name: w.pname, kind: w.kind || PAX_KINDS[0] }, w.pick);
+      if (!resetJob('ride', { dest: w.dest, name: w.pname, kind: w.kind || PAX_KINDS[0] }, w.pick)) return false;
       J.slot = w;   // بعد ما الراكب يركب بنبدّل الخانة (زي مسار الاستلام التلقائي)
       markAt(J.pick, false);
       showWaiting();
@@ -888,7 +893,7 @@ export function createJobs(scene, taxi, hud) {
     // الراكب واقف عند العربية فبيركب أول ما تقف. الأجرة بتتحسب بالمتر المتحرك زي أي مشوار.
     setTrip(meters) {
       const m = Math.max(60, Math.min(1500, Number(meters) || 400));
-      resetJob('ride', null);
+      if (!resetJob('ride', null)) return { error: 'No valid pickup or destination' };
       const p = pos();
       const fw = fwdOf();
       // أقرب شارع للعربية (حتى لو واقفة على الرصيف أو جنب الأسفلت) — الوجهة عليه،
@@ -927,6 +932,11 @@ export function createJobs(scene, taxi, hud) {
         const sp = spotOnStreet(p, m * 0.8, m * 1.2) || spotOnStreet(null, 0, 0);
         drop = { x: sp.x, z: sp.z };
         sd = Math.hypot(drop.x - p.x, drop.z - p.z);
+      }
+      if (!drop || !safeSpot(drop.x, drop.z) || sd < 20) {
+        const alternative = spotOnStreet(p, 60, Math.max(120, m));
+        if (!alternative) { newJob(); return { error: 'No valid QA destination' }; }
+        drop = alternative; sd = Math.hypot(drop.x - p.x, drop.z - p.z);
       }
       J.pick = { x: p.x, z: p.z, qaFixture:true, s: { ar: 'مكانك' }, walk: { x: p.x + 2, z: p.z } };
       J.legs = [{ x: drop.x, z: drop.z, place: PLACES[(Math.random() * PLACES.length) | 0] }];

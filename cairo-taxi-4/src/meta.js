@@ -28,8 +28,12 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 function state() {
   const s = read(META_KEY, null) || {};
+  const owned = Object.assign({ lada: 1 }, s.owned && typeof s.owned === 'object' ? s.owned : {});
+  // Keep ownership from the retired garage without overriding a showroom selection.
+  const legacy = read('cairo-taxi4.garage.v1', null);
+  for (const id of ['verna', 'camry']) if (legacy?.owned?.[id]) owned[id] = 1;
   return {
-    owned: s.owned && typeof s.owned === 'object' ? s.owned : { lada: 1 },
+    owned,
     upgrades: Object.assign({ engine: 0, nitro: 0, brakes: 0, chassis: 0 }, s.upgrades || {}),
     vehicle: s.vehicle || 'private',
     vehOwned: s.vehOwned && typeof s.vehOwned === 'object' ? s.vehOwned : {},
@@ -70,6 +74,8 @@ export function metaEffects() {
   // فأي عربية من القايمة القديمة كانت بترجع «لادا» ×1.00 وسقفها 100.
   const carId = s.car || 'lada';
   const c = CLASSIC_CARS.find((x) => x.id === carId) || GARAGE_CARS.find((x) => x.id === carId) || carById('lada');
+  // المركبة المختارة (توك توك · ميكروباص …) بتعدّل الأجرة، ولازم تتوصّل للعبة
+  const v = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
   const up = s.upgrades;
   return {
     power: c.power * (1 + 0.06 * up.engine),
@@ -79,7 +85,7 @@ export function metaEffects() {
     nitroMul: 1 + 0.12 * up.nitro,
     brakeMul: 1 + 0.15 * up.brakes,
     damageMul: Math.max(0.25, 1 - 0.05 * up.chassis),
-    fareMul: 1,
+    fareMul: v.fare,
     vehicle: c.id,
     car: s.car
   };
@@ -157,6 +163,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-veh button{flex:0 0 auto;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:7px 11px;font:700 11px Cairo,system-ui;cursor:pointer;text-align:center}
   .m-veh button.on{border-color:#39d98a;color:#39d98a}
   .m-veh button small{display:block;color:#7d8f9f;font-size:9px;margin-top:2px}
+  .m-vnote{font-size:10.5px;color:#9fb3c6;margin:-2px 2px 10px}
+  .m-vnote b{color:#ffd166}
   .m-modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
   .m-mode{background:#141e28;border:1px solid #22303d;border-radius:14px;padding:11px;min-height:74px;display:flex;flex-direction:column;justify-content:space-between}
   .m-mode b{font-size:12px}
@@ -270,11 +278,20 @@ export function createMeta(jobs, taxi, opts) {
     const s = state();
     const lvl = levelOf(trips());
     const prog = workshopProgress(s);
+    // المركبة بتعدّل الأجرة — من غير السطر ده اللاعب بيدفع ٢٥٠٠ ج.م على حاجة مش شايف فايدتها
+    const curVeh = VEHICLES.find((x) => x.id === s.vehicle) || VEHICLES[0];
+    const farePct = Math.round((curVeh.fare - 1) * 100);
+    const vehNote = farePct === 0 ? '' : `<div class="m-vnote">${tr(curVeh.ar)} · ${tr('الأجرة')} <b dir="ltr" style="unicode-bidi:isolate">${farePct > 0 ? '+' : ''}${farePct}%</b></div>`;
     const veh = VEHICLES.map((v) => {
       const on = s.vehicle === v.id;
       const locked = lvl < v.gate;
       return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${locked ? 'disabled' : ''}>${tr(v.ar)}<small>${locked ? `${tr('ليفل')} ${v.gate}` : (v.price ? `${v.price.toLocaleString('en')} ${tr('ج.م')}` : tr('مجانًا'))}</small></button>`;
     }).join('');
+    const en = getLang() === 'en';
+    const parts = gems();
+    const damage = opts?.damage?.() || 0;
+    const repairLabel = en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة';
+    const repairInfo = damage > 0 ? (en ? `Damage: ${Math.round(damage * 100)}%` : `الضرر: ${Math.round(damage * 100)}%`) : (en ? 'No damage' : 'العربية سليمة');
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
       const cost = upCost(u, l);
@@ -295,7 +312,8 @@ export function createMeta(jobs, taxi, opts) {
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('الورشة') : 'الورشة · WORKSHOP'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
-      <div class="m-veh">${veh}</div>
+      <div class="m-veh">${veh}</div>${vehNote}
+      <div class="m-up"><div>${repairInfo}</div><div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${repairLabel}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
@@ -308,7 +326,6 @@ export function createMeta(jobs, taxi, opts) {
     const d = D();
     if (!d) { home(); return; }
     const ch = d.challenge(), st = d.state();
-    // الهدف الحقيقي هو st.target (نسبة من سقف العربية) — ch.target رقم الجدول الثابت
     const tg = (d.target ? d.target() : ch.target);
     const pct = Math.min(100, Math.round((st.progress / tg) * 100));
     const ad = d.adAvailable();
@@ -316,7 +333,7 @@ export function createMeta(jobs, taxi, opts) {
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم · DAILY'}</h2></div>
       <div class="m-up">
-        <div class="top"><div class="tx"><b>${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : (d.label ? d.label('en') : ch.en)}</small></div>
+        <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b><small dir="ltr" style="display:block;text-align:right">${getLang() === 'en' ? '' : (d.label ? d.label('en') : ch.en)}</small></div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${Math.min(tg, Math.round(st.progress))}/${tg}</b></div>
@@ -338,6 +355,13 @@ export function createMeta(jobs, taxi, opts) {
   }
 
   function wire() {
+    const repair = root.querySelector('[data-workshop-repair]');
+    if (repair) repair.onclick = () => {
+      if (gems() < 1 || !opts?.workshopRepair?.()) return;
+      addGems(-1);
+      workshop();
+      toast(getLang() === 'en' ? 'Car repaired. No EGP charged.' : 'العربية اتصلحت من غير خصم جنيهات');
+    };
     root.querySelectorAll('[data-go]').forEach((b) => {
       b.onclick = () => {
         const g = b.getAttribute('data-go');
@@ -414,11 +438,13 @@ export function createMeta(jobs, taxi, opts) {
     // النيترو بياخد مضاعفه من هنا (turbo.js بيقراه في كل إطار)
     try { taxi.nitroMul = e.nitroMul; } catch (err) {}
     if (taxi && taxi.setTuning) taxi.setTuning({ power: e.power, speed: e.speed, grip: e.grip });
+    try { if (jobs && jobs.setFareMul) jobs.setFareMul(e.fareMul); } catch (err) {}
     try { window.__ct4Fx = e; } catch (err) {}
     if (opts && opts.onEffects) opts.onEffects(e);
   }
 
   function open(which) {
+    opts?.onOpen?.();
     root.classList.add('on');
     screen = which || 'home';
     if (screen === 'showroom') showroom();
@@ -429,5 +455,8 @@ export function createMeta(jobs, taxi, opts) {
   }
   function close() { root.classList.remove('on'); if (opts && opts.onClose) opts.onClose(); }
 
+  // التطبيقات لازم تتظبط من أول اللعبة مش أول ما اللاعب يفتح شاشة —
+  // من غير كده مضاعف أجرة المركبة بيفضل ١ لحد أول زيارة للورشة.
+  try { applyEffects(); } catch (e) {}
   return { open, close, home, showroom, workshop, daily: dailyScreen, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()) };
 }

@@ -1034,6 +1034,11 @@ export function initQA(ctx, opts) {
 
   // مشوار كامل بسواقة أوتوماتيك: setTrip(meters) → ركوب → العربية بتسوق ناحية الوجهة
   // بنفس الفيزيا (المتر في العداد متر حقيقي) → كارت النتيجة.
+  const readCardTotal = () => {
+    const text = document.getElementById('ct4cardTotal')?.textContent?.trim() || '';
+    const match = text.match(/^\+(\d+)\s*(?:ج\.م|EGP)$/);
+    return match ? Number(match[1]) : null;
+  };
   qa.runTrip = (meters) => {
     const J = ctx.jobs, st = () => (J.debug ? J.debug().state : '?');
     const api = window.__ct4 || {};
@@ -1052,11 +1057,10 @@ export function initQA(ctx, opts) {
     if (api.autoDrive) api.autoDrive(false);
     const dbg = J.debug ? J.debug() : {};
     const mAfter = J.state().money;
-    const cardTxt = (document.getElementById('ct4card') || {}).textContent || '';
-    const cardNum = (cardTxt.match(/\+(\d+)\s*ج\.م/) || [])[1];
+    const cardNum = readCardTotal();
     return { trip: t, boarded, state: st(), frames: n, secs: Math.round(n / 60), timedOut: st() !== 'done', hits: ctx.eco.hitLog(), fare: dbg.fare, meters: dbg.meters,
-      moneyDelta: mAfter - mBefore, cardTotal: cardNum == null ? null : Number(cardNum),
-      cardMatch: cardNum != null && Number(cardNum) === (mAfter - mBefore) };
+      moneyDelta: mAfter - mBefore, cardTotal: cardNum,
+      cardMatch: cardNum != null && cardNum === (mAfter - mBefore) };
   };
 
   qa.fareRun = (n) => {
@@ -1083,13 +1087,12 @@ export function initQA(ctx, opts) {
       while (st() !== 'done' && j < 240) { qa.step(1, 16.7); j++; }
       const dbg = ctx.jobs.debug ? ctx.jobs.debug() : {};
       const mAfter = ctx.jobs.state().money;
-      const cardTxt = (document.getElementById('ct4card') || {}).textContent || '';
-      const cardNum = (cardTxt.match(/\+(\d+)\s*ج\.م/) || [])[1];
+      const cardNum = readCardTotal();
       out.push({ i: i + 1, pickup: [Math.round(g0.x), Math.round(g0.z)], drop: [Math.round(g1.x), Math.round(g1.z)],
         dist, boarded, state: st(), fare: dbg.fare, meters: dbg.meters,
         moneyBefore: mBefore, moneyAfter: mAfter, moneyDelta: mAfter - mBefore,
-        cardTotal: cardNum == null ? null : Number(cardNum),
-        cardMatch: cardNum != null && Number(cardNum) === (mAfter - mBefore) });
+        cardTotal: cardNum,
+        cardMatch: cardNum != null && cardNum === (mAfter - mBefore) });
       if (st() !== 'done') break;
       // كارت النتيجة بيفتح بعد كل مشوار وبيوقف اللعبة — لازم نقفله قبل اللي بعده
       if (ctx.hud && ctx.hud.closeCard) ctx.hud.closeCard();

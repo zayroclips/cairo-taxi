@@ -12,6 +12,7 @@ for (const s of (DATA && DATA.strings) || []) {
 
 const KEY = 'ct4.lang';
 export function detectLang() {
+  if (globalThis.CT4_LANG === 'ar' || globalThis.CT4_LANG === 'en') return globalThis.CT4_LANG;
   try {
     const q = new URLSearchParams(location.search).get('lang');
     if (q === 'ar' || q === 'en') return q;
@@ -26,13 +27,19 @@ let lang = detectLang();
 export const getLang = () => lang;
 export function setLang(v) {
   lang = v === 'en' ? 'en' : 'ar';
+  globalThis.CT4_LANG = lang;
   try { localStorage.setItem(KEY, lang); } catch (e) {}
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has('lang')) {
+      url.searchParams.set('lang', lang);
+      history.replaceState(history.state, '', url);
+    }
+  } catch (e) {}
   applyDir();
   translateTree(document.body, true);
   // أي واجهة بتتبني بالكود (زي بانل الزباين) بتسمع الحدث ده وتعيد رسم نفسها
   try { document.dispatchEvent(new CustomEvent('ct4:lang', { detail: lang })); } catch (e) {}
-  // اللوجو: «Cairo Taxi» لازم يتقرا لاتيني من الشمال لليمين، وإلا الاتجاه بيقلبه «TAXI» فوق «Cairo»
-  try { const lg = document.querySelector('#lobby h1'); if (lg) lg.dir = lang === 'en' ? 'ltr' : 'rtl'; } catch (e) {}
   return lang;
 }
 // ترجمة نص واحد (للسلاسل المتركّبة اللي الكود بيبنيها)
@@ -70,7 +77,7 @@ export function tLine(str) {
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'CANVAS', 'INPUT', 'TEXTAREA']);
 // النص العربي الأصلي لكل عقدة اتترجمت — من غيره الرجوع للعربي بيسيب الواجهة إنجليزي
-const ORIG_TEXT = new WeakMap();
+const ORIG_TEXT = globalThis.CT4_ORIG_TEXT || new WeakMap();
 const ORIG_ATTR = new WeakMap();
 const ATTRS = ['aria-label', 'title', 'placeholder'];
 function translateNode(node) {
@@ -85,7 +92,7 @@ function translateNode(node) {
   }
   if (node.nodeType !== 1) return;
   const el = node;
-  if (SKIP_TAGS.has(el.tagName)) return;
+  if (SKIP_TAGS.has(el.tagName) || el.hasAttribute('data-no-i18n')) return;
   for (const attr of ATTRS) {
     const v = el.getAttribute && el.getAttribute(attr);
     if (!v) continue;
@@ -108,7 +115,7 @@ function restoreNode(node) {
   }
   if (node.nodeType !== 1) return;
   const el = node;
-  if (SKIP_TAGS.has(el.tagName)) return;
+  if (SKIP_TAGS.has(el.tagName) || el.hasAttribute('data-no-i18n')) return;
   const saved = ORIG_ATTR.get(el);
   if (saved) { for (const a in saved) el.setAttribute(a, saved[a]); ORIG_ATTR.delete(el); }
   for (let c = el.firstChild; c; c = c.nextSibling) restoreNode(c);
@@ -121,8 +128,8 @@ export function translateTree(root, force) {
 }
 export function startI18n() {
   applyDir();
-  if (lang !== 'en' || typeof MutationObserver === 'undefined') return lang;
-  translateTree(document.body);
+  if (lang === 'en') translateTree(document.body);
+  if (typeof MutationObserver === 'undefined') return lang;
   let pending = false;
   const obs = new MutationObserver((list) => {
     if (pending) return;

@@ -5,11 +5,20 @@ import wasmUrl from '@dimforge/rapier3d/rapier_wasm3d_bg.wasm';
 import * as bg from '@dimforge/rapier3d/rapier_wasm3d_bg.js';
 
 let started = null;
-export function initRapierWasm(url) {
+export function initRapierWasm(url, timeoutMs = 40000) {
   if (started) return started;
-  started = (async () => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let timeout;
+  const timedOut = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(new Error(`Rapier init timed out after ${timeoutMs} ms`));
+    }, timeoutMs);
+  });
+  const loading = (async () => {
     const src = url || wasmUrl;
-    const res = await fetch(src);
+    const res = await fetch(src, { signal });
     if (!res.ok) throw new Error('rapier wasm ' + res.status + ' ' + src);
     const imports = { './rapier_wasm3d_bg.js': bg, './rapier_wasm3d.js': bg };
     let inst = null;
@@ -21,9 +30,14 @@ export function initRapierWasm(url) {
       const buf = await res.arrayBuffer();
       inst = (await WebAssembly.instantiate(buf, imports)).instance;
     }
+    if (signal.aborted) throw new Error('Rapier init cancelled');
     bg.__wbg_set_wasm(inst.exports);
     if (typeof inst.exports.__wbindgen_start === 'function') inst.exports.__wbindgen_start();
     return { bytes: inst.exports.memory ? inst.exports.memory.buffer.byteLength : 0 };
   })();
+  started = Promise.race([loading, timedOut]).catch(error => {
+    started = null;
+    throw error;
+  }).finally(() => clearTimeout(timeout));
   return started;
 }

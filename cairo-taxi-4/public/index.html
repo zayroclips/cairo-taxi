@@ -27,7 +27,7 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
 #intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
   background:rgba(6,10,16,.72);backdrop-filter:blur(3px);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
 #intro[hidden]{display:none;pointer-events:none;visibility:hidden;}   /* دفاع تاني: وهي مخفية مينفعش تمسك أي لمسة */
-#intro .icard{width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
+#intro .icard{position:relative;width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
   border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:46px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
 #intro .ititle{font-size:20px;font-weight:800;color:#eaf3ff;margin-bottom:4px;}
 #intro .isub{font-size:12px;color:#8fb3d6;margin-bottom:14px;}
@@ -136,6 +136,8 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .lhero{text-align:center;padding:4px 0 0;}
 .ltitle{font-size:clamp(26px,6.4vw,50px);font-weight:700;color:#fff;line-height:1.15;text-shadow:0 4px 24px rgba(0,0,0,.75);}
 .ltitle em{font-style:normal;color:#FFC800;}
+.ltitle-en,html[lang="en"] .ltitle-ar{display:none;}
+html[lang="en"] .ltitle-en{display:block;}
 .lsub{font-size:clamp(9px,2vw,12.5px);letter-spacing:2.6px;color:#8fd3ff;direction:ltr;margin-top:5px;}
 .lq{font-size:13.5px;color:#dbeaff;text-align:center;margin-top:6px;font-weight:700;}
 .lcards{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
@@ -150,6 +152,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .lsubs{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
 .lsub-b{min-height:46px;border-radius:11px;border:1px solid rgba(140,200,255,.22);background:rgba(255,255,255,.06);
   color:#eaf2ff;font-family:'Cairo',sans-serif;font-size:12.5px;font-weight:700;cursor:pointer;}
+.lsub-b[data-mode="daily"]{grid-column:1/-1;grid-row:3;}
 .lsub-b.go{border-color:rgba(80,220,140,.55);background:rgba(28,116,78,.4);color:#b6f7d0;}
 .lfoot{text-align:center;font-size:10px;color:#6f8399;padding:2px 0 4px;direction:ltr;}
 @media (max-width:560px){ .lcards{grid-template-columns:1fr;} }
@@ -176,6 +179,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   .lcicon{width:26px;height:26px;font-size:14px;}
   .lcname{font-size:12.5px;}
   .lsubs{grid-template-columns:repeat(4,1fr);}
+  .lsub-b[data-mode="daily"]{grid-row:2;}
   .lsub-b{min-height:44px;font-size:11px;}
   .lbtn{min-height:44px;font-size:11px;padding:0 9px;}
 }
@@ -576,7 +580,8 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
     </div>
     <div class="lmid">
     <div class="lhero">
-      <div class="ltitle">تاكسي <em>القاهرة</em></div>
+      <div class="ltitle ltitle-ar" lang="ar" dir="rtl" data-no-i18n>تاكسي <em>القاهرة</em></div>
+      <div class="ltitle ltitle-en" lang="en" dir="ltr" aria-label="Cairo Taxi" data-no-i18n>CAIRO<br><em>TAXI</em></div>
       <div class="lsub">CAIRO TAXI 4.0 · ZAYRO CLIPS</div>
     </div>
     <div class="lq">هتلعب إيه؟</div>
@@ -593,6 +598,7 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
           <button class="lsub-b" data-mode="ride">مشاوير</button>
           <button class="lsub-b" data-mode="race">سباق</button>
           <button class="lsub-b" data-mode="chals">تحديات</button>
+          <button class="lsub-b" data-mode="daily">تحدي يومي</button>
           <button class="lsub-b" data-mode="story">القصة</button>
         </div>
       </div>
@@ -625,11 +631,20 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 /* لغة شاشة التحميل: الـi18n بيدخل بعد ما الباندل يتحمّل، فالنصوص اللي هنا
    لازم تختار لغتها بنفسها من ?lang= أو من اختيار اللاعب المحفوظ. */
 var CT4_LANG = 'ar';
+var CT4_ORIG_TEXT = new WeakMap();
 try {
-  var _q = new URLSearchParams(location.search).get('lang');
-  var _s = localStorage.getItem('ct4.lang');
-  CT4_LANG = (_q === 'en' || _q === 'ar') ? _q : (_s === 'en' ? 'en' : 'ar');
+  var _params = new URLSearchParams(location.search);
+  var _q = _params.get('lang');
+  var _langKey = _params.get('qa') === '1' ? 'ct4.qa.lang' : 'ct4.lang';
+  if (_q === 'en' || _q === 'ar') {
+    CT4_LANG = _q;
+    try { localStorage.setItem(_langKey, _q); } catch (e) {}
+  } else if (localStorage.getItem(_langKey) === 'en') {
+    CT4_LANG = 'en';
+  }
 } catch (e) {}
+document.documentElement.lang = CT4_LANG;
+document.documentElement.dir = CT4_LANG === 'en' ? 'ltr' : 'rtl';
 function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
 try {
   if (CT4_LANG === 'en') {
@@ -649,13 +664,27 @@ try {
       'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
       'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
       'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
-      'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…'
+      'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
+      "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
+      "١": "1",
+      "٢": "2",
+      "٣": "3",
+      "وقّف جنب أي زبون على الأسفلت — هيركب لوحده.": "Pull up next to any passenger on the street — they get in on their own.",
+      "وصّله لنقطة النزول.": "Get them to their stop.",
+      "التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.": "Controls: gas to move, brake to stop, left and right to steer.",
+      "فرامل": "Brake",
+      "يمين": "Right",
+      "شمال": "Left",
+      "ابدأ": "Start"
     };
     var walk = function (n) {
       if (!n) return;
       if (n.nodeType === 3) {
         var k = (n.nodeValue || '').trim();
-        if (k && EARLY[k]) n.nodeValue = n.nodeValue.replace(k, EARLY[k]);
+        if (k && Object.prototype.hasOwnProperty.call(EARLY, k)) {
+          CT4_ORIG_TEXT.set(n, n.nodeValue);
+          n.nodeValue = n.nodeValue.replace(k, EARLY[k]);
+        }
         return;
       }
       if (n.nodeType !== 1) return;
@@ -682,8 +711,10 @@ try {
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b245';
+  var B = 'b246';
   var started = false;
+  var stale = false, doneChecking;
+  var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
   function bundleSrc() {
     var qa = false;
     try { qa = new URLSearchParams(location.search).get('qa') === '1'; } catch (e) {}
@@ -693,50 +724,47 @@ function ct4Load() {
     if (started) return;
     started = true;
     var src = bundleSrc();
-    function inject() {
-      var s = document.createElement('script');
-      s.src = src;
-      s.async = false;
-      /* لو الباندل نفسه مش اتحمّل (نت قطع/سيرفر)، لازم تبقى فيه طريقة للخروج من شاشة التحميل.
-         أهم حالة: زائر عنده صفحة قديمة في الكاش — الصفحة القديمة بتطلب باندل قديم اتشال من
-         السيرفر، فبيرجع 404 والباندل عمره ما بيتنفّذ. هنا بنعمل تعافي مرة واحدة أوتوماتيك:
-         بنمسح كاشات ct4-* ونفصل الـservice worker ونعيد التحميل من الشبكة. */
-      s.onerror = function () { ct4Recover(L('الباندل مش اتحمّل. جرّب إعادة المحاولة.', 'The bundle failed to load. Try again.')); };
-      (document.body || document.documentElement).appendChild(s);
-    }
-    /* تقدّم حقيقي بالبايت: الباندل بيتقرا بالـfetch الأول (وبيدخل كاش المتصفح، فاللينك اللي
-       بعده بياخده من الكاش)، والشريط بيتحرك على النت البطيء. قبل كده الشريط كان واقف طول
-       تنزيل الباندل، فحارس التعليق كان بيفتكره تعليق ويعمل reload كل 13 ثانية لزائر النت البطيء. */
     var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
     function paint(pct, text) {
-      try {
-        if (bar) bar.style.width = Math.max(2, Math.min(98, pct)) + '%';
-        if (msg && text) msg.textContent = text;
-      } catch (e) {}
+      if (bar) bar.style.width = pct + '%';
+      if (msg) msg.textContent = text;
     }
-    try {
-      if (!window.fetch || !window.ReadableStream || !window.TextDecoder) { inject(); return; }
-      fetch(src, { cache: 'force-cache' }).then(function (r) {
-        if (!r.ok || !r.body || !r.body.getReader) { inject(); return; }
-        var total = Number(r.headers.get('content-length') || 0);
-        var got = 0, reader = r.body.getReader();
-        function pump() {
-          reader.read().then(function (x) {
-            if (x.done) { paint(96, L('بنشغّل اللعبة…', 'Starting the game…')); inject(); return; }
-            got += (x.value && x.value.length) || 0;
-            if (total > 0) {
-              var pc = Math.min(99, Math.round(100 * got / total));
-              paint(4 + 90 * got / total, L('بنجهّز اللعبة… ', 'Preparing the game… ') + pc + '%');
-            } else {
-              paint(4 + Math.min(60, got / 40000), L('بنجهّز اللعبة…', 'Preparing the game…'));
-            }
-            pump();
-          }).catch(function () { inject(); });
+    async function inject(blob) {
+      await versionChecked;
+      if (stale) return;
+      var s = document.createElement('script');
+      var blobSrc = blob && URL.createObjectURL(blob);
+      s.src = blobSrc || src;
+      s.dataset.ct4Bundle = src;
+      s.async = false;
+      s.onload = function () { if (blobSrc) URL.revokeObjectURL(blobSrc); };
+      s.onerror = function () {
+        if (blobSrc) { URL.revokeObjectURL(blobSrc); inject(); return; }
+        ct4Recover(L('الباندل مش اتحمّل. جرّب إعادة المحاولة.', 'The bundle failed to load. Try again.'));
+      };
+      (document.body || document.documentElement).appendChild(s);
+    }
+    var bundleSizes = { normal: /* BUNDLE_BYTES */ 0, qa: /* QA_BUNDLE_BYTES */ 0 };
+    var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
+    if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
+    fetch(src, { cache: 'force-cache' }).then(async function (r) {
+      if (!r.ok || !r.body || !r.body.getReader) { inject(); return; }
+      var got = 0, reader = r.body.getReader(), chunks = [];
+      for (;;) {
+        var x = await reader.read();
+        if (x.done) break;
+        chunks.push(x.value); got += x.value.byteLength;
+        if (total > 0 && got <= total) {
+          var pct = Math.min(99, Math.floor(100 * got / total));
+          paint(pct, L('بننزّل اللعبة… ', 'Downloading the game… ') + pct + '%');
         }
-        pump();
-      }).catch(function () { inject(); });
-    } catch (e) { inject(); }
+      }
+      if (bar) bar.style.width = '100%';
+      if (msg) msg.textContent = L('بنشغّل اللعبة…', 'Starting the game…');
+      inject(new Blob(chunks, {type:'text/javascript'}));
+    }).catch(function () { inject(); });
   }
+
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
   function showRetry(msg) {
     window.__ct4Failed = true;
@@ -808,7 +836,7 @@ function ct4Load() {
       location.replace(u.toString());
     } catch (e) { location.reload(); }
   }
-  window.ct4BootFail = function () { showRetry(L('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.', 'Something went wrong while loading. Try again.')); };
+  window.ct4BootFail = function (message) { showRetry(message || L('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.', 'Something went wrong while loading. Try again.')); };
   /* تلميحات قصيرة بتتبدل أثناء التحميل — بدل رسالة تحذير ثابتة.
      أول ما يبقى فيه فشل حقيقي showRetry بيكتب نص الخطأ فوقها. */
   (function () {
@@ -828,12 +856,14 @@ function ct4Load() {
   })();
   var rb = document.getElementById('bootRetry');
   if (rb) rb.addEventListener('click', retry);
-  /* تنزيل الباندل يبدأ بالتوازي مع فحص النسخة، بدل ما يستنى الفحص يخلص */
+  /* Bundle, physics and version check start together; only execution waits for the version check. */
   try {
-    var pl = document.createElement('link');
-    pl.rel = 'preload'; pl.as = 'script'; pl.href = bundleSrc();
-    document.head.appendChild(pl);
+    var physics = document.createElement('link');
+    physics.rel = 'preload'; physics.as = 'fetch'; physics.crossOrigin = 'anonymous';
+    physics.href = '/* RAPiER_WASM */';
+    document.head.appendChild(physics);
   } catch (e) {}
+  start();
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
@@ -844,16 +874,16 @@ function ct4Load() {
       if (j && j.build && j.build !== B) {
         try {
           var u = new URL(location.href);
+          stale = true;
           if (u.searchParams.get('v') !== j.build) { u.searchParams.set('v', j.build); location.replace(u.toString()); return; }
           /* اللينك بيقول أحدث بيلد والصفحة نفسها لسه قديمة (كاش): نعيد التحميل من الشبكة */
           ct4Recover(L('بنجهّز أحدث نسخة… ثانية واحدة', 'Fetching the latest build… one sec'));
           return;
         } catch (e) {}
       }
-      start();
-    }).catch(start);
-  } catch (e) { start(); }
-  setTimeout(start, 1200);   // مفيش نت أو الفيتش اتعلق: منستناش أكتر من كده
+    }).catch(function () {}).finally(doneChecking);
+  } catch (e) { doneChecking(); }
+  setTimeout(doneChecking, 1200);   // Don't wait indefinitely for the version check.
   /* حارس التعليق: التحذير بيظهر لما الشريط يقف عن التقدّم فعلًا، مش بعد وقت ثابت.
      جهاز بطيء بياخد وقته والشريط بيمشي = مفيش تحذير. الشريط وقف 13 ث = تحذير. */
   (function () {
@@ -928,8 +958,8 @@ function ct4Load() {
       /* مقارنة النسخة بالاسم اللي الباندل اتحمّل بيه فعلًا، مش بالرقم اللي جوّه الباندل:
          البيلد اللي بيغيّر الرقم بس (نفس البايتات) بيسيب الرقم القديم جوّه الباندل،
          وكانت المقارنة بتطلع غلط كل مرة ونعمل reload زيادة من غير سبب. */
-      var el = document.querySelector('script[src*="bundle.b"]');
-      var mm = el && /bundle\.(b\d+)/.exec(el.getAttribute('src') || '');
+      var el = document.querySelector('script[data-ct4-bundle]');
+      var mm = el && /bundle\.(b\d+)/.exec(el.dataset.ct4Bundle || '');
       var b = mm ? mm[1] : (window.__ct4 && window.__ct4.build);
       if (!b) return;
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
@@ -955,7 +985,7 @@ function ct4Load() {
     <div class="iline"><span class="inum">٢</span><span>وصّله لنقطة النزول.</span></div>
     <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
     <div class="ikeys"><b>بنزين</b><b>فرامل</b><b>يمين</b><b>شمال</b></div>
-    <button id="langBtn" type="button" aria-label="اللغة / Language">EN</button>
+    <button id="langBtn" type="button" aria-label="بدّل للإنجليزية"><span aria-hidden="true">⇄</span> English</button>
     <button id="istart" type="button">ابدأ</button>
   </div>
 </div>
@@ -968,6 +998,12 @@ function ct4Load() {
   var help = document.getElementById('ihelp');
   var boot = document.getElementById('boot');
   if (!box) return;
+  if (CT4_LANG === 'en') {
+    walk(box);
+    dirFix();
+    var langBtn = document.getElementById('langBtn');
+    if (langBtn) { langBtn.innerHTML = '<span aria-hidden="true">⇄</span> <span lang="ar">العربية</span>'; langBtn.setAttribute('aria-label', 'Switch to Arabic'); }
+  }
   var dismissed = false;   // اللاعب قفل الشاشة بنفسه: مفيش أي مؤقت يفتحها تاني بعد كده
   function show() { if (dismissed) return; box.hidden = false; if (help) help.className = ''; }
   function hide() {

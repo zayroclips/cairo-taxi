@@ -339,7 +339,8 @@ export function createHUD(opts) {
   function showToast(txt, ms, type, group) {
     txt = tLine(txt);   // شبكة أمان: أي نص ديناميكي بيتترجم قبل العرض
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
-    if (cardEl) return;
+    const intro = document.getElementById('intro');
+    if (cardEl || (intro && !intro.hidden)) return;
     const now = performance.now();
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
     // على «شارك» كان بيطلع توستين متطابقين فوق بعض
@@ -353,7 +354,7 @@ export function createHUD(opts) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
         el.style.cssText = toastPos(i) + toastLook() +
-          'z-index:70;' +
+          'z-index:59;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:inherit';
         document.body.appendChild(el);
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
@@ -373,7 +374,7 @@ export function createHUD(opts) {
     s.group=group;
     s.el.textContent = txt;
     s.el.style.cssText = toastPos(slot) + toastLook() +
-      'z-index:70;' +
+      'z-index:59;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
     s.el.style.opacity = '1';
@@ -466,20 +467,26 @@ export function createHUD(opts) {
   }
 
   function tripResult(r) {
+    for (const slot of TOASTS) {
+      clearTimeout(slot.timer); slot.until = 0; slot.pri = -1;
+      slot.el.style.opacity = '0';
+    }
+    toastUp(false);
     if (cardEl) { cardEl.remove(); cardEl = null; }
     const row = (a, b) => '<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px"><span style="color:#9DB2BA">' + a + '</span><b style="color:#eaf2f5">' + b + '</b></div>';
     cardEl = document.createElement('div');
     cardEl.id = 'ct4card';
-    cardEl.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(4,12,18,.22);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;direction:rtl';
+    cardEl.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(4,12,18,.22);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,Tahoma,sans-serif';
+    cardEl.dir = isEn() ? 'ltr' : 'rtl';
     cardEl.innerHTML = '<div style="width:min(340px,90vw);max-height:86vh;overflow-y:auto;background:#0b1a22;border:1px solid rgba(255,200,0,.28);border-radius:18px;padding:18px;text-align:center;color:#eaf2f5;box-shadow:0 18px 50px rgba(0,0,0,.5)">' +
       '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
-      '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
+      '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span id="ct4cardTotal" style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       row(tr('الأجرة'), money(r.base != null ? r.base : r.fare)) +
       // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
       ((r.mult && r.mult !== 1 && r.bonus) ? row(tr('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
-      row(tr('البقشيش'), money(r.tip)) + (r.combo ? row(tr('مكافأة كومبو'), (r.combo > 0 ? '+' : '') + money(r.combo)) : '') + row(tr('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + tr('م') + '</span>') +
+      row(tr('البقشيش'), money(r.tip)) + (r.combo ? row(tr('مكافأة كومبو'), '<bdi dir="ltr">' + (r.combo > 0 ? '+' : '') + money(r.combo) + '</bdi>') : '') + row(tr('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + tr('م') + '</span>') +
       row(tr('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + tr('ثانية') + '</span>') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
@@ -645,11 +652,11 @@ export function createHUD(opts) {
       }
     },
     setTime(k) { setActive(tButtons, k); if (wxChip) wxChip.classList.remove('act'); },
-    hint(key, txt, ms) {
+    hint(key, txt, ms, group) {
       if (hints[key]) return false;
       hints[key] = 1;
       try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
-      showToast(txt, ms); return true;
+      showToast(txt, ms, undefined, group); return true;
     },
     toast(txt,ms,type,group){showToast(txt,ms,type,group);},
     hideToastGroup(group){
@@ -695,10 +702,9 @@ export function createHUD(opts) {
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       if (s.id !== lastStreet) {
         lastStreet = s.id;
-        // في وضع en الشارع بيتعرض لاتيني بس — العربي فوقه كان آخر نص عربي في المدينة
-        streetAr.textContent = isEn() ? '' : s.ar;
-        streetAr.style.display = isEn() ? 'none' : '';
-        streetEn.textContent = s.en;
+        streetAr.textContent = s.ar;
+        streetAr.dir = 'rtl';
+        streetEn.hidden = true;
       }
       paxAcc += delta;
       if (paxAcc > 0.6) { paxAcc = 0; paintPax(); }
