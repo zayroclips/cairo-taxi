@@ -307,6 +307,15 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 #screen .swrap{max-height:calc(100vh - 16px)}
 #screen .sbody{display:flex;flex-direction:column;gap:6px;position:relative;min-height:0}
 @media (max-height:900px){#screen .sbtn{padding:8px;font-size:12.5px;min-height:0}#screen .stitle{margin:2px 0 4px;font-size:15px}#screen .ssec{margin:2px 0}}
+/* b305: شاشة «وقفة» في الأفقي كانت أطول من الفيو — آخر صف عند y≈376 من 390 ومقطوع.
+   هوامش ومسافات أقل + 100dvh (شريط المتصفح على الموبايل) عشان كل الصفوف تبان. */
+@media (orientation:landscape) and (max-height:480px){
+  #screen{padding:4px;}
+  #screen .swrap{max-height:calc(100dvh - 8px);padding:8px;gap:5px;border-radius:12px;}
+  #screen .stitle{margin:0 0 2px;font-size:14px;}
+  #screen .ssec{margin:0;font-size:11px;}
+  #screen .sbtn{padding:6px;font-size:12px;min-height:0;}
+}
 /* شيت طويل (التحكم): المحتوى بيسكرول والزرار ثابت تحت بره السكرول */
 #screen .sbody.sfoot{flex:1 1 auto;overflow:hidden}
 #screen .sbody.sfoot > .sscroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding:0 12px 8px}
@@ -1126,7 +1135,11 @@ function ct4Load() {
   var seen = false;
   try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
   var st = document.getElementById('istart');
-  if (st) st.onclick = hide;
+  if (st) st.onclick = function () {
+    hide();
+    // b305: الشرح خلص = ندخل المدينة. لو الباندل لسه بيحمّل بنسيب علم واللعبة تنفذه.
+    try { if (window.__ct4StartCity) window.__ct4StartCity(); else window.__ct4IntroGo = true; } catch (e) {}
+  };
   function closeScreens() {
     try { if (window.__ct4 && __ct4.screens && __ct4.screens().close) __ct4.screens().close(); } catch (e) {}
   }

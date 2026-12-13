@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b304';
+const BUILD = 'b305';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -471,6 +471,11 @@ async function boot() {
   window.ct4BootPhase?.('ready');
   progress(1, t('جاهز'));
   if(lobby&&!QA_REQUESTED)lobby.open();
+  /* b305: «ابدأ» في شاشة الشرح لازم تدخّل المدينة على طول — كانت بتخفي الشرح بس
+     وترجع اللاعب للقائمة الرئيسية (مينا شافتها ٣ مرات على بروفايل نضيف).
+     زرار الشرح موجود قبل الباندل، فبيسيب علم على window واللوبي بينفذه أول ما يجهز. */
+  window.__ct4StartCity = () => { try { if (lobby) lobby.close(); } catch (e) {} };
+  if (window.__ct4IntroGo) { window.__ct4IntroGo = false; window.__ct4StartCity(); }
   const driveTip = () => {
     hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
   };
