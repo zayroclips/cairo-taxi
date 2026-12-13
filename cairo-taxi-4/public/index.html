@@ -316,8 +316,14 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 @media (orientation:landscape) and (max-height:480px){
   #screen{padding:4px;}
   /* من غير سكرول خالص: المحتوى لازم يدخل الكارت بالظبط */
-  #screen .swrap{max-height:calc(100dvh - 8px);padding:6px;gap:3px;border-radius:12px;overflow:hidden;}
-  #screen .sbody{overflow:hidden;}
+  #screen .swrap{max-height:calc(100dvh - 6px);padding:4px;gap:0;border-radius:12px;}
+  #screen .srow{margin:0;}
+  /* لو فرق بكسل واحد بسبب تقريب الخطوط: مفيش بار ظاهر، ولو زاد المحتوى يبقى بيتسكرول مش بيتقطع */
+  #screen .swrap{scrollbar-width:none;}
+  #screen .swrap::-webkit-scrollbar{width:0;height:0;}
+  #screen .sbody{gap:0;}
+  #screen .shead{margin:0;}
+  #screen .sbtn{padding:3px 5px;line-height:1.15;}
   #screen .stitle{margin:0 0 1px;font-size:13px;}
   #screen .ssec{margin:0;font-size:10.5px;}
   #screen .sbtn{padding:5px;font-size:11.5px;min-height:0;}
@@ -445,6 +451,12 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   /* b306: والباني مفتوح، التوست كان بيمتد تحت البانل [632..832] ويغطي «اختيار راكب» وأول صف.
      بنقصّره قبل البانل (البانل مثبت على اليمين بعرض 200 + 12 هامش) — مفيش تقاطع في أي حالة. */
   body:has(#paxPanel.on) #ct4toast{right:224px !important;}
+}
+
+/* b307: في الرأسي التوست كان بيقع على العربية في نص الشاشة
+   → بنزّله تحت العربية وفوق عدّاد السرعة، مفيش تغطية للعربية ولا للبانل. */
+@media (orientation:portrait){
+  #ct4toast{top:auto !important;bottom:150px !important;left:8px !important;right:8px !important;transform:none !important;}
 }
 
 /* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */

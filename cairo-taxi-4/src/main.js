@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b306';
+const BUILD = 'b307';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -478,8 +478,14 @@ async function boot() {
      زرار الشرح موجود قبل الباندل، فبيسيب علم على window واللوبي بينفذه أول ما يجهز. */
   window.__ct4StartCity = () => { try { if (lobby) lobby.close(); } catch (e) {} };
   if (window.__ct4IntroGo) { window.__ct4IntroGo = false; window.__ct4StartCity(); }
+
+  /* b307: في وضع الإيماءات اللاعب مش عارف إن الشاشة بتسوق — التلميح نفسه بيقولها.
+     (كان في تلميح تاني بيظهر في نفس اللحظة وبيتكتب فوقه، فبقى تلميح واحد صح.) */
   const driveTip = () => {
-    hud.hint('drive', isPhone() ? (isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت') : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
+    const padTip = isEn() ? 'Drag left and right · «Handbrake» to drift' : 'اسحب يمين وشمال · «فرامل يد» للدريفت';
+    const gesTip = isEn() ? 'Press and drag to drive · «Handbrake» to drift' : 'دوس واسحب على الشاشة للسواقة · «فرامل يد» للدريفت';
+    const touchTip = getControlsScheme() === 'gestures' ? gesTip : padTip;
+    hud.hint('drive', isPhone() ? touchTip : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
   };
   const intro = document.getElementById('intro');
   if (intro && !intro.hidden) document.getElementById('istart')?.addEventListener('click', driveTip, { once: true });
@@ -1414,6 +1420,42 @@ let cameraProbe, palmCamera, cameraPalmId=null;
 function cameraWorldHit(origin,v){
   return world.castShape(origin,{x:0,y:0,z:0,w:1},v,cameraProbe,0,1,true,RAPIER.QueryFilterFlags.ONLY_FIXED,undefined,taxi.collider,taxi.body,c=>c.handle!==groundColliderHandle)?.time_of_impact??1;
 }
+/* b307: الكاميرا كانت بتدخل جوّه الواجهات. كوليدر الفيزيا للبلوك أضيق من شكل الواجهة،
+   فـclearCameraPosition (raycast على كوليدرات الفيزيا) كان بيسيب الكاميرا جوّه الحيط.
+   هنا بنقصّ المسافة عند أول مستطيل بلوك (بهامش ٠.٣م) على الخط من العربية للكاميرا. */
+function clipCameraToBlocks(p, desired) {
+  const blocks = (city && city.BLOCKS) || [];
+  if (!blocks.length) return desired;
+  const dx = desired.x - p.x, dz = desired.z - p.z;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return desired;
+  const M = 0.3;
+  let tMin = 1;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!b) continue;
+    const x0 = b.x0 - M, x1 = b.x1 + M, z0 = b.z0 - M, z1 = b.z1 + M;
+    let t0 = 0, t1 = 1;
+    if (Math.abs(dx) < 1e-6) { if (p.x < x0 || p.x > x1) continue; }
+    else {
+      let ta = (x0 - p.x) / dx, tb = (x1 - p.x) / dx;
+      if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    }
+    if (Math.abs(dz) < 1e-6) { if (p.z < z0 || p.z > z1) continue; }
+    else {
+      let ta = (z0 - p.z) / dz, tb = (z1 - p.z) / dz;
+      if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    }
+    if (t0 <= t1 && t0 > 0 && t0 < tMin) tMin = t0;
+  }
+  if (tMin < 1) {
+    const k = Math.max(0, tMin - 0.02);
+    return new Vector3(p.x + dx * k, desired.y, p.z + dz * k);
+  }
+  return desired;
+}
+
 function clearCameraPosition(p, desired) {
   if (!world || !taxi) return desired;
   cameraProbe ||= new RAPIER.Ball(0.34);
@@ -1472,7 +1514,7 @@ function snapCamera() {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
-  camPos = new Vector3(p.x - fwd.x * 8.0, p.y + 4.0, p.z - fwd.z * 8.0);
+  camPos = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * 8.0, p.y + 4.0, p.z - fwd.z * 8.0));
   camPos = clearCameraPosition(p,camPos);
   cam.position.copyFrom(camPos);
   camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
@@ -1525,7 +1567,7 @@ function updateCamera(dt) {
      السفلي من غير ما تبقى بعيدة. التنعيم أسّي: 1-exp(-k·dt) بـk=8 للمكان وk=12 للتصويب. */
   const back = camMode === 1 ? 2.4 : 8.0 + speedF * 1.6;
   const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35;
-  const desired = new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back);
+  const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back));
   const lerp = 1 - Math.exp(-8 * dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
   cam.position.copyFrom(camPos);
