@@ -43,6 +43,10 @@ body.zoomok button,body.zoomok .k,body.zoomok [data-mode]{touch-action:manipulat
 @font-face{font-family:'Cairo';src:url('cairo-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font-family:'Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;color:#eaf2ff;}
+/* b306: أسطر المعلومات مش زراير — مش تمنع لمسة السواقة تحتها */
+.jwrap,#job,#street,#cash,#speed,#dailyChip{pointer-events:none;}
+/* b306: وضع الإيماءات = الدواسات مخفية (الكود زي ما هو، وبيترجع من «طريقة التحكم» في الوقفة) */
+body.gestures .pad,body.gestures #gashint{display:none !important;}
 html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 /* شاشة أول تشغيل: ٣ سطور وزرار، مرة واحدة بس */
 #intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
@@ -438,6 +442,9 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
      الشريحة (#top/#street) بتخلص عند y=42، سطر الشغل #job عند y=123، والميني-ماب س=١٠–١٣٨.
      top:48 وارتفاع ٤٨ → 48..96: تحت الشريحة بـ٦px وفوق سطر الشغل بـ٢٧px، ومفيش تقاطع أفقي مع الميني-ماب. */
   #ct4toast{left:150px !important; right:8px !important; top:48px !important; bottom:auto !important; transform:none !important;}
+  /* b306: والباني مفتوح، التوست كان بيمتد تحت البانل [632..832] ويغطي «اختيار راكب» وأول صف.
+     بنقصّره قبل البانل (البانل مثبت على اليمين بعرض 200 + 12 هامش) — مفيش تقاطع في أي حالة. */
+  body:has(#paxPanel.on) #ct4toast{right:224px !important;}
 }
 
 /* ---- الخريطة الكبيرة أعلى عنصر في الـHUD: مفيش تايمر ولا تلميح يترسم فوقها ---- */

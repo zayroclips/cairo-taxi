@@ -28,7 +28,7 @@ import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
 import { buildCity, SQUARE } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
-import { initInput, readInput, input, autoGasState } from './input.js';
+import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
 import { startI18n, isEn, t, setLang } from './i18n.js';
 import { skyTex } from './tex.js';
 import { createHUD } from './hud.js';
@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b305';
+const BUILD = 'b306';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -342,6 +342,8 @@ async function boot() {
   } });
   screens = createScreens({
     audio,
+    controlsScheme: () => getControlsScheme(),
+    onControlsScheme: (v) => setControlsScheme(v),
     qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
     quality: () => qualityKey, onQuality: (k) => setQuality(k),
     time: () => timeKey, onTime: (k) => applyTime(k),
@@ -613,7 +615,7 @@ async function boot() {
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
     drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
-    input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]) }),
+    input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]), g: { gas: input.gas || 0, brake: input.gbrake || 0, hand: input.ghand || 0, turbo: input.gturbo || 0, drag: input.drag || 0 }, ctl: getControlsScheme() }),
     camMode: () => camMode,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),

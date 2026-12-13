@@ -111,7 +111,31 @@ function placeGasHint() {
   h.style.top = Math.max(4, Math.round(r.top - 48)) + 'px';
 }
 
+/* b306: طريقة التحكم — إيماءات (الافتراضي، إيد واحدة) أو أزرار.
+   في وضع الإيماءات الأزرار بتختفي من الشاشة (الكود زي ما هو) والمنطقة السفلية للسواقة. */
+const CTL_KEY = 'ct4.controls';
+export function getControlsScheme() { return input.controls || 'gestures'; }
+export function setControlsScheme(v) {
+  input.controls = v === 'buttons' ? 'buttons' : 'gestures';
+  try { localStorage.setItem(CTL_KEY, input.controls); } catch (e) {}
+  applyControlsScheme();
+  return input.controls;
+}
+function applyControlsScheme() {
+  try { document.body.classList.toggle('gestures', getControlsScheme() === 'gestures'); } catch (e) {}
+}
+
 export function initInput(handlers = {}) {
+  // b306: خيار «إيد شمال» — بيعكس منطقة السواقة بس، مش باقي الواجهة
+  try {
+    const qs = new URLSearchParams(location.search).get('ct4left');
+    if (qs === '1') input.lefthand = true;
+    else if (qs === '0') input.lefthand = false;
+    else input.lefthand = localStorage.getItem('ct4.lefthand') === '1';
+    const cs = new URLSearchParams(location.search).get('ct4controls');
+    input.controls = cs === 'buttons' ? 'buttons' : cs === 'gestures' ? 'gestures' : (localStorage.getItem(CTL_KEY) === 'buttons' ? 'buttons' : 'gestures');
+    applyControlsScheme();
+  } catch (e) { input.controls = 'gestures'; }
   addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
     if (!k) return;
@@ -137,28 +161,73 @@ export function initInput(handlers = {}) {
     if (document.hidden) { input.keys = Object.create(null); input.touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, turbo: 0 }; }
   });
 
-  // سحب على الكانفاس = توجيه (إصبع واحد، لمس بس). الأزرار شغالة زي ما هي وبتتجمع معاه.
-  // الإزاحة الأفقية من نقطة اللمس: ٥٥ بكسل = توجيه كامل، ومنطقة ميتة ٦ بكسل، والتوجيه بيرجع صفر لما الإصبع يسيب.
+  /* ---------- b306: طبقة إيماءات إيد واحدة ----------
+     منطقة سواقة تحت (رأسي: y ≥ ٥٥٪ من الشاشة · أفقي: x ≥ 506 و y ≥ 130)، مفيش بدء لمسة
+     في آخر ٢٤px من الجنبين ولا ٣٢px من تحت (إيماءة رجوع أندرويد).
+     الإبهام على الشاشة = بنزين · سحب أفقي = دريكسيون (dead zone ٨px، مدى ٧٢px، منحنى x^1.5،
+     والمركز بيتسحب ورا الإبهام) · سحب لتحت ٢٤→٦٤px = فرامل · سحب لفوق > ٥٦px = تربو ·
+     خبطة لتحت ٤٨px في < ١٢٠ms = فرامل يد · tap < ١٨٠ms وحركة < ١٠px = كلاكس. */
   {
     const cv = document.getElementById('game');
     if (cv) {
-      let did = null, x0 = 0;
-      const DEAD = 6, FULL = 55;
-      const setDrag = (x) => {
-        let d = x - x0; const a = Math.abs(d);
-        input.drag = a < DEAD ? 0 : Math.sign(d) * Math.min(1, (a - DEAD) / (FULL - DEAD));
+      const DEAD = 8, FULL = 72, BRAKE0 = 24, BRAKE1 = 64, TURBO_Y = 56, HAND_FLICK = 48, TAP_MS = 180, TAP_PX = 10;
+      let pid = null, x0 = 0, y0 = 0, cx = 0, t0 = 0, maxMove = 0, lastY = 0, lastT = 0, flickT = 0;
+      const reset = () => { pid = null; input.drag = 0; input.gas = 0; input.gbrake = 0; input.gturbo = 0; input.ghand = 0; };
+      const inZone = (x, y) => {
+        const w = innerWidth, h = innerHeight;
+        if (x < 24 || x > w - 24 || y > h - 32) return false;          // حواف النظام
+        if (h > w) return y >= h * 0.55;                                // رأسي = النص التحتاني
+        return input.lefthand ? (x <= w - 506 && y >= 130) : (x >= 506 && y >= 130);   // أفقي = يمين/شمال
       };
       cv.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse' || did !== null) return;
-        did = e.pointerId; x0 = e.clientX; input.drag = 0;
+        if (e.pointerType === 'mouse' || pid !== null) return;          // صباع تاني وقت السواقة = يتجاهل
+        if (getControlsScheme() !== 'gestures') return;                 // وضع الأزرار = الإيماءات مقفولة
+        if (!inZone(e.clientX, e.clientY)) return;
+        pid = e.pointerId; x0 = cx = e.clientX; y0 = e.clientY; t0 = performance.now(); maxMove = 0;
+        lastY = e.clientY; lastT = t0; flickT = 0;
+        input.drag = 0; input.gas = 1; input.gbrake = 0; input.gturbo = 0; input.ghand = 0;
         try { cv.setPointerCapture(e.pointerId); } catch (err) {}
       });
-      cv.addEventListener('pointermove', (e) => { if (e.pointerId === did) setDrag(e.clientX); });
-      const end = (e) => { if (e.pointerId === did) { did = null; input.drag = 0; } };
+      cv.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== pid) return;
+        const now = performance.now();
+        const dy = e.clientY - y0;
+        maxMove = Math.max(maxMove, Math.hypot(e.clientX - x0, e.clientY - y0));
+        // المركز بيتسحب ورا الإبهام لو عدّى المدى — الرجوع للعكس فوري
+        let dx = e.clientX - cx;
+        if (dx > FULL) { cx += dx - FULL; dx = FULL; }
+        else if (dx < -FULL) { cx += dx + FULL; dx = -FULL; }
+        const edge = Math.min(e.clientX, innerWidth - e.clientX) - 24;
+        const range = Math.max(40, Math.min(FULL, edge));               // قرب الحافة = مدى أقل
+        const a = Math.abs(dx);
+        input.drag = a <= DEAD ? 0 : Math.sign(dx) * Math.pow(Math.min(1, (a - DEAD) / Math.max(1, range - DEAD)), 1.5);
+        input.gbrake = dy <= BRAKE0 ? 0 : Math.min(1, (dy - BRAKE0) / (BRAKE1 - BRAKE0));
+        const up = -dy;
+        if (up > TURBO_Y && up > 1.5 * Math.abs(dx)) input.gturbo = 1;
+        else if (up < 40) input.gturbo = 0;
+        // خبطة لتحت = ٤٨px لتحت في أقل من ١٢٠ms من بداية اللمسة
+        if (dy >= HAND_FLICK && (now - t0) <= 120) input.ghand = 1;
+        lastY = e.clientY; lastT = now;
+      });
+      const end = (e) => {
+        // اللمسة الواحدة هي المسموحة في السواقة، فبنقبل رفع المؤشر الأساسي حتى لو
+        // الـpointerId اتغيّر بين الضغط والرفع (بيحصل في تاتش أندرويد وفي وضع المحاكاة)
+        if (pid === null) return;
+        if (e && e.pointerId !== pid && e.isPrimary === false) return;
+        const dur = performance.now() - t0;
+        // كلاكس: tap قصير من غير حركة — بنستخدم نفس مسار زرار الكلاكس
+        if (dur < TAP_MS && maxMove < TAP_PX) { try { const h = document.getElementById('bhorn'); if (h) h.click(); } catch (err) {} }
+        reset();
+      };
       cv.addEventListener('pointerup', end);
       cv.addEventListener('pointercancel', end);
       cv.addEventListener('lostpointercapture', end);
-      addEventListener('blur', () => { did = null; input.drag = 0; });
+      addEventListener('pointerup', end, true);          // شبكة أمان: لو الـcapture ضاع
+      addEventListener('pointercancel', end, true);
+      // شبكة أمان تانية: أحداث اللمس نفسها (بتوصل حتى لو الـpointer اتبلع)
+      cv.addEventListener('touchend', end);
+      cv.addEventListener('touchcancel', end);
+      addEventListener('blur', reset);
     }
   }
 
@@ -247,8 +316,9 @@ export function readInput() {
   // أي فرامل أو فرامل يد بتلغي البنزين التلقائي فورًا — كانت الفرامل بتتغلب عليه
   // فالعربية تفضل ماشية ٦٧ ومبتقفش خالص
   // قرار جرجس: مفيش بنزين تلقائي خالص — العربية بتتحرك بس طول ما ▲ مضغوط
-  input.throttle = (k.up ? 1 : 0) || t.gas;
-  input.brake = (k.down ? 1 : 0) || t.brake;
+  // b306: الإيماءات بتتجمع مع الأزرار والمفاتيح — مش بديلة لها
+  input.throttle = (k.up ? 1 : 0) || t.gas || (input.gas ? 1 : 0);
+  input.brake = (k.down ? 1 : 0) || t.brake || (input.gbrake || 0);
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.
   if (input.throttle > 0 && input.brake > 0) {
@@ -257,12 +327,12 @@ export function readInput() {
   }
   // يمين = إشارة موجبة: +X هو يمين العربية لما وشها +Z (نظام Babylon الأيسر)،
   // فموجب steer بيلف العجلات ناحية يمين الشاشة. كان معكوس قبل كده.
-  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left) + (input.drag || 0);
+  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left) + (input.drag || 0) + (input.gsteer || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
-  input.handbrake = !!(k.hand || t.hand);
+  input.handbrake = !!(k.hand || t.hand || input.ghand);
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
   // Moving drift may use held manual throttle; taxi.js still cuts all power at standstill.
   if (input.brake > 0) input.throttle = 0;
-  input.turbo = !!(k.turbo || t.turbo);
+  input.turbo = !!(k.turbo || t.turbo || input.gturbo);
   return input;
 }

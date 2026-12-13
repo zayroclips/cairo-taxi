@@ -77,6 +77,10 @@ export function createScreens(opts) {
         '<button class="sbtn" data-act="rescue">' + t('استعادة العربية') + '</button>' +
         '<button class="sbtn" data-act="lobby">' + t('الصفحة الرئيسية') + '</button>' +
         (extra ? '<div class="ssec">' + t('اللعب') + '</div>' + extra : '') +
+        (opts.onControlsScheme ? '<div class="srow"><b>' + t('طريقة التحكم') + '</b><span class="seg">' +
+          '<button data-ctl="gestures" class="' + (opts.controlsScheme() === 'gestures' ? 'on' : '') + '">' + t('إيماءات (إيد واحدة)') + '</button>' +
+          '<button data-ctl="buttons" class="' + (opts.controlsScheme() === 'buttons' ? 'on' : '') + '">' + t('أزرار') + '</button>' +
+          '</span></div>' : '') +
         '<button class="sbtn" data-act="about">' + t('عن اللعبة') + '</button>' +
         '<button class="sbtn" data-act="main">' + t('رجوع للبداية') + '</button>';
     } else if (name === 'settings') {
@@ -162,6 +166,8 @@ export function createScreens(opts) {
       if (act === 'trials') { close(); if (opts.onTrials) opts.onTrials(); return; }
       if (act === 'race') { close(); if (opts.onRace) opts.onRace(); return; }
       if (act === 'story') { close(); if (opts.onStory) opts.onStory(); return; }
+      const ctlBtn = e.target.closest ? e.target.closest('[data-ctl]') : null;
+      if (ctlBtn && opts.onControlsScheme) { opts.onControlsScheme(ctlBtn.dataset.ctl); render('pause'); return; }
       if (act === 'mute') { if (opts.onMute) opts.onMute(); render('pause'); return; }
       if (act === 'radio') { if (opts.onRadio) opts.onRadio(); render('pause'); return; }
       if (act === 'station') { if (opts.onStation) opts.onStation(); render('pause'); return; }
