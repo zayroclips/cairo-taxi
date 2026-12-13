@@ -414,9 +414,12 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 }
 /* ---- أفقي: أوامر البانل بعد القواعد الأساسية عشان تكسبها ---- */
 @media (max-height:430px) and (orientation:landscape){
-  #paxPanel{top:46px;right:12px;width:34vw;max-width:200px;max-height:calc(100vh - 58px);}
+  /* البانل يسيب مكان باد التحكم اليمين (بيدأ عند y=250) ويسكرول جوّاه */
+  #paxPanel{top:46px;right:12px;width:34vw;max-width:200px;max-height:196px;overflow-y:auto;}
   #paxToggle{right:12px;top:10px;}
   body:has(#paxPanel.on) #job{right:236px;}
+  /* زرار «دوس ▲» أعلى من البانل (z=26) فكان بيركب على صف — يختفي لما البانل مفتوح */
+  body:has(#paxPanel.on) #gashint{display:none;}
   /* الخريطة الكبيرة طبقة كاملة في الأفقي: التنبيه يختفي بدل ما يبان نصّه */
   body.mapbig #job{display:none;}
 }
