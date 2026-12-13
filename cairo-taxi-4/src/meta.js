@@ -164,7 +164,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
   .m-up .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
   .m-up .tx > b{font-size:13px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .m-up .lvlrow{display:flex;align-items:center;gap:6px;margin:0}
+  .m-up .lvlrow{display:flex;align-items:center;gap:6px;margin:7px 0 0}
   .m-up .lvlrow .bar{flex:1;height:4px;border-radius:999px;background:#0c141c;border:1px solid #1d2a37;overflow:hidden}
   .m-up .lvlrow .bar i{display:block;height:100%;background:#7ee0ff}
   .m-up .lvlrow b{font-size:10px;color:#9fb3c6;min-width:30px;text-align:end}
@@ -284,7 +284,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="pr"${owned ? ' style="display:none"' : ''}>${carPrice(c) < c.price
             ? `<s style="opacity:.45;font-size:11px;font-weight:600">${num(c.price)} ${tr('ج.م')}</s> <b style="color:#39d98a">${num(carPrice(c))} ${tr('ج.م')}</b> <span style="font-size:10px;color:#39d98a">−${num(couponPct())}%</span>`
             : `${num(c.price)} ${tr('ج.م')}`}</div>
-          <small>${label('السرعة القصوى بدون تطوير', 'Stock top speed')}: <bdi dir="ltr">${Math.round(c.speed*100)} ${label('كم/س','km/h')}</bdi></small>
+          <small>${label('السرعة القصوى بدون تطوير', 'Stock top speed')}: <bdi dir="ltr">${num(Math.round(c.speed*100))} ${label('كم/س','km/h')}</bdi></small>
           <div class="m-dots">${dots}</div>
           ${owned
             ? `<button class="m-btn" data-drive="${c.id}" ${driving ? 'disabled' : ''}>${driving ? tr('عربيتك') : tr('انزل بيها')}</button>`
@@ -367,7 +367,7 @@ export function createMeta(jobs, taxi, opts) {
         <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(Math.min(tg, Math.round(st.progress)))}/${num(tg)}</b></div>
+        <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${num(ch.bonus)} ${label('ج.م', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
       <div class="m-up">

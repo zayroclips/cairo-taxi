@@ -611,6 +611,10 @@ export function createHUD(opts) {
       const tail = i < 0 ? '' : str.slice(i + 1).trim();
       const valueTail = i >= 0 && (tail.length <= 8 || /^\d+(?:[.,]\d+)?\s*(?:m|km|sec|s|EGP|\u062c\.\u0645|\u062b|\u0645)$/i.test(tail));
       jobEl.classList.toggle('jwrap', !valueTail);
+      jobEl.classList.toggle('jsplit', valueTail);   // مقسومة: العنوان سطر والمسافة سطر تحته
+      // صندوق اللافتة نفسه هو اللي بيقص (max-height في dev.html) — نوسّعه وقت التقسيم
+      const box = jobEl.parentElement;
+      if (box) { box.style.maxHeight = valueTail ? 'none' : ''; box.style.overflow = valueTail ? 'visible' : ''; }
       if (!valueTail) { jobEl.textContent = str; return; }
       jobEl.innerHTML = '';
       const a = document.createElement('span'); a.className = 'jline';
