@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b284';
+const BUILD = 'b285';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -268,7 +268,7 @@ async function boot() {
     if (k === 'mute') toggleMute();
     if (k === 'radio') toggleRadioKey();
     if (k === 'station') nextStationKey();
-    if (k === 'map' && map) map.toggle();
+    if (k === 'map' && map) openBigMap();
     // Esc بيقفل الطبقة اللي فوق بس — مفيش طبقة مفتوحة يبقى يفتح الوقفة
     if (k === 'pause') {
       const top = openModals()[0];
@@ -349,7 +349,7 @@ async function boot() {
       else if (m === 'garage') { if (meta) meta.open('showroom'); else if (garage) garage.open(); }
       else if (m === 'workshop') { if (meta) meta.open('workshop'); }
       else if (m === 'story') startStoryMode();
-      else if (m === 'map') { if (map) map.toggle(true); }
+      else if (m === 'map') openBigMap();
       // 'play' = اقفل اللوبي وكمّل من مكانك
     }
   });
@@ -620,7 +620,7 @@ async function boot() {
   };  window.__ct4traffic = traffic;
 
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
-  if (new URLSearchParams(location.search).has('map')) setTimeout(() => map && map.toggle(true), 700);
+  if (new URLSearchParams(location.search).has('map')) setTimeout(() => openBigMap(), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
   if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
@@ -1010,6 +1010,9 @@ function nextStationKey() {
 // ---------- ستاك الشاشات ----------
 // شاشة واحدة بس في المرة: أي طبقة بتفتح بتقفل اللي قبلها، وEsc بيقفل اللي فوق بس،
 // واللعبة بتتوقف طول ما فيه أي طبقة مفتوحة.
+function openBigMap() {
+  if (map) map.toggle(true);
+}
 const elShown = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
 function modalList() {
   return [

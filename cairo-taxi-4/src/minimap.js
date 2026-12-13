@@ -183,7 +183,29 @@ export function createMinimap(opts) {
     else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
   }
 
+  // مستطيل ليبل المحطة على الخريطة الكبيرة (بيتحسب مرة قبل رسم النصوص الثابتة)
+  let stationBox = null;
+  function boxHits(b, cx, cy, w, h) { return !(cx + w / 2 < b.x0 || cx - w / 2 > b.x1 || cy + h / 2 < b.y0 || cy - h / 2 > b.y1); }
+  function stationLabelBox() {
+    if (!big || !eco || !eco.stations || !eco.stations.length) return null;
+    const p0 = taxi.root.position;
+    let ni = 0, nd = Infinity;
+    for (let i = 0; i < eco.stations.length; i++) {
+      const d = Math.hypot(eco.stations[i].x - p0.x, eco.stations[i].z - p0.z);
+      if (d < nd) { nd = d; ni = i; }
+    }
+    const st = eco.stations[ni];
+    const sx0 = px(st.x), sz0 = pz(st.z), rr = 9 * dpr;
+    const prevFont = g.font;
+    g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
+    const tw = g.measureText(tr('محطة بنزين')).width;
+    g.font = prevFont;
+    const ly = sz0 + rr + 11 * dpr;
+    return { x0: Math.min(sx0 - rr, sx0 - tw / 2 - 4 * dpr), x1: Math.max(sx0 + rr, sx0 + tw / 2 + 4 * dpr), y0: sz0 - rr - 2 * dpr, y1: ly + 6 * dpr };
+  }
+
   function drawStatic() {
+    stationBox = stationLabelBox();
     // خلفية
     g.fillStyle = 'rgba(6,14,20,.9)';
     g.fillRect(0, 0, W, H);
@@ -199,9 +221,13 @@ export function createMinimap(opts) {
       g.font = '700 ' + Math.round(11 * dpr) + 'px system-ui,Tahoma';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
-      g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
-      g.fillStyle = 'rgba(200,220,235,.85)';
-      g.fillText(isEn() ? 'Tahrir Square' : 'ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
+      const sqTxt = isEn() ? 'Tahrir Square' : 'ميدان التحرير';
+      // اسم الميدان مش شارع: لازم يخضع لنفس قاعدة ليبل المحطة وإلا يركب عليه
+      if (!stationBox || !boxHits(stationBox, sqx + sqw / 2, sqz + sqh / 2, g.measureText(sqTxt).width, 12 * dpr)) {
+        g.strokeText('ميدان التحرير', sqx + sqw / 2, sqz + sqh / 2);
+        g.fillStyle = 'rgba(200,220,235,.85)';
+        g.fillText(sqTxt, sqx + sqw / 2, sqz + sqh / 2);
+      }
     }
 
     // الشوارع
