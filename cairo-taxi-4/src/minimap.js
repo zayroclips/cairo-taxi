@@ -288,6 +288,13 @@ export function createMinimap(opts) {
         return bd <= 45 ? best : null;
       };
       const goalSt = streetOf(goal), stSt = streetOf(stationPt);
+      // السهم/نقطة الهدف بتترسم فوق الأسماء — بنحجز مكانها زي الشارات بالظبط
+      if (goal) {
+        try {
+          const gx = px(goal.x), gz = pz(goal.z), gr = 14 * dpr;
+          boxes.push({ x0: gx - gr, x1: gx + gr, y0: gz - gr, y1: gz + gr });
+        } catch (e) {}
+      }
       const cands = [];
       for (const s of STREETS) {
         const full = streetLabel(s);

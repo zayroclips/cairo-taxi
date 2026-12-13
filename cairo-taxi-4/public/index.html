@@ -345,9 +345,14 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
   #controls{gap:6px;}
   .pad{gap:4px;}
-  .pad.left,.pad.right{grid-template-columns:repeat(2,46px);}
-  button.k{width:46px;height:46px;border-radius:12px;font-size:18px;}
-  button.k.wide{height:44px;font-size:12px;}
+  .pad.left,.pad.right{grid-template-columns:repeat(2,44px);}
+  button.k{width:44px;height:44px;border-radius:12px;font-size:17px;}
+  button.k.wide{height:42px;font-size:11px;}
+  /* الأفقي: البانل والزرار جوّه الشاشة، وسطر المهمة بيلف بدل ما يتقص */
+  #paxToggle{right:12px;top:10px;}
+  #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
+  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:3em;}
+  #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
 }
 
 /* ---- تخطيط الـHUD: الركن الشمال الشرقي للشارع بس، والرسالة تحت قريب من إيد اللاعب ---- */

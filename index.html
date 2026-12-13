@@ -345,9 +345,14 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
   #controls{gap:6px;}
   .pad{gap:4px;}
-  .pad.left,.pad.right{grid-template-columns:repeat(2,46px);}
-  button.k{width:46px;height:46px;border-radius:12px;font-size:18px;}
-  button.k.wide{height:44px;font-size:12px;}
+  .pad.left,.pad.right{grid-template-columns:repeat(2,44px);}
+  button.k{width:44px;height:44px;border-radius:12px;font-size:17px;}
+  button.k.wide{height:42px;font-size:11px;}
+  /* الأفقي: البانل والزرار جوّه الشاشة، وسطر المهمة بيلف بدل ما يتقص */
+  #paxToggle{right:12px;top:10px;}
+  #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
+  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:3em;}
+  #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
 }
 
 /* ---- تخطيط الـHUD: الركن الشمال الشرقي للشارع بس، والرسالة تحت قريب من إيد اللاعب ---- */
@@ -770,7 +775,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b291';
+  var B = 'b292';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -811,7 +816,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2830062, qa: 2921622 };
+    var bundleSizes = { normal: 2830163, qa: 2921723 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
