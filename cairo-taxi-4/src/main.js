@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b282';
+const BUILD = 'b283';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1092,7 +1092,8 @@ function openModals() {
 }
 function modalTick() {
   try { syncMenuHistory(); } catch (e) {}
-  const on = modalList().filter((l) => l.on());
+  // بانل الزباين لوحة جانبية مش طبقة: لو دخل مسابقة «طبقة واحدة» بيقفل السباق على الموبايل
+  const on = modalList().filter((l) => l.on() && l.n !== 'pax');
   if (on.length > 1) {
     // آخر واحدة ظهرت هي اللي تفضل، والباقي يتقفل
     const keep = on.find((l) => l.n !== modalTop) || on[on.length - 1];

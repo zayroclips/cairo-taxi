@@ -60,10 +60,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (isFinite(j.fuel)) E.fuel = Math.max(0, Math.min(100, j.fuel));
       if (isFinite(j.dmg)) E.dmg = Math.max(0, Math.min(1, j.dmg));
       if (isFinite(j.combo)) E.combo = Math.max(0, Math.min(CFG.comboMax, j.combo | 0));
+      if (typeof j.freeDone === 'boolean') E.freeDone = j.freeDone;   // التفويلة المجانية مرة واحدة للاعب، مش كل refresh
     } catch (e) {}
   };
   const saveEco = () => {
-    try { localStorage.setItem(ECO_KEY, JSON.stringify({ v: 1, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo })); } catch (e) {}
+    try { localStorage.setItem(ECO_KEY, JSON.stringify({ v: 1, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, freeDone: E.freeDone })); } catch (e) {}
   };
   loadEco();
   // تحذير البنزين: كان بينزل من ١٠٠ لصفر من غير أي إشارة على الشاشة
@@ -287,7 +288,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         E.towed++;
         E.towT = 6;   // الونش بياخد ٦ ثواني يوصل — مش بنزين فوري
         if (hud && hud.toast) {
-          hud.toast(isEn() ? ('Fine ' + towFine + ' EGP · tow in 6 seconds' + (paid < towFine ? ' · charged ' + paid + ' available' : '')) : ('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : '')), 4400, 'danger');
+          hud.toast(isEn() ? ('Fine ' + towFine + ' EGP · tow in 6 seconds' + (paid < towFine ? ' · charged ' + paid + ' available' : '')) : ('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : '')), 4400, 'danger', 'tow');
         }
         say(isEn() ? ('Out of fuel! Tow for ' + towFine + ' EGP · arriving in 6 seconds') : ('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في ٦ ثواني'));
       }
@@ -301,7 +302,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         // الونش بيرجّع البنزين ويخصم الغرامة ويشيل الراكب — العربية نفسها مش بتتحرك من مكانها.
         const cancelled = !!(jobs && jobs.towCancel && jobs.towCancel());
         const msg = (isEn() ? 'Tow arrived · fuel ' : 'الونش جه · البنزين ') + CFG.towRefill + '%' + (cancelled ? (isEn() ? ' · trip cancelled' : ' · المشوار اتلغى') : '');
-        if (hud && hud.toast) hud.toast(msg, 4200, 'warn');
+        if (hud && hud.hideToastGroup) { try { hud.hideToastGroup('tow'); } catch (e) {} }
+        if (hud && hud.toast) hud.toast(msg, 4200, 'warn', 'tow');
         say(msg);
       }
     }

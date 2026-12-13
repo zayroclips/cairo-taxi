@@ -273,6 +273,12 @@ export function createMinimap(opts) {
           g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
           g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
           const ly = z + r + 11 * dpr;
+          try {
+            const tw = g.measureText(tr('محطة بنزين')).width;
+            g.fillStyle = 'rgba(4,11,17,.82)';
+            if (g.roundRect) { g.beginPath(); g.roundRect(x - tw / 2 - 4 * dpr, ly - 11 * dpr, tw + 8 * dpr, 15 * dpr, 4 * dpr); g.fill(); }
+            else g.fillRect(x - tw / 2 - 4 * dpr, ly - 11 * dpr, tw + 8 * dpr, 15 * dpr);
+          } catch (e) {}
           g.strokeText(tr('محطة بنزين'), x, ly);
           g.fillStyle = 'rgba(57,217,138,.98)';
           g.fillText(tr('محطة بنزين'), x, ly);
