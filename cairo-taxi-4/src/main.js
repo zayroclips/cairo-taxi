@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b279';
+const BUILD = 'b280';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1193,7 +1193,7 @@ function loop() {
       taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);
       taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
       taxi.syncVisual();
-      hud.warn('bounds', 'خارج حدود المدينة — رجّعتك جوّه', 6000, 'warn');
+      hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 6000, 'warn');
     }
   }
   if (rescue) rescue.update(dt, inp);
@@ -1230,7 +1230,7 @@ function loop() {
   if (eco) {
     const es = eco.state();
     if (es.fuel < 22) hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000);
-    if (es.dmg > 0.5) hud.warn('dmg', 'العربية اتضررت — الجراج بيصلّحها', 14000);
+    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000);
   }
 }
 

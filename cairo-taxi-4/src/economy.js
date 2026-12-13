@@ -230,7 +230,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     }
     const cost = fuelCost();
     if (cost <= 0) return { ok: false, why: 'ممتلئ' };
-    if (!pay(cost)) { say('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
+    if (!pay(cost)) { say(isEn() ? ('Not enough EGP · refuel ' + cost + ' EGP') : ('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.fuel = 100; E.refuels++;
     say((isEn() ? 'Station · refuel · ' : 'محطة · تعبئة · ') + money(cost) + (isEn() ? ' · fuel 100%' : ' · بنزين 100%'));
     return { ok: true, paid: cost };
@@ -238,7 +238,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   function repairNow() {
     const cost = repairCost();
     if (cost <= 0) return { ok: false, why: 'سليمة' };
-    if (!pay(cost)) { say('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م'); return { ok: false, why: 'cash', cost }; }
+    if (!pay(cost)) { say(isEn() ? ('Not enough EGP · repair ' + cost + ' EGP') : ('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.dmg = 0; E.repairs++;
     say((isEn() ? 'Station · repair · ' : 'محطة · تصليح · ') + money(cost));
     return { ok: true, paid: cost };
@@ -272,8 +272,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     for (const th of [20, 10]) {
       if (E.fuel <= th && E.fuel > 0 && !fuelWarned[th]) {
         fuelWarned[th] = true;
-        if (hud && hud.toast) hud.toast('البنزين ' + th + '% — فولّ من أقرب محطة', 3800, 'warn');
-        say('البنزين ' + th + ' في المية — فولّ من أقرب محطة');
+        if (hud && hud.toast) hud.toast(isEn() ? ('Fuel ' + th + '% — fill up at the nearest station') : ('البنزين ' + th + '% — فولّ من أقرب محطة'), 3800, 'warn');
+        say(isEn() ? ('Fuel ' + th + '% — fill up at the nearest station') : ('البنزين ' + th + ' في المية — فولّ من أقرب محطة'));
       }
     }
     if (E.fuel <= 0 && E.towT <= 0) {
@@ -287,11 +287,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         E.towed++;
         E.towT = 6;   // الونش بياخد ٦ ثواني يوصل — مش بنزين فوري
         if (hud && hud.toast) {
-          hud.toast('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : ''), 4400, 'danger');
+          hud.toast(isEn() ? ('Fine ' + towFine + ' EGP · tow in 6 seconds' + (paid < towFine ? ' · charged ' + paid + ' available' : '')) : ('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : '')), 4400, 'danger');
         }
-        say('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في ٦ ثواني');
+        say(isEn() ? ('Out of fuel! Tow for ' + towFine + ' EGP · arriving in 6 seconds') : ('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في ٦ ثواني'));
       }
-      else say('البنزين خلص! وقّف العربية عشان الونش');
+      else say(t('البنزين خلص! وقّف العربية عشان الونش'));
     }
 
     if (E.towT > 0) {
@@ -305,7 +305,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         say(msg);
       }
     }
-    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say('العربية باظت! استنى ٣ ثواني'); }
+    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say(t('العربية باظت! استنى ٣ ثواني')); }
     if (deadT > 0) { deadT -= dt; if (deadT <= 0) { deadT = 0; E.dmg = 0.5; } }
 
     // أداء العربية حسب الضرر
@@ -329,7 +329,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         // نسبة من أجرة المشوار اللي لسه خلصانة، مش رقم ثابت (كان +8 على مشوار 30 ج = 27%)
         const tripFare = (jobs.state().fare || 0);
         const b = Math.round(tripFare * CFG.comboPct * E.combo);
-        if (b) say('كومبو ×' + E.combo + ' · +' + b + ' ج.م');
+        if (b) say(isEn() ? ('Combo x' + E.combo + ' · +' + b + ' EGP') : ('كومبو ×' + E.combo + ' · +' + b + ' ج.م'));
         return b;
       });
     }
@@ -346,7 +346,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const d = Math.hypot(p.x - c.x, p.z - c.z);
       const gate = radarGate(c, p.x, p.z, tvx, tvz);
       if (c.cool > 0) c.cool -= dt;
-      if (gate.eligible && d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say('لجنة/رادار قدامك! هدّي'); }
+      if (gate.eligible && d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say(t('لجنة/رادار قدامك! هدّي')); }
       if (d > CFG.radarWarn || !gate.eligible) c.warn = 0;
       if (gate.eligible && radarViolation(d,v,c.cool)) {
         c.cool = 12;
@@ -354,11 +354,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         const paidV = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(CFG.violFine) : (pay(CFG.violFine) ? CFG.violFine : 0);
         E.viols++; E.combo = 0; violTrip = true;
         if (hud && hud.toast) {
-          hud.toast('غرامة ' + CFG.violFine + ' ج.م · مخالفة لجنة' + (paidV < CFG.violFine ? ' · خصم ' + paidV + ' المتاح' : ''), 3900, 'danger');
+          hud.toast(isEn() ? ('Fine ' + CFG.violFine + ' EGP · checkpoint violation' + (paidV < CFG.violFine ? ' · charged ' + paidV + ' available' : '')) : ('غرامة ' + CFG.violFine + ' ج.م · مخالفة لجنة' + (paidV < CFG.violFine ? ' · خصم ' + paidV + ' المتاح' : '')), 3900, 'danger');
         }
         if (hud && hud.violTick) hud.violTick('لجنة');
-        if (hud && hud.warn) hud.warn('viol', 'مخالفة لجنة! -' + CFG.violFine + ' ج.م', 4000, 'danger');
-        say('مخالفة لجنة! -١٥٠ ج.م');
+        if (hud && hud.warn) hud.warn('viol', isEn() ? ('Checkpoint violation! -' + CFG.violFine + ' EGP') : ('مخالفة لجنة! -' + CFG.violFine + ' ج.م'), 4000, 'danger');
+        say(isEn() ? ('Checkpoint violation! -' + CFG.violFine + ' EGP') : ('مخالفة لجنة! -' + CFG.violFine + ' ج.م'));
       }
       if (c.lamp) c.lamp.rotation.y += dt * 3;
     }
@@ -366,12 +366,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     service(dt);
 
     // تحذيرات وتلميحات أول مرة
-    if (E.fuel < 18 && !warnFuel) { warnFuel = true; say('البنزين قل'); }
+    if (E.fuel < 18 && !warnFuel) { warnFuel = true; say(t('البنزين قل')); }
     if (E.fuel > 25) warnFuel = false;
-    if (E.dmg > 0.8 && !warnDmg) { warnDmg = true; say('العربية تعبانة'); }
+    if (E.dmg > 0.8 && !warnDmg) { warnDmg = true; say(t('العربية تعبانة')); }
     if (E.dmg < 0.6) warnDmg = false;
-    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say('العربية اتضررت. المحطة بتصلّحها'); }
-    if (E.fuel < 30 && !hintFuel) { hintFuel = true; say('البنزين قل. فيه محطة على الخريطة'); }
+    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say(t('العربية اتضررت. المحطة بتصلّحها')); }
+    if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
     if (hudAcc > 0.15) { hudAcc = 0; saveEco(); if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
