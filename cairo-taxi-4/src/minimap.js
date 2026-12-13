@@ -235,6 +235,23 @@ export function createMinimap(opts) {
 
   }
 
+
+  // ليبل بخلفية شبه معتمة: مقروء فوق أي ماركر أو سهم، مش حروف مكسورة
+  function drawLabelPill(txt, cx, cy, color) {
+    const w = g.measureText(txt).width;
+    const h = 13 * dpr;
+    const px2 = 6 * dpr, py = 3 * dpr;
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,.72)';
+    const rx = cx - w / 2 - px2, ry = cy - h / 2 - py, rw = w + px2 * 2, rh = h + py * 2, rr = 5 * dpr;
+    if (g.roundRect) { g.beginPath(); g.roundRect(rx, ry, rw, rh, rr); g.fill(); }
+    else g.fillRect(rx, ry, rw, rh);
+    g.restore();
+    g.fillStyle = color;
+    g.fillText(txt, cx, cy);
+    return { x0: rx, x1: rx + rw, y0: ry, y1: ry + rh, w, h };
+  }
+
   // أسماء الشوارع والميدان: بتترسم كل إطار مع حجز موقع السهم الحالي (كانت طبقة ثابتة والسهم بيتحرك)
   function drawNames() {
     if (!big) return;
@@ -274,9 +291,7 @@ export function createMinimap(opts) {
         const w2 = g.measureText(sqTxt).width;
         const inside = cx2 - w2 / 2 > 4 * dpr && cx2 + w2 / 2 < W - 4 * dpr && cy2 > 12 * dpr && cy2 < H - 12 * dpr;
         if (inside && !hitsAny(cx2, cy2, w2 + 16 * dpr, 22 * dpr)) {
-          g.strokeText(sqTxt, cx2, cy2);
-          g.fillStyle = 'rgba(200,220,235,.85)';
-          g.fillText(sqTxt, cx2, cy2);
+          drawLabelPill(sqTxt, cx2, cy2, 'rgba(210,228,242,.92)');
         }
       }
     } catch (e) {}
@@ -331,11 +346,17 @@ export function createMinimap(opts) {
       for (const txt of [c2.full, c2.short]) {
         const w = g.measureText(txt).width;
         if (w > W - 28 * dpr) continue;
-        const cx = Math.min(Math.max(c2.cx, w / 2 + 14 * dpr), W - w / 2 - 14 * dpr);
+        const cx = Math.min(Math.max(c2.cx, w / 2 + 22 * dpr), W - w / 2 - 22 * dpr);
         const cy = Math.min(Math.max(c2.cy, lh + 6 * dpr), H - lh - 6 * dpr);
         if (hitsAny(cx, cy, w + 24 * dpr, lh + 8 * dpr)) continue;
-        g.strokeText(txt, cx, cy); g.fillText(txt, cx, cy);
-        boxes.push({ x0: cx - w / 2 - 12 * dpr, x1: cx + w / 2 + 12 * dpr, y0: cy - lh / 2 - 4 * dpr, y1: cy + lh / 2 + 4 * dpr });
+        // لو الليبل لازق في العربية، نزحزحه فوق أو تحت بدل ما يتراكب
+        let ly2 = cy;
+        try {
+          const tp = taxi.root.position, tx2 = px(tp.x), tz2 = pz(tp.z);
+          if (Math.abs(tx2 - cx) < w / 2 + 16 * dpr && Math.abs(tz2 - cy) < 22 * dpr) ly2 = (cy + 20 * dpr < H - lh) ? cy + 20 * dpr : cy - 20 * dpr;
+        } catch (e) {}
+        const box = drawLabelPill(txt, cx, ly2, 'rgba(232,242,250,.96)');
+        boxes.push({ x0: box.x0 - 6 * dpr, x1: box.x1 + 6 * dpr, y0: box.y0 - 3 * dpr, y1: box.y1 + 3 * dpr });
         placed++;
         break;
       }
