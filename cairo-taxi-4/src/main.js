@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b297';
+const BUILD = 'b298';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -313,6 +313,7 @@ async function boot() {
       const narrow = !!(isBig && mapNarrow());
       if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
       if (narrow && hud && hud.closePax) hud.closePax();
+      if (isBig && hud && hud.hideToastGroup) { try { hud.hideToastGroup('drive-tip'); } catch (e) {} }
     } catch (e) {}
   } });
   screens = createScreens({
