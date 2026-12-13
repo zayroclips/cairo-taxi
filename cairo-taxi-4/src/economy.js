@@ -5,7 +5,9 @@ import { isEn, money, t } from './i18n.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
-import { boothTex, shopSignTex } from './tex.js';
+import { boothTex } from './tex.js';
+import { createStations } from './stations.js';
+import { createVendors } from './vendors.js';
 
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
@@ -82,80 +84,32 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   };
 
   // ---------- محطات البنزين ----------
-  const stations = [];
-  const signTex = shopSignTex(scene, { ar: 'بنزين', en: 'FUEL · 24H', bg: '#123c2a', fg: '#ffffff', accent: '#38e08a' });
-  const priceTex = shopSignTex(scene, { ar: '١٫٢ ج.م / وحدة', en: '1.2 EGP / UNIT', bg: '#0f2233', fg: '#ffffff', accent: '#39d98a' });
+  // الشكل في src/stations.js: ٣ محطات بشكل مصري حقيقي (من صور لمحطات في مصر)،
+  // الهيكل كله ميش واحد + أطلس لافتات لكل ماركة → 5 draw calls بدل 51.
+  const stationSpots = [];
   const sIdx = [1, 6, 11];
   for (let i = 0; i < sIdx.length; i++) {
     const st = STREETS[sIdx[i] % STREETS.length];
-    // على حد الأسفلت نفسه (مش جوه البلوك) عشان المحطة تبان من الطريق والعربية تعدي تحتها
     const side = i % 2 ? 1 : -1;
     const t = 0.32 + 0.18 * i;
     const along = st.from + (st.to - st.from) * t;
-    const off = side * (st.w * 0.5 - 2.6);
-    const p = st.axis === 'z' ? { x: st.c + off, z: along } : { x: along, z: st.c + off };
-    // أرضية المحطة
-    const slab = MeshBuilder.CreateBox('stSlab' + i, { width: 12, height: 0.16, depth: 16 }, scene);
-    slab.position.set(p.x, 0.08, p.z); slab.material = matLit('#39424f'); slab.isPickable = false;
-    // مظلة عالية بلون واضح
-    const roof = MeshBuilder.CreateBox('stRoof' + i, { width: 10.5, height: 0.36, depth: 14 }, scene);
-    roof.position.set(p.x, 5.0, p.z); roof.material = matGlow('#f2c14e'); roof.isPickable = false;
-    const roofEdge = MeshBuilder.CreateBox('stRoofEdge' + i, { width: 10.9, height: 0.18, depth: 14.4 }, scene);
-    roofEdge.position.set(p.x, 5.2, p.z); roofEdge.material = matGlow('#e2483a'); roofEdge.isPickable = false;
-    for (let c = 0; c < 4; c++) {
-      const col = MeshBuilder.CreateBox('stCol' + i + c, { width: 0.3, height: 5.0, depth: 0.3 }, scene);
-      col.position.set(p.x + (c % 2 ? 4.4 : -4.4), 2.5, p.z + (c < 2 ? 6.0 : -6.0));
-      col.material = matLit('#c8d2dc'); col.isPickable = false;
-    }
-    // 3 طرمبات
-    for (let k = 0; k < 3; k++) {
-      const pump = MeshBuilder.CreateBox('stPump' + i + '_' + k, { width: 0.8, height: 1.7, depth: 0.55 }, scene);
-      pump.position.set(p.x + (k - 1) * 3.2, 0.85, p.z);
-      pump.material = matGlow('#38e08a'); pump.isPickable = false;
-      const hose = MeshBuilder.CreateBox('stHose' + i + '_' + k, { width: 0.12, height: 0.9, depth: 0.12 }, scene);
-      hose.position.set(p.x + (k - 1) * 3.2 + 0.5, 1.2, p.z + 0.35);
-      hose.material = matLit('#20262e'); hose.isPickable = false;
-    }
-    // لافتة «بنزين / FUEL» على عمودين — بتقرا من الطريق
-    const signMat = new StandardMaterial('stSignMat' + i, scene);
-    signMat.diffuseTexture = signTex; signMat.emissiveColor = new Color3(0.55, 0.55, 0.55); signMat.disableLighting = false;
-    signMat.backFaceCulling = false;
-    const sign = MeshBuilder.CreatePlane('stSign' + i, { width: 7.2, height: 2.0 }, scene);
-    sign.position.set(p.x, 6.6, p.z + (st.axis === 'z' ? 0 : 0));
-    sign.rotation.y = st.axis === 'z' ? 0 : Math.PI / 2;
-    sign.material = signMat; sign.isPickable = false;
-    for (const sgn of [-1, 1]) {
-      const post = MeshBuilder.CreateBox('stPost' + i + sgn, { width: 0.2, height: 6.4, depth: 0.2 }, scene);
-      post.position.set(p.x + sgn * 3.2, 3.2, p.z); post.material = matLit('#8d99a8'); post.isPickable = false;
-    }
-    // لوحة السعر: اللاعب لازم يعرف التمن قبل ما يفول
-    const priceMat = new StandardMaterial('stPriceMat' + i, scene);
-    priceMat.diffuseTexture = priceTex; priceMat.emissiveTexture = priceTex;
-    priceMat.emissiveColor = new Color3(0.45, 0.45, 0.45); priceMat.backFaceCulling = false;
-    const price = MeshBuilder.CreatePlane('stPrice' + i, { width: 5.4, height: 1.45 }, scene);
-    price.position.set(p.x, 4.35, p.z);
-    price.rotation.y = st.axis === 'z' ? 0 : Math.PI / 2;
-    price.material = priceMat; price.isPickable = false;
-    const ring = MeshBuilder.CreateTorus('stRing' + i, { diameter: 9, thickness: 0.3, tessellation: 22 }, scene);
-    ring.position.set(p.x, 0.2, p.z); ring.material = matGlow('#38e08a'); ring.isPickable = false;
-    // تصادم حقيقي: الطرمبات والأعمدة والمظلة بوقفوا العربية
-    if (opts && opts.RAPIER && opts.world) {
-      const R = opts.RAPIER, w = opts.world;
-      const solid = (cx, cy, cz, hx, hy, hz) => {
-        const rb = w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
-        const col = w.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setFriction(0.7), rb);
-        if (opts.colliderNames) opts.colliderNames.set(col.handle, 'fuel station ' + (i + 1));
-        solidN++;
-      };
-      for (let c = 0; c < 4; c++) {
-        solid(p.x + (c % 2 ? 4.4 : -4.4), 2.5, p.z + (c < 2 ? 6.0 : -6.0), 0.2, 2.5, 0.2);
-      }
-      // الطرمبة: صندوق أوسع من الشكل شوية عشان العربية تقف قبلها بمسافة واضحة
-      for (let k = 0; k < 3; k++) solid(p.x + (k - 1) * 3.2, 0.95, p.z, 0.75, 0.95, 0.85);
-      solid(p.x, 5.0, p.z, 5.2, 0.3, 7.0);   // المظلة
-    }
-    stations.push({ x: p.x, z: p.z, ring });
+    const off = side * (st.w * 0.5 - 1.0);   // الكنوبي الجديد أوسع: دخلنا متر ونص جوه البلوك عشان ماياكلش الحارة
+    const x = st.axis === 'z' ? st.c + off : along;
+    const z = st.axis === 'z' ? along : st.c + off;
+    // +Z المحلي لازم يبص على الشارع عشان الكنوبي واللافتات تبان من الطريق
+    const yaw = st.axis === 'z' ? -side * Math.PI / 2 : (side > 0 ? Math.PI : 0);
+    stationSpots.push({ x, z, yaw });
   }
+  const stationBuild = createStations(scene, stationSpots, {
+    RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames
+  });
+  solidN += stationBuild.solidN;
+  const stations = stationBuild.list.map((s) => ({ x: s.x, z: s.z, yaw: s.yaw }));
+  // ---------- باعة الشارع + موتوسيكلات الدليفري ----------
+  const vendorBuild = createVendors(scene, {
+    RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames
+  });
+  solidN += vendorBuild.solidN;
 
   // The same measured-speed rule feeds gameplay and the read-only QA probe.
   const radarViolation=(distance,speed,cooldown)=>distance<=CFG.radarHit&&speed>CFG.radarSpeed&&cooldown<=0;
@@ -428,7 +382,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
-    state: () => ({ fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
+    state: () => ({ vendors: vendorBuild.list.length, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
     radarGate,
     committeeList: () => committees.map((c,i)=>({index:i,axis:c.axis,x:+c.x.toFixed(2),z:+c.z.toFixed(2),
