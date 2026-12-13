@@ -120,6 +120,8 @@ export function createScreens(opts) {
   }
 
   function close() { if (box) box.hidden = true; open = null; parent = null; if (opts.onPauseChange) opts.onPauseChange(false); }
+  // رجوع خطوة واحدة جوّه الشاشات (إعدادات → وقفة) — زرار رجوع المتصفح بيستخدمها
+  function back() { if (parent) { render(parent); return true; } return false; }
 
   // Esc: لو فيه شاشة جوّه شاشة نرجع، لو مفتوح نقفل، لو مفيش حاجة نفتح الوقفة.
   // ولو فيه حاجة تانية مفتوحة (جراج/تحديات/كارت نتيجة) منعملش حاجة عشان منركبش شاشة فوقها
@@ -174,5 +176,5 @@ export function createScreens(opts) {
     });
   }
 
-  return { open: render, close, esc, isOpen: () => !!open, name: () => open };
+  return { open: render, close, esc, back, isOpen: () => !!open, name: () => open };
 }

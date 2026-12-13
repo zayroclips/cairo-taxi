@@ -10,6 +10,7 @@ export function createHUD(opts) {
   const tgrp = document.getElementById('tgrp');
   const kmh = document.getElementById('kmh');
   const paxEl = document.getElementById('paxPanel');
+  let pausedChip = null;
   let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = false, paxWasIdle = false, paxWasMoving = false, curKmh = 0;
   // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
   function paintPax() {
@@ -594,6 +595,17 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    // لافتة الإيقاف: أي حالة paused لازم تبان على الشاشة، مش لاعب يلاقي العربية ميتة
+    setPausedChip(on) {
+      if (!pausedChip) {
+        pausedChip = document.createElement('div');
+        pausedChip.id = 'ct4paused';
+        pausedChip.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:58;background:rgba(8,14,22,.9);border:1px solid rgba(140,200,255,.4);border-radius:14px;padding:10px 18px;font:800 14px Cairo,system-ui,Tahoma;color:#dbeaff;display:none;pointer-events:none';
+        document.body.appendChild(pausedChip);
+      }
+      pausedChip.textContent = isEn() ? '⏸ Paused' : '⏸ إيقاف مؤقت';
+      pausedChip.style.display = on ? 'block' : 'none';
+    },
     // حالة بانل الزباين + إغلاقه (Esc / سجل الطبقات)
     paxOpen() { return !!(paxEl && paxEl.classList.contains('on') && !paxCollapsed); },
     closePax() { paxCollapsed = true; paxSig = ''; if (paxEl) paxEl.classList.remove('on'); return true; },

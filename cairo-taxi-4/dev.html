@@ -681,7 +681,7 @@ function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
 var EARLY = {
   'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
   'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
-  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2',
+  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Press ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
   "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
@@ -736,7 +736,12 @@ function ct4ApplyEarlyLanguage() {
   document.documentElement.dir = L('rtl', 'ltr');
   ct4EarlyTranslate(document.getElementById('boot'));
   var ih = document.getElementById('ihelp'); if (ih) ct4EarlyTranslate(ih);   // «شرح» واقف بره #boot و#intro
-  var hud0 = document.getElementById('hud'); if (hud0) ct4EarlyTranslate(hud0);   // HUD الثابت: بنزين/ضرر/تربو/استنى راكب/اسم الشارع
+  var hud0 = document.getElementById('hud'); if (hud0) ct4EarlyTranslate(hud0);
+  /* الغلاف اللي بيبان *وقت* التحميل: #controls و#bottom و#gashint بره #hud،
+     فكانت بتفضل عربي في شاشة التحميل الإنجليزية (بنزين/ضرر/تربو/كم/س/ج.م). */
+  ['controls', 'bottom', 'gashint'].forEach(function (id) {
+    var el = document.getElementById(id); if (el) ct4EarlyTranslate(el);
+  });   // HUD الثابت: بنزين/ضرر/تربو/استنى راكب/اسم الشارع
   var note = document.getElementById('bootNote');
   if (note) note.textContent = L('بنحمّل المدينة… استنى ثانية', 'Loading the city… one sec');
   ct4PaintIntroLanguage();
@@ -795,7 +800,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2797716, qa: 2888511 };
+    var bundleSizes = { normal: 2799811, qa: 2890612 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

@@ -546,5 +546,5 @@ export function createMeta(jobs, taxi, opts) {
   // التطبيقات لازم تتظبط من أول اللعبة مش أول ما اللاعب يفتح شاشة —
   // من غير كده مضاعف أجرة المركبة بيفضل ١ لحد أول زيارة للورشة.
   try { applyEffects(); } catch (e) {}
-  return { open, close, home, showroom, workshop, daily: dailyScreen, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()) };
+  return { open, close, home, showroom, workshop, daily: dailyScreen, applyEffects, state, metaEffects, UPGRADES, VEHICLES, progress: () => workshopProgress(state()), name: () => (root.classList.contains('on') ? screen : null) };
 }

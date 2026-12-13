@@ -178,6 +178,17 @@ export function initInput(handlers = {}) {
   addEventListener('pointerup', (e) => releasePointer(e.pointerId), true);
   addEventListener('pointercancel', () => releaseAll(), true);
   addEventListener('blur', releaseAll);
+  // تحرير كامل: مش بس الإصبع اللي اتلغى — بيمسح أي حالة ضغط عالقة (زرار فضل مضغوط
+  // لأن الـpointerup ضاع تحت قايمة اتفتحت فوقه). بيتنادى كمان من main وقت فتح أي قايمة.
+  const hardRelease = () => {
+    try { releaseAll(); } catch (e) {}
+    for (const k in input.touch) { input.touch[k] = 0; input.touchAt[k] = 0; }
+    input.keys = Object.create(null);
+    input.throttle = 0; input.brake = 0; input.steer = 0; input.handbrake = false; input.turbo = false;
+    try { for (const el of document.querySelectorAll('.k.on')) el.classList.remove('on'); } catch (e) {}
+  };
+  globalThis.ct4ReleaseInputs = hardRelease;
+  addEventListener('pagehide', hardRelease);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
   const bind = (id, prop) => {

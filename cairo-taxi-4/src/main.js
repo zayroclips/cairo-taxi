@@ -1014,26 +1014,65 @@ function modalList() {
     // شاشات الميتا (جراج/ورشة/معرض/تحديات/تحدي اليوم) وبانل الزباين كانوا بره السجل،
     // فـEsc مكانش بيقفلهم وكان اللاعب يتوه لو زرار الرجوع طلع بره الشاشة.
     { n: 'meta', on: () => !!(document.querySelector('.meta-root.on')), close: () => meta && meta.close && meta.close() },
-    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax() },
-    { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close() }
+    // بانل الزباين لوحة جانبية مش مودال: ميقفش اللعبة (كان بيوقفها من غير أي لافتة)
+    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax(), pauses: false, hist: false },
+    { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close(), back: () => !!(screens && screens.back && screens.back()) }
   ];
 }
 let modalTop = null;
 // المفتوحة دلوقتي — بترتيب: اللي فوق الأول
 // أي قايمة/بانل مفتوح = خطوة في الـhistory، وزرار رجوع المتصفح يقفلها بدل ما يسيب اللعبة
-let ct4HistPushed = false;
+let ct4MenuWasOpen = false;
+// كل طبقة مفتوحة = خطوة سجل خاصة بيها، وزرار رجوع المتصفح بيقفل طبقة واحدة بس.
+// المفتاح بيشمل الشاشة الداخلية (settings/controls/about، ورشة/معرض/تحديات) عشان
+// التنقل جوّه نفس الطبقة يبقى خطوة كمان.
+let ct4MenuStack = [], ct4PopGuard = 0, ct4BasePushed = false;
+function layerKey(l) {
+  if (l.n === 'screen') return 'screen:' + ((screens && screens.name && screens.name()) || '');
+  if (l.n === 'meta') return 'meta:' + ((meta && meta.name && meta.name()) || '');
+  return l.n;
+}
+function ct4PushBase() {
+  if (ct4BasePushed) return;
+  try { history.pushState({ ct4base: 1 }, ''); ct4BasePushed = true; } catch (e) {}
+}
 function syncMenuHistory() {
-  const any = openModals().length > 0;
-  if (any && !ct4HistPushed) { try { history.pushState({ ct4menu: 1 }, ''); ct4HistPushed = true; } catch (e) {} }
-  else if (!any && ct4HistPushed) { ct4HistPushed = false; }
+  ct4PushBase();
+  const on = openModals();
+  const keys = on.filter((l) => l.hist !== false).map(layerKey);
+  // أول ما أي طبقة تفتح (انتقال من مقفول لمفتوح): نفك كل زرار مضغوط —
+  // مفيش زرار يفضل في حالة ضغط من غير إصبع عليه. كل فتحة، مش أول مرة بس.
+  if (on.length && !ct4MenuWasOpen) { try { globalThis.ct4ReleaseInputs && globalThis.ct4ReleaseInputs(); } catch (e) {} }
+  ct4MenuWasOpen = on.length > 0;
+  // طبقات اتقفلت من غير زرار الرجوع (× / Esc / زرار جوّه الشاشة): نشيل خطوتها من السجل
+  for (let i = ct4MenuStack.length - 1; i >= 0; i--) {
+    if (keys.indexOf(ct4MenuStack[i]) < 0) {
+      // بنشيل الطبقة من الستاك بس. مفيش history.back() هنا: الرجوع غير متزامن،
+      // وخلطه مع pushState في نفس الفريم بيلخبط الترتيب (وكان بيطلّع اللاعب من اللعبة).
+      // سايبين الخطوة في السجل — ضغطة رجوع زيادة بتاكلها ومفيش حاجة ظاهرة بتحصل.
+      ct4MenuStack.splice(i, 1);
+    }
+  }
+  // كل طبقة جديدة (جراج/ورشة/معرض/تحديات/تايم تريلز/كارت/خريطة…) = خطوة
+  for (const k of keys) {
+    if (ct4MenuStack.indexOf(k) < 0) {
+      ct4MenuStack.push(k);
+      try { history.pushState({ ct4menu: k }, ''); } catch (e) {}
+    }
+  }
 }
 try {
   window.addEventListener('popstate', () => {
-    if (openModals().length > 0) {
-      ct4HistPushed = false;
-      const top = openModals()[0];
-      try { top.close(); } catch (e) {}
-    }
+    // ده back إحنا اللي طالبينه عشان ننضّف خطوة طبقة اتقفلت — مش رجوع اللاعب
+    if (ct4PopGuard > 0) { ct4PopGuard--; return; }
+    const on = openModals();
+    if (!on.length) { try { history.pushState({ ct4base: 1 }, ''); } catch (e) {} return; }   // مفيش طبقة: الرجوع مش بيطلّع من اللعبة
+    const top = on[0];
+    const k = layerKey(top);
+    const i = ct4MenuStack.lastIndexOf(k);
+    if (i >= 0) ct4MenuStack.splice(i, 1);        // الخطوة دي اتاكلت بالرجوع ده
+    try { if (top.back && top.back()) return; } catch (e) {}
+    try { top.close(); } catch (e) {}
   });
 } catch (e) {}
 
@@ -1075,7 +1114,9 @@ function loop() {
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
-  if (isPaused()) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  const pausedNow = isPaused();
+  if (hud && hud.setPausedChip) hud.setPausedChip(pausedNow);
+  if (pausedNow) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) traffic.update(dt);
