@@ -12,8 +12,8 @@ import { createVendors } from './vendors.js';
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
   refuelRate: 35, repairRate: 0.25, repairFare: 0.5,
-  towPct: 0.6, towRefill: 20,   // غرامة الونش نسبة من أجرة المشوار (60%) — الرقم الثابت 50 كان أكبر من أجرة مشوار 42
-  violFine: 150, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
+  towPct: 0.25, towRefill: 20,   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
+  violFine: 60, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
   comboMax: 6, comboPct: 0.02   // بونص = نسبة من أجرة المشوار (2% لكل درجة، سقف 6 درجات = 12%)
 };
@@ -280,7 +280,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       E.fuel = 0;
       if (v < 1) {
         // الونش بيحصل في الحالتين، والرسالة لازم تظهر في الحالتين
-        // الغرامة نسبة من أجرة آخر مشوار: عقوبة أكبر من التصليح (60% مقابل 50%) بس مش أكتر من الأجرة
+        // الغرامة نسبة من أجرة آخر مشوار: ربع الأجرة، وغرامة اللجنة ٦٠ ج.م ثابتة
         const towFare = (jobs && jobs.state) ? (jobs.state().fare || 0) : 0;
         const towFine = Math.round(towFare * CFG.towPct);
         const paid = (jobs && jobs.spendUpTo) ? jobs.spendUpTo(towFine) : (pay(towFine) ? towFine : 0);

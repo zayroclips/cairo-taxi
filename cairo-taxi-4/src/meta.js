@@ -14,6 +14,8 @@ const driftRequirement = () => label('لف وإنت ضاغط فرامل اليد
 const META_KEY = 'ct4.meta.v1';
 const GEMS_KEY = 'ct4.gems.v1';
 const TRIPS_KEY = 'ct4.trips.v1';
+// سعر شراء قطعة غيار من الورشة — مسار مفتوح دايماً للي معندوش قطعة ولا عربية يشتريها
+const PART_PRICE = 60;
 
 const UPGRADES = [
   { id: 'engine',  ar: 'موتور',   en: 'ENGINE',  icon: '', max: 9,  base: 400,  step: 1.22, gate: (lvl) => lvl < 3 ? null : `يفتح مع ليفل ${lvl}` },
@@ -333,11 +335,10 @@ export function createMeta(jobs, taxi, opts) {
     }).join('');
     const parts = gems();
     const damage = opts?.damage?.() || 0;
-    const repairLabel = en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة';
-    const repairsShort = parts < 1 ? label('قطع الغيار مش كفاية','Not enough spare parts') : '';
+    // التصليح: قطعة غيار لو معاه = مجاني، وإلا نسبة الضرر × ٢ ج.م من المحفظة (٥٠% = ١٠٠ ج.م)
     const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${num(Math.round(damage * 100))}%`) : (en ? 'No damage' : 'العربية سليمة');
     // الزرار بيفضل قابل للضغط حتى وهو مقفول، عشان اللاعب ياخد سبب واضح بدل ما الضغط يعدي ساكت
-    const repairLocked = parts < 1 || damage <= 0;
+    const repairLocked = damage <= 0;
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
       const cost = upCost(u, l);
@@ -359,7 +360,8 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة'}${repairsShort ? ' · ' + repairsShort : ''}</div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
+      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${repairLocked ? (en ? 'Nothing to repair' : 'مفيش حاجة محتاجة تصليح') : parts >= 1 ? (en ? 'Repair · free with 1 spare part' : 'تصليح · مجاني بقطعة غيار') : (en ? `Repair · ${num(Math.round(damage * 200))} EGP` : `تصليح · ${num(Math.round(damage * 200))} ج.م`)}</div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
+      <div class="m-up m-repair"><div class="tx"><b>${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${en ? '1 spare part = one free repair' : 'القطعة الواحدة = تصليح مجاني'}</div></div><div class="buy"><button data-buy-part class="${money() < PART_PRICE ? 'is-blocked' : ''}" aria-disabled="${money() < PART_PRICE ? 'true' : 'false'}">${en ? `Buy · ${num(PART_PRICE)} EGP` : `اشتري · ${num(PART_PRICE)} ج.م`}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
@@ -455,12 +457,32 @@ export function createMeta(jobs, taxi, opts) {
     if (repair) repair.onclick = () => {
       const en = getLang() === 'en';
       // كل مسار (نجاح أو فشل) لازم يقول للاعب حصل إيه — قبل كده الضغط كان بيرجع ساكت
-      if ((opts?.damage?.() || 0) <= 0) return toast(en ? 'No damage · nothing to repair' : 'العربية سليمة · مفيش حاجة محتاجة تصليح');
-      if (gems() < 1) return toast(en ? 'Not enough spare parts · repair needs 1 part' : 'قطع الغيار مش كفاية · محتاج قطعة غيار واحدة للتصليح');
-      if (!opts?.workshopRepair?.()) return toast(en ? "Couldn't repair the car · try again" : 'مش قادر أصلّح العربية دلوقتي · جرّب تاني');
-      addGems(-1);
+      const dmg = opts?.damage?.() || 0;
+      if (dmg <= 0) return toast(en ? 'No damage · nothing to repair' : 'العربية سليمة · مفيش حاجة محتاجة تصليح');
+      if (gems() >= 1) {
+        if (!opts?.workshopRepair?.()) return toast(en ? "Couldn't repair the car · try again" : 'مش قادر أصلّح العربية دلوقتي · جرّب تاني');
+        addGems(-1);
+        workshop();
+        return toast(en ? 'Repaired · used 1 spare part' : 'اتصلحت بقطعة غيار');
+      }
+      // مفيش قطعة: التصليح بالفلوس — نسبة الضرر × ٢ ج.م
+      const cost = Math.round(dmg * 200);
+      const bal = money();
+      if (bal < cost) return toast(en ? `Need ${num(cost - bal)} more EGP for the repair` : `محتاج ${num(cost - bal)} ج.م كمان للتصليح`);
+      if (!jobs?.spend?.(cost)) return toast(en ? 'Not enough EGP for the repair' : 'فلوسك مش كفاية للتصليح');
+      if (!opts?.workshopRepair?.()) { jobs?.addMoney?.(cost); return toast(en ? "Couldn't repair the car · nothing was charged" : 'مش قادر أصلّح العربية · مفيش حاجة اتخصمت'); }
       workshop();
-      toast(en ? 'Car repaired. No EGP charged.' : 'العربية اتصلحت من غير خصم جنيهات');
+      toast(en ? `Repaired · ${num(cost)} EGP charged` : `اتصلحت — خصم ${num(cost)} ج.م`);
+    };
+    const buyPart = root.querySelector('[data-buy-part]');
+    if (buyPart) buyPart.onclick = () => {
+      const en = getLang() === 'en';
+      const bal = money();
+      if (bal < PART_PRICE) return toast(en ? `Need ${num(PART_PRICE - bal)} more EGP for a spare part` : `محتاج ${num(PART_PRICE - bal)} ج.م كمان لقطعة غيار`);
+      if (!jobs?.spend?.(PART_PRICE)) return toast(en ? 'Not enough EGP for a spare part' : 'فلوسك مش كفاية لقطعة غيار');
+      addGems(1);
+      workshop();
+      toast(en ? `Bought 1 spare part · ${num(PART_PRICE)} EGP charged` : `اشتريت قطعة غيار — خصم ${num(PART_PRICE)} ج.م`);
     };
     root.querySelectorAll('[data-play]').forEach((b) => {
       b.onclick = () => {
