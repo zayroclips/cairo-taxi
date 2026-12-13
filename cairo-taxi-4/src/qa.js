@@ -12,6 +12,7 @@ export function initQA(ctx, opts) {
   const qa = { active: test };
   window.__qa = qa;
   // رينج بافر للتوستات: hud.toast بيضيف هنا، والهوكس ترجّعها في الـreturn
+  qa.fuelWarnedReset = () => (ctx.eco && ctx.eco.qaFuelWarnReset ? ctx.eco.qaFuelWarnReset() : { error: 'no eco hook' });
   qa.__toasts = [];
   qa.toasts = () => qa.__toasts.slice(-40);
   qa.toastsSince = (t) => qa.__toasts.filter((x) => x.at >= t);

@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b285';
+const BUILD = 'b286';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1011,6 +1011,8 @@ function nextStationKey() {
 // شاشة واحدة بس في المرة: أي طبقة بتفتح بتقفل اللي قبلها، وEsc بيقفل اللي فوق بس،
 // واللعبة بتتوقف طول ما فيه أي طبقة مفتوحة.
 function openBigMap() {
+  // الخريطة الكبيرة طبقة كاملة: بانل الزباين يقفل مهما كانت حالته قبلها
+  try { if (hud && hud.closePax) hud.closePax(); } catch (e) {}
   if (map) map.toggle(true);
 }
 const elShown = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
