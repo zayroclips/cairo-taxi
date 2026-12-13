@@ -907,6 +907,7 @@ export function initQA(ctx, opts) {
     return { kmh, maxDiveRad: Math.round(maxDive * 10000) / 10000, maxDiveDeg: Math.round((maxDive * 180 / Math.PI) * 100) / 100, atFrame };
   };
 
+  qa.gradeFor = ctx.jobs.gradeFor;
   qa.gradeTable = () => {
     const g = ctx.jobs.gradeFor;
     const rows = [];
