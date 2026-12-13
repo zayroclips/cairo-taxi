@@ -215,6 +215,24 @@ export function createMinimap(opts) {
 
     // أسماء الشوارع (في الوضع الكبير بس عشان تبقى مقروءة)
     if (big) {
+      // مستطيل ليبل المحطة: أي اسم شارع بيتقاطع معاه بيتخطى رسمه، عشان النصين مايركبوش على بعض
+      const skipBoxes = [];
+      try {
+        if (eco && eco.stations && eco.stations.length) {
+          const p0 = taxi.root.position;
+          let ni = 0, nd = Infinity;
+          for (let i = 0; i < eco.stations.length; i++) {
+            const d = Math.hypot(eco.stations[i].x - p0.x, eco.stations[i].z - p0.z);
+            if (d < nd) { nd = d; ni = i; }
+          }
+          const st = eco.stations[ni];
+          const sx0 = px(st.x), sz0 = pz(st.z), rr = 9 * dpr;
+          g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
+          const tw = g.measureText(tr('محطة بنزين')).width;
+          const ly = sz0 + rr + 11 * dpr;
+          skipBoxes.push({ x0: Math.min(sx0 - rr, sx0 - tw / 2 - 4 * dpr), x1: Math.max(sx0 + rr, sx0 + tw / 2 + 4 * dpr), y0: sz0 - rr - 2 * dpr, y1: ly + 6 * dpr });
+        }
+      } catch (e) {}
       g.font = '700 ' + Math.round((big ? 13 : 9) * dpr) + 'px system-ui,Tahoma';
       g.fillStyle = 'rgba(215,232,245,.9)';
       g.textAlign = 'center';
@@ -225,15 +243,21 @@ export function createMinimap(opts) {
       for (const s of STREETS) {
         // شبكة كبيرة: الأسماء على الشوارع الرئيسية بس عشان تفضل مقروءة
         if (STREETS.length > 8 && !s.major) continue;
+        const lbl = streetLabel(s);
+        const lw = g.measureText(lbl).width, lh = 13 * dpr;
+        const hits = (cx, cy, w, h) => skipBoxes.some((b) => !(cx + w / 2 < b.x0 || cx - w / 2 > b.x1 || cy + h / 2 < b.y0 || cy - h / 2 > b.y1));
         if (s.axis === 'z') {
+          const cx = px(s.c) + 11 * dpr, cy = pz(s.from + (s.to - s.from) * 0.3);
+          if (hits(cx, cy, lh, lw)) continue;   // الليبل مدوّر: العرض والارتفاع متبدلين
           g.save();
-          g.translate(px(s.c) + 11 * dpr, pz(s.from + (s.to - s.from) * 0.3));
+          g.translate(cx, cy);
           g.rotate(-Math.PI / 2);
-          g.strokeText(streetLabel(s), 0, 0); g.fillText(streetLabel(s), 0, 0);
+          g.strokeText(lbl, 0, 0); g.fillText(lbl, 0, 0);
           g.restore();
         } else {
           const tx = px(s.from + (s.to - s.from) * 0.72), tz = pz(s.c) - 9 * dpr;
-          g.strokeText(streetLabel(s), tx, tz); g.fillText(streetLabel(s), tx, tz);
+          if (hits(tx, tz, lw, lh)) continue;
+          g.strokeText(lbl, tx, tz); g.fillText(lbl, tx, tz);
         }
       }
     }
