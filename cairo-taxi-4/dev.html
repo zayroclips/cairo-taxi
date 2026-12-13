@@ -716,7 +716,7 @@ if (CT4_LANG === 'en') ct4ApplyEarlyLanguage();
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b248';
+  var B = 'b249';
   var started = false;
   var stale = false, doneChecking;
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
@@ -749,7 +749,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2791076, qa: 2881826 };
+    var bundleSizes = { normal: 2791817, qa: 2882567 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     fetch(src, { cache: 'force-cache' }).then(async function (r) {
