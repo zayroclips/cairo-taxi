@@ -73,7 +73,7 @@ export function gradeFor(o) {
   const bumps = Math.max(0, o.bumps || 0);
   const score = viols + bumps;   // الخبطة نقطة واحدة زي المخالفة (قرار b265): 4 خبطات = D +5%
   if (o.ok === false) return { grade: 'F', score, tipRate: 0 };
-  const grade = score >= 6 ? 'F' : score >= 4 ? 'D' : score >= 2 ? 'C' : score === 1 ? 'B' : (o.inTime ? 'A' : 'C');
+  const grade = score >= 6 ? 'F' : score >= 4 ? 'D' : score >= 2 ? 'C' : !o.inTime ? 'C' : score === 1 ? 'B' : 'A';
   const tipRate = o.inTime ? Math.max(0, 0.25 - score * 0.05) : 0;
   return { grade, score, tipRate };
 }
