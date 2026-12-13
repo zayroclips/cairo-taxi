@@ -310,7 +310,8 @@ export function createJobs(scene, taxi, hud) {
   };
   const pos = () => taxi.root.position;
   const dist = (t) => { const p = pos(); return Math.hypot(t.x - p.x, t.z - p.z); };
-  const say = (text) => { if (hud.setJob) hud.setJob(text); };
+  // وقت السباق الهود بيعرض السباق بس — نصوص الفري رووم (قرّب/وقّف…) مالهاش لازمة
+  const say = (text) => { if (document.body && document.body.classList.contains('racing')) return; if (hud.setJob) hud.setJob(text); };
   const onStreetEdge=(p,s)=>{
     if(!s?.axis)return false;
     const along=s.axis==='z'?p.z:p.x, cross=s.axis==='z'?p.x:p.z;

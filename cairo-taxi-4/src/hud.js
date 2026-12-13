@@ -628,7 +628,7 @@ export function createHUD(opts) {
       if (!pausedChip) {
         pausedChip = document.createElement('div');
         pausedChip.id = 'ct4paused';
-        pausedChip.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:58;background:rgba(8,14,22,.9);border:1px solid rgba(140,200,255,.4);border-radius:14px;padding:10px 18px;font:800 14px Cairo,system-ui,Tahoma;color:#dbeaff;display:none;pointer-events:none';
+        pausedChip.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:58;background:rgba(8,14,22,.9);border:1px solid rgba(140,200,255,.4);border-radius:14px;padding:10px 18px;font:800 14px Cairo,system-ui,Tahoma;color:#dbeaff;display:none;pointer-events:none';
         document.body.appendChild(pausedChip);
       }
       pausedChip.textContent = isEn() ? '⏸ Paused' : '⏸ إيقاف مؤقت';
