@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b303';
+const BUILD = 'b304';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -156,8 +156,14 @@ async function boot() {
 
   window.ct4BootPhase?.('wasm-ready');
   await stage(0.22, 'بناء محرك العرض Babylon.js…');
-  engine = new Engine(canvas, true, { stencil: true, antialias: q.key!=='mobile', powerPreference: 'high-performance' }, true);
-  engine.setHardwareScalingLevel(q.key==='mobile' ? Math.max(q.scaling, window.devicePixelRatio||1) : q.scaling);   // موبايل: ريندر 1:1 مع CSS (DPR 1) — أرخص مكسب في الأداء
+  // b303: stencil مش مستخدم في اللعبة — بنوفّر الـbuffer (كان true).
+  // الـantialias: مقفول على الموبايل افتراضيًا، و?ct4aa=1/0 بتفتحه/تقفله قسرًا
+  // عشان مينا تعمل A/B على موبايل حقيقي وتقرر بالأرقام مش بالرأي.
+  const aaParam = QP.get('ct4aa');
+  AA_ON = aaParam === null ? (q.key !== 'mobile') : (aaParam === '1');
+  engine = new Engine(canvas, true, { stencil: false, antialias: AA_ON, powerPreference: 'high-performance' }, true);
+  // b304: على الموبايل الدقة بقت محسوبة من قياس (renderScale)، مش رقم ثابت
+  if (q.key === 'mobile') applyRenderScale(engine, initialRenderScale()); else engine.setHardwareScalingLevel(q.scaling);
   scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -166,7 +172,11 @@ async function boot() {
   scene.autoClearDepthAndStencil = true;
 
   cam = new TargetCamera('cam', camPos, scene);
-  cam.minZ = 0.6; cam.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 2.4; cam.fov = 0.86;
+  /* b304: الـFOV في Babylon رأسي. على ٣٩٠×٨٤٤ الرأسي كان 0.86 rad = ٢٢° أفقي بس — كاميرا ضيقة
+     جدًا وإحساس إن العربية مزنوقة. 1.22 rad = ≈٣٦° أفقي على الرأسي، و0.9 على الأفقي
+     (نفس الرقم على الأفقي كان هيبقى ≈٩٠°). */
+  cam.minZ = 0.6; cam.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 2.4;
+  cam.fov = fovForViewport(engine);
   cam.inertia = 0; cam.speed = 0;
   scene.activeCamera = cam;
 
@@ -418,7 +428,7 @@ async function boot() {
     pauseGame: () => { qaPaused = true; },
     resumeGame: () => { qaPaused = false; }
   }).then((ok) => { if (ok) { cgLoadingStop(); cgGameplayStart(); } });
-  addEventListener('resize', () => engine.resize());
+  addEventListener('resize', () => { engine.resize(); if (cam) cam.fov = fovForViewport(engine); });
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
     initQA({
@@ -799,7 +809,8 @@ function applySpotCam() {
 
 function setQuality(k) {
   qualityKey = k; q = PRESETS[k]; saveQuality(k);
-  engine.setHardwareScalingLevel(q.key==='mobile' ? Math.max(q.scaling, window.devicePixelRatio||1) : q.scaling);   // موبايل: ريندر 1:1 مع CSS (DPR 1) — أرخص مكسب في الأداء
+  // b304: على الموبايل الدقة بقت محسوبة من قياس (renderScale)، مش رقم ثابت
+  if (q.key === 'mobile') applyRenderScale(engine, initialRenderScale()); else engine.setHardwareScalingLevel(q.scaling);
   if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
   if (QA_REQUESTED && new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
@@ -1140,6 +1151,120 @@ function anyOverlay() {
   }
   return false;
 }
+/* ---------- b303: أدوات قياس + كاب الفريمات ----------
+   أدوات للفريق، مش ميزات للاعب. كلها اختيارية ومفيش أي أثر على اللعب من غيرها:
+     ?ct4log=1        → يسجل ٣٦٠٠ فريم وبعدين يطبع p50/p95/p99 + عدد الـdraws في الكونسول لوحده
+     window.__ct4perf.start() / .report()  → نفس الحاجة يدويًا من الكونسول
+     ?ct4cap=N        → يثبت الكاب على N فريم (0 = من غير كاب) — للقياس الخام
+     ?ct4aa=1 / =0    → antialias قسرًا مفتوح/مقفول (A/B على موبايل حقيقي)
+   ملاحظة للقياس: مع الكاب شغال، dt_ms بيبقى ≈ طول الكاب (٤٥ → ٢٢.٢ms). الرقم اللي يهم
+   في الحالة دي هو cpu_ms. عايز أقصى fps خام؟ ?ct4cap=0. */
+const QP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+let AA_ON = false;
+const PERF = { on: false, dt: [], cpu: [], draws: [], cap: 3600, refresh: 0, _r: [] };
+function perfPct(arr, p) {
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+}
+function perfStart() {
+  PERF.dt.length = 0; PERF.cpu.length = 0; PERF.draws.length = 0; PERF.on = true;
+  console.log('[ct4perf] recording ' + PERF.cap + ' frames…');
+  return true;
+}
+function perfReport() {
+  const r = {
+    build: BUILD, frames: PERF.dt.length, refresh_hz: PERF.refresh,
+    maxFps: engine ? engine.maxFps : null, aa: AA_ON, dpr: window.devicePixelRatio || 1,
+    scaling: engine ? engine.getHardwareScalingLevel() : null, renderScale, scaleFloorHit: TUNE.floorHit,
+    render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null,
+    dt_ms: { p50: +perfPct(PERF.dt, 0.5).toFixed(1), p95: +perfPct(PERF.dt, 0.95).toFixed(1), p99: +perfPct(PERF.dt, 0.99).toFixed(1), max: +Math.max(0, ...PERF.dt).toFixed(1) },
+    cpu_ms: { p50: +perfPct(PERF.cpu, 0.5).toFixed(1), p95: +perfPct(PERF.cpu, 0.95).toFixed(1), p99: +perfPct(PERF.cpu, 0.99).toFixed(1) },
+    draws: { p50: perfPct(PERF.draws, 0.5), p95: perfPct(PERF.draws, 0.95), max: Math.max(0, ...PERF.draws) }
+  };
+  try { console.log('[ct4perf] ' + JSON.stringify(r)); } catch (e) {}
+  return r;
+}
+function perfSample(dtMs, cpuMs) {
+  if (!PERF.on) return;
+  PERF.dt.push(dtMs); PERF.cpu.push(cpuMs); PERF.draws.push(perf.draws);
+  if (PERF.dt.length >= PERF.cap) { PERF.on = false; perfReport(); }
+}
+function applyFpsCap() {
+  if (!engine) return;
+  const raw = QP.get('ct4cap');
+  if (raw !== null) { const n = Math.round(Number(raw)); engine.maxFps = isFinite(n) && n > 0 ? n : 0; return; }
+  // نسبة ٢:١ بين الشاشة والكاب = إيقاع منتظم: ٩٠→٤٥ و١٢٠→٦٠. تحت ٨٥Hz مفيش كاب.
+  // كاب ٩٠→٦٠ (نسبة ١.٥:١) بيدّي إيقاع غير منتظم — ممنوع.
+  engine.maxFps = PERF.refresh >= 85 ? Math.round(PERF.refresh / 2) : 0;
+}
+function perfRefreshTick(dtMs) {
+  if (PERF.refresh || PERF._tries >= 12) return;
+  PERF._r.push(dtMs);
+  if (PERF._r.length >= 60) {
+    const med = perfPct(PERF._r, 0.5);
+    PERF._r.length = 0;
+    PERF._tries = (PERF._tries || 0) + 1;
+    // فريمات التحميل الثقيلة مش مقياس لمعدل الشاشة — بنعيد المحاولة (بحد أقصى ١٢)
+    if (med > 30) return;
+    PERF.refresh = med > 0 ? Math.round(1000 / med) : 0;
+    applyFpsCap();
+  }
+}
+try {
+  window.__ct4perf = { start: perfStart, report: perfReport, state: () => ({ ...PERF, on: PERF.on }) };
+  if (QP.get('ct4log') === '1') setTimeout(() => { try { perfStart(); } catch (e) {} }, 15000);
+} catch (e) {}
+
+// b304: زاوية الرؤية حسب اتجاه الشاشة — رأسي واسع (1.22) وأفقي أضيق (0.9)
+function fovForViewport(eng) {
+  try {
+    const w = eng.getRenderWidth(), h = eng.getRenderHeight();
+    return h > w ? 1.22 : 0.9;
+  } catch (e) { return 0.9; }
+}
+
+/* ---------- b304: دقة الرندر ----------
+   كان على الموبايل `max(q.scaling, DPR)` = ٢ على تليفون DPR=2، وBabylon بيقسم على الـscaling،
+   فالكادر كان بيترندر بنص دقة CSS (195×422 على شاشة 390×844) — ده اللي بيهزّ/يطمّس كل حاجة.
+   دلوقتي بنحسب `renderScale` (نسبة الرندر لكثافة CSS): ١.٠ = دقة CSS كاملة، والأرضية ٠.٧٥.
+   بتتقاس مرة عند اللعب بالـlogger وتتخزن، والجلسة الجاية تبدأ منها. `?ct4scale=N` تثبّتها. */
+const SCALE_KEY = 'ct4.scale.v1';
+let renderScale = 1;
+const TUNE = { frames: [], steps: 0, done: false, floorHit: false };
+function applyRenderScale(eng, r) {
+  renderScale = Math.max(0.75, Math.min(1.5, r));
+  try { eng.setHardwareScalingLevel(Math.max(0.4, 1 / renderScale)); } catch (e) {}
+  return renderScale;
+}
+function initialRenderScale() {
+  const forced = QP.get('ct4scale');
+  if (forced !== null) { const n = parseFloat(forced); if (isFinite(n) && n > 0) return Math.max(0.75, Math.min(1.5, n)); }
+  try { const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (isFinite(s) && s > 0) return Math.max(0.75, Math.min(1.5, s)); } catch (e) {}
+  return 1.0;
+}
+function saveRenderScale() { try { localStorage.setItem(SCALE_KEY, String(Math.round(renderScale * 1000) / 1000)); } catch (e) {} }
+function tuneRenderScale(dtMs) {
+  if (TUNE.done || QP.get('ct4scale') !== null) return;
+  if (!engine || !q || q.key !== 'mobile') return;
+  try { if (elShown('lobby')) return; } catch (e) { return; }
+  TUNE.frames.push(dtMs);
+  if (TUNE.frames.length < 45) return;
+  const p95 = perfPct(TUNE.frames, 0.95);
+  TUNE.frames.length = 0;
+  TUNE.steps++;
+  let next = renderScale;
+  if (p95 > 22 && renderScale > 0.75) next = Math.max(0.75, renderScale - 0.125);
+  else if (p95 < 13 && renderScale < 1.5) next = Math.min(1.5, renderScale + 0.125);
+  if (next !== renderScale) { applyRenderScale(engine, next); saveRenderScale(); }
+  if (next <= 0.75 && p95 > 22) TUNE.floorHit = true;
+  const settled = p95 <= 22 && p95 >= 13;
+  if (settled || TUNE.steps >= 4 || (next === 0.75 && p95 > 22)) {
+    TUNE.done = true;
+    try { console.log('[ct4perf] renderScale=' + renderScale + ' p95=' + p95.toFixed(1) + 'ms' + (TUNE.floorHit ? ' (FLOOR 0.75 reached)' : '')); } catch (e) {}
+  }
+}
+
 function renderFrame() {
   if (qaSkipRender) return;
   perf.draws = perf.triangles = 0;
@@ -1147,11 +1272,13 @@ function renderFrame() {
   perf.max = Math.max(perf.draws, perf.max);
 }
 function loop() {
+  const _t0 = performance.now();
   modalTick();
   // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
   // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
+  perfRefreshTick(engine.getDeltaTime());
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   const pausedNow = isPaused();
@@ -1196,6 +1323,8 @@ function loop() {
         if (best) {
           const dv = best.impulse / taxi.body.mass();
           if (eco.impact({ t: physicsTime, dv, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+          // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
+          try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
         }
       }
     }
@@ -1254,6 +1383,12 @@ function loop() {
   if (chals) chals.update(dt, driftMeters);
   showDrift(taxi.driftActive);
   peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
+  /* b304: التربو يفتح الـFOV ٨° (0.14 rad) ويرجع بنعومة — إحساس سرعة مش سرعة زيادة */
+  {
+    let fovWant = fovForViewport(engine);
+    try { if (turbo && turbo.state && turbo.state().active) fovWant += 0.14; } catch (e) {}
+    if (cam) cam.fov += (fovWant - cam.fov) * Math.min(1, dt * 6);
+  }
   updateCamera(dt);
   renderFrame();
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
@@ -1263,6 +1398,8 @@ function loop() {
     if (es.fuel < 22) hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000);
     if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000);
   }
+  tuneRenderScale(engine.getDeltaTime());
+  perfSample(engine.getDeltaTime(), performance.now() - _t0);
 }
 
 const _tmpTarget = new Vector3();
@@ -1328,7 +1465,7 @@ function snapCamera() {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
-  camPos = new Vector3(p.x - fwd.x * 11.8, p.y + 5.0, p.z - fwd.z * 11.8);
+  camPos = new Vector3(p.x - fwd.x * 8.0, p.y + 4.0, p.z - fwd.z * 8.0);
   camPos = clearCameraPosition(p,camPos);
   cam.position.copyFrom(camPos);
   camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
@@ -1377,10 +1514,12 @@ function updateCamera(dt) {
   }
   // كاميرا المطاردة: أبعد وأعلى شوية عشان العربية تاخد الربع السفلي بس
   // والطريق قدامها يبان (كانت 8.4/3.5 والعربية كانت بتغطي تلت الشاشة)
-  const back = camMode === 1 ? 2.4 : 11.8 + speedF * 2.2;
-  const height = camMode === 1 ? 1.65 : 5.0 + speedF * 0.4;
+  /* b304: ٨م ورا و٤م فوق بدل 11.8/5.0 — مع الـFOV الجديد ده اللي بيخلّي العربية في التلت
+     السفلي من غير ما تبقى بعيدة. التنعيم أسّي: 1-exp(-k·dt) بـk=8 للمكان وk=12 للتصويب. */
+  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 1.6;
+  const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35;
   const desired = new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back);
-  const lerp = 1 - Math.pow(0.0016, dt);
+  const lerp = 1 - Math.exp(-8 * dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
   cam.position.copyFrom(camPos);
   /* الكاميرا لما تتسحب لبره (حيطة/رصيف) بتبقى قريبة وعالية، ووقتها الهدف اللي
@@ -1397,12 +1536,14 @@ function updateCamera(dt) {
   const normalAim = Math.min(7, Math.max(0, camDist - 4) * 0.8);
   const lookAhead = Math.max(normalAim, nearAim);
   /* وبنرفعها شوية كمان كل ما تقرب، عشان تشوف فوق سقف العربية بدل ما تبص عليه */
-  if (camDist < 9.5) {
-    const lift = Math.min(4.0, (9.5 - camDist) * 0.55);
-    if (camPos.y < p.y + 5.0 + lift) { camPos.y = p.y + 5.0 + lift; cam.position.copyFrom(camPos); }
+  /* b304: الحد ده كان مظبوط على مسافة 11.8؛ بعد ما بقت 8 كان بيلقط في كل لقطة ويرفع الكاميرا
+     لـ5+ على طول. بقى 6.5 عشان يشتغل بس لما حيطة/رصيف يقرّبوا الكاميرا فعلاً. */
+  if (camDist < 6.5) {
+    const lift = Math.min(4.0, (6.5 - camDist) * 0.55);
+    if (camPos.y < p.y + 4.0 + lift) { camPos.y = p.y + 4.0 + lift; cam.position.copyFrom(camPos); }
   }
   _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
-  camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.pow(0.0009, dt));
+  camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.exp(-12 * dt));
   cam.setTarget(camLook);
 }
 

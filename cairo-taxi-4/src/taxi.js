@@ -268,7 +268,9 @@ export class Taxi {
     const revOmegaCap = reverseAssist ? Math.min(Math.min(16.0, 3.0 + spd * 0.45) / Math.max(0.5, spd), REV_YAW_MAX) : 0;
     const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revOmegaCap/Math.max(1,spd))):maxSteer;
     const target = inp.steer * reverseSteer * (movingHand ? 0.62 : 1);
-    this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * 9);
+    // b304: العجل يوصل للزاوية في ≈١١٠ms (dt*9) ويرجع للوسط أسرع ≈٨٣ms (dt*12)
+    const returning = Math.abs(target) < Math.abs(this.steerAngle);
+    this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * (returning ? 12 : 9));
     vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
 
     const suspBlend=reverseAssist?Math.min(1,Math.max(0,(spd-2)/8)):0;
