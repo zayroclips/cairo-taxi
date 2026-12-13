@@ -58,12 +58,15 @@ export function createRace(scene, taxi, hud, jobs) {
     idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
     highlight();
     if (box) box.hidden = false;
+    // لوحة «اختار راكب» مالهاش لازمة وسط السباق
+    try { document.body.classList.add('racing'); } catch (e) {}
     if (hud.setJob) hud.setJob('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · 4 بوابات');
   }
 
   function stop() {
     clearTimeout(finishTimer);finishTimer=0;
     state = 'idle'; dispose();
+    try { document.body.classList.remove('racing'); } catch (e) {}
     if (box) box.hidden = true;
     if (hud.setJob) hud.setJob('استنى مشوار جديد…');
   }
@@ -77,6 +80,7 @@ export function createRace(scene, taxi, hud, jobs) {
     const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
+    try { document.body.classList.remove('racing'); } catch (e) {}
     if (big) big.textContent = 'خلصت! ' + secs.toFixed(1) + ' ث';
     if (sub) sub.textContent = '+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث');
     if (hud.setJob) hud.setJob('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م');
