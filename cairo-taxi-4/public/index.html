@@ -311,10 +311,12 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
    هوامش ومسافات أقل + 100dvh (شريط المتصفح على الموبايل) عشان كل الصفوف تبان. */
 @media (orientation:landscape) and (max-height:480px){
   #screen{padding:4px;}
-  #screen .swrap{max-height:calc(100dvh - 8px);padding:8px;gap:5px;border-radius:12px;}
-  #screen .stitle{margin:0 0 2px;font-size:14px;}
-  #screen .ssec{margin:0;font-size:11px;}
-  #screen .sbtn{padding:6px;font-size:12px;min-height:0;}
+  /* من غير سكرول خالص: المحتوى لازم يدخل الكارت بالظبط */
+  #screen .swrap{max-height:calc(100dvh - 8px);padding:6px;gap:3px;border-radius:12px;overflow:hidden;}
+  #screen .sbody{overflow:hidden;}
+  #screen .stitle{margin:0 0 1px;font-size:13px;}
+  #screen .ssec{margin:0;font-size:10.5px;}
+  #screen .sbtn{padding:5px;font-size:11.5px;min-height:0;}
 }
 /* شيت طويل (التحكم): المحتوى بيسكرول والزرار ثابت تحت بره السكرول */
 #screen .sbody.sfoot{flex:1 1 auto;overflow:hidden}
