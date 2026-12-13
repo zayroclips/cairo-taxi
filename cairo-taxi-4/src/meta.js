@@ -122,6 +122,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .m-pill{display:flex;align-items:center;gap:6px;background:#16202b;border:1px solid #22303d;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
   .m-pill b{font-size:14px}.m-pill small{color:#8fa4b8;font-size:10px;margin-inline-start:2px}
+  /* حاوية المبلغ: RTL + عزل، والترتيب المنطقي دايمًا «رقم ثم عملة» */
+  .amt{direction:rtl;unicode-bidi:isolate;display:inline-block;white-space:nowrap}
   .m-coin{color:#ffd166}.m-gem{color:#7ee0ff}
   .m-icon{width:30px;height:30px;border-radius:9px;background:#16202b;border:1px solid #22303d;display:grid;place-items:center;font-size:14px}
   .m-logo{text-align:center;margin:6px 0 12px}
@@ -214,8 +216,8 @@ export function createMeta(jobs, taxi, opts) {
     const prevAt = 2 * Math.pow(lvl - 1, 2);
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
-      <div class="m-pill"><span class="m-coin">🪙</span><b>${num(money())}</b><small>${label('جنيه', 'EGP')}</small></div>
-      <div class="m-pill"><span class="m-gem">🔧</span><b>${gems()}</b><small>${label('قطع غيار', 'Parts')}</small></div>
+      <div class="m-pill"><span class="m-coin">🪙</span><b class="amt">${num(money())} ${label('جنيه', 'EGP')}</b></div>
+      <div class="m-pill"><span class="m-gem">🔧</span><b>${num(gems())}</b><small>${label('قطع غيار', 'Parts')}</small></div>
       <div style="flex:1"></div>
       <div class="m-icon">✉</div><div class="m-icon">⚙</div>
     </div>
@@ -332,7 +334,7 @@ export function createMeta(jobs, taxi, opts) {
           <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
           ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         </div>
-        <b class="pr" dir="ltr" style="unicode-bidi:isolate">${num(cost)} ${tr('ج.م')}</b>
+        <b class="pr amt">${num(cost)} ${tr('ج.م')}</b>
         <div class="buy">
           <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
         </div>
