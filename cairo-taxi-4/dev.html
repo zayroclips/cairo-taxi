@@ -620,6 +620,7 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
           <button class="lsub-b" data-mode="race">سباق</button>
           <button class="lsub-b" data-mode="chals">تحديات</button>
           <button class="lsub-b" data-mode="daily">تحدي يومي</button>
+          <button class="lsub-b" data-mode="workshop">الورشة</button>
           <button class="lsub-b" data-mode="story">القصة</button>
         </div>
       </div>
@@ -671,6 +672,7 @@ function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
 var EARLY = {
   'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
   'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
+  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
   "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
@@ -725,6 +727,7 @@ function ct4ApplyEarlyLanguage() {
   document.documentElement.dir = L('rtl', 'ltr');
   ct4EarlyTranslate(document.getElementById('boot'));
   var ih = document.getElementById('ihelp'); if (ih) ct4EarlyTranslate(ih);   // «شرح» واقف بره #boot و#intro
+  var hud0 = document.getElementById('hud'); if (hud0) ct4EarlyTranslate(hud0);   // HUD الثابت: بنزين/ضرر/تربو/استنى راكب/اسم الشارع
   var note = document.getElementById('bootNote');
   if (note) note.textContent = L('بنحمّل المدينة… استنى ثانية', 'Loading the city… one sec');
   ct4PaintIntroLanguage();
@@ -742,7 +745,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b250';
+  var B = 'b251';
   var started = false;
   var stale = false, doneChecking;
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
@@ -775,7 +778,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2792104, qa: 2882854 };
+    var bundleSizes = { normal: 2794495, qa: 2885245 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     fetch(src, { cache: 'force-cache' }).then(async function (r) {

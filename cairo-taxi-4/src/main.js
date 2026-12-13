@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b250';
+const BUILD = 'b251';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -333,7 +333,8 @@ async function boot() {
       else if (m === 'race') { if (race) race.start(2); }
       else if (m === 'chals') { if (meta) meta.open('challenges'); }
       else if (m === 'daily') { if (meta) meta.open('daily'); }
-      else if (m === 'garage') { if (garage) garage.open(); }
+      else if (m === 'garage') { if (meta) meta.open('showroom'); else if (garage) garage.open(); }
+      else if (m === 'workshop') { if (meta) meta.open('workshop'); }
       else if (m === 'story') startStoryMode();
       else if (m === 'map') { if (map) map.toggle(true); }
       // 'play' = اقفل اللوبي وكمّل من مكانك
@@ -996,6 +997,10 @@ function modalList() {
     { n: 'chals', on: () => elShown('chals'), close: () => chals && chals.close() },
     { n: 'race', on: () => elShown('race'), close: () => race && race.stop(), pauses: false },
     { n: 'story', on: () => elShown('dlg'), close: () => story && story.close && story.close() },
+    // شاشات الميتا (جراج/ورشة/معرض/تحديات/تحدي اليوم) وبانل الزباين كانوا بره السجل،
+    // فـEsc مكانش بيقفلهم وكان اللاعب يتوه لو زرار الرجوع طلع بره الشاشة.
+    { n: 'meta', on: () => !!(document.querySelector('.meta-root.on')), close: () => meta && meta.close && meta.close() },
+    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax() },
     { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close() }
   ];
 }

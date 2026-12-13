@@ -4,7 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS,SQUARE } from './city.js';
-import { getLang } from './i18n.js';
+import { getLang, t } from './i18n.js';
 
 const KEY = 'cairo-taxi4.chal.v1';
 
@@ -178,7 +178,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       const hand = Math.abs(sp) > 6 && !!(inp && inp.handbrake);
       if (hand) st.score += sp * dt * 12;
       const left = Math.max(0, Math.round(c.duration - secs));
-      if (hud.setJob) hud.setJob(c.icon + ' ' + c.name + ' · سكور ' + Math.round(st.score) + ' · فاضل ' + left + ' ث');
+      if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' · سكور ' + Math.round(st.score) + ' · فاضل ' + left + ' ث');
       if (secs >= c.duration) finishDrift(c);
       return;
     }
@@ -201,16 +201,20 @@ export function createChallenges(scene, taxi, hud, jobs) {
   function render() {
     if (!list) return;
     const html = CHALLENGES.map((c) => {
-      const r=rec[c.id],unit=c.kind==='trial'?'ث':c.kind==='drift'?'نقطة':'متر';
+      const en = getLang() === 'en';
+      const r=rec[c.id],unit=en?(c.kind==='trial'?'s':c.kind==='drift'?'pts':'m'):(c.kind==='trial'?'ث':c.kind==='drift'?'نقطة':'متر');
       const best=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1):null):
         Number.isFinite(r)&&r>0?String(r):null;
       const paid=readPaid()[c.id];
-      const goal=c.kind==='drift'?`${c.target} نقطة في ${c.duration} ث`:
-        c.kind==='nodamage'?`${c.target} متر من غير خدش`:`${c.target} ث`;
-      return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+c.name+'</b>'+
-        '<span>'+c.desc+'</span><div class="cmeta"><span class="cgoal">الهدف '+goal+'</span>'+
-        '<span class="cbest">أفضل '+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
-        '<i>'+(paid?'الجايزة اتقبضت ✓':'الجايزة +'+c.prize+' ج.م')+'</i></div></button>';
+      const goal=en?(c.kind==='drift'?`${c.target} pts in ${c.duration}s`:
+        c.kind==='nodamage'?`${c.target} m without a scratch`:`${c.target} s`)
+        :(c.kind==='drift'?`${c.target} نقطة في ${c.duration} ث`:
+        c.kind==='nodamage'?`${c.target} متر من غير خدش`:`${c.target} ث`);
+      const nm=en?t(c.name):c.name, ds=en?t(c.desc):c.desc;
+      return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+nm+'</b>'+
+        '<span>'+ds+'</span><div class="cmeta"><span class="cgoal">'+(en?'Goal ':'الهدف ')+goal+'</span>'+
+        '<span class="cbest">'+(en?'Best ':'أفضل ')+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
+        '<i>'+(paid?(en?'Prize claimed ✓':'الجايزة اتقبضت ✓'):(en?'Prize +'+c.prize+' EGP':'الجايزة +'+c.prize+' ج.م'))+'</i></div></button>';
     }).join('');
     list.innerHTML = html;
   }

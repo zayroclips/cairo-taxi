@@ -116,6 +116,8 @@ export function createMeta(jobs, taxi, opts) {
   html[dir="ltr"] .m-hd h2{text-align:left}
   html[dir="ltr"] .m-mode small{text-align:left}
   .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 18px}
+  /* ديسكتوب: عمود 760px في النص. موبايل: عرض الشاشة ناقص 24px (12px من كل ناحية). */
+  @media (min-width:820px){.meta-wrap{padding-left:calc(50vw - 380px);padding-right:calc(50vw - 380px)}}
   .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
   .m-pill{display:flex;align-items:center;gap:6px;background:#16202b;border:1px solid #22303d;border-radius:999px;padding:6px 11px;font-weight:700;font-size:13px}
   .m-pill b{font-size:14px}.m-pill small{color:#8fa4b8;font-size:10px;margin-inline-start:2px}
@@ -146,27 +148,30 @@ export function createMeta(jobs, taxi, opts) {
   .m-tag{position:absolute;top:6px;left:6px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px}
   .m-tag.own{background:#39d98a;color:#06251a}
   .m-tag.lock{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
-  .m-btn{margin-top:7px;width:100%;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#39d98a;color:#06251a;cursor:pointer}
+  .m-btn{display:block;margin:9px auto 0;width:auto;min-width:120px;padding:9px 22px;border:0;border-radius:10px;font:800 13px Cairo,system-ui;background:#39d98a;color:#06251a;cursor:pointer}
   .m-btn:disabled{background:#1c2a36;color:#7d8f9f}.m-btn.lockbtn{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
   .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
   .m-hd h2{font-size:16px;margin:0;flex:1}
+  .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #39d98a;background:rgba(57,217,138,.14);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
   .m-back{width:34px;height:34px;border-radius:10px;border:1px solid #22303d;background:#16202b;color:#e9f0f6;font-size:15px;cursor:pointer}
-  .m-up{background:#141e28;border:1px solid #22303d;border-radius:14px;padding:10px;margin-bottom:9px}
-  .m-up .top{display:flex;align-items:center;gap:8px}
-  .m-up .top .ic{width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
-  .m-up .top .tx{flex:1}
-  .m-up .top .tx b{font-size:13px;display:block}
-  .m-up .top .tx small{color:#8fa4b8;font-size:10px}
-  .m-up .lvlrow{display:flex;align-items:center;gap:6px;margin:8px 0 4px}
-  .m-up .lvlrow .bar{flex:1;height:7px;border-radius:999px;background:#0c141c;border:1px solid #1d2a37;overflow:hidden}
+  /* صف التطوير: سطر واحد. أيقونة + اسم + شريط المستوى تحته + السعر + زرار 110px. */
+  .m-up{display:flex;align-items:center;gap:10px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:6px 10px;margin-bottom:8px;min-height:56px;max-height:64px}
+  .m-up .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
+  .m-up .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .m-up .tx > b{font-size:13px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-up .lvlrow{display:flex;align-items:center;gap:6px;margin:0}
+  .m-up .lvlrow .bar{flex:1;height:4px;border-radius:999px;background:#0c141c;border:1px solid #1d2a37;overflow:hidden}
   .m-up .lvlrow .bar i{display:block;height:100%;background:#7ee0ff}
-  .m-up .lvlrow b{font-size:11px;color:#9fb3c6}
-  .m-up .lock{font-size:10px;color:#ff9f43;margin-top:3px}
-  .m-up .buy{display:flex;gap:8px;align-items:center;margin-top:8px}
-  .m-up .buy button{flex:1;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
+  .m-up .lvlrow b{font-size:10px;color:#9fb3c6;min-width:30px;text-align:end}
+  .m-up .lock{font-size:10px;color:#ff9f43;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .m-up .pr{flex:0 0 auto;font-size:12px;font-weight:800;color:#ffd166;white-space:nowrap}
+  .m-up .buy{flex:0 0 auto;margin:0}
+  .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
   .m-up .buy button:disabled{background:#1c2a36;color:#7d8f9f}
   .m-veh{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:4px;margin-bottom:10px}
-  .m-veh button{flex:0 0 auto;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:7px 11px;font:700 11px Cairo,system-ui;cursor:pointer;text-align:center}
+  /* موبايل: صفين ٣+٣ بدل ما النص يتكسر عشوائي */
+  @media (max-width:560px){.m-veh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.m-veh button{width:100%}}
+  .m-veh button{flex:0 0 auto;min-height:44px;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:6px 14px;font:700 12.5px Cairo,system-ui;cursor:pointer;text-align:center}
   .m-veh button.on{border-color:#39d98a;color:#39d98a}
   .m-veh button small{display:block;color:#7d8f9f;font-size:9px;margin-top:2px}
   .m-vnote{font-size:10.5px;color:#9fb3c6;margin:-2px 2px 10px}
@@ -283,7 +288,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2><button class="m-hdbtn" data-go="workshop">${label('الورشة','Workshop')}</button></div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
@@ -317,14 +322,14 @@ export function createMeta(jobs, taxi, opts) {
       const lock = upLocked(u, l, lvl);
       const maxed = l >= u.max;
       return `<div class="m-up">
-        <div class="top">${u.icon ? `<div class="ic">${u.icon}</div>` : ''}
-          <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : u.ar}</b><small>${tr('مستوى')} <span dir="ltr" style="unicode-bidi:isolate">${l} / ${u.max}</span></small></div>
-          <div class="m-icon" title="التأثير: ${u.id}">ℹ</div>
+        <div class="ic">${u.icon || '⚙'}</div>
+        <div class="tx"><b>${getLang() === 'en' ? u.en.charAt(0) + u.en.slice(1).toLowerCase() : u.ar}</b>
+          <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
+          ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
         </div>
-        <div class="lvlrow"><div class="bar"><i style="width:${Math.round((l / u.max) * 100)}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${l}/${u.max}</b></div>
-        ${lock ? `<div class="lock">${tr('🔒')} ${lock}</div>` : ''}
+        <b class="pr" dir="ltr" style="unicode-bidi:isolate">${cost.toLocaleString('en')} ${tr('ج.م')}</b>
         <div class="buy">
-          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : `${tr('طوّر')} · ${cost.toLocaleString('en')} ${tr('ج.م')}`)}</button>
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
         </div>
       </div>`;
     }).join('');
@@ -332,7 +337,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${prog}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up"><div>${repairInfo}</div>${repairsShort ? `<small>${repairsShort}</small>` : ''}<div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${repairLabel}</button></div></div>
+      <div class="m-up m-repair"><div class="tx"><b>${repairInfo}</b><div class="lock">${en ? 'Repair · 1 spare part' : 'تصليح · قطعة غيار واحدة'}${repairsShort ? ' · ' + repairsShort : ''}</div></div><div class="buy"><button data-workshop-repair ${parts < 1 || damage <= 0 ? 'disabled' : ''}>${en ? 'Repair' : 'تصليح'}</button></div></div>
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;

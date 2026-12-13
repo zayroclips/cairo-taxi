@@ -594,6 +594,9 @@ export function createHUD(opts) {
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
     setJob(t) { if (jobEl && jobEl.textContent !== t) jobEl.textContent = t; },
+    // حالة بانل الزباين + إغلاقه (Esc / سجل الطبقات)
+    paxOpen() { return !!(paxEl && paxEl.classList.contains('on') && !paxCollapsed); },
+    closePax() { paxCollapsed = true; paxSig = ''; if (paxEl) paxEl.classList.remove('on'); return true; },
     setAbandonTimer(sec,delivery=false,warn=false){
       if(sec===null){if(abandonEl)abandonEl.hidden=true;abandonKey=null;return;}
       const key=sec+':'+delivery+':'+warn;
@@ -604,7 +607,9 @@ export function createHUD(opts) {
         abandonEl.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(176px,23vh);z-index:40;pointer-events:none;max-width:85vw;white-space:nowrap;padding:7px 12px;border-radius:9px;border:1px solid #ffb465;color:#fff4d9;background:#342017;font:800 14px system-ui,Tahoma,sans-serif;text-align:center';
         document.body.appendChild(abandonEl);
       }
-      const n=new Intl.NumberFormat('ar-EG').format(sec);
+      // أرقام لاتينية في الوضع الإنجليزي: كانت Intl('ar-EG') بتحوّل ٥٩ لـ٥٩ حتى في en،
+      // والخط اللاتيني بيعرضها كـ«0v» فالنص بيتكسر.
+      const n=isEn()?String(sec):new Intl.NumberFormat('ar-EG').format(sec);
       // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
       // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
       abandonEl.textContent=warn

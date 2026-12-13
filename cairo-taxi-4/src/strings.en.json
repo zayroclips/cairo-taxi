@@ -985,7 +985,7 @@
   {
    "key": "s0112",
    "ar": "مفيش فلوس كفاية · التفويلة",
-   "en": "Not enough cash · refuel",
+   "en": "Not enough EGP · refuel",
    "where": [
     "src/economy.js"
    ]
@@ -1017,7 +1017,7 @@
   {
    "key": "s0116",
    "ar": "مفيش فلوس كفاية · التصليح",
-   "en": "Not enough cash · repair",
+   "en": "Not enough EGP · repair",
    "where": [
     "src/economy.js"
    ]
@@ -5008,7 +5008,7 @@
   {
    "key": "s0610",
    "ar": "فلوسك مش كفاية",
-   "en": "Not enough money",
+   "en": "Not enough EGP",
    "where": [
     "src/meta.js"
    ]
