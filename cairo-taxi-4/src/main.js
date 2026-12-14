@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b381';
+const BUILD = 'b382';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1185,11 +1185,15 @@ function startRace(laps) {
   /* b375: الضغط على «سباق» وانت في سباق كان بيعيد التشغيل من الأول (العدّاد يرجع ٠:٠٠).
      بقى إلغاء صريح — ضغطة تانية تخرج من السباق. */
   try {
-    if (race && race.state && race.state() !== 'idle') {
+    const rst = race && race.state ? race.state() : 'idle';
+    /* b382: بعد شاشة النتيجة (done) الضغط على «سباق» كان بيعتبره إلغاء — فاللاعب لازم
+       يعمل ريفريش عشان يسابق تاني. دلوقتي done = سباق جديد نضيف، والإلغاء للجاري بس. */
+    if (rst === 'count' || rst === 'run') {
       race.stop();
       try { hud.toast(isEn() ? 'Race cancelled' : 'السباق اتلغى', 2200, 'info'); } catch (e) {}
       return false;
     }
+    if (rst === 'done') race.stop();
   } catch (e) {}
   try {
     const st = jobs && jobs.state ? jobs.state().state : 'idle';

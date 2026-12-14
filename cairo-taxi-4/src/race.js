@@ -484,6 +484,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         idx = 0;
         if (lap >= laps) { finish(elapsed); return; }
         lap++;
+        myLap = lap;   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
       }
       highlight();
     }
