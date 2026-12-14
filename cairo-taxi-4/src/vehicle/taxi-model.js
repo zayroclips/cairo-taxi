@@ -357,7 +357,8 @@ function box(BABYLON, scene, name, w, h, d, x, y, z) {
 }
 
 function checkerTexture(BABYLON, scene) {
-  const t = new BABYLON.DynamicTexture("checker", { width: 1024, height: 128 }, scene, false);
+  // b311: mipmaps مطلوبة — من غيرها الشطرنج بيرعش ويبان لمعة بيضا على بعد ١٠ متر
+  const t = new BABYLON.DynamicTexture("checker", { width: 1024, height: 128 }, scene, true);
   const ctx = t.getContext();
   const cell = 32;
   for (let y = 0; y < 4; y++) {
@@ -529,6 +530,9 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     sign: mk("taxi-sign", "#ffffff", { emissive: "#3a3830" }),
   };
   mat.checker.diffuseTexture = checkerTexture(BABYLON, scene);
+  // b311: الشريط بيعدّي على الوش والضهر كمان، والوش/الضهر اتجاههم عكس الجناب —
+  // من غير double-sided واحد منهم بيختفي حسب اتجاه الكاميرا.
+  mat.checker.backFaceCulling = false;
   mat.checker.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);
   mat.sign.diffuseTexture = textTexture(BABYLON, scene, "sign", opts.signText || "تاكسي", {
     hmirror: false,
@@ -713,11 +717,30 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
       sideStrip(
         BABYLON,
         "checker-band",
-        { z0: -1.62, z1: 1.66, y0: 0.60, y1: 0.76, steps: 24, offset: 0.004, side: s },
+        { z0: -1.62, z1: 1.66, y0: 0.58, y1: 0.80, steps: 24, offset: 0.004, side: s },
         scene
       )
     );
     band.material = mat.checker;
+
+  /* b311 — الشريط على الضهر والوش.
+     كاميرا اللعب بتقعد ورا العربية، فالشريط اللي على الجناب (اللي بيقول
+     «تاكسي قاهرة») مش بيتشاف غير لما تلف. بنكمّل الشريط حوالين العربية
+     بنفس الماتيريال ونفس التكستشر: بيتدمج مع شريط الجناب في نفس الـmesh،
+     فمفيش draw call جديد ولا تكستشر جديد. */
+  for (const end of [-1, 1]) {
+    const z = end < 0 ? -2.168 : 2.162;
+    const xw = 0.745;
+    const y0 = 0.40, y1 = 0.80;
+    const corners = end < 0
+      ? [{ x: xw, y: y0, z }, { x: -xw, y: y0, z }, { x: -xw, y: y1, z }, { x: xw, y: y1, z }]
+      : [{ x: -xw, y: y0, z }, { x: xw, y: y0, z }, { x: xw, y: y1, z }, { x: -xw, y: y1, z }];
+    const endBand = attach(quad(BABYLON, "checker-band-end", corners, scene));
+    endBand.material = mat.checker;
+    // نفس كثافة المربعات اللي على الجنب (حوالي ١١ سم للمربع) — من غير كده
+    // الـUV الافتراضي بيحط ٣٢ مربع في ١.٥ متر فتطلع زحمة مش بتتقري على الموبايل
+    endBand.setVerticesData("uv", [0, 0, 0.25, 0, 0.25, 0.5, 0, 0.5]);
+  }
 
     // black rocker panel under the doors
     const rocker = attach(
@@ -835,10 +858,10 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
       BABYLON,
       "rear-plate",
       [
-        { x: 0.22, y: 0.515, z: -2.205 },
-        { x: -0.22, y: 0.515, z: -2.205 },
-        { x: -0.22, y: 0.645, z: -2.205 },
-        { x: 0.22, y: 0.645, z: -2.205 },
+        { x: 0.22, y: 0.515, z: -2.182 },
+        { x: -0.22, y: 0.515, z: -2.182 },
+        { x: -0.22, y: 0.645, z: -2.182 },
+        { x: 0.22, y: 0.645, z: -2.182 },
       ],
       scene
     )

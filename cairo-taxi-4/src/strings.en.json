@@ -1,8 +1,8 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 709,
+ "count": 712,
  "translation": {
-  "translated": 531,
+  "translated": 658,
   "skip": 60,
   "todo": 0,
   "skip_keys": [
@@ -5740,6 +5740,30 @@
    "en": "Careful, he plays with the brakes. If he turns into a narrow street, follow him in and do not baby the car.",
    "where": [
     "src/story-data.js"
+   ]
+  },
+  {
+   "key": "s0710",
+   "ar": "طريقة التحكم",
+   "en": "Control scheme",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0711",
+   "ar": "إيماءات (إيد واحدة)",
+   "en": "Gestures (one hand)",
+   "where": [
+    "src/screens.js"
+   ]
+  },
+  {
+   "key": "s0712",
+   "ar": "أزرار",
+   "en": "Buttons",
+   "where": [
+    "src/screens.js"
    ]
   }
  ]

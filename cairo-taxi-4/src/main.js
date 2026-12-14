@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b310';
+const BUILD = 'b311';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -103,9 +103,9 @@ async function stage(p, msg) { window.ct4BootPhase?.(p === 0.12 ? 'wasm' : 'init
 const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
-  morning: { sun: '#fff3d8', sunI: 3.1, sky: { top: '#2f6fb5', mid: '#a8c8e0', bot: '#e8dcc4', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#cfd8dc', fogD: 0.0014, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
-  noon: { sun: '#fffaf0', sunI: 3.6, sky: { top: '#2a6fc0', mid: '#9cc4e8', bot: '#e3edf5', sun: '#ffffff', sunU: 0.5, sunV: 0.12 }, fog: '#cfdde8', fogD: 0.0012, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
-  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#c9774a', bot: '#f2b06a', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#c58b5c', fogD: 0.0018, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
+  morning: { sun: '#ffefd0', sunI: 3.3, sky: { top: '#3170b6', mid: '#aecadb', bot: '#e6d7bb', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#d6cdb8', fogD: 0.0011, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
+  noon: { sun: '#ffedc4', sunI: 4.0, sky: { top: '#3170b8', mid: '#b3c6d4', bot: '#f0dcb4', sun: '#fff4d8', sunU: 0.5, sunV: 0.12 }, fog: '#dcc9a6', fogD: 0.0014, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
+  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#cd7c4c', bot: '#f4b470', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#cf9463', fogD: 0.00165, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
   dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
@@ -167,7 +167,7 @@ async function boot() {
   scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.ambientColor = new Color3(0.35, 0.36, 0.4);
+  scene.ambientColor = new Color3(0.40, 0.37, 0.32);
   scene.skipPointerMovePicking = true;
   scene.autoClearDepthAndStencil = true;
 
@@ -200,8 +200,9 @@ async function boot() {
   sun.diffuse = Color3.FromHexString(TOD[timeKey].sun);
   sun.shadowMinZ = 1; sun.shadowMaxZ = 220;
   ambLight = new HemisphericLight('amb', new Vector3(0, 1, 0), scene);
-  ambLight.diffuse = new Color3(0.75, 0.82, 0.95);
-  ambLight.groundColor = new Color3(0.3, 0.26, 0.2);
+  // b-real1: الهوا القاهري دافي — السما أقل زرقة والانعكاس من الرمل والحيطان البيج
+  ambLight.diffuse = new Color3(0.83, 0.80, 0.86);
+  ambLight.groundColor = new Color3(0.42, 0.33, 0.22);
 
   // المستويات اللي مفيهاش ظلال (متوسط) مكانش لازم تدفع خرائط ظل من الأول
   if (q.shadow > 0) {

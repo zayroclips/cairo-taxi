@@ -345,6 +345,9 @@ export function buildCity(scene, q, opts = {}) {
   // ---------- مواد ----------
   const asphalt = asphaltTex(scene, q.texSize >= 512 ? 512 : 256);
   const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0 });
+  // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. تلوين بس،
+  // مفيش تكستشر جديد (نفس الـatlas) فالـdraw calls زي ما هي.
+  roadMat.albedoColor = Color3.FromHexString('#e6dbc4');
   roadMat.backFaceCulling = false;
   const paving = concreteTex(scene, q.texSize >= 512 ? 512 : 256);
   const paveMat = mat('paveMat', scene, paving, { roughness: 1.0, metallic: 0.0, env: 0.22 });
