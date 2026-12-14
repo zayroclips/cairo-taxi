@@ -155,12 +155,14 @@ export function createMeta(jobs, taxi, opts) {
   .m-tag.lock{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
   .m-btn{display:block;margin:9px auto 0;width:auto;min-width:120px;padding:9px 22px;border:0;border-radius:10px;font:800 13px Cairo,system-ui;background:#39d98a;color:#06251a;cursor:pointer}
   .m-btn:disabled{background:#1c2a36;color:#7d8f9f}.m-btn.lockbtn{background:#1c2a36;color:#9fb3c6;border:1px solid #2b3d4e}
-  .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+  /* b343: الهيدر ثابت — كان بيسكرول مع المحتوى، فزرار الرجوع كان بيختفي في أي شاشة أطول من الشاشة */
+  .m-hd{display:flex;align-items:center;gap:8px;margin:2px 0 10px;position:sticky;top:0;z-index:6;background:#0b1118;box-shadow:0 1px 0 #1b2733;padding:8px 0 8px;margin-top:-6px}
   .m-hd h2{font-size:16px;margin:0;flex:1}
   .m-play{flex:0 0 auto;min-height:30px;padding:0 14px;border-radius:9px;border:1px solid #39d98a;background:rgba(57,217,138,.16);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
   .m-play:hover{background:rgba(57,217,138,.28)}
   .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #39d98a;background:rgba(57,217,138,.14);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
-  .m-back{width:34px;height:34px;border-radius:10px;border:1px solid #22303d;background:#16202b;color:#e9f0f6;font-size:15px;cursor:pointer}
+  /* b343: ٤٤×٤٤ = أصغر هدف لمس مقبول على الموبايل (كان ٣٤×٣٤) */
+  .m-back{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid #2b3d4e;background:#16202b;color:#e9f0f6;font-size:17px;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   /* صف التطوير: سطر واحد. أيقونة + اسم + شريط المستوى تحته + السعر + زرار 110px. */
   .m-up{display:flex;align-items:center;gap:10px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:6px 10px;margin-bottom:8px;min-height:56px;max-height:64px}
   .m-up .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
@@ -321,7 +323,6 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2><button class="m-hdbtn" data-go="workshop">${label('الورشة','Workshop')}</button></div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
-      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
   }
@@ -373,7 +374,6 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-veh">${veh}</div>${vehNote}
       ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough EGP · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
       ${ups}
-      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
   }
@@ -403,7 +403,6 @@ export function createMeta(jobs, taxi, opts) {
         <div class="buy"><button data-ad="1" ${ad && !st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : (ad ? tr('شاهد إعلان · بونص ×٢') : tr('مش متاح هنا'))}</button></div>
       </div>
       <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>
-      <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
     wire();
     const adBtn = root.querySelector('[data-ad]');

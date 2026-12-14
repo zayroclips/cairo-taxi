@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b342';
+const BUILD = 'b343';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -680,6 +680,10 @@ async function boot() {
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
     radioMute: (b) => (radio ? radio.setMuted(b) : null),
+    radioSeek: (s) => (radio ? radio.seek(s) : null),
+    /* b342 QA: عزل الراديو الإجرائي والمحرك عشان أي peak مقاس يبقى منسوب لملف التراك بس */
+    audioOff: () => { if (!audio) return null; audio.setRadioOn(false); audio.setVolume('engine', 0); audio.setVolume('wind', 0); return audio.probe(); },
+    radioOn: (b) => (radio ? radio.setEnabled(!!b) : null),
     refresh: (hz) => { if (!qaActive()) return null; PERF.refresh = Math.round(hz) || 0; applyFpsCap(); return { refresh: PERF.refresh, maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
     // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
     // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
@@ -748,6 +752,7 @@ async function boot() {
     map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
     toggleMap: (v) => (map ? map.toggle(v) : null),
     audio: () => (audio ? audio.state() : null),
+    audioProbe: () => (audio ? audio.probe() : null),
     drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]), g: { gas: input.gas || 0, brake: input.gbrake || 0, hand: input.ghand || 0, turbo: input.gturbo || 0, drag: input.drag || 0 }, ctl: getControlsScheme() }),
     camMode: () => camMode,

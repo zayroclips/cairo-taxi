@@ -120,6 +120,15 @@ export function createRadio({ bus }) {
     return muted;
   }
 
+  /* QA: قفزة لآخر التراك لاختبار إنه بيوصل لآخره فعلاً */
+  function seek(sec) {
+    if (!nodes) return null;
+    const live = nodes.slots.filter((x) => x.el.currentSrc && !x.el.paused);
+    const s = live[0] || nodes.slots.find((x) => x.el.currentSrc);
+    if (!s) return null;
+    try { s.el.currentTime = Math.max(0, Math.min(sec, (s.el.duration || sec))); return +s.el.currentTime.toFixed(2); } catch (e) { return null; }
+  }
+
   function state() {
     const list = tracks();
     return {
@@ -130,9 +139,11 @@ export function createRadio({ bus }) {
       loadMs: loadT0 ? Math.round(loadT1 - loadT0) : null,
       loadStartedAt: loadT0 ? Math.round(loadT0) : null,
       loadEndedAt: loadT1 ? Math.round(loadT1) : null,
-      fadeMs: FADE_MS
+      fadeMs: FADE_MS,
+      els: nodes ? nodes.slots.map((x) => ({ paused: x.el.paused, ct: +x.el.currentTime.toFixed(2), dur: +(x.el.duration || 0).toFixed(2), rs: x.el.readyState, gain: +x.gain.gain.value.toFixed(3), src: (x.el.currentSrc || '').split('/').pop() })) : [],
+      chain: nodes ? +nodes.chainGain.gain.value.toFixed(3) : null
     };
   }
 
-  return { load, play, next, setEnabled, setMuted, state, list: tracks };
+  return { load, play, next, setEnabled, setMuted, seek, state, list: tracks };
 }
