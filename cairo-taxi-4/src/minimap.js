@@ -298,8 +298,19 @@ export function createMinimap(opts) {
         const cx2 = sqx2 + sqw2 / 2, cy2 = sqz2 + sqh2 / 2;
         const w2 = g.measureText(sqTxt).width;
         const inside = cx2 - w2 / 2 > 4 * dpr && cx2 + w2 / 2 < W - 4 * dpr && cy2 > 12 * dpr && cy2 < H - 12 * dpr;
-        if (inside && !hitsAny(cx2, cy2, w2 + 16 * dpr, 22 * dpr)) {
-          drawLabelPill(sqTxt, cx2, cy2, 'rgba(210,228,242,.92)');
+        // b313: الاسم كان بيختفي خالص لو نقطة زبون واقعة عليه — يعني اسم الهدف
+        // بيغيب بالظبط لما اللاعب محتاجه. بنجرّبه في مكانه، وبعدين نزيحه خلية أو
+        // اتنين (فوق/تحت/يمين/شمال) ونرسمه أول مكان فاضي. يختفي بس لو مفيش مكان.
+        if (inside) {
+          const tries = [[0, 0], [0, -15], [0, 15], [-20, 0], [20, 0], [-20, -15], [20, -15],
+            [-20, 15], [20, 15], [0, -30], [0, 30], [-38, 0], [38, 0], [-38, -15], [38, -15]];
+          for (let ti = 0; ti < tries.length; ti++) {
+            const tx2 = cx2 + tries[ti][0] * dpr, ty2 = cy2 + tries[ti][1] * dpr;
+            if (tx2 - w2 / 2 < 4 * dpr || tx2 + w2 / 2 > W - 4 * dpr || ty2 < 12 * dpr || ty2 > H - 12 * dpr) continue;
+            if (hitsAny(tx2, ty2, w2 + 16 * dpr, 22 * dpr)) continue;
+            drawLabelPill(sqTxt, tx2, ty2, 'rgba(210,228,242,.92)');
+            break;
+          }
         }
       }
     } catch (e) {}

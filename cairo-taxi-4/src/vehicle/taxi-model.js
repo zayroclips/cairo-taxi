@@ -731,7 +731,9 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   for (const end of [-1, 1]) {
     const z = end < 0 ? -2.168 : 2.162;
     const xw = 0.745;
-    const y0 = 0.40, y1 = 0.80;
+    // b313: نفس ارتفاع شريط الجناب بالظبط (0.58..0.80) — الشريط بيلف العربية
+    // على نفس الخط، والشبكة بقت ~٩×١١ سم زي الجنب مش ١٩ سم خشن.
+    const y0 = 0.58, y1 = 0.80;
     const corners = end < 0
       ? [{ x: xw, y: y0, z }, { x: -xw, y: y0, z }, { x: -xw, y: y1, z }, { x: xw, y: y1, z }]
       : [{ x: -xw, y: y0, z }, { x: xw, y: y0, z }, { x: xw, y: y1, z }, { x: -xw, y: y1, z }];
@@ -739,7 +741,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     endBand.material = mat.checker;
     // نفس كثافة المربعات اللي على الجنب (حوالي ١١ سم للمربع) — من غير كده
     // الـUV الافتراضي بيحط ٣٢ مربع في ١.٥ متر فتطلع زحمة مش بتتقري على الموبايل
-    endBand.setVerticesData("uv", [0, 0, 0.25, 0, 0.25, 0.5, 0, 0.5]);
+    endBand.setVerticesData("uv", [0, 0, 0.5, 0, 0.5, 1, 0, 1]);
   }
 
     // black rocker panel under the doors
@@ -858,10 +860,10 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
       BABYLON,
       "rear-plate",
       [
-        { x: 0.22, y: 0.515, z: -2.182 },
-        { x: -0.22, y: 0.515, z: -2.182 },
-        { x: -0.22, y: 0.645, z: -2.182 },
-        { x: 0.22, y: 0.645, z: -2.182 },
+        { x: 0.22, y: 0.44, z: -2.182 },
+        { x: -0.22, y: 0.44, z: -2.182 },
+        { x: -0.22, y: 0.56, z: -2.182 },
+        { x: 0.22, y: 0.56, z: -2.182 },
       ],
       scene
     )
