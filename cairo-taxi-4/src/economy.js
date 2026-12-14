@@ -96,9 +96,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const side = i % 2 ? 1 : -1;
     const t = 0.32 + 0.18 * i;
     const along = st.from + (st.to - st.from) * t;
-    // محطة WAQOOD (i=1) كانت بلاطتها جوّه الأسفلت: نص عمق البلاطة 4.5م، وكانت متمركزة 1م جوّه الحد
-    // فكانت بتدخل 3.5م في الشارع. بقت على حرف الشارع بالظبط (حواف البلاطة = حد الأسفلت) — موافقة جرجس على دي بس
-    const off = side * (i === 1 ? (st.w * 0.5 + 4.55) : (st.w * 0.5 - 1.0));
+    /* b345: التلات محطات على حرف الشارع بالظبط. اتنين منهم (٠ و٢) كانوا متمركزين
+       w*0.5 − ١ متر، يعني **جوّه الأسفلت**، والبلاطة نص عمقها ٤٫٥م فكانت داخلة ~٥٫٥م في
+       الشارع — ده اللي جرجس شافه «بنزينة في نص الشارع». نفس الإزاحة المعتمدة لمحطة WAQOOD. */
+    const off = side * (st.w * 0.5 + 4.55);
     const x = st.axis === 'z' ? st.c + off : along;
     const z = st.axis === 'z' ? along : st.c + off;
     // +Z المحلي لازم يبص على الشارع عشان الكنوبي واللافتات تبان من الطريق
@@ -286,6 +287,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   }
 
   function update(dt) {
+    // b345: في السباق مفيش استهلاك بنزين ولا تحذيرات — المود مش عن الاقتصاد
+    if (document.body && document.body.classList.contains('racing')) return;
     const now = performance.now();
     const v = Math.abs(taxi.speed);
     const p = taxi.root.position;

@@ -642,7 +642,18 @@ export function createJobs(scene, taxi, hud) {
     else say(tr('امسك عربية الهروب — ') + Math.round(d) + tr(' م'));
   }
 
+  /* b345: في السباق أنظمة التاكسي كلها تتقفل — مفيش مشوار بيبدأ، مفيش عدّاد،
+     مفيش حلقة ولا دبوس ولا راكب على الخريطة. الحالة بتتجمد زي ما هي وترجع بعد السباق. */
+  const racingNow = () => !!(document.body && document.body.classList.contains('racing'));
+  function hideJobVisuals() {
+    try { ring.setEnabled(false); } catch (e) {}
+    try { pin.setEnabled(false); } catch (e) {}
+    try { for (const w of waiting) if (w.ring) w.ring.setEnabled(false); } catch (e) {}
+    try { if (paxModel && paxModel.hide) paxModel.hide(); } catch (e) {}
+    try { if (walkAway && walkAway.hide) walkAway.hide(); } catch (e) {}
+  }
   function update(dt) {
+    if (racingNow()) { hideJobVisuals(); return; }
     updN++;
     simMs += dt * 1000;
     // عدّاد الوقوف: أقل من ٢ كم/س لمدة متصلة

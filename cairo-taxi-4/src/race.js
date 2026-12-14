@@ -17,32 +17,78 @@ export function createRace(scene, taxi, hud, jobs) {
   function readBest() { try { const saved=localStorage.getItem(saveKey(BEST_KEY)); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
   function writeBest(v) { try { localStorage.setItem(saveKey(BEST_KEY), String(v)); } catch (e) {} }
 
-  function gateAt(i) {
-    // بوابات على شبكة الشوارع، كل واحدة بعيدة عن اللي قبلها
-    const s = STREETS[i % STREETS.length];
-    const t = s.from + ((i * 0.37 + 0.2) % 1) * (s.to - s.from);
-    return s.axis === 'z' ? { x: s.c, z: t } : { x: t, z: s.c };
+  /* b345: حلبة مقفولة — مسار واحد ثابت حوالين بلوك ٢×٢ في شبكة الشوارع،
+     بدل ٤ بوابات عشوائية على شوارع مفتوحة. نقطة البداية/النهاية بتتحط عند أقرب
+     نقطة على المسار للعربية، فاللاعب مش محتاج يتنقل قبل ما يبدأ. */
+  const CIRCUIT = (() => {
+    const ns = STREETS.filter((s) => s.axis === 'z').sort((a, b) => a.c - b.c);
+    const ew = STREETS.filter((s) => s.axis === 'x').sort((a, b) => a.c - b.c);
+    if (ns.length < 6 || ew.length < 6) return null;
+    const i0 = 2, i1 = 4, j0 = 2, j1 = 4;            // بلوكين × بلوكين (١٨٠م × ١٨٠م)، بعيد عن ميدان التحرير
+    const x0 = ns[i0].c, x1 = ns[i1].c, z0 = ew[j0].c, z1 = ew[j1].c;
+    const wNS = ns[i0].w, wEW = ew[j0].w;
+    const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const pts = [];
+    const STEP = 4;
+    for (let k = 0; k < 4; k++) {
+      const a = corners[k], b = corners[(k + 1) % 4];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / STEP));
+      for (let t = 0; t < n; t++) {
+        const f = t / n;
+        pts.push({ x: a[0] + dx * f, z: a[1] + dz * f, dx: dx / len, dz: dz / len, roadW: (k % 2 === 0 ? wEW : wNS) });
+      }
+    }
+    return { pts, x0, x1, z0, z1, wNS, wEW };
+  })();
+
+  function nearestOnCircuit(p) {
+    if (!CIRCUIT) return 0;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < CIRCUIT.pts.length; i++) {
+      const q = CIRCUIT.pts[i];
+      const d = (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
   }
+
+  let startIdx = 0, finishMesh = null, finishMat = null;
 
   function build(n) {
     dispose();
     gates = [];
-    for (let i = 0; i < n; i++) {
-      const g = gateAt(i + 1);
+    const p = taxi && taxi.root ? taxi.root.position : { x: 0, z: 0 };
+    const total = CIRCUIT ? CIRCUIT.pts.length : 0;
+    startIdx = total ? nearestOnCircuit(p) : 0;
+    const count = n || 8;
+    for (let i = 0; i < count; i++) {
+      const q = CIRCUIT ? CIRCUIT.pts[(startIdx + Math.round((i + 1) * total / count)) % total] : { x: 0, z: 0 };
       const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 11, thickness: 0.6, tessellation: 28 }, scene);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(g.x, 3.2, g.z);
+      ring.position.set(q.x, 3.2, q.z);
       const mat = new StandardMaterial('raceGateMat' + i, scene);
       mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
       mat.disableLighting = true; ring.material = mat; ring.isPickable = false;
       meshes.push(ring);
-      gates.push({ x: g.x, z: g.z, ring, mat });
+      gates.push({ x: q.x, z: q.z, ring, mat });
+    }
+    // خط البداية/النهاية: شريط عريض على الأسفلت عند نقطة البداية
+    if (CIRCUIT && total) {
+      const s0 = CIRCUIT.pts[startIdx];
+      finishMesh = MeshBuilder.CreateBox('raceFinishLine', { width: 1.6, height: 0.06, depth: (s0.roadW || 20) * 0.92 }, scene);
+      finishMesh.position.set(s0.x, 0.05, s0.z);
+      finishMesh.rotation.y = Math.atan2(s0.dx, s0.dz);
+      finishMat = new StandardMaterial('raceFinishMat', scene);
+      finishMat.emissiveColor = new Color3(1, 1, 1); finishMat.diffuseColor = new Color3(0.85, 0.85, 0.85);
+      finishMat.disableLighting = false; finishMesh.material = finishMat; finishMesh.isPickable = false;
+      meshes.push(finishMesh);
     }
   }
 
   function dispose() {
     for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
-    meshes = []; gates = [];
+    meshes = []; gates = []; finishMesh = null; finishMat = null;
   }
 
   function highlight() {
@@ -55,13 +101,13 @@ export function createRace(scene, taxi, hud, jobs) {
   function start(nLaps) {
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
-    build(4);
+    build(8);
     idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
     highlight();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
     try { document.body.classList.add('racing'); } catch (e) {}
-    if (hud.setJob) hud.setJob(isEn() ? ('Race · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 4 gates') : ('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · 4 بوابات'));
+    if (hud.setJob) hud.setJob(isEn() ? ('Race · closed circuit · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 8 gates') : ('سباق · حلبة مقفولة · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · ٨ بوابات'));
   }
 
   function stop() {
