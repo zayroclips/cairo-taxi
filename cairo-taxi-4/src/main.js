@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b326';
+const BUILD = 'b327';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -308,7 +308,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -685,6 +685,42 @@ async function boot() {
     // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
     jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
     // للفحص: تجربة إنقاذ فورية — بترجّع هل لقى مكان يرجّع العربية له
+    // قاعدة: كل عنصر تفاعلي لازم نداء يثبت إن الضغط عليه بيغيّر حالة مقروءة.
+    // وchanged:false لوحدها مش دليل — لازم disabled + why، وإلا "زرار مكسور" و"زرار معطل صح" بيبقوا نفس المخرج.
+    tapProbe: () => {
+      const out = [];
+      const chk = (name, sel, state, reason) => {
+        const el = document.querySelector(sel);
+        if (!el) { out.push({ name, found: false, verdict: 'missing' }); return; }
+        const disabled = !!el.disabled || el.getAttribute('aria-disabled') === 'true';
+        const before = state(); el.click(); const after = state();
+        const changed = JSON.stringify(before) !== JSON.stringify(after);
+        const why = reason ? reason(disabled, changed) : (changed ? 'state_changed' : (disabled ? 'disabled_by_design' : 'no_change'));
+        out.push({ name, found: true, disabled, before, after, changed, why, verdict: (!changed && !disabled) ? 'suspect' : 'ok' });
+      };
+      // اللي جوه شاشة (الورشة) بيتقاس الأول — لأن اللي براها بينقلك لشاشة تانية
+      chk('repair', '[data-workshop-repair]',
+        () => { const b = document.querySelector('[data-workshop-repair]'); return b ? (b.disabled + ':' + b.textContent.trim().slice(0, 12)) : null; },
+        (dis, ch) => dis ? 'insufficient_funds' : (ch ? 'repaired' : 'enabled_but_no_change'));
+      // حالة partbuy الحقيقية = القطع + نص التوست، مش نص الزرار (الزرار مش بيتغير، الرسالة هي اللي بتظهر)
+      chk('partbuy', '[data-buy-part]',
+        () => { let g = 0; try { g = (meta && meta.state ? (meta.state().gems || 0) : 0); } catch (e) {} const t = document.querySelector('body > .m-toast'); return g + ':' + (t ? t.textContent.trim().slice(0, 24) : ''); },
+        (dis, ch) => dis ? 'price_above_balance' : (ch ? 'toast_or_gems_changed' : 'enabled_but_nothing_happened'));
+      chk('paxToggle', '#paxToggle',
+        () => !!(hud && hud.paxOpen && hud.paxOpen()),
+        (dis, ch) => ch ? 'toggled' : 'no_candidates_or_locked');
+      chk('job', '#job',
+        () => !!(document.getElementById('job') && document.getElementById('job').classList.contains('open')),
+        (dis, ch) => ch ? 'expanded' : 'no_job_text');
+      chk('dailyChip', '#dailyChip',
+        () => (meta && meta.name ? meta.name() : null),
+        (dis, ch) => ch ? 'opened_screen' : 'screen_did_not_open');
+      // missing مش عيب: العنصر ببساطة مش على الشاشة الحالية. العيب هو changed:false مع disabled:false.
+      const suspects = out.filter((x) => x.verdict === 'suspect');
+      return { all: out, suspects: suspects.map((x) => x.name), ok: suspects.length === 0 };
+    },
+    // للفحص: اقفل الإنقاذ التلقائي عشان المطلق يتقاس لوحده
+    rescueAuto: (on) => { if (!rescue || !rescue.setNoAuto) return null; rescue.setNoAuto(on === false); return true; },
     rescueDebug: () => (rescue && rescue.debug ? rescue.debug() : null),
     rescueTry: () => { if (!rescue || !rescue.tryNow) return null; const before = rescue.info ? rescue.info().count : null; const r = rescue.tryNow(); return { fired: r !== null, last: r, countBefore: before, countAfter: rescue.info ? rescue.info().count : null }; },
     kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),

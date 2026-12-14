@@ -93,7 +93,9 @@ export function createRescue(opts) {
     if (opts.snapCamera) opts.snapCamera();
   }
 
+  let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
+    if(reason==='auto'&&noAuto)return null;
     if(reason==='auto'&&opts.isPaused?.())return null;
     const p = taxi.root.position;
     const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
@@ -233,6 +235,7 @@ export function createRescue(opts) {
     last: () => last,
     lastValid: () => lastValid,
     log: () => log.slice(),
+    setNoAuto: (v) => { noAuto = !!v; return noAuto; },
     tryNow: () => { const before = count; const r = rescue('manual'); return { moved: count !== before, last }; },
     stuckFor: () => Math.round(stuck * 10) / 10,
     debug: () => dbg,

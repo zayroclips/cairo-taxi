@@ -416,7 +416,7 @@ export function createMeta(jobs, taxi, opts) {
     const active = D()?.challenge()?.id;
     // كل تحدي معاه زرار «العب» — قبل كده الشاشة دي كانت بتعرض القواعد بس
     // واللاعب ميعرفش إن أي تحدي منهم بيتلعب من Time Trials.
-    const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="${label('rtl','ltr')}">${num(i+1)}. ${label(c.ar,c.en)}</bdi>
+    const rows = CHALLENGES.map((c, i) => `<li class="m-up"><bdi dir="ltr" style="unicode-bidi:isolate">${num(i+1)}.</bdi> <bdi dir="${label('rtl','ltr')}" style="unicode-bidi:isolate">${label(c.ar,c.en)}</bdi>
       ${c.kind === 'speed' ? `<small>${speedRequirement(c.target)}</small>` : c.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}
       ${c.id === active ? `<span class="m-soon">${label('تحدي اليوم','Today')}</span>` : ''}</li>`).join('');
     // التحديات اللي بتتلعب فعلًا (٦) — نفس اللي في Time Trials، بنفس الـid اللي chals.start بياخده.

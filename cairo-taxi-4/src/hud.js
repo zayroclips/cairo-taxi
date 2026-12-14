@@ -69,7 +69,14 @@ export function createHUD(opts) {
   // b326: سطر المهمة بيتفتح بالضغط (كان pointer-events:none فمفيش ضغط بيوصل أصلاً)
   try {
     const jobBox = document.getElementById('job');
-    if (jobBox) jobBox.addEventListener('click', () => { jobBox.classList.toggle('open'); });
+    if (jobBox) {
+      jobBox.setAttribute('role', 'button');
+      jobBox.setAttribute('tabindex', '0');
+      jobBox.setAttribute('aria-label', 'المشوار — افتح الخريطة');
+      const act = () => { try { if (opts && opts.onMap) opts.onMap(); else jobBox.classList.toggle('open'); } catch (e) { throw e; } };
+      jobBox.addEventListener('click', act);
+      jobBox.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); } });
+    }
   } catch (e) {}
   if (paxTog) paxTog.addEventListener('click', () => { paxCollapsed = !paxCollapsed; paxSig = ''; try { paintPax(); } catch (e) {} });
   if (paxEl) paxEl.addEventListener('click', (ev) => {
