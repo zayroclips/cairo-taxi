@@ -904,7 +904,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   // (faceUV على مادة `mat.sign`)، بدل لوحين مسطحين كانوا على z = 0.02 ± 0.096
   // وصندوق على z = -0.28 — اللوحين دول كانوا بيتحجبوا جوّه/ورا الصندوق ومحدش
   // شافهم. كمان شيلنا `sign-base`: كان بيلمس السقف في مكان مش مكان الصندوق.
-  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.578, 0.02));
+  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.26, 0, 1.578, 0.02));
   signBox.material = mk("taxi-sign-blank", "#f4f1e8");
   // النص على لوحين مسطحين برّه الصندوق بـ٢٥مم. ٦مم مكانوش كافيين: الـdepth
   // buffer (خصوصًا على swiftshader) كان بيخلي الصندوق يكسب المعركة ويغطي النص.
@@ -921,6 +921,21 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
       ], scene)
     );
     face.material = mat.sign;
+  }
+
+  // b331: النص على جنبي اللافتة — من الجنب كانت بتتقري صندوق رمادي فاضي.
+  // الصندوق اتوسّع من ٠٫١٨ لـ٠٫٢٦، والوشين الجانبيين خدوا نفس تيكستشر النص
+  // (الوش بيتكرر بالعكس عشان يبان من الناحيتين مهما كانت زاوية الكاميرا).
+  for (const sgn of [-1, 1]) {
+    const x = sgn * 0.402;
+    const pts = [
+      { x, y: 1.44, z: 0.02 - 0.132 },
+      { x, y: 1.44, z: 0.02 + 0.132 },
+      { x, y: 1.76, z: 0.02 + 0.132 },
+      { x, y: 1.76, z: 0.02 - 0.132 },
+    ];
+    attach(quad(BABYLON, "sign-side", pts, scene)).material = mat.sign;
+    attach(quad(BABYLON, "sign-side-b", pts.slice().reverse(), scene)).material = mat.sign;
   }
 
   /* ---- exhaust ---- */
