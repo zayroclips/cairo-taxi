@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b364" lang="ar" dir="rtl">
+<html data-build="b365" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -877,7 +877,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b364';
+  var B = 'b365';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1081,6 +1081,7 @@ function ct4Load() {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (j) {
+      try { window.__ct4Ver = j; } catch (e) {}   // b365: نفس الطلب بيتقرا في حارس النسخة تحت
       /* صفحة الديف بتحمّل بيلد مش منشور على الرئيسية، فحارس النسخة كان بيعمل
          reload كل ١٥ ثانية. الديف مبيتبعش رقم version.json خالص. */
       if (/\/dev\.html$/.test(location.pathname)) return;
@@ -1142,15 +1143,14 @@ function ct4Load() {
       var mm = el && /bundle\.(b\d+)/.exec(el.dataset.ct4Bundle || '');
       var b = mm ? mm[1] : (window.__ct4 && window.__ct4.build);
       if (!b) return;
+      /* b365: نفس version.json كان بيتطلب ٣ مرات في تحميل واحد (حارس الإقلاع + مرتين هنا).
+         بقى مرة واحدة: النتيجة محفوظة في window.__ct4Ver من طلب الإقلاع.
+         والكتابة الميتة على sessionStorage ('ct4next') اتشالت — مكانش فيه حاجة بتقراها. */
+      var done = function (j) { if (!j || !j.build || j.build === b) return; };
+      if (window.__ct4Ver) { done(window.__ct4Ver); return; }
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         return r.ok ? r.json() : null;
-      }).then(function (j) {
-        if (!j || !j.build || j.build === b) return;
-        /* إصدار جديد نزل وإحنا بنلعب: بنخزنه للتحميل الجاي ومش بنعمل reload.
-           الـload event على نت بطيء بيوصل بعد ما اللعبة تبدأ، فالحارس ده كان
-           بيقفل المشوار على اللاعب في نص اللعب كل ما ننشر. */
-        try { sessionStorage.setItem('ct4next', j.build); } catch (e) {}
-      }).catch(function () {});
+      }).then(function (j) { try { window.__ct4Ver = j; } catch (e) {} done(j); }).catch(function () {});
     } catch (e) {}
   }
   setTimeout(check, 1800);

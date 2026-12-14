@@ -11,3 +11,7 @@ node_modules/
 # Local QA link-gate settings; never commit a raw preview code.
 .dev-access-key
 .dev-access-key.*
+
+# build output / stale copies — version.json at the root is the only one that counts
+cairo-taxi-4/dist/
+cairo-taxi-4/version.json
