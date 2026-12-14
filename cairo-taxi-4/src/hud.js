@@ -241,13 +241,25 @@ export function createHUD(opts) {
     addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.code === 'Escape') closePanel(); });
   }
   let muteBtn = null;
+  /* b342: زرار الكتم بيقري الحالة الحقيقية من الصوت (مش بيقلب شكله على العميان)،
+     وبيكتب حالته في النص وaria-pressed عشان أي حد (وQA) يقدر يقراها. */
+  function paintMute(v) {
+    if (!muteBtn) return;
+    const off = !!v;
+    muteBtn.classList.toggle('act', off);
+    muteBtn.setAttribute('aria-pressed', off ? 'true' : 'false');
+    muteBtn.textContent = off ? tr('كتم') : tr('صوت');
+    muteBtn.title = off ? tr('الصوت مقفول — اضغط للتشغيل') : tr('الصوت شغال — اضغط للكتم');
+  }
   // زراير أساسية (بتفضل على الشاشة في الموبايل) وزراير ثانوية (بتتنقل لقايمة الوقفة)
   const markSec = (b) => { b.classList.add('sec'); return b; };
   if (sgrp && opts.onMute) {
     muteBtn = document.createElement('button');
     muteBtn.textContent = tr('صوت');
-    muteBtn.onclick = () => { opts.onMute(); muteBtn.classList.toggle('act'); };
+    muteBtn.onclick = () => { const v = opts.onMute(); paintMute(!!v); };
     sgrp.appendChild(markSec(muteBtn));
+    // الحالة الأولية من مصدر الصوت نفسه (لو اللاعب كان كاتم من الجلسة اللي فاتت)
+    try { paintMute(opts.muted ? !!opts.muted() : false); } catch (e) { paintMute(false); }
   }
   let radioBtn = null, stationBtn = null;
   function paintRadio(name, on) {
@@ -812,7 +824,7 @@ export function createHUD(opts) {
     },
     setGuide,
     setNav,
-    setMuted(v) { if (muteBtn) muteBtn.classList.toggle('act', !!v); },
+    setMuted(v) { paintMute(v); },
     setTurbo(meter, active) {
       if (!turbBar) return;
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);

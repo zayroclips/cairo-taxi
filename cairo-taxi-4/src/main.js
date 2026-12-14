@@ -38,6 +38,7 @@ import { createStory } from './story.js';
 import { createGarage } from './garage.js';
 import { createRace } from './race.js';
 import { createAudio } from './audio.js';
+import { createRadio } from './radio.js';   // b342: مدخل راديو الملفات (مفيش ملفات في الـbuild)
 import { createTraffic } from './traffic.js';
 import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
@@ -49,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b341';
+const BUILD = 'b342';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -121,7 +122,7 @@ const TOD = {
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
 
-let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, radio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
 let daily, dailyAcc = 0, driftAcc = 0;
 let driftHud = null;
 function showDrift(active) {
@@ -366,7 +367,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -391,6 +392,8 @@ async function boot() {
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
   audio = createAudio();
+  /* b342: راديو الملفات. مفيش أي تحميل هنا — `load()` بيتنادى بعد أول فريم (شوف تحت). */
+  radio = createRadio({ bus: () => (audio ? audio.bus() : null) });
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
@@ -491,6 +494,12 @@ async function boot() {
     sync();
   })();
   engine.runRenderLoop(loop);
+  /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
+     مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
+  try {
+    const kick = () => { try { radio.load(); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 3000 }); else setTimeout(kick, 2000);
+  } catch (e) {}
   // CrazyGames SDK: لو مش موجود (موقعنا) كل حاجة no-op — اللعبة بتكمل عادي
   initCg({
     muteAudio: () => { try { if (audio) audio.setMute(true); } catch (e) {} },
@@ -666,6 +675,11 @@ async function boot() {
     /* b341: أدوات قياس الكاب — بتثبت إن الكتابة على `maxFPS` بتغيّر معدل الرندر فعلاً،
        وإن `undefined` بيرجّعه من غير كاب (مش بيوقّف الرندر زي 0). */
     cap: (n) => { if (!qaActive()) return null; setFpsCap(n); return { maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), capFps: PERF.capFps || 0, renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
+    /* b342: راديو الملفات — قراءة الحالة وتشغيل تراك بالرقم (مفيش ملفات في الـbuild لحد دلوقتي) */
+    radio: () => (radio ? radio.state() : null),
+    radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
+    radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
+    radioMute: (b) => (radio ? radio.setMuted(b) : null),
     refresh: (hz) => { if (!qaActive()) return null; PERF.refresh = Math.round(hz) || 0; applyFpsCap(); return { refresh: PERF.refresh, maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
     // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
     // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
@@ -1210,14 +1224,29 @@ function toggleMute() {
   if (hud && hud.setMuted) hud.setMuted(!s0.mute);
   return !s0.mute;
 }
+/* b342: لو ملف الإعداد فيه تراكات، الراديو بيبقى ملفات (والإجرائي بيتقفل)؛
+   غير كده كل حاجة زي ما كانت بالحرف. */
+function fileRadioOn() { try { return !!(radio && radio.list().length); } catch (e) { return false; } }
 function toggleRadioKey() {
   if (!audio) return false;
+  if (fileRadioOn()) {
+    const st = radio.state();
+    const on = radio.setEnabled(!st.on);
+    if (on) audio.setRadioOn(false);          // مفيش مصدرين شغالين مع بعض
+    if (hud && hud.setRadio) hud.setRadio(on ? (radio.state().title || '') : '', !!on);
+    return !!on;
+  }
   const on = audio.toggleRadio();
   if (hud && hud.setRadio) hud.setRadio(audio.state().stationName, !!on);
   return !!on;
 }
 function nextStationKey() {
   if (!audio) return '';
+  if (fileRadioOn()) {
+    const n = radio.next();
+    if (hud && hud.setRadio) hud.setRadio(n || radio.state().title || '', true);
+    return n;
+  }
   const n = audio.nextStation();
   if (hud && hud.setRadio) hud.setRadio(n || audio.state().stationName, true);
   return n;
@@ -1467,8 +1496,10 @@ function renderFrame() {
   scene.render();
   perf.max = Math.max(perf.draws, perf.max);
 }
+let _bootMarked = false;
 function loop() {
   const _t0 = performance.now();
+  if (!_bootMarked) { _bootMarked = true; try { if (window.__ct4) window.__ct4.bootMs = Math.round(performance.now()); } catch (e) {} }
   modalTick();
   // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
   // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).

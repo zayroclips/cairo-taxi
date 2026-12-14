@@ -336,6 +336,8 @@ export function createAudio() {
     // عجل بيلف مكانه (العربية مسدودة على حافة): بيستخدم نفس صرير الكاوتش
     setSpin: (on) => { spinOn = !!on; },
     speechAvailable: () => speechOk,
+    /* b342: باص الصوت لراديو الملفات — نفس الـctx ونفس الـmaster، فالكتم والفوماير شغالين عليه. */
+    bus: () => ({ ctx, master }),
     state: () => ({ ...S, started, stationName: STATIONS[S.station % STATIONS.length].name })
   };
 }
