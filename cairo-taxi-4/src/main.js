@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b352';
+const BUILD = 'b353';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -519,6 +519,11 @@ async function boot() {
     const kick = () => { try { radio.load(); } catch (e) {} };
     if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 3000 }); else setTimeout(kick, 2000);
   } catch (e) {}
+  /* b353: المشاة الواقعيين — برّه أول فريم، وعدد محدود (سكيند = تكلفة CPU) */
+  try {
+    const pk = () => { try { peds.setActorCount(10); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(pk, { timeout: 4000 }); else setTimeout(pk, 2500);
+  } catch (e) {}
   // CrazyGames SDK: لو مش موجود (موقعنا) كل حاجة no-op — اللعبة بتكمل عادي
   initCg({
     muteAudio: () => { try { if (audio) audio.setMute(true); } catch (e) {} },
@@ -696,7 +701,9 @@ async function boot() {
     cap: (n) => { if (!qaActive()) return null; setFpsCap(n); return { maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), capFps: PERF.capFps || 0, renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
     /* b342: راديو الملفات — قراءة الحالة وتشغيل تراك بالرقم (مفيش ملفات في الـbuild لحد دلوقتي) */
     raceObj: () => race,   // b347 QA: قراءة الترتيب وتحريك خصم على المسار
-    race: () => (race && race.infoForQA ? race.infoForQA() : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    race: () => (race && race.infoForQA ? race.infoForQA() : null),
+    pedsActors: (n) => (peds && peds.setActorCount ? peds.setActorCount(n) : null),   // b353 A/B للمشاة الواقعيين
+    pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0 } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },

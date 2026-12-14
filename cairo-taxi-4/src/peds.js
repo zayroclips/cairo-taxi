@@ -5,6 +5,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { rng, blobShadowMaterial } from './tex.js';
 import { STREETS } from './city.js';
+import { humanActor } from './character-asset.js';   // b353: المشاة الواقعيين (سكيند، GLB موجود)
 
 // على الأسفلت ولا على الرصيف؟ المشاة بيعبروا الشارع فمينفعش يفضلوا معلّيين ١٨ سم
 function onRoad(x, z) {
@@ -78,6 +79,28 @@ export class Pedestrians {
       this.inst.head[i].instancedBuffers.color = sc;
     }
     this.max = maxCount;
+    /* b353: طبقة المشاة الواقعيين — عدد محدود (سكيند = تكلفة CPU) بياخد أقرب المشاة للاعب،
+       والباقي يفضل بالموديل الرخيص. الأرقام في التقارير. */
+    this.actors = [];
+    this.actorOn = 0;
+  }
+
+  /* إنشاء/تشغيل N موديل سكيند. lazy: مفيش أي تحميل أو إنشاء قبل ما تتطلب. */
+  setActorCount(n) {
+    const want = Math.max(0, Math.min(n | 0, 16, this.max));
+    while (this.actors.length < want) {
+      const h = humanActor(this.scene);
+      this.actors.push({ h, ped: -1 });
+    }
+    for (let i = 0; i < this.actors.length; i++) {
+      const a = this.actors[i];
+      const on = i < want;
+      if (!on && a.ped >= 0) { const p = this.peds[a.ped]; if (p) p.actor = null; }
+      if (!on) a.ped = -1;
+      a.h.show(on);
+    }
+    this.actorOn = want;
+    return { actors: this.actors.length, active: want };
   }
 
   // عدد المشاة القريبين من نقطة (لرد الفعل على الكلاكس)
@@ -101,6 +124,29 @@ export class Pedestrians {
   }
 
   update(dt, time, viewer) {
+    if (this.actorOn) {
+      // أقرب المشاة للاعب ياخدوا الموديل الواقعي
+      const cand = [];
+      for (let i = 0; i < this.count; i++) {
+        const p = this.peds[i];
+        if (!p.visible) continue;
+        const q = p.loop.at(p.t);
+        const d2 = viewer ? (q.x - viewer.x) ** 2 + (q.z - viewer.z) ** 2 : 0;
+        cand.push([d2, i]);
+      }
+      cand.sort((a, b) => a[0] - b[0]);
+      const take = Math.min(this.actorOn, cand.length);
+      for (let k = 0; k < this.actors.length; k++) {
+        const a = this.actors[k];
+        const wantPed = k < take ? cand[k][1] : -1;
+        if (a.ped !== wantPed) {
+          if (a.ped >= 0) { const old = this.peds[a.ped]; if (old) old.actor = null; }
+          a.ped = wantPed;
+          if (wantPed >= 0) this.peds[wantPed].actor = a;
+        }
+      }
+      for (let i = 0; i < this.count; i++) this.peds[i].actor = this.peds[i].actor || null;
+    }
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
       p.t += p.speed * dt;
@@ -113,6 +159,20 @@ export class Pedestrians {
       }
       if (!near) continue;
       const heading = Math.atan2(pos.nx, pos.nz);
+      if (p.actor) {
+        const h = p.actor.h;
+        const yA = onRoad(pos.x, pos.z) ? 0.03 : 0.06;
+        h.root.position.set(pos.x, yA, pos.z);
+        h.root.rotation.y = heading;
+        h.root.scaling.setAll(p.scale);
+        for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) this.inst[k][i].setEnabled(false);
+        const bl2 = this.inst.blob[i];
+        bl2.position.set(pos.x, 0.045, pos.z); bl2.rotation.set(0, 0, 0); bl2.scaling.set(p.scale, 1, p.scale);
+        continue;
+      }
+      for (const k of ['torso', 'head', 'armL', 'armR', 'legL', 'legR']) {
+        if (!this.inst[k][i].isEnabled()) this.inst[k][i].setEnabled(true);
+      }
       const walk = Math.sin(time * 7.2 + p.phase);
       const bob = Math.abs(walk) * 0.02 * p.scale;
       const sc = p.scale;
