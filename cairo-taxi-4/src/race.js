@@ -217,25 +217,32 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       const gyaw = Math.atan2(q.dx, q.dz);
       const halfW = Math.max(4.5, (q.roadW || 20) * 0.46);
       const px2 = q.dz, pz2 = -q.dx;              // عمودي على اتجاه المسار
-      const parts = [];
-      for (const sgn of [-1, 1]) {
-        const post = MeshBuilder.CreateBox('gatePost' + i + (sgn < 0 ? 'L' : 'R'), { width: 0.34, height: 5.0, depth: 0.34 }, scene);
-        post.position.set(q.x + px2 * halfW * sgn, 2.5, q.z + pz2 * halfW * sgn);
-        post.rotation.y = gyaw;
-        parts.push(post);
+      /* b356: بوابة خط البداية/النهاية مكانتش بتتعمل خالص. العربية بتقف على نفس
+         النقطة، فالكاميرا كانت بتبقى جوه الإطار والميش الأزرق الشفاف يغطي نص الشاشة.
+         خط النهاية فاضل مرسوم أبيض على الأسفلت. وباقي البوابات اتخنّت وبقى ليها عمق. */
+      const isFinishGate = (i === count - 1);
+      const POST = 0.55, PH = 5.6, BAR_H = 0.6;
+      let gateMesh = null, mat = null;
+      if (!isFinishGate) {
+        const parts = [];
+        for (const sgn of [-1, 1]) {
+          const post = MeshBuilder.CreateBox('gatePost' + i + (sgn < 0 ? 'L' : 'R'), { width: POST, height: PH, depth: POST }, scene);
+          post.position.set(q.x + px2 * halfW * sgn, PH / 2, q.z + pz2 * halfW * sgn);
+          post.rotation.y = gyaw;
+          parts.push(post);
+        }
+        const bar = MeshBuilder.CreateBox('gateBar' + i, { width: halfW * 2 + POST, height: BAR_H, depth: POST }, scene);
+        bar.position.set(q.x, PH, q.z);
+        bar.rotation.y = gyaw;
+        parts.push(bar);
+        try { gateMesh = Mesh.MergeMeshes(parts, true, true, undefined, false, false); } catch (e) { gateMesh = null; }
+        if (!gateMesh) { gateMesh = parts[0]; for (let k = 1; k < parts.length; k++) parts[k].dispose(); }
+        gateMesh.name = 'raceGate' + i;
+        mat = new StandardMaterial('raceGateMat' + i, scene);
+        mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
+        mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false;
+        meshes.push(gateMesh);
       }
-      const bar = MeshBuilder.CreateBox('gateBar' + i, { width: halfW * 2 + 0.34, height: 0.42, depth: 0.34 }, scene);
-      bar.position.set(q.x, 5.0, q.z);
-      bar.rotation.y = gyaw;
-      parts.push(bar);
-      let gateMesh = null;
-      try { gateMesh = Mesh.MergeMeshes(parts, true, true, undefined, false, false); } catch (e) { gateMesh = null; }
-      if (!gateMesh) { gateMesh = parts[0]; for (let k = 1; k < parts.length; k++) parts[k].dispose(); }
-      gateMesh.name = 'raceGate' + i;
-      const mat = new StandardMaterial('raceGateMat' + i, scene);
-      mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
-      mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false;
-      meshes.push(gateMesh);
       gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz });
     }
     buildAI(3);
@@ -286,6 +293,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   function resetGateTracker() { lastAlong = null; }
   function highlight() {
     for (let i = 0; i < gates.length; i++) {
+      if (!gates[i].mat) continue;
       const on = i === idx;
       gates[i].mat.emissiveColor = on ? new Color3(0.25, 1, 0.5) : new Color3(0.18, 0.5, 0.8);
     }
@@ -357,6 +365,17 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   function update(dt) {
     if (state === 'idle') return;
+    /* b356: أي بوابة الكاميرا بتعدّي جنبها أو تحتها بتخفي شفافيتها — الإطار الشفاف
+       وهو قريب من العدسة كان بيلوّن نص الشاشة أزرق لحظة العبور. */
+    const camP = scene.activeCamera ? scene.activeCamera.position : null;
+    if (camP) {
+      for (let i = 0; i < gates.length; i++) {
+        const gm = gates[i].mat;
+        if (!gm) continue;
+        const d = Math.hypot(camP.x - gates[i].x, camP.z - gates[i].z);
+        gm.alpha = d >= 8 ? 0.85 : Math.max(0.08, 0.85 * (d / 8));
+      }
+    }
     if (state === 'count') {
       cd -= dt;
       const n = Math.max(1, Math.ceil(cd));
