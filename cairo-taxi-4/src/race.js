@@ -321,6 +321,11 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     } catch (e) {}
     idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0;
     highlight();
+    /* b358: السهم ما كانش بيتحسب غير في حالة run، فطول العد التنازلي كان بيفضل على
+       آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
+       الأولى، فالقيمة الصح صفر من أول لحظة. */
+    arrowDeg = 0;
+    if (arrowEl) { arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(0deg)'; arrowEl.title = ''; }
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
     try { document.body.classList.add('racing'); } catch (e) {}
@@ -424,6 +429,10 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   }
 
   return {start,stop,update,state:()=>state,best:()=>best??0,
+    /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
+       فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
+       ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
+    syncClock: () => { lastTick = performance.now(); },
     /* QA: ترتيب حي + إمكانية تحريك خصم على المسار لاختبار قاعدة الترتيب */
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },

@@ -373,6 +373,23 @@ export function createHUD(opts) {
     const top = (jr && jr.height > 4) ? jr.top : (cr ? cr.top : window.innerHeight - 240);
     return Math.round(window.innerHeight - top + 10);
   };
+  /* b358: موضع التوست كان بيتحسب مرة واحدة وقت إنشاء العنصر وبيفضل ثابت بعد كده.
+     أي تغيير في سطر المشوار أو دوران الشاشة كان يسيبه في مكانه القديم. بقى بيتحسب
+     من جديد مع كل توست ومع كل resize. */
+  const repositionToasts = () => {
+    try {
+      for (let i = 0; i < TOASTS.length; i++) {
+        const el = TOASTS[i] && TOASTS[i].el; if (!el) continue;
+        if (window.innerWidth <= 520) {
+          el.style.left = '10px'; el.style.right = '10px'; el.style.maxWidth = 'none';
+          el.style.transform = 'none'; el.style.bottom = (toastBase() + i * 46) + 'px';
+        } else {
+          el.style.left = '50%'; el.style.right = 'auto'; el.style.maxWidth = '84vw';
+          el.style.transform = 'translateX(-50%)'; el.style.bottom = (250 + i * 54) + 'px';
+        }
+      }
+    } catch (e) {}
+  };
   const toastPos = (slot) => (window.innerWidth <= 520)
     ? 'position:fixed;left:10px;right:10px;bottom:' + (toastBase() + slot * 46) + 'px;max-width:none;'
     : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
@@ -408,6 +425,7 @@ export function createHUD(opts) {
   }
   try { syncPadTop(); } catch (e) {}
   try { window.addEventListener('resize', syncPadTop); window.addEventListener('orientationchange', syncPadTop); } catch (e) {}
+  try { window.addEventListener('resize', () => { syncPadTop(); repositionToasts(); }); } catch (e) {}
   const toastLook = () => (window.innerWidth <= 520)
     ? 'padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;'
     : 'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;';
@@ -464,6 +482,7 @@ export function createHUD(opts) {
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
       }
     }
+    repositionToasts();
     const pri = TPRI[type] || 0;
     const busy = (s) => s.until > now;
     let slot = 0;

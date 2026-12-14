@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b357" lang="ar" dir="rtl">
+<html data-build="b358" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -472,7 +472,10 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
      شرايط البنزين/الضرر/تربو مش عند أول زرار، فالتوست بقى فوق الشرايط مش فوقها.
      +12 للتوست و+70 للسطر: التلميح «دوس ▲» بيقعد على +60 من نفس المرجع، فالاتنين
      بيعملوا فوقه بفراغ من غير أي حالة JS. */
-  #ct4toast{top:auto !important;bottom:calc(var(--padBottom, 217px) + 12px) !important;left:8px !important;right:8px !important;transform:none !important;}
+  /* b358: التوست بقى موضعه من JS (toastPos: فوق سطر المشوار مباشرةً، ١٠ بكسل فراغ).
+     القاعدة القديمة كانت بتحط bottom ثابت فوق الدواسات، فالتوست كان يقع على شيب
+     الفلوس والعداد وكارت الزباين — والقياس: ٦٢×١٧ و٨٤×١١ و١١٧×١٤ بكسل. */
+  #ct4toast{transform:none !important;}
   #job{bottom:calc(var(--padBottom, 217px) + 70px) !important;}
 }
 
@@ -874,7 +877,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b357';
+  var B = 'b358';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -915,7 +918,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2870052, qa: 2966442 };
+    var bundleSizes = { normal: 2870779, qa: 2967293 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

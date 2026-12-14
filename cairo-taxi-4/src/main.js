@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b357';
+const BUILD = 'b358';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -416,7 +416,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isRacing: () => !!(race && race.state && (race.state() === 'count' || race.state() === 'run')), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
@@ -758,6 +758,8 @@ async function boot() {
     camReset: () => { if (!qaActive()) return null; camOverride = null; camMode = 0; return true; },
     /* b338: عرض سطر المشوار في الـQA — عشان اختبار المؤقت يبقى حتمي من غير سواقة */
     setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); return hud && hud.jobText ? hud.jobText() : null; },
+    /* b358: توست حقيقي من نفس مسار showToast — للقياس بس (?qa=1) */
+    toast: (t, ms, type) => { if (!qaActive()) return null; try { hud.toast(String(t || 'قيس'), ms || 4000, type || 'warn'); return true; } catch (e) { return null; } },
     place: (x, z) => {
       if (!qaActive()) return null;
       const px2 = Number(x), pz2 = Number(z);
@@ -1558,7 +1560,7 @@ function loop() {
     && !document.querySelector('.meta-root.on')
     && !(hud && hud.cardOpen && hud.cardOpen());
   if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
-  if (pausedNow) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) upd('traffic', () => traffic.update(dt));
