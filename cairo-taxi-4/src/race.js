@@ -170,15 +170,17 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     return rows;
   }
 
+  /* b367: أرقام عربية في واجهة عربية — الأرقام اللاتينية وسط نص عربي بتكسر الترتيب البصري. */
+  const digits = (s) => isEn() ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
   function fmtTime(sec) {
     const m = Math.floor(sec / 60), s2 = sec - m * 60;
-    return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);
+    return digits(m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1));
   }
   function paintPos() {
     if (!posEl) return;
     const rows = standings();
     const rank = rows.findIndex((r) => r.you) + 1;
-    posEl.textContent = rank + '/' + rows.length;
+    posEl.textContent = digits(rank + '/' + rows.length);
     const running = state === 'run';
     posEl.style.display = running ? 'block' : 'none';
     if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
@@ -250,7 +252,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         gateMesh.name = 'raceGate' + i;
         mat = new StandardMaterial('raceGateMat' + i, scene);
         mat.emissiveColor = isFinishGate ? new Color3(0.95, 1, 0.95) : new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
-        mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false;
+        mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false; gateMesh.__ct4OwnMat = true;
         meshes.push(gateMesh);
       }
       gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW });
@@ -287,17 +289,24 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       finishMesh.rotation.y = Math.atan2(s0.dx, s0.dz);
       finishMat = new StandardMaterial('raceFinishMat', scene);
       finishMat.emissiveColor = new Color3(1, 1, 1); finishMat.diffuseColor = new Color3(0.85, 0.85, 0.85);
-      finishMat.disableLighting = false; finishMesh.material = finishMat; finishMesh.isPickable = false;
+      finishMat.disableLighting = false; finishMesh.material = finishMat; finishMesh.isPickable = false; finishMesh.__ct4OwnMat = true;
       meshes.push(finishMesh);
     }
   }
 
   function dispose() {
-    for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
+    /* b367: كان بيمسح مادة أي ميش في القايمة — والخصوم `createInstance` من ميش المرور
+       المشترك، فمسح المادة بيضرب كل عربيات المرور في المدينة بعد أول سباق.
+       بقى بيمسح بس المواد اللي السباق نفسه عملها (البوابات وخط النهاية). */
+    for (const m of meshes) { try { if (m.__ct4OwnMat && m.material) m.material.dispose(); } catch (e) {} try { m.dispose(); } catch (e) {} }
     meshes = []; gates = []; finishMesh = null; finishMat = null;
     for (const a of ai) { if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
+    /* b367: كان بيخفي شيب المركز بس — السهم والمؤقت كانوا بيفضلوا عايمين على الشاشة
+       لو اللاعب قفل السباق من قايمة الوقفة (مفيش paintPos بعده). */
     if (posEl) posEl.style.display = 'none';
+    if (arrowEl) arrowEl.style.display = 'none';
+    if (timeEl) timeEl.style.display = 'none';
   }
 
   function resetGateTracker() { lastAlong = null; }
@@ -367,16 +376,23 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
     if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
     const myPlace = finishOrder.indexOf('me') + 1;
-    if (big) big.textContent = (isEn() ? 'P' + myPlace + ' of ' + (ai.length + 1) + ' · ' : 'المركز ' + myPlace + ' من ' + (ai.length + 1) + ' · ') + secs.toFixed(1) + (isEn() ? ' s' : ' ث');
+    const totalRacers = ai.length + 1;
+    /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
+    if (big) big.innerHTML = isEn()
+      ? ('P' + myPlace + ' / ' + totalRacers + '<br>' + secs.toFixed(1) + ' s')
+      : ('المركز ' + digits(myPlace) + ' / ' + digits(totalRacers) + '<br>' + digits(secs.toFixed(1)) + ' ث');
     if (sub) {
       /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
       const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
       const lines = [orderText()];
-      if (finishOrder.length < ai.length + 1) lines.push(isEn() ? 'Still racing: ' : 'لسه بيسابقوا: ' + rest.filter((r) => finishOrder.indexOf(r.id) < 0).map((r) => NAMES[r.id]).join(' · '));
-      sub.innerHTML = lines.join('<br>') + '<br>' + (isEn() ? '+' + prize + ' EGP' : '+' + prize + ' ج.م');
+      /* b367: ترتيب واضح برقم مركز لكل واحد لسه بيسابق (كانت أسماء مقلوبة ٣·٢·١). */
+      const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
+      if (finishOrder.length < totalRacers) lines.push((isEn() ? 'Still racing: ' : 'لسه بيسابقوا: ') +
+        still.map((r, i) => digits(myPlace + 1 + i) + '· ' + NAMES[r.id]).join(' · '));
+      sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>';
     }
     if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + secs.toFixed(1) + ' s · +' + prize + ' EGP') : ('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م'));
-    finishTimer=setTimeout(stop, 3500);
+    finishTimer=setTimeout(stop, 7000);   // b367: ٣.٥ ث كانت قليلة لقراءة الترتيب
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
 
