@@ -219,6 +219,44 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   for (let i = 0; i < count; i++) setupCar(cars[i], i);
 
+  // b329: عربيات واقفة على الكيرب — آخر عربيات الأسطول بتتقفل مكانها على حرف
+  // الرصيف في الشوارع القريبة من اللاعب، بسرعة صفر ومش بتتحرك ولا بتتنقل.
+  const PARKED_COUNT = 12;
+  const parkedCars = [];
+  {
+    const p0 = taxi.root.position;
+    const near4 = streetsNear(p0);
+    for (let k = 0; k < PARKED_COUNT; k++) {
+      const c = cars[count - 1 - k];
+      if (!c) break;
+      const s0 = near4[k % near4.length];
+      c.parked = true; c.s = s0; c.axis = s0.axis; c.dir = k % 2 ? 1 : -1;
+      const edge = s0.w / 2 - 1.55;           // على الكيرب، مش في الحارة
+      c.lane = s0.axis === 'z' ? -c.dir * edge : c.dir * edge;
+      const rng = tRange(s0);
+      const along = s0.axis === 'z' ? p0.z : p0.x;
+      let t = Math.max(rng.from, Math.min(rng.to, along + (k - PARKED_COUNT / 2) * 9.5));
+      for (let g = 0; g < 10; g++) {
+        let clash = false;
+        for (const o of parkedCars) { if (o.s === s0 && Math.abs(o.t - t) < 7.6) { clash = true; break; } }
+        if (!clash) break;
+        t += 7.8;
+      }
+      c.t = Math.max(rng.from, Math.min(rng.to, t));
+      c.base = 0; c.speed = 0;
+      const pos = worldPos(c), ry = heading(c);
+      c.node.position.set(pos.x, 0, pos.z); c.node.rotation.y = ry;
+      if (c.trimNode) { c.trimNode.position.set(pos.x, 0, pos.z); c.trimNode.rotation.y = ry; }
+      if (c.rider) c.rider.setEnabled(false);
+      if (c.rb) {
+        const p3 = { x: pos.x, y: c.hy, z: pos.z }, rot = { x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) };
+        c.rb.setTranslation(p3, true); c.rb.setNextKinematicTranslation(p3);
+        c.rb.setRotation(rot, true); c.rb.setNextKinematicRotation(rot);
+      }
+      parkedCars.push(c);
+    }
+  }
+
   // ٤) سواقة: مسافة أمان عن اللي قدامه، أولوية للشوارع الرئيسية عند التقاطعات،
   //    ووقوف ورا التاكسي لو واقف في حارته (بدل ما يخبطه ويقلبه)
   // أقصى سرعة العربية لسه تقدر تقف منها قبل مسافة معيّنة (فرملة a)
@@ -232,7 +270,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     // لعربية بسرعة ٢٥ كم/س تدخل في اللي قدامها وهو واقف (مابتحسبش مسافة
     // الفرملة) — بان في الطابور اللي بيقف ورا التاكسي: فجوة ٣٫٢ م بين عربيتين
     for (const o of cars) {
-      if (o === c || o.s !== c.s || o.dir !== c.dir) continue;
+      if (o === c || o.parked || o.s !== c.s || o.dir !== c.dir) continue;
       const gap = (o.t - c.t) * c.dir;
       if (gap > 0 && gap < 26) target = Math.min(target, vFor(gap - Math.max(6.5,c.spec.collider.hz+o.spec.collider.hz+2.2), 7.5));
     }
@@ -305,7 +343,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   for (const s of STREETS) for (const d of [-1, 1]) laneBuckets.set(s.id + ':' + d, []);
   function separate() {
     for (const a of laneBuckets.values()) a.length = 0;
-    for (const c of cars) laneBuckets.get(c.s.id + ':' + c.dir).push(c);
+    for (const c of cars) if (!c.parked) laneBuckets.get(c.s.id + ':' + c.dir).push(c);
     for (const a of laneBuckets.values()) {
       if (a.length < 2) continue;
       a.sort((x, y) => (y.t - x.t) * y.dir); // من قدام لورا
@@ -325,9 +363,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const nsGreen = lightPhase(signalNow * 1000);
     if (first) {
       first = false;
-      for (const c of cars) relocate(c);
+      for (const c of cars) if (!c.parked) relocate(c);
     }
     for (const c of cars) {
+      if (c.parked) continue;
       const target = redAhead(c, nsGreen) ? 0 : targetSpeed(c);
       // تسارع هادي وفرملة أقوى شوية
       const rate = target > c.speed ? 3.4 : 7.5;
@@ -368,6 +407,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       return { cycleSeconds:CYCLE, phaseSeconds:HALF, intersections };
     },
     count: cars.length,
+    parkedCount: parkedCars.length,
+    parkedProbe: () => parkedCars.map((c) => ({ model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), on: !!(c.node.isEnabled && c.node.isEnabled()) })),
     cars,
     models: modelList.map((m) => m.id),
     // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)

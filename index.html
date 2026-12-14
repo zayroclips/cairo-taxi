@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b328" lang="ar" dir="rtl">
+<html data-build="b329" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -488,6 +488,9 @@ body.mapbig #ct4toast{display:none !important;}
   /* b325: سطرين بحد أقصى بدل القص بنقط — الكلمة المقطوعة كانت أهم جزء في الجملة */
   /* #job زر: هو وأبناؤه لازم يستقبلوا الضغط (قاعدة .jwrap,#job,#street... بتحط none) */
   /* الزر نفسه يستقبل الضغط، وأبناؤه الزخرفية لأ — عشان elementFromPoint يرجّع #job */
+  /* b329: عناصر الإبهام تطلع فوق منطقة الإبهام (y<660 من 844) */
+  #bottom{bottom:calc(196px + env(safe-area-inset-bottom));}
+  #paxToggle{bottom:calc(210px + env(safe-area-inset-bottom));top:auto!important;}
   #job{pointer-events:auto!important;cursor:pointer;}
   #job *{pointer-events:none!important;}
   #job{white-space:normal;overflow:hidden;text-overflow:clip;max-height:2.7em;line-height:1.3;}
@@ -866,7 +869,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b328';
+  var B = 'b329';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -907,7 +910,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2847515, qa: 2942559 };
+    var bundleSizes = { normal: 2849446, qa: 2944434 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

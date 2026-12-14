@@ -124,10 +124,12 @@ export class Pedestrians {
       };
       setP(this.inst.torso[i], 0, 1.02, 0, 0, 0);
       setP(this.inst.head[i], 0, 1.46, 0, 0, 0);
-      setP(this.inst.armL[i], -0.26, 1.0, 0, walk * 0.8, 0.05);
-      setP(this.inst.armR[i], 0.26, 1.0, 0, -walk * 0.8, -0.05);
-      setP(this.inst.legL[i], -0.11, 0.55, 0, -walk * 0.75, 0);
-      setP(this.inst.legR[i], 0.11, 0.55, 0, walk * 0.75, 0);
+      // b329: تقليل مدى تأرجح الإيد والرجل — ٠٫٧٥ راديان كانت بتخلي الرجلين
+      // يتقاطعوا في شكل X من قريب فالماشي كان بيبان سيلويت مسطّح مش إنسان
+      setP(this.inst.armL[i], -0.26, 1.0, 0, walk * 0.42, 0.05);
+      setP(this.inst.armR[i], 0.26, 1.0, 0, -walk * 0.42, -0.05);
+      setP(this.inst.legL[i], -0.11, 0.55, 0, -walk * 0.34, 0);
+      setP(this.inst.legR[i], 0.11, 0.55, 0, walk * 0.34, 0);
     }
   }
 }

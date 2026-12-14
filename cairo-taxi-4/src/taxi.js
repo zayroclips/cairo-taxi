@@ -15,7 +15,7 @@ import { mountTaxi } from './vehicle/taxi-mount.js';
 const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial, Color3, DynamicTexture, Texture, Quaternion };
 
 const WHEEL_R = 0.31, WHEEL_W = 0.22;
-const WHEEL_X = 0.76, WHEEL_Z = 1.34;
+const WHEEL_X = 0.70, WHEEL_Z = 1.34;   // b329: 0.76 كانت بتطل العجل بره البودي فبيبان مركّب تحته
 const ABSOLUTE_MAX_SPEED = 200 / 3.6;
 const REVERSE_CAP = 100 / 3.6;   // 100 كم/س للخلف (كان 50)
 

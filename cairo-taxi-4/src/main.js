@@ -8,6 +8,7 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -48,7 +49,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b328';
+const BUILD = 'b329';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -168,6 +169,35 @@ async function boot() {
   scene = new Scene(engine);
   scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
+  // b329: ستارة ضباب على حد العالم — الأرضية البنية كانت بتبان لحد الأفق لما اللاعب يوصل الحد.
+  try {
+    const hazeMat = new StandardMaterial('edgeHaze', scene);
+    hazeMat.disableLighting = true;
+    hazeMat.emissiveColor = new Color3(0.84, 0.80, 0.71);
+    hazeMat.alpha = 0.96;
+    // تدرّج شفافية راسي: كثيف تحت وبيختفي فوق — عشان الستارة متغطيش السما
+    try {
+      const grad = new DynamicTexture('edgeHazeGrad', { width: 4, height: 128 }, scene, false);
+      const gx = grad.getContext();
+      const lg = gx.createLinearGradient(0, 0, 0, 128);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+      lg.addColorStop(1, 'rgba(255,255,255,1)');
+      gx.fillStyle = lg; gx.fillRect(0, 0, 4, 128);
+      grad.update(false);
+      grad.hasAlpha = true;
+      hazeMat.opacityTexture = grad;
+    } catch (e) {}
+    hazeMat.backFaceCulling = false;
+    hazeMat.fogEnabled = false;
+    const haze = MeshBuilder.CreateCylinder('edgeHaze', { height: 110, diameter: 980, tessellation: 40, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    haze.material = hazeMat;
+    haze.position.y = 40;
+    haze.isPickable = false;
+    haze.applyFog = false;
+    scene.edgeHaze = haze;
+  } catch (e) {}
+
   scene.ambientColor = new Color3(0.40, 0.37, 0.32);
   scene.skipPointerMovePicking = true;
   scene.autoClearDepthAndStencil = true;
@@ -276,7 +306,7 @@ async function boot() {
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
-  peds = new Pedestrians(scene, 80, loops);
+  peds = new Pedestrians(scene, 400, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
   await stage(0.8, 'تجهيز الإضاءة والجو…');
 

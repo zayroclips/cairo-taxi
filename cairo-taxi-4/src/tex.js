@@ -518,11 +518,11 @@ export function boothTex(scene, w = 256, h = 256) {
 // ---------- بلاط الكرنیش/الرصيف الجانبي (حواف الجزيرة) ----------
 export function kerbTex(scene, w = 256, h = 64) {
   const c = cv(w, h), x = c.getContext('2d'), rand = rng(51);
-  x.fillStyle = '#cfcabd'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#8f8d88'; x.fillRect(0, 0, w, h);
   const n = 8, bw = w / n;
   for (let i = 0; i < n; i++) {
-    const v = 198 + (rand() * 26 | 0);
-    x.fillStyle = 'rgb(' + v + ',' + (v - 4) + ',' + (v - 14) + ')';
+    const v = 138 + (rand() * 26 | 0);
+    x.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 6) + ')';
     x.fillRect(i * bw + 1, 2, bw - 2, h - 4);
   }
   x.strokeStyle = 'rgba(84,82,74,0.85)'; x.lineWidth = 3;
@@ -542,9 +542,11 @@ export function streetPavementTex(scene, curb = false) {
   const w=128,h=curb?16:128;
   const t=new DynamicTexture(curb?'curbPaint':'sidewalkPavers',{width:w,height:h},scene,true);
   const g=t.getContext();g.fillStyle='#665c57';g.fillRect(0,0,w,h);
-  if(curb){g.fillStyle='#23252b';g.fillRect(0,0,64,h);g.fillStyle='#cfa323';g.fillRect(64,0,64,h);}
+  // b329: كيرب قاهري — أزرق/أبيض (كان أسود/أصفر = أوروبي)
+  if(curb){g.fillStyle='#1f4f96';g.fillRect(0,0,64,h);g.fillStyle='#dfe3e8';g.fillRect(64,0,64,h);}
   else for(let y=0;y<8;y++) for(let x=-1;x<8;x++){
-    const colors=['#a45849','#a96151','#8b8581','#ad9b92'];
+    // بلاط رمادي مكسر زي أرصفة القاهرة (كان أحمر/بني = أوروبي)
+    const colors=['#9b9892','#8d8a85','#a6a39d','#84817c'];
     g.fillStyle=colors[((x+1)*7+y*11)%4];
     g.fillRect(x*16+(y%2)*8+1,y*16+1,15,15);
   }

@@ -488,6 +488,9 @@ body.mapbig #ct4toast{display:none !important;}
   /* b325: سطرين بحد أقصى بدل القص بنقط — الكلمة المقطوعة كانت أهم جزء في الجملة */
   /* #job زر: هو وأبناؤه لازم يستقبلوا الضغط (قاعدة .jwrap,#job,#street... بتحط none) */
   /* الزر نفسه يستقبل الضغط، وأبناؤه الزخرفية لأ — عشان elementFromPoint يرجّع #job */
+  /* b329: عناصر الإبهام تطلع فوق منطقة الإبهام (y<660 من 844) */
+  #bottom{bottom:calc(196px + env(safe-area-inset-bottom));}
+  #paxToggle{bottom:calc(210px + env(safe-area-inset-bottom));top:auto!important;}
   #job{pointer-events:auto!important;cursor:pointer;}
   #job *{pointer-events:none!important;}
   #job{white-space:normal;overflow:hidden;text-overflow:clip;max-height:2.7em;line-height:1.3;}

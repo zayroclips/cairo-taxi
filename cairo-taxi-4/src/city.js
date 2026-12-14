@@ -1167,6 +1167,12 @@ export function buildCity(scene, q, opts = {}) {
     panels.push({x:x-0.14,y:3.18,z,w:2.1,h:1.55,yaw:-Math.PI/2,u0:0,v0:0,u1:1,v1:1});
   }
   const posterPosts=Mesh.MergeMeshes(posts,true);posterPosts.parent=root;
+  // b329: شرائح مسارات على أرصفة الشوارع الرئيسية (٨٠م للشريحة) — كثافة مشاة أعلى قرب اللاعب
+  const mainWalks = [];
+  for (let s = -240; s < 240; s += 80) {
+    mainWalks.push([13.6, s, 15.2, s + 80], [-15.2, s, -13.6, s + 80]);
+    mainWalks.push([s, 13.6, s + 80, 15.2], [s, -15.2, s + 80, -13.6]);
+  }
   posterPosts.material=mat('posterSteel',scene,null,{color:'#263039',metallic:0.43});
   wallMesh('cornichePosters',panels,posterMat,scene,root);
 
@@ -1182,7 +1188,10 @@ export function buildCity(scene, q, opts = {}) {
       walkRect(1, 3, 3, 9),
       walkRect(7, 1, 9, 4),
       // معابر: مشاة بيعدّوا الشارع من رصيف لرصيف عند التقاطعات
-      crossRect(2, 2, 'z'), crossRect(4, 4, 'x'), crossRect(6, 3, 'z'), crossRect(3, 7, 'x')
+      crossRect(2, 2, 'z'), crossRect(4, 4, 'x'), crossRect(6, 3, 'z'), crossRect(3, 7, 'x'),
+      // b329: مسارات على أرصفة الشوارع الرئيسية — الشوارع بعرض ٢٤م فالرصيف على ±١٢ من المحور
+      // (كانت المسارات كلها حوالين بلوكات فرعية، فالشوارع الرئيسية كانت فاضية من المشاة)
+      ...mainWalks
     ],
     stats: { blocks: BLOCKS.length, buildings: bCount, shops: shopN, archetypes: ARCH.length }
   };

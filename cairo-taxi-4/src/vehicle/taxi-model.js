@@ -617,7 +617,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   floorPan.material = mat.trim;
 
   /* ---- glass ---- */
-  const gw = 0.01; // how proud of the surface the glass sits
+  const gw = 0.032; // b329: كان ٠٫٠١ — القشرة كانت بتطل من ورا الإزاز كتلاتات بيضا
 
   /**
    * A screen laid exactly on the greenhouse surface: both ends come off the
@@ -939,10 +939,11 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     [-1, P.rearAxleZ],
   ]) {
     const disc = attach(
-      BABYLON.MeshBuilder.CreateDisc("arch", { radius: 0.372, tessellation: 28 }, scene)
+      BABYLON.MeshBuilder.CreateDisc("arch", { radius: 0.415, tessellation: 28 }, scene)
     );
     disc.rotation.y = (s * Math.PI) / 2;
-    disc.position.set(s * (bodySideX(z, 0.40) + 0.006), 0.33, z);
+    // b329: القوس لازم يبقى بره سطح البودي فعلًا — 0.905 = أوسع نقطة في الجسم + 1سم
+    disc.position.set(s * 0.905, 0.33, z);
     disc.material = mat.trim;
   }
 
