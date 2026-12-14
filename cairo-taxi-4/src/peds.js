@@ -127,19 +127,32 @@ export class Pedestrians {
     const _t0 = performance.now();   // b354: قياس تكلفة المشاة
     if (this.actorOn) {
       // أقرب المشاة للاعب ياخدوا الموديل الواقعي
-      const cand = [];
-      for (let i = 0; i < this.count; i++) {
-        const p = this.peds[i];
-        if (!p.visible) continue;
-        const q = p.loop.at(p.t);
-        const d2 = viewer ? (q.x - viewer.x) ** 2 + (q.z - viewer.z) ** 2 : 0;
-        cand.push([d2, i]);
+      /* b371: كان كل فريم بيبني مصفوفة لكل مشاة + sort كامل لاختيار أقرب ١٠
+         (~١٢ ألف مصفوفة صغيرة في الثانية). بقى مرة كل ٠.٢٥ ث، باختيار أفضل K
+         بإدخال في مصفوفة ثابتة — مفيش sort ومفيش تخصيص لكل عنصر. */
+      const K = this.actorOn;
+      const nowMs = performance.now();
+      if (!this._nearAt || nowMs - this._nearAt > 250) {
+        this._nearAt = nowMs;
+        const bi = this._nearIdx || (this._nearIdx = new Array(K).fill(-1));
+        const bd = this._nearD || (this._nearD = new Array(K).fill(Infinity));
+        for (let k = 0; k < K; k++) { bi[k] = -1; bd[k] = Infinity; }
+        for (let i = 0; i < this.count; i++) {
+          const p = this.peds[i];
+          if (!p.visible) continue;
+          const q = p.loop.at(p.t);
+          const d2 = viewer ? (q.x - viewer.x) ** 2 + (q.z - viewer.z) ** 2 : 0;
+          if (d2 >= bd[K - 1]) continue;
+          let j = K - 1;
+          while (j > 0 && bd[j - 1] > d2) { bd[j] = bd[j - 1]; bi[j] = bi[j - 1]; j--; }
+          bd[j] = d2; bi[j] = i;
+        }
       }
-      cand.sort((a, b) => a[0] - b[0]);
+      const cand = this._nearIdx || [];
       const take = Math.min(this.actorOn, cand.length);
       for (let k = 0; k < this.actors.length; k++) {
         const a = this.actors[k];
-        const wantPed = k < take ? cand[k][1] : -1;
+        const wantPed = (k < take && cand[k] >= 0) ? cand[k] : -1;
         if (a.ped !== wantPed) {
           if (a.ped >= 0) { const old = this.peds[a.ped]; if (old) old.actor = null; }
           a.ped = wantPed;

@@ -11,7 +11,7 @@ import { createVendors } from './vendors.js';
 
 const CFG = {
   fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
-  refuelRate: 35, repairRate: 0.25, repairFare: 0.5,
+  repairFare: 0.5,   // b371: refuelRate/repairRate كانوا معرّفين ومش مستخدمين
   towPct: 0.25, towRefill: 25,   // فوق سقف تحذير البنزين (٢٠) بـ٥ نقط، فالتحذير مايطلعش في نفس لحظة الونش   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
   violFine: 60, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
   dmgStop: 0.6, dmgHeavy: 0.85,
@@ -72,7 +72,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   // تحذير البنزين: كان بينزل من ١٠٠ لصفر من غير أي إشارة على الشاشة
   const fuelWarned = { 20: false, 10: false };
   let lastTrips = jobs ? jobs.state().trips : 0, comboHook = false;
-  let violTrip = false, deadT = 0, hudAcc = 0;
+  let violTrip = false, deadT = 0, hudAcc = 0, saveAcc = 0;   // b371: عدّاد حفظ منفصل عن الـHUD
+  let stationHudAt = 0, stationHudKey = null;                  // b371: خنق رسم لوحة المحطة
   let hintFuel = false, hintDmg = false, warnFuel = false, warnDmg = false;
 
   const matLit = (hex, tex) => {
@@ -277,7 +278,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const info = { fuel: E.fuel, dmg: E.dmg, fuelCost: fuelCost(), repairCost: repairCost(), refuel: refuelNow, repair: repairNow };
     // الزرار بيعرض السعر قبل الدفع؛ واللاعب اللي مش معاه فلوس بيفوّل مجانًا أول مرة
     if (jobs.money() <= 1 && !E.freeDone) info.fuelCost = 0;
-    if (hud && hud.station) hud.station(info);
+    /* b371: كان بيتبني ويترسم كل فريم — بقى كل ٠.٢ ث أو لما تتغيّر المحطة. */
+    if (hud && hud.station && (Date.now() - stationHudAt > 200 || stationHudKey !== (at && at.id))) {
+      stationHudAt = Date.now(); stationHudKey = at && at.id;
+      hud.station(info);
+    }
     if (Date.now() - priceSaid > 12000) {
       priceSaid = Date.now();
       const c = info.fuelCost;
@@ -408,7 +413,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
-    if (hudAcc > 0.15) { hudAcc = 0; saveEco(); if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
+    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
+    /* b371: saveEco كانت بتتنادى ~٧ مرات في الثانية طول السواقة (أعلى كتابة على
+       localStorage في اللعبة). الحفظ بقى كل ٤ ثواني، والعمليات المهمة (تفويلة/تصليح/خبطة/
+       نهاية مشوار) بتحفظ لوحدها في مكانها. */
+    saveAcc += dt;
+    if (saveAcc > 4) { saveAcc = 0; saveEco(); }
   }
 
   if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });

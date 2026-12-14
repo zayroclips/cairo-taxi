@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b370';
+const BUILD = 'b371';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -496,7 +496,7 @@ async function boot() {
   let wxHudAcc = 0;
   scene.onBeforeRenderObservable.add(() => {
     const dt = engine.getDeltaTime() / 1000;
-    upd('weather', () => weather.update(dt));
+    if (!isPaused()) upd('weather', () => weather.update(dt));   // b371: الطقس كان بيتحرك واللعبة واقفة
     wxHudAcc += dt;
     if (wxHudAcc > 0.5) { wxHudAcc = 0; if (hud) hud.setWeather(weather.state()); }
   });
