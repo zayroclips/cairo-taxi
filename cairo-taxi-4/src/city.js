@@ -1006,9 +1006,16 @@ export function buildCity(scene, q, opts = {}) {
       const sNS = STREETS[i], sEW = STREETS[10 + 1 + j];
       const px2 = gx(i) + wNS(i) / 2 + 3.2, pz2 = gz(j) + wEW(j) / 2 + 3.2;
       const r1 = plateAtlas.uv.get(sNS.ar), r2 = plateAtlas.uv.get(sEW.ar);
+      /* b340: الوشّين كانوا متطابقين في نفس المستوى بالظبط فبيتعاركوا على العمق
+         (z-fighting) — من الزاوية المايلة كان بيبان حرف مقلوب من الوش الخلفي جنب
+         الوش الأمامي (بلاغ جرجس: «بعض يافطات الشوارع معكوسة من الاتجاه التاني»).
+         كل وش بقى مزاح ٦ مم للخارج في اتجاهه هو = ١٢ مم فاصل بينهم. */
       const pushPlate = (r, y, yaw) => {
-        plateQuads.push({ x: px2, y, z: pz2, w: 3.2, h: 1.0, yaw, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
-        plateQuads.push({ x: px2, y, z: pz2, w: 3.2, h: 1.0, yaw: yaw + Math.PI, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
+        const off = 0.006;
+        const n1x = Math.sin(yaw), n1z = Math.cos(yaw);
+        plateQuads.push({ x: px2 + n1x * off, y, z: pz2 + n1z * off, w: 3.2, h: 1.0, yaw, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
+        const y2 = yaw + Math.PI;
+        plateQuads.push({ x: px2 + Math.sin(y2) * off, y, z: pz2 + Math.cos(y2) * off, w: 3.2, h: 1.0, yaw: y2, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
       };
       if (r1) pushPlate(r1, 3.6, Math.PI * 0.75);
       if (r2) pushPlate(r2, 4.65, -Math.PI * 0.25);
