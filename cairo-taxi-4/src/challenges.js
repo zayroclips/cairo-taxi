@@ -33,10 +33,47 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
      اللاعب وقت حقيقي أكتر من الهدف على أي جهاز بطيء. بقى من فرق performance.now()
      بين فريمين، والوقفة بتصفّر المرجع. */
   let lastTick = 0;
+  /* b377: التحدي كان من غير أي إشارة للبوابة الجاية — اللاعب بيسوق ٧٠ ثانية ومش عارف
+     رايح فين (مينا). بقى فيه نفس سهم السباق + مسافة بالأمتار للبوابة الجاية. */
+  let arrowEl = null, distEl = null;
+  function ensureHud() {
+    if (arrowEl) return;
+    arrowEl = document.createElement('div');
+    arrowEl.id = 'chArrow';
+    arrowEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(-64px);z-index:23;' +
+      'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(255,170,60,.5);' +
+      'display:none;place-items:center;color:#ffb347;font:800 20px Cairo,system-ui';
+    arrowEl.textContent = '▲';
+    distEl = document.createElement('div');
+    distEl.id = 'chDist';
+    distEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(64px);z-index:23;' +
+      'background:rgba(8,14,22,.78);border:1px solid rgba(255,170,60,.5);border-radius:11px;' +
+      'padding:3px 12px;font:800 15px Cairo,system-ui;color:#ffd9a8;direction:ltr;display:none';
+    document.body.appendChild(arrowEl);
+    document.body.appendChild(distEl);
+  }
+  function hideHud() { if (arrowEl) arrowEl.style.display = 'none'; if (distEl) distEl.style.display = 'none'; }
+  function paintArrow() {
+    const g = gates[st.idx];
+    if (!g || !taxi || !taxi.root) { hideHud(); return; }
+    ensureHud();
+    const p = taxi.root.position;
+    const tx = g.x - p.x, tz = g.z - p.z;
+    const f = taxi.root.forward;
+    const fx = f ? f.x : 0, fz = f ? f.z : 1;
+    const deg = Math.round(Math.atan2(fz * tx - fx * tz, fx * tx + fz * tz) * 180 / Math.PI);
+    const m = Math.round(Math.hypot(tx, tz));
+    arrowEl.style.display = 'grid';
+    arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(' + deg + 'deg)';
+    distEl.style.display = 'block';
+    const txt = m + ' م';
+    if (distEl.textContent !== txt) distEl.textContent = txt;
+  }
 
   function dispose() {
     for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
     meshes = []; gates = [];
+    hideHud();   // b377: السهم ما يفضلش عايم بعد ما التحدي يخلص
   }
 
   function routeFor(c){
@@ -58,9 +95,17 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       }
     }
     if(!best)return [];
+    /* b377: المسافة كانت ممكن تطلع من آخر الشارع (أو من حدود المدينة) فالبوابة الأخيرة
+       تقع على الفراغ واللاعب يفضل يدوّر عليها. بنقصّ المدى على اللي الشارع بيسمح بيه. */
+    const s0=best.s, lo0=s0.from+30, hi0=s0.to-30;
+    let span2=span;
+    const room = best.dir>0 ? hi0-best.first : best.first-lo0;
+    if (room < span2) span2 = Math.max(60, room);
+    const end0 = Math.max(lo0, Math.min(hi0, best.first + best.dir*span2));
     return Array.from({length:c.gates},(_,i)=>{
-      const t=best.first+best.dir*span*i/(c.gates-1),s=best.s;
-      return s.axis==='z'?{x:s.c,z:t}:{x:t,z:s.c};
+      const f = c.gates>1 ? i/(c.gates-1) : 0;
+      const tt = best.first + (end0-best.first)*f, s=best.s;
+      return s.axis==='z'?{x:s.c,z:tt}:{x:tt,z:s.c};
     });
   }
 
@@ -106,7 +151,11 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       writeRec(rec);
     }
     const tail = ok ? (reward ? ' · +' + reward + ' ج.م' : ' · الجايزة اتقبضت قبل كده') : '';
-    if (hud.setJob) hud.setJob((ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail);
+    const line = (ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail;
+    if (hud.setJob) hud.setJob(line);
+    /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
+       كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
+    if (hud.toast) { try { hud.toast(line, 6000, ok ? 'good' : 'warn'); } catch (e) {} }
     st.id = null; st.kind = null;
     dispose();
     // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
@@ -182,6 +231,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
         st.idx++;
         if (st.idx >= gates.length) { finishTrial(c,secs); return; }
       }
+      paintArrow();
       const left = Math.max(0, Math.round(c.target - secs));
       if (hud.setJob) hud.setJob(getLang() === 'en'
         ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
