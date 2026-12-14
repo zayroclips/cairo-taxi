@@ -24,6 +24,27 @@ const PAID = KEY + '.paid';
 const readPaid = () => { try { return JSON.parse(localStorage.getItem(saveKey(PAID)) || '{}') || {}; } catch (e) { return {}; } };
 const writePaid = (v) => { try { localStorage.setItem(saveKey(PAID), JSON.stringify(v)); } catch (e) {} };
 const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
+/* b386 (B3): ميداليات — ٣ حدود لكل تحدي، كل واحدة بتتقبض مرة واحدة في عمر الحفظ.
+   برونز = هدف التحدي الحالي · فضة +٢٥٪ · دهب +٥٠٪ (والزمن بالعكس). */
+const MEDALS = KEY + '.medals';
+const readMedals = () => { try { return JSON.parse(localStorage.getItem(saveKey(MEDALS)) || '{}') || {}; } catch (e) { return {}; } };
+const writeMedals = (v) => { try { localStorage.setItem(saveKey(MEDALS), JSON.stringify(v)); } catch (e) {} };
+const TIER_SHARE = { bronze: 0.5, silver: 0.75, gold: 1 };
+const TIER_ORDER = ['bronze', 'silver', 'gold'];
+function tiersFor(c) {
+  if (c.kind === 'trial') return { bronze: c.target, silver: Math.round(c.target * 0.8), gold: Math.round(c.target * 0.6) };
+  return { bronze: c.target, silver: Math.round(c.target * 1.25), gold: Math.round(c.target * 1.5) };
+}
+function tierOf(c, value) {
+  const lim = tiersFor(c);
+  const better = c.kind === 'trial' ? (v, l) => v <= l : (v, l) => v >= l;
+  if (better(value, lim.gold)) return 'gold';
+  if (better(value, lim.silver)) return 'silver';
+  if (better(value, lim.bronze)) return 'bronze';
+  return null;
+}
+const TIER_NAME = { bronze: 'برونز', silver: 'فضة', gold: 'دهب' };
+const TIER_NAME_EN = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 
 export function createChallenges(scene, taxi, hud, jobs, opts) {
   const box = document.getElementById('chals');
@@ -176,11 +197,24 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     const c = CHALLENGES.find((x) => x.id === st.id);
     if (!c) return null;   // b374: نداء من غير تحدي شغال كان بيرمي TypeError ويوقف الفريم
     const walletBefore=jobs.money();
-    let reward=0;
+    let reward=0, medal=null;
     if (ok) {
-      // الفلوس مرة واحدة بس؛ أفضل نتيجة بتتسجل كل مرة
-      const paid=readPaid();
-      if (!paid[c.id]) { jobs.addMoney(c.prize); paid[c.id]=true; writePaid(paid); reward=c.prize; }
+      /* b386: كل ميدالية بتتقبض مرة واحدة. التحسين بيقبض فرق المستوى الجديد بس. */
+      const value = c.kind === 'trial' ? Math.max(0.1, elapsed) : st.score;
+      medal = tierOf(c, value);
+      if (medal) {
+        const md = readMedals();
+        const got = md[c.id] || {};
+        for (const tier of TIER_ORDER) {
+          if (!got[tier]) {
+            got[tier] = true;
+            reward += Math.round(c.prize * TIER_SHARE[tier]);
+          }
+          if (tier === medal) break;
+        }
+        md[c.id] = got; writeMedals(md);
+        if (reward > 0) jobs.addMoney(reward);
+      }
       const previous=rec[c.id];
       if(c.kind==='trial'){
         // Old saves contain numeric zeros, not valid trial records.
@@ -189,7 +223,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       }else rec[c.id]=Math.max(Number.isFinite(previous)?previous:0,Math.round(st.score));
       writeRec(rec);
     }
-    const tail = ok ? (reward ? ' · +' + reward + ' ج.م' : ' · الجايزة اتقبضت قبل كده') : '';
+    const tail = ok ? ((medal ? ' · ميدالية ' + TIER_NAME[medal] : '') + (reward ? ' · +' + reward + ' ج.م' : '')) : '';
     const line = (ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail;
     try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime(ok ? 'win' : 'lose'); } catch (e) {}   // b381
     if (hud.setJob) hud.setJob(line);
@@ -202,12 +236,18 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     st.id = null; st.kind = null;
     dispose();
     // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
-    return {id:c.id,ok,reward,walletBefore,walletAfter:jobs.money(),best:bestFor(c),paidNow:reward>0,alreadyPaid:reward===0&&!!readPaid()[c.id]};
+    return {id:c.id,ok,reward,medal,medals:readMedals()[c.id]||{},walletBefore,walletAfter:jobs.money(),best:bestFor(c),paidNow:reward>0,alreadyPaid:reward===0&&!!readPaid()[c.id]};
   }
 
   // ترحيل حفظ قديم: أفضل نتيجة محفوظة من غير علامة دفع معناها إن الجايزة اتقبضت قبل ما العلامة توجد
   (function migratePaid(){
     const paid=readPaid(); let changed=false;
+    /* b386: أي تحدي اتقبض جايزته قبل الميداليات = برونز مقبوض. مفيش دبل. */
+    const md0 = readMedals(); let mdChanged = false;
+    for (const c of CHALLENGES) {
+      if (paid[c.id] && !(md0[c.id] && md0[c.id].bronze)) { md0[c.id] = { ...(md0[c.id] || {}), bronze: true }; mdChanged = true; }
+    }
+    if (mdChanged) writeMedals(md0);
     for (const c of CHALLENGES) {
       if (paid[c.id]) continue;
       const r=rec[c.id];
@@ -334,7 +374,12 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       const r=rec[c.id],unit=en?(c.kind==='trial'?'s':c.kind==='drift'?'pts':'m'):(c.kind==='trial'?'ث':c.kind==='drift'?'نقطة':'متر');
       const best=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1):null):
         Number.isFinite(r)&&r>0?String(r):null;
-      const paid=readPaid()[c.id];
+      const md=readMedals()[c.id]||{};
+      const med = TIER_ORDER.map((tier) => {
+        const got=!!md[tier];
+        const nm=en?TIER_NAME_EN[tier]:TIER_NAME[tier];
+        return '<span class="cmedal'+(got?' got':'')+'" title="'+nm+'">'+(got?'●':'○')+' '+nm+'</span>';
+      }).join(' ');
       const goal=en?(c.kind==='drift'?`${c.target} pts in ${c.duration}s`:
         c.kind==='nodamage'?`${c.target} m without a scratch`:`${c.target} s`)
         :(c.kind==='drift'?`${dg(c.target)} نقطة في ${dg(c.duration)} ث`:
@@ -343,7 +388,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+nm+'</b>'+
         '<span>'+ds+'</span><div class="cmeta"><span class="cgoal">'+(en?'Goal ':'الهدف ')+goal+'</span>'+
         '<span class="cbest">'+(en?'Best ':'أفضل ')+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
-        '<i>'+(paid?(en?'Prize claimed ✓':'الجايزة اتقبضت ✓'):(en?'Prize +'+c.prize+' EGP':'الجايزة +'+dg(c.prize)+' ج.م'))+'</i></div></button>';
+        '<i>'+med+'</i></div></button>';
     }).join('');
     list.innerHTML = html;
   }
