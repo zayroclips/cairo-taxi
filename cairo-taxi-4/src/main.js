@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b368';
+const BUILD = 'b369';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -386,7 +386,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -458,7 +458,7 @@ async function boot() {
     onGarage: () => (screens && screens.close(), meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())),
     onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
     onTrials: () => (screens && screens.close(), chals && chals.open()),
-    onRace: () => race && race.start(2),
+    onRace: () => startRace(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
     onLobby: () => { if (lobby) lobby.open(); },
@@ -476,7 +476,7 @@ async function boot() {
     onMode: (m) => {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
-      else if (m === 'race') { setTimeout(() => { if (race) race.start(2); }, 180); }
+      else if (m === 'race') { setTimeout(() => startRace(2), 180); }
       else if (m === 'chals') { if (meta) meta.open('challenges'); }
       else if (m === 'daily') { if (meta) meta.open('daily'); }
       else if (m === 'garage') { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
@@ -1129,6 +1129,19 @@ function setZoomable(on, force) {
   } catch (e) {}
 }
 function isPaused() { return docHidden || qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
+/* b369: بدء سباق وسط مشوار كان بيعمل teleport للعربية ٢٠٠+ متر ويجمّد العدّاد،
+   فاللاعب يرجع يلاقي نفسه بعيد عن نقطة النزول. السباق مش بيبدأ غير في الفاضي. */
+function startRace(laps) {
+  try {
+    const st = jobs && jobs.state ? jobs.state().state : 'idle';
+    if (st !== 'idle') {
+      try { hud.toast(isEn() ? 'Finish the current trip first — the race is on the circuit' : 'خلّص المشوار الأول — السباق على الحلبة', 3000, 'warn'); } catch (e) {}
+      return false;
+    }
+  } catch (e) {}
+  if (race) race.start(laps || 2);
+  return true;
+}
 try {
   document.addEventListener('visibilitychange', () => {
     docHidden = !!document.hidden;
