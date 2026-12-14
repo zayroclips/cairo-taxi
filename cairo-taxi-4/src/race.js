@@ -68,7 +68,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   let startIdx = 0, finishMesh = null, finishMat = null;
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
-  let finishOrder = [], elapsed = 0;
+  let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
@@ -212,15 +212,31 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     for (let i = 0; i < count; i++) {
       const frac = count === GATE_FRACS.length ? GATE_FRACS[i] : (i + 1) / count;
       const q = CIRCUIT ? circuitPointAt(CUM.cum[startIdx] + frac * CUM.len) : { x: 0, z: 0 };
-      /* b349: حلقة أصغر (٦م) وشفافة — مش بتملا الكادر ومش بتحجب الرؤية */
-      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 6.0, thickness: 0.34, tessellation: 26 }, scene);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(q.x, 2.4, q.z);
+      /* b355: البوابة كانت حلقة/عمود نور. بقت **إطار على عرض الطريق**: عمودين على
+         حرف الأسفلت + عارضة فوق على ارتفاع ٥م، مدموجين في ميش واحد (درو كول واحد). */
+      const gyaw = Math.atan2(q.dx, q.dz);
+      const halfW = Math.max(4.5, (q.roadW || 20) * 0.46);
+      const px2 = q.dz, pz2 = -q.dx;              // عمودي على اتجاه المسار
+      const parts = [];
+      for (const sgn of [-1, 1]) {
+        const post = MeshBuilder.CreateBox('gatePost' + i + (sgn < 0 ? 'L' : 'R'), { width: 0.34, height: 5.0, depth: 0.34 }, scene);
+        post.position.set(q.x + px2 * halfW * sgn, 2.5, q.z + pz2 * halfW * sgn);
+        post.rotation.y = gyaw;
+        parts.push(post);
+      }
+      const bar = MeshBuilder.CreateBox('gateBar' + i, { width: halfW * 2 + 0.34, height: 0.42, depth: 0.34 }, scene);
+      bar.position.set(q.x, 5.0, q.z);
+      bar.rotation.y = gyaw;
+      parts.push(bar);
+      let gateMesh = null;
+      try { gateMesh = Mesh.MergeMeshes(parts, true, true, undefined, false, false); } catch (e) { gateMesh = null; }
+      if (!gateMesh) { gateMesh = parts[0]; for (let k = 1; k < parts.length; k++) parts[k].dispose(); }
+      gateMesh.name = 'raceGate' + i;
       const mat = new StandardMaterial('raceGateMat' + i, scene);
       mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
-      mat.disableLighting = true; mat.alpha = 0.55; ring.material = mat; ring.isPickable = false;
-      meshes.push(ring);
-      gates.push({ x: q.x, z: q.z, ring, mat, dx: q.dx, dz: q.dz });
+      mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false;
+      meshes.push(gateMesh);
+      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz });
     }
     buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
@@ -293,7 +309,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0;
+    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0;
     highlight();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -348,7 +364,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       /* b346: العنوان الفرعي في العد التنازلي كان بيكرر نفس سطر المشوار اللي تحت العربية —
          بقى فاضي، والعدّاد الكبير لوحده هو اللي بيبان. */
       if (sub) sub.textContent = '';
-      if (cd <= 0) { state = 'run'; t0 = performance.now(); elapsed = 0; if (box) box.hidden = true; }
+      if (cd <= 0) { state = 'run'; t0 = performance.now(); elapsed = 0; lastTick = performance.now(); if (box) box.hidden = true; }
       return;
     }
     if (state !== 'run') return;
@@ -372,7 +388,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       }
       highlight();
     }
-    elapsed += dt;                      // b352: العدّاد بيتحرك وقت السباق بس، مش ساعة حيطة
+    /* b355: العدّاد كان بيجمع dt المتقصّص (سقف ٠٫٢٥ث للفريم)، فعلى ١٤ فريم/ث كان بيخسر
+       ~٣٠٪ من الوقت. بقى بياخد الوقت الحقيقي بين فريمين — والقوائم بتوقفه لأن update مش بيتنادى. */
+    const _now = performance.now();
+    if (!lastTick) lastTick = _now;
+    const rawDt = Math.min(1.0, Math.max(0, (_now - lastTick) / 1000));   // ١ث سقف لتجميد التاب
+    lastTick = _now;
+    elapsed += rawDt;
     myTotal = playerTotal();
     aiStep(dt);
     paintPos();
