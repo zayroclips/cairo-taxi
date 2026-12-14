@@ -99,7 +99,7 @@ export function createRescue(opts) {
     if(reason==='auto'&&opts.isPaused?.())return null;
     /* b358: الـrescue التلقائي كان بيشتغل في العد التنازلي ويرجّع العربية للطريق
        قبل السباق ما يبدأ ويطلّع توست «كنت واقف مكانك». السباق مش مشوار. */
-    if(reason==='auto'&&opts.isRacing?.())return null;
+    if(reason==='auto'&&opts.isCountdown?.())return null;
     const p = taxi.root.position;
     const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
     const fareOn = !!(opts.inFare && opts.inFare());
@@ -139,7 +139,7 @@ export function createRescue(opts) {
 
   function update(dt, inp) {
     if(opts.isPaused?.())return;
-    if(opts.isRacing?.())return;   // b358: مفيش إنقاذ تلقائي وسط السباق
+    if(opts.isCountdown?.())return;   // b360: الإنقاذ التلقائي مقفول في العد التنازلي بس — في السباق شغال
     // شاشة/بانل مفتوح = اللاعب مش خامل: قراءة لستة الزباين مش وقوف على الطريق
     try {
       if ((hud && hud.paxOpen && hud.paxOpen()) || (typeof document !== 'undefined' && document.querySelector('.meta-root.on'))) {
