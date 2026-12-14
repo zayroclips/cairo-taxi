@@ -1,7 +1,8 @@
 import { saveKey } from './qa-mode.js';
 // السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';   // b349: دمج أجزاء البوابة في ميش واحد
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';   // b376: خط البداية شطرنج   // b349: دمج أجزاء البوابة في ميش واحد
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
@@ -286,15 +287,31 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       document.body.appendChild(posEl);
     }
     paintPos();
-    // خط البداية/النهاية: شريط عريض على الأسفلت عند نقطة البداية
+    /* b376: «خط البداية» كان بوكس أبيض فلات 1.6م × عرض الطريق — الأبعاد كانت معكوسة،
+       فطلع شريط كريمي طوله ١٨م ماشي مع العربية (اللي مينا شافه في اللقطات) بدل خط عرضي.
+       بقى خط شطرنج حقيقي على عرض الأسفلت، عمقه ٢م، نص متر عالي عن الأرض. */
     if (CIRCUIT && total) {
       const s0 = CIRCUIT.pts[startIdx];
-      finishMesh = MeshBuilder.CreateBox('raceFinishLine', { width: 1.6, height: 0.06, depth: (s0.roadW || 20) * 0.92 }, scene);
-      finishMesh.position.set(s0.x, 0.05, s0.z);
+      const lineW = (s0.roadW || 20) * 0.92;
+      finishMesh = MeshBuilder.CreateBox('raceFinishLine', { width: lineW, height: 0.05, depth: 2.0 }, scene);
+      finishMesh.position.set(s0.x, 0.03, s0.z);
       finishMesh.rotation.y = Math.atan2(s0.dx, s0.dz);
       finishMat = new StandardMaterial('raceFinishMat', scene);
-      finishMat.emissiveColor = new Color3(1, 1, 1); finishMat.diffuseColor = new Color3(0.85, 0.85, 0.85);
-      finishMat.disableLighting = false; finishMesh.material = finishMat; finishMesh.isPickable = false; finishMesh.__ct4OwnMat = true;
+      finishMat.diffuseColor = new Color3(1, 1, 1);
+      finishMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+      try {
+        const tex = new DynamicTexture('raceFinishTex', { width: 256, height: 32 }, scene, false);
+        const ctx = tex.getContext();
+        const cols = 16, rows = 2, cw = 256 / cols, ch = 32 / rows;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = ((r + c) % 2) ? '#101418' : '#f2f4f6';
+          ctx.fillRect(c * cw, r * ch, cw, ch);
+        }
+        tex.update(false);
+        tex.wrapU = 0; tex.wrapV = 0;
+        finishMat.diffuseTexture = tex; finishMat.emissiveTexture = tex;
+      } catch (e) {}
+      finishMesh.material = finishMat; finishMesh.isPickable = false; finishMesh.__ct4OwnMat = true;
       meshes.push(finishMesh);
     }
   }
