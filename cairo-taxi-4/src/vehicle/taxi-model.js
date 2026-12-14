@@ -184,19 +184,22 @@ function loft(BABYLON, name, stations, count, scene, opts = {}) {
 
 /** lower shell: sills, doors, hood, boot. z, halfWidth, yBottom, yTop */
 const BODY_STATIONS = [
-  { z: -2.15, hw: 0.755, y0: 0.37, y1: 0.86, n: 5 },
-  { z: -2.04, hw: 0.815, y0: 0.29, y1: 0.92, n: 4.5 },
-  { z: -1.84, hw: 0.845, y0: 0.245, y1: 0.955, n: 4 },
+  /* b337: الربع الخلفي اتوسّع — كان بينحف لـ٠٫٧٥٥ عند أقصى الخلف فالعجل (وشّه ٠٫٨٤)
+     كان بيطلع بره البانل من ورا. بقى ٠٫٨٠ خلفًا و٠٫٨٦٢ عند القوس = الرفرف بيغطي الكاوتش
+     (وبيطابق كوليدر العربية ٠٫٨٦). */
+  { z: -2.15, hw: 0.80, y0: 0.37, y1: 0.86, n: 5 },
+  { z: -2.04, hw: 0.845, y0: 0.29, y1: 0.92, n: 4.5 },
+  { z: -1.84, hw: 0.862, y0: 0.245, y1: 0.955, n: 4 },
   /* b336: قوس العجل الخلفي — الحد السفلي بيقوس فوق الكاوتش (نص قطر العجلة ٠٫٣١
      ومركزها على ٠٫٣٣، فأعلى الكاوتش ٠٫٦٤). القوس بيمشي على دايرة العجلة + ٢ سم
      وبيرجع لخط البودي العادي (٠٫٢١) على أطرافه. */
-  { z: -1.78, hw: 0.845, y0: 0.215, y1: 0.965, n: 4 },
-  { z: -1.62, hw: 0.85, y0: 0.44, y1: 0.972, n: 4 },
-  { z: -1.47, hw: 0.85, y0: 0.585, y1: 0.978, n: 4 },
-  { z: -1.32, hw: 0.85, y0: 0.66, y1: 0.98, n: 4 },
-  { z: -1.17, hw: 0.85, y0: 0.585, y1: 0.982, n: 4 },
-  { z: -1.02, hw: 0.85, y0: 0.44, y1: 0.984, n: 4 },
-  { z: -0.87, hw: 0.85, y0: 0.215, y1: 0.986, n: 4 },
+  { z: -1.78, hw: 0.862, y0: 0.215, y1: 0.965, n: 4 },
+  { z: -1.62, hw: 0.862, y0: 0.44, y1: 0.972, n: 4 },
+  { z: -1.47, hw: 0.862, y0: 0.585, y1: 0.978, n: 4 },
+  { z: -1.32, hw: 0.862, y0: 0.66, y1: 0.98, n: 4 },
+  { z: -1.17, hw: 0.862, y0: 0.585, y1: 0.982, n: 4 },
+  { z: -1.02, hw: 0.862, y0: 0.44, y1: 0.984, n: 4 },
+  { z: -0.87, hw: 0.855, y0: 0.215, y1: 0.986, n: 4 },
   { z: -0.50, hw: 0.85, y0: 0.21, y1: 0.99, n: 4 },
   { z: 0.10, hw: 0.85, y0: 0.21, y1: 0.99, n: 4 },
   { z: 0.62, hw: 0.85, y0: 0.21, y1: 0.985, n: 4 },
@@ -446,7 +449,7 @@ function wheel(BABYLON, scene, mat, name) {
   const dish = add(
     BABYLON.MeshBuilder.CreateCylinder(
       name + "-dish",
-      { height: P.wheelWidth * 1.02, diameter: P.wheelRadius * 1.5, tessellation: 20 },
+      { height: P.wheelWidth * 0.9, diameter: P.wheelRadius * 1.5, tessellation: 20 },   // b337: جوّه الكاوتش
       scene
     )
   );
@@ -456,7 +459,7 @@ function wheel(BABYLON, scene, mat, name) {
   const hub = add(
     BABYLON.MeshBuilder.CreateCylinder(
       name + "-hub",
-      { height: P.wheelWidth * 1.14, diameter: P.wheelRadius * 0.44, tessellation: 12 },
+      { height: P.wheelWidth * 0.96, diameter: P.wheelRadius * 0.44, tessellation: 12 },  // b337: جوّه الكاوتش
       scene
     )
   );
@@ -467,7 +470,7 @@ function wheel(BABYLON, scene, mat, name) {
     const spoke = add(
       BABYLON.MeshBuilder.CreateBox(
         name + "-spoke",
-        { width: P.wheelWidth * 1.02, height: P.wheelRadius * 1.06, depth: 0.055 },
+        { width: P.wheelWidth * 0.88, height: P.wheelRadius * 1.06, depth: 0.055 },       // b337: جوّه الكاوتش
         scene
       )
     );
@@ -981,7 +984,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     [-1, P.rearAxleZ],
   ]) {
     const disc = attach(
-      BABYLON.MeshBuilder.CreateDisc("arch", { radius: 0.405, tessellation: 28 }, scene)
+      BABYLON.MeshBuilder.CreateDisc("arch", { radius: 0.355, tessellation: 28 }, scene)
     );
     disc.rotation.y = (s * Math.PI) / 2;
     /* b336: كان على ٠٫٩٠٥ — بره أوسع نقطة في الجسم بـ٥٫٥ سم، فالعجل كان بيبان
