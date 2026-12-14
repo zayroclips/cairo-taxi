@@ -67,8 +67,8 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   }
 
   let startIdx = 0, finishMesh = null, finishMat = null;
-  let ai = [], posEl = null, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [21, 24, 27];
-  let finishOrder = [], finishT0 = 0;
+  let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
+  let finishOrder = [], finishT0 = 0, elapsed = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
@@ -90,13 +90,10 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
   function playerTotal() {
-    if (!CIRCUIT || !CUM.len) return 0;
-    const i = nearestOnCircuit(taxi.root.position);
-    const s = CUM.cum[i];
-    const p = ((s - CUM.cum[startIdx]) % CUM.len + CUM.len) % CUM.len;
-    if (lastP > CUM.len * 0.75 && p < CUM.len * 0.25) myLap++;      // عدّى خط البداية
-    lastP = p;
-    return (myLap - 1) * CUM.len + p;
+    if (!CIRCUIT || !CUM.len || !gates.length) return 0;
+    /* b352: التقدم من عدد البوابات اللي عدّيتها بس. قبل كده كان أي عبور لخط البداية
+       بيزوّد لفّة كاملة — تعدّي الخط وترجع وتعدّي تاني = +٧٢٠م على الجدول الحي. */
+    return (myLap - 1) * CUM.len + idx * (CUM.len / gates.length);
   }
 
   function buildAI(n) {
@@ -144,6 +141,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const goal = laps * CUM.len;
     for (let i = 0; i < ai.length; i++) {
       const a = ai[i];
+      if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
       a.total += a.speed * dt;
       placeAI(a);
       if (!a.finished && goal > 0 && a.total >= goal) { a.finished = true; recordFinish('ai' + i); }
@@ -158,12 +156,35 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     return rows;
   }
 
+  function fmtTime(sec) {
+    const m = Math.floor(sec / 60), s2 = sec - m * 60;
+    return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);
+  }
   function paintPos() {
     if (!posEl) return;
     const rows = standings();
     const rank = rows.findIndex((r) => r.you) + 1;
     posEl.textContent = rank + '/' + rows.length;
-    posEl.style.display = state === 'run' ? 'block' : 'none';
+    const running = state === 'run';
+    posEl.style.display = running ? 'block' : 'none';
+    if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
+    if (timeEl) timeEl.style.display = running ? 'block' : 'none';
+    if (!running) return;
+    // سهم للبوابة الجاية: زاوية بين اتجاه العربية واتجاه البوابة + المسافة بالمتر
+    const g = gates[idx];
+    if (g && taxi && taxi.root) {
+      const p = taxi.root.position;
+      const tx = g.x - p.x, tz = g.z - p.z;
+      const f = taxi.root.forward;
+      const fx = f ? f.x : 0, fz = f ? f.z : 1;
+      const cross = fz * tx - fx * tz, dot = fx * tx + fz * tz;
+      arrowDeg = Math.round(Math.atan2(cross, dot) * 180 / Math.PI);
+      if (arrowEl) {
+        arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(' + arrowDeg + 'deg)';
+        arrowEl.title = Math.round(Math.hypot(tx, tz)) + ' m';
+      }
+    }
+    if (timeEl) timeEl.textContent = fmtTime(elapsed);
   }
 
   function build(n) {
@@ -193,6 +214,19 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       posEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:23;' +
         'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
         'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
+      arrowEl = document.createElement('div');
+      arrowEl.id = 'raceArrow';
+      arrowEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(-64px);z-index:23;' +
+        'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);' +
+        'display:none;place-items:center;color:#7ee0ff;font:800 20px Cairo,system-ui';
+      arrowEl.textContent = '▲';
+      document.body.appendChild(arrowEl);
+      timeEl = document.createElement('div');
+      timeEl.id = 'raceTime';
+      timeEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(64px);z-index:23;' +
+        'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
+        'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
+      document.body.appendChild(timeEl);
       document.body.appendChild(posEl);
     }
     paintPos();
@@ -243,7 +277,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null;
+    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0;
     highlight();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -259,18 +293,21 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
   }
 
-  function finish(secs=(performance.now()-t0)/1000) {
+  function finish(secs=elapsed) {
     if(state!=='run')return null;
     const walletBefore=jobs.money();
     finishedSeconds=secs;
-    const prize = 90 + Math.round(Math.max(0, 180 - secs) * 2);
+    recordFinish('me');
+    /* b352: الجايزة بقت على المركز — الفوز ليه وزن، والخسارة مش بتدفع زي الفوز */
+    const placeMult = [1.6, 1.15, 0.8, 0.5];
+    const myIdx = Math.max(0, finishOrder.indexOf('me'));
+    const prize = Math.round((90 + Math.max(0, 180 - secs) * 2) * placeMult[Math.min(myIdx, 3)]);
     jobs.addMoney(prize);
     const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
-    recordFinish('me');
     if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
     const myPlace = finishOrder.indexOf('me') + 1;
     if (big) big.textContent = (isEn() ? 'P' + myPlace + ' of ' + (ai.length + 1) + ' · ' : 'المركز ' + myPlace + ' من ' + (ai.length + 1) + ' · ') + secs.toFixed(1) + (isEn() ? ' s' : ' ث');
@@ -295,7 +332,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       /* b346: العنوان الفرعي في العد التنازلي كان بيكرر نفس سطر المشوار اللي تحت العربية —
          بقى فاضي، والعدّاد الكبير لوحده هو اللي بيبان. */
       if (sub) sub.textContent = '';
-      if (cd <= 0) { state = 'run'; t0 = performance.now(); if (box) box.hidden = true; }
+      if (cd <= 0) { state = 'run'; t0 = performance.now(); elapsed = 0; if (box) box.hidden = true; }
       return;
     }
     if (state !== 'run') return;
@@ -314,11 +351,12 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       resetGateTracker();
       if (idx >= gates.length) {
         idx = 0;
-        if (lap >= laps) { finish(); return; }
+        if (lap >= laps) { finish(elapsed); return; }
         lap++;
       }
       highlight();
     }
+    elapsed += dt;                      // b352: العدّاد بيتحرك وقت السباق بس، مش ساعة حيطة
     myTotal = playerTotal();
     aiStep(dt);
     paintPos();
@@ -332,6 +370,14 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
+    infoForQA: () => ({
+      state, laps, lap: myLap, gate: idx + 1, gates: gates.length,
+      countdown: state === 'count' ? +Math.max(0, cd).toFixed(2) : 0,
+      elapsed: state === 'run' ? +elapsed.toFixed(1) : state === 'done' ? +finishedSeconds.toFixed(1) : 0,
+      arrowDeg, distanceToGate: gates[idx] ? Math.round(Math.hypot(gates[idx].x - taxi.root.position.x, gates[idx].z - taxi.root.position.z)) : null,
+      position: (() => { const r = standings(); return r.findIndex((x) => x.you) + 1; })(),
+      racers: ai.length + 1
+    }),
     idxForQA: () => idx,
     lapForQA: () => myLap,
     finishForQA:finish,

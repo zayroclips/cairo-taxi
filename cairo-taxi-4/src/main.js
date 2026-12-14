@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b351';
+const BUILD = 'b352';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -696,6 +696,7 @@ async function boot() {
     cap: (n) => { if (!qaActive()) return null; setFpsCap(n); return { maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), capFps: PERF.capFps || 0, renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
     /* b342: راديو الملفات — قراءة الحالة وتشغيل تراك بالرقم (مفيش ملفات في الـbuild لحد دلوقتي) */
     raceObj: () => race,   // b347 QA: قراءة الترتيب وتحريك خصم على المسار
+    race: () => (race && race.infoForQA ? race.infoForQA() : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
