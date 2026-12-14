@@ -281,7 +281,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       document.body.appendChild(arrowEl);
       timeEl = document.createElement('div');
       timeEl.id = 'raceTime';
-      timeEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(64px);z-index:23;' +
+      timeEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(76px);z-index:23;' +
         'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
         'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
       document.body.appendChild(timeEl);
@@ -370,7 +370,10 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
     try { document.body.classList.add('racing'); } catch (e) {}
-    if (hud.setJob) hud.setJob(isEn() ? ('Race · closed circuit · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 8 gates') : ('سباق · حلبة مقفولة · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات') + ' · ٨ بوابات'));
+    if (hud.setJob) hud.setJob(isEn() ? ('Race · closed circuit · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 8 gates') : ('سباق · حلبة مقفولة · ' + (laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات') + ' · ' + digits(8) + ' بوابات'));
+    /* b384 (صوفيا): مفيش أي سطر في اللعبة بيقول إن البوابات بالترتيب — اللاعب يعدّي
+       البوابة الغلط ويستنى. السطر ده بيظهر مع بداية السباق. */
+    try { if (hud.toast) hud.toast(isEn() ? '8 gates in order — no skipping ahead' : '٨ بوابات بالترتيب — متعديش بوابة قبل اللي قبلها', 5000, 'info'); } catch (e) {}
   }
 
   function stop() {

@@ -51,7 +51,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b383';
+const BUILD = 'b385';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1657,7 +1657,7 @@ function loop() {
   // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
   // الشيب بيظهر لما اللعبة واقفة ومفيش قايمة/كارت/لوبي قدام اللاعب.
   // (الشرط القديم كان بيمنع الظهور خالص لأن كل مصادر الوقفة مودالات.)
-  const chipOn = pausedNow && !elShown('lobby')
+  const chipOn = pausedNow && !elShown('lobby') && !elShown('chals') && !elShown('garage') && !elShown('race')   // b385: الشيب كان بيغطي صفوف التحديات
     && !(screens && screens.isOpen && screens.isOpen())
     && !document.querySelector('.meta-root.on')
     && !(hud && hud.cardOpen && hud.cardOpen());

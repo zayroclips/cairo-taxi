@@ -309,7 +309,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
       if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' ' + t('· خدوش') + ' ' + Math.round(st.damage) + ' · ' +
-        (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'needs a passenger' : 'لازم راكب في العربية')));
+        (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'head to your passenger' : 'روح للراكب')));
       if (aboard) st.score += sp * rawDt;   // b373: النص بيقول «لازم راكب» والعدّاد كان بيمشي من غيره
       if (st.damage > 12) { finish(false, t('خدشت العربية')); return; }
       if (st.score > c.target) finish(true, t('وصلت نضيف'));
@@ -326,6 +326,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     return true;
   }
 
+  const dg = (s) => (getLang() === 'en') ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);   // b385: أرقام عربية جوه صفحة عربية
   function render() {
     if (!list) return;
     const html = CHALLENGES.map((c) => {
@@ -336,13 +337,13 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       const paid=readPaid()[c.id];
       const goal=en?(c.kind==='drift'?`${c.target} pts in ${c.duration}s`:
         c.kind==='nodamage'?`${c.target} m without a scratch`:`${c.target} s`)
-        :(c.kind==='drift'?`${c.target} نقطة في ${c.duration} ث`:
-        c.kind==='nodamage'?`${c.target} متر من غير خدش`:`${c.target} ث`);
+        :(c.kind==='drift'?`${dg(c.target)} نقطة في ${dg(c.duration)} ث`:
+        c.kind==='nodamage'?`${dg(c.target)} متر من غير خدش`:`${dg(c.target)} ث`);
       const nm=en?t(c.name):c.name, ds=en?t(c.desc):c.desc;
       return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+nm+'</b>'+
         '<span>'+ds+'</span><div class="cmeta"><span class="cgoal">'+(en?'Goal ':'الهدف ')+goal+'</span>'+
         '<span class="cbest">'+(en?'Best ':'أفضل ')+(best===null?'— ('+unit+')':best+' '+unit)+'</span>'+
-        '<i>'+(paid?(en?'Prize claimed ✓':'الجايزة اتقبضت ✓'):(en?'Prize +'+c.prize+' EGP':'الجايزة +'+c.prize+' ج.م'))+'</i></div></button>';
+        '<i>'+(paid?(en?'Prize claimed ✓':'الجايزة اتقبضت ✓'):(en?'Prize +'+c.prize+' EGP':'الجايزة +'+dg(c.prize)+' ج.م'))+'</i></div></button>';
     }).join('');
     list.innerHTML = html;
   }
