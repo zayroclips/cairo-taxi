@@ -199,9 +199,11 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   function build(n) {
     dispose();
     gates = [];
-    const p = taxi && taxi.root ? taxi.root.position : { x: 0, z: 0 };
     const total = CIRCUIT ? CIRCUIT.pts.length : 0;
-    startIdx = total ? nearestOnCircuit(p) : 0;
+    /* b357: خط البداية بقى نقطة ثابتة على الحلبة (-98, -90) بدل «أقرب نقطة للعربية
+       لحظة البناء». كان بيخلي الـrestart يقفل العربية على الرصيف اللي واقفة عليه
+       (-270,-90) بدل خط البداية، والبوايت تلف معاها فيبقى اتجاه البداية غلط. */
+    startIdx = total ? nearestOnCircuit({ x: -98, z: -90 }) : 0;
     const count = n || 8;
     /* b354: البوابات كانت متوزعة بالتساوي على المسار، فبتبان كأنها نفق أزرق على ضلع واحد.
        دلوقتي كل بوابة على جزء مختلف من الحلبة (أركان + منتصفات بكسور مختلفة لكل ضلع)،
