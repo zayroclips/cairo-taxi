@@ -528,6 +528,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     rim: mk("taxi-rim", "#8b9095", { specular: [0.55, 0.55, 0.55], power: 96 }),
     checker: mk("taxi-checker", "#ffffff"),
     sign: mk("taxi-sign", "#ffffff", { emissive: "#3a3830" }),
+    signSide: mk("taxi-sign-side", "#ffffff", { emissive: "#3a3830" }),
   };
   mat.checker.diffuseTexture = checkerTexture(BABYLON, scene);
   // b311: الشريط بيعدّي على الوش والضهر كمان، والوش/الضهر اتجاههم عكس الجناب —
@@ -909,7 +910,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   // النص على لوحين مسطحين برّه الصندوق بـ٢٥مم. ٦مم مكانوش كافيين: الـdepth
   // buffer (خصوصًا على swiftshader) كان بيخلي الصندوق يكسب المعركة ويغطي النص.
   for (const sgn of [-1, 1]) {
-    const zz = 0.02 + sgn * 0.115;
+    const zz = 0.02 + sgn * 0.145;   // b333: الصندوق بقى ٠٫٢٦ عمق (نص ٠٫١٣) فالنص كان جوّاه واتشال
     const x0 = sgn > 0 ? -0.37 : 0.37;
     const x1 = -x0;
     const face = attach(
@@ -927,12 +928,24 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   // كلمة مشوّهة حطينا شريط أفقي غامق على الوشين: علامة بصرية نظيفة بتتقري من بعيد.
   for (const sgn of [-1, 1]) {
     const x = sgn * 0.402;
+    // الشريط بارز ٥ مم بره وش الجانب — نفس المستوى كان بيعمل z-fighting ويخفيه
+    const bx = sgn * 0.407;
     const band = [
-      { x, y: 1.585, z: 0.02 - 0.132 },
-      { x, y: 1.585, z: 0.02 + 0.132 },
-      { x, y: 1.655, z: 0.02 + 0.132 },
-      { x, y: 1.655, z: 0.02 - 0.132 },
+      { x: bx, y: 1.585, z: 0.02 - 0.132 },
+      { x: bx, y: 1.585, z: 0.02 + 0.132 },
+      { x: bx, y: 1.655, z: 0.02 + 0.132 },
+      { x: bx, y: 1.655, z: 0.02 - 0.132 },
     ];
+    // b333: وش الجانب نفسه بمادة بيضا بانبعاث خفيف زي وش القدام بالظبط —
+    // مادة الصندوق المطفية كانت بتخلي الجنب بيج غامق في الضل.
+    const side = [
+      { x, y: 1.44, z: 0.02 - 0.132 },
+      { x, y: 1.44, z: 0.02 + 0.132 },
+      { x, y: 1.76, z: 0.02 + 0.132 },
+      { x, y: 1.76, z: 0.02 - 0.132 },
+    ];
+    attach(quad(BABYLON, "sign-side-face", side, scene)).material = mat.signSide;
+    attach(quad(BABYLON, "sign-side-face-b", side.slice().reverse(), scene)).material = mat.signSide;
     attach(quad(BABYLON, "sign-band", band, scene)).material = mat.trim;
     attach(quad(BABYLON, "sign-band-b", band.slice().reverse(), scene)).material = mat.trim;
   }
