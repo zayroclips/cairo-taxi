@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b372';
+const BUILD = 'b374';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -407,7 +407,7 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic);
-  chals = createChallenges(scene, taxi, hud, jobs);
+  chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle') });
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
   audio = createAudio();
@@ -1134,6 +1134,7 @@ function isPaused() { return docHidden || qaPaused || modalList().some((l) => l.
 function startRace(laps) {
   try {
     const st = jobs && jobs.state ? jobs.state().state : 'idle';
+    if (chals && chals.active && chals.active()) { try { chals.stop(); } catch (e) {} }   // b374: السباق بيلغي التحدي بدل ما يتنافسوا على نفس الشارع
     if (st !== 'idle') {
       try { hud.toast(isEn() ? 'Finish the current trip first — the race is on the circuit' : 'خلّص المشوار الأول — السباق على الحلبة', 3000, 'warn'); } catch (e) {}
       return false;
@@ -1586,7 +1587,7 @@ function loop() {
     && !document.querySelector('.meta-root.on')
     && !(hud && hud.cardOpen && hud.cardOpen());
   if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
-  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) upd('traffic', () => traffic.update(dt));

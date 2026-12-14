@@ -24,11 +24,15 @@ const readPaid = () => { try { return JSON.parse(localStorage.getItem(saveKey(PA
 const writePaid = (v) => { try { localStorage.setItem(saveKey(PAID), JSON.stringify(v)); } catch (e) {} };
 const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringify(v)); } catch (e) {} };
 
-export function createChallenges(scene, taxi, hud, jobs) {
+export function createChallenges(scene, taxi, hud, jobs, opts) {
   const box = document.getElementById('chals');
   const list = box && box.querySelector('.clist');
   let meshes = [], gates = [], st = { id: null, kind: null, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: 0 };
   let rec = readRec();
+  /* b373: عدّاد التحدي كان بيجمع `dt` المتقصّص (سقف ٠.٢٥ث)، فالتحدي الموقوت كان بيدّي
+     اللاعب وقت حقيقي أكتر من الهدف على أي جهاز بطيء. بقى من فرق performance.now()
+     بين فريمين، والوقفة بتصفّر المرجع. */
+  let lastTick = 0;
 
   function dispose() {
     for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
@@ -63,8 +67,12 @@ export function createChallenges(scene, taxi, hud, jobs) {
   function start(id) {
     const c = CHALLENGES.find((x) => x.id === id);
     if (!c) return;
+    /* b373: كان ممكن يبدأ تحدي وسط سباق أو وسط مشوار — الحلقة والبوابات بتتولّد فوق
+       اللي شغال. التحدي بيمشي في المدينة الفاضية بس. */
+    try { if (opts && opts.canStart && !opts.canStart()) { if (hud && hud.toast) hud.toast('خلّص اللي في إيدك الأول', 2600, 'warn'); return; } } catch (e) {}
     dispose();
     st = { id, kind: c.kind, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
+    lastTick = 0;
     if (c.kind === 'trial') {
       for (const [i,g] of routeFor(c).entries()) {
         const ring = MeshBuilder.CreateTorus('chGate' + i, { diameter: 11, thickness: 0.6, tessellation: 24 }, scene);
@@ -82,6 +90,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
 
   function finish(ok, text, elapsed) {
     const c = CHALLENGES.find((x) => x.id === st.id);
+    if (!c) return null;   // b374: نداء من غير تحدي شغال كان بيرمي TypeError ويوقف الفريم
     const walletBefore=jobs.money();
     let reward=0;
     if (ok) {
@@ -157,14 +166,18 @@ export function createChallenges(scene, taxi, hud, jobs) {
     const p = taxi.root.position;
     const sp = Math.abs(taxi.speed);
     // update() only runs on unpaused gameplay frames. Keep the timer on that same clock.
-    st.elapsed+=dt;
+    const _n = performance.now();
+    if (!lastTick) lastTick = _n;
+    const rawDt = Math.min(1.0, Math.max(0, (_n - lastTick) / 1000));
+    lastTick = _n;
+    st.elapsed += rawDt;
     const secs=st.elapsed;
 
     if (st.kind === 'trial') {
       const g = gates[st.idx];
       if(!g){finish(false,'المسار مش متاح');return;}
       const d = Math.hypot(g.x - p.x, g.z - p.z);
-      if (d < 7) {
+      if (d < 10) {   // b374: ٧م كانت ضيقة — عدّية على ٨م ماكانتش بتتحسب والعدّاد يكمل للفشل
         g.mat.emissiveColor = new Color3(0.3, 0.4, 0.4);
         st.idx++;
         if (st.idx >= gates.length) { finishTrial(c,secs); return; }
@@ -197,10 +210,20 @@ export function createChallenges(scene, taxi, hud, jobs) {
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
       if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' ' + t('· خدوش') + ' ' + Math.round(st.damage) + ' · ' +
         (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'needs a passenger' : 'لازم راكب في العربية')));
-      st.score += sp * dt;
+      if (aboard) st.score += sp * rawDt;   // b373: النص بيقول «لازم راكب» والعدّاد كان بيمشي من غيره
       if (st.damage > 12) { finish(false, t('خدشت العربية')); return; }
       if (st.score > c.target) finish(true, t('وصلت نضيف'));
     }
+  }
+
+  /* b374: مفيش إلغاء — التحدي كان بيفضل شغال في الخلفية لو اللاعب بدأ سباق أو فتح الجراج.
+     stop() بتلغي التحدي وترجّع سطر المشوار. */
+  function stop() {
+    if (!st.id) return false;
+    st.id = null; st.kind = null; lastTick = 0;
+    dispose();
+    if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
+    return true;
   }
 
   function render() {
@@ -233,6 +256,8 @@ export function createChallenges(scene, taxi, hud, jobs) {
 
   return {
     open() { rec=readRec();render(); if (box) box.hidden = false; },
+    syncClock: () => { lastTick = performance.now(); },   // b373: زي عدّاد السباق
+    stop,
     close() { if (box) box.hidden = true; },
     start, update, finishForQA, resetForQA, snapshot,
     active: () => st.id

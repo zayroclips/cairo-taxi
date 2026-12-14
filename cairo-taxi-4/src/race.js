@@ -342,7 +342,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0;
+    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
     highlight();
     /* b358: السهم ما كانش بيتحسب غير في حالة run، فطول العد التنازلي كان بيفضل على
        آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
@@ -401,7 +401,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
-    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + fmtTime(secs) + ' · +' + prize + ' EGP') : ('سباق خلص · ' + fmtTime(secs) + ' · +' + digits(prize) + ' ج.م'));
+    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + fmtTime(secs) + ' · +' + prize + ' EGP') : ('سباق خلص · ' + fmtTime(secs) + ' · +' + prize + ' ج.م'));   // b374: الـHUD لاتيني بالكامل
     finishTimer=setTimeout(stop, 7000);   // b367: ٣.٥ ث كانت قليلة لقراءة الترتيب
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
@@ -445,11 +445,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const planeCrossed = lastAlong !== null && lastAlong < 0 && along >= 0;
     let crossed = planeCrossed && lateral < gateHalfW;
     /* شبكة أمان: عدّى مستوى البوابة برّه الإطار؟ ما تعلّقش السباق للأبد — بتتحسب بعد ٣ ث. */
-    if (planeCrossed && !crossed) {
+    /* b374: الشبكة كانت بتحسب أي عدّية لمستوى البوابة على أي بُعد — يعني تقطع من شوارع
+       داخلية وتاخد البوابات من ٢٠٠م. بقت تشتغل بس لو اللاعب لسه قريب من الإطار (٣×نصف عرضه). */
+    if (planeCrossed && !crossed && lateral < gateHalfW * 3) {
       const nn = performance.now();
       if (!missedAt) missedAt = nn;
       else if (nn - missedAt > 3000) { crossed = true; missedAt = 0; }
-    } else if (along < 0) missedAt = 0;
+    } else if (along < 0 || lateral >= gateHalfW * 3) missedAt = 0;
     lastAlong = along;
     if (crossed) {
       missedAt = 0;
