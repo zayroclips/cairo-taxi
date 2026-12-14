@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b353';
+const BUILD = 'b354';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -422,7 +422,15 @@ async function boot() {
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
   // على الشاشات الضيقة الخريطة الكبيرة تغطّي البانل فبيقفل؛ على الواسعة بيفضلوا جانب لجانب
   const mapNarrow = () => (window.innerWidth || 0) < 600;
-  map = createMinimap({ taxi, jobs, eco, hud, onOpen: (isBig) => {
+  /* b354: على الميني-ماب، هدف السباق (البوابة الجاية) بياخد مكان هدف المشوار —
+     الميني-ماب بياخد هدفه من jobs.goal()، فبنمرّر نسخة بتغيّر goal وقت السباق بس. */
+  const mapJobs = Object.assign({}, jobs, {
+    goal: () => {
+      try { if (race && race.state() !== 'idle' && race.nextGate) { const g = race.nextGate(); if (g) return g; } } catch (e) {}
+      return jobs && jobs.goal ? jobs.goal() : null;
+    }
+  });
+  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, onOpen: (isBig) => {
     try {
       const narrow = !!(isBig && mapNarrow());
       if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
@@ -703,7 +711,7 @@ async function boot() {
     raceObj: () => race,   // b347 QA: قراءة الترتيب وتحريك خصم على المسار
     race: () => (race && race.infoForQA ? race.infoForQA() : null),
     pedsActors: (n) => (peds && peds.setActorCount ? peds.setActorCount(n) : null),   // b353 A/B للمشاة الواقعيين
-    pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0 } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },

@@ -124,6 +124,7 @@ export class Pedestrians {
   }
 
   update(dt, time, viewer) {
+    const _t0 = performance.now();   // b354: قياس تكلفة المشاة
     if (this.actorOn) {
       // أقرب المشاة للاعب ياخدوا الموديل الواقعي
       const cand = [];
@@ -201,6 +202,18 @@ export class Pedestrians {
       setP(this.inst.legL[i], -0.11, 0.55, 0, -walk * 0.34, 0);
       setP(this.inst.legR[i], 0.11, 0.55, 0, walk * 0.34, 0);
     }
+    if (!this._ms) this._ms = [];
+    this._ms.push(performance.now() - _t0);
+    if (this._ms.length >= 60) {
+      this.msAvg = this._ms.reduce((a, b) => a + b, 0) / this._ms.length;
+      this._ms.length = 0;
+    }
+  }
+  /* متوسط تكلفة update على ٦٠ فريم بالمللي — للقياس مش للعب */
+  costMs() {
+    if (this.msAvg !== undefined) return +this.msAvg.toFixed(3);
+    if (this._ms && this._ms.length) return { partial: +(this._ms.reduce((a, b) => a + b, 0) / this._ms.length).toFixed(3), n: this._ms.length };
+    return null;
   }
 }
 

@@ -7,7 +7,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
 import { isEn } from './i18n.js';
 
-const BEST_KEY = 'cairo-taxi4.race.best.v1';
+const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
 
 export function createRace(scene, taxi, hud, jobs, traffic) {
   const box = document.getElementById('race');
@@ -68,7 +68,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   let startIdx = 0, finishMesh = null, finishMat = null;
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
-  let finishOrder = [], finishT0 = 0, elapsed = 0;
+  let finishOrder = [], elapsed = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
@@ -93,7 +93,16 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (!CIRCUIT || !CUM.len || !gates.length) return 0;
     /* b352: التقدم من عدد البوابات اللي عدّيتها بس. قبل كده كان أي عبور لخط البداية
        بيزوّد لفّة كاملة — تعدّي الخط وترجع وتعدّي تاني = +٧٢٠م على الجدول الحي. */
-    return (myLap - 1) * CUM.len + idx * (CUM.len / gates.length);
+    /* b354: نعومة — جزء البوابة + المسافة اللي عدّيتها جوه القطعة (بحد أقصى طول القطعة)،
+       فالشيب بيتحرك معاك بدل ما يقفز ٩٠م كل بوابة. */
+    const segLen = CUM.len / gates.length;
+    const g = gates[idx];
+    let inSeg = 0;
+    if (g) {
+      const p = taxi.root.position;
+      inSeg = Math.max(0, Math.min(segLen, ((p.x - g.x) * -g.dx + (p.z - g.z) * -g.dz)));
+    }
+    return (myLap - 1) * CUM.len + idx * segLen + inSeg;
   }
 
   function buildAI(n) {
@@ -194,8 +203,15 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const total = CIRCUIT ? CIRCUIT.pts.length : 0;
     startIdx = total ? nearestOnCircuit(p) : 0;
     const count = n || 8;
+    /* b354: البوابات كانت متوزعة بالتساوي على المسار، فبتبان كأنها نفق أزرق على ضلع واحد.
+       دلوقتي كل بوابة على جزء مختلف من الحلبة (أركان + منتصفات بكسور مختلفة لكل ضلع)،
+       وطول اللفّة زي ما هو — بس مفيش بوابتين على نفس خط النظر. */
+    /* البوابة الأولى مش على خط البداية (كانت بتخلي أول بوابة على بعد لفّة كاملة)،
+       والتامنة هي خط البداية/النهاية نفسه. */
+    const GATE_FRACS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
     for (let i = 0; i < count; i++) {
-      const q = CIRCUIT ? CIRCUIT.pts[(startIdx + Math.round((i + 1) * total / count)) % total] : { x: 0, z: 0 };
+      const frac = count === GATE_FRACS.length ? GATE_FRACS[i] : (i + 1) / count;
+      const q = CIRCUIT ? circuitPointAt(CUM.cum[startIdx] + frac * CUM.len) : { x: 0, z: 0 };
       /* b349: حلقة أصغر (٦م) وشفافة — مش بتملا الكادر ومش بتحجب الرؤية */
       const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 6.0, thickness: 0.34, tessellation: 26 }, scene);
       ring.rotation.x = Math.PI / 2;
@@ -262,7 +278,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   function start(nLaps) {
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
-    finishOrder = []; finishT0 = performance.now();
+    finishOrder = [];
     build(8);
     /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
        بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
@@ -360,7 +376,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     myTotal = playerTotal();
     aiStep(dt);
     paintPos();
-    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    const secs = elapsed.toFixed(1);   // b354: عدّاد واحد بس — نفس اللي في الشيب، مش ساعة حيطة
     if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
   }
 
@@ -370,6 +386,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
+    nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
     infoForQA: () => ({
       state, laps, lap: myLap, gate: idx + 1, gates: gates.length,
       countdown: state === 'count' ? +Math.max(0, cd).toFixed(2) : 0,
@@ -382,5 +399,5 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     lapForQA: () => myLap,
     finishForQA:finish,
     snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
-      gate:state==='idle'||state==='done'?null:idx+1,elapsed:state==='run'?(performance.now()-t0)/1000:state==='done'?finishedSeconds:0})};
+      gate:state==='idle'||state==='done'?null:idx+1,elapsed:state==='run'?elapsed:state==='done'?finishedSeconds:0})};
 }
