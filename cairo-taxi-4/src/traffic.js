@@ -11,6 +11,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './vehicle/traffic-models.js';
 import { STREETS, GRID } from './city.js';
+import { blobShadowMaterial } from './tex.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
 const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، مش واقف جنبه
@@ -65,6 +66,20 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   const riderMesh=makeMesh('deliveryRiderTemplate',modelGeometry(deliveryRider).trim);
 
+  // b334: ظل ملامس تحت كل عربية مرور/واقفة — ميش واحد + instances
+  const blobMat = blobShadowMaterial(scene, 'carBlob', 0.6);
+  const blobMaster = new Mesh('carBlobMaster', scene);
+  const bvd = new VertexData();
+  bvd.positions = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1];
+  bvd.indices = [0, 1, 2, 0, 2, 3];
+  bvd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  bvd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+  bvd.applyToMesh(blobMaster, false);
+  blobMaster.material = blobMat;
+  blobMaster.isVisible = false;
+  blobMaster.isPickable = false;
+  blobMaster.alwaysSelectAsActiveMesh = true;
+
   // ٢) أسطول: كل عربية instance، ولون البودي من instanceColor
   const cars = [];
   // عدّاد لون لكل موديل: (i*3+1)%6 على بالِت ٦ ألوان بيدي لونين بس (١ و٤)
@@ -87,7 +102,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     }
     const rider=id==='deliverybike'?riderMesh.createInstance('deliveryRider'+i):null;
     if(rider){rider.isPickable=false;rider.rotationQuaternion=null;}
-    cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0 });
+    const blob = blobMaster.createInstance('carBlob' + i);
+    blob.isPickable = false; blob.rotationQuaternion = null;
+    blob.scaling.set(m.spec.collider.hx * 1.35, 1, m.spec.collider.hz * 1.12);
+    cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0, blob });
   }
 
   // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
@@ -390,6 +408,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
       if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }
+      if (c.blob) { c.blob.position.set(pos.x, 0.032, pos.z); c.blob.rotation.y = c.node.rotation.y; c.blob.setEnabled(visible); }
       if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
     }
     detail.update(cars,viewpoint,dt);

@@ -3,7 +3,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { rng } from './tex.js';
+import { rng, blobShadowMaterial } from './tex.js';
 import { STREETS } from './city.js';
 
 // على الأسفلت ولا على الرصيف؟ المشاة بيعبروا الشارع فمينفعش يفضلوا معلّيين ١٨ سم
@@ -41,6 +41,12 @@ export class Pedestrians {
       legL: mk('pLegL', () => MeshBuilder.CreateBox('ll', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat),
       legR: mk('pLegR', () => MeshBuilder.CreateBox('lr', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat)
     };
+    // b334: ظل ملامس تحت كل ماشي — نفس الميش الأصلي لكل النسخ، draw call واحد
+    const blobMat = blobShadowMaterial(scene, 'pedBlob', 0.5);
+    const blobMaster = MeshBuilder.CreateGround('pBlob', { width: 0.95, height: 0.95 }, scene);
+    blobMaster.material = blobMat; blobMaster.isVisible = false; blobMaster.isPickable = false;
+    blobMaster.alwaysSelectAsActiveMesh = true;
+    this.master.blob = blobMaster;
     for (const k of ['torso', 'armL', 'armR', 'legL', 'legR', 'head']) this.master[k].registerInstancedBuffer('color', 4);
     this.inst = {};
     for (const k in this.master) {
@@ -128,6 +134,10 @@ export class Pedestrians {
       // يتقاطعوا في شكل X من قريب فالماشي كان بيبان سيلويت مسطّح مش إنسان
       setP(this.inst.armL[i], -0.26, 1.0, 0, walk * 0.42, 0.05);
       setP(this.inst.armR[i], 0.26, 1.0, 0, -walk * 0.42, -0.05);
+      const bl = this.inst.blob[i];
+      bl.position.set(pos.x, 0.045, pos.z);
+      bl.rotation.set(0, 0, 0);
+      bl.scaling.set(sc, 1, sc);
       setP(this.inst.legL[i], -0.11, 0.55, 0, -walk * 0.34, 0);
       setP(this.inst.legR[i], 0.11, 0.55, 0, walk * 0.34, 0);
     }

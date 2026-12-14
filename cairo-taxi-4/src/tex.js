@@ -1,6 +1,7 @@
 // كل الخامات مولّدة برمجياً (بدون أي أصول خارجية) — ترخيص المشروع نفسه
 import { DynamicTexture, Texture } from '@babylonjs/core/Materials/Textures';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 
 export function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -601,4 +602,31 @@ export function streetShopWindows(scene){
     c.fillStyle='#cdbb8d';c.fillRect(x+106,66,8,3);
   }
   t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;t.update(false);return t;
+}
+
+/**
+ * b334: ظل ملامس (blob shadow) — قرص أرضي بتدرّج دائري شفاف.
+ * مادة واحدة لكل الكائنات، ومفيش أي shadow map زيادة.
+ */
+export function blobShadowMaterial(scene, name = 'blobShadow', strength = 0.55) {
+  const tex = new DynamicTexture(name + 'Tex', { width: 64, height: 64 }, scene, false);
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 64, 64);
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
+  g.addColorStop(0.5, 'rgba(0,0,0,' + (strength * 0.55).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  tex.update();
+  tex.hasAlpha = true;
+  const m = new StandardMaterial(name + 'Mat', scene);
+  m.diffuseTexture = tex;
+  m.opacityTexture = tex;
+  m.disableLighting = true;
+  m.emissiveColor = new Color3(0, 0, 0);
+  m.specularColor = new Color3(0, 0, 0);
+  m.backFaceCulling = false;
+  m.disableDepthWrite = true;
+  return m;
 }

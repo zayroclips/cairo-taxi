@@ -31,7 +31,7 @@ import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
 import { startI18n, isEn, t, setLang } from './i18n.js';
-import { skyTex } from './tex.js';
+import { skyTex, blobShadowMaterial } from './tex.js';
 import { createHUD } from './hud.js';
 import { createJobs } from './jobs.js';
 import { createStory } from './story.js';
@@ -49,7 +49,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b333';
+const BUILD = 'b334';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1038,6 +1038,17 @@ function autoPilot(inp) {
   if (jst !== 'pickup' && jst !== 'drop') { autoOn = false; inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
   const g = jobs && jobs.goal ? jobs.goal() : null;
   if (!g) { inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
+  // b334: ظل ملامس تحت التاكسي — قرص أرضي بيتحرك مع العربية كل إطار
+  const taxiBlob = MeshBuilder.CreateGround('taxiBlob', { width: 4.6, height: 2.6 }, scene);
+  taxiBlob.material = blobShadowMaterial(scene, 'taxiBlob', 0.62);
+  taxiBlob.isPickable = false;
+  taxiBlob.renderingGroupId = 0;
+  taxiBlob.onBeforeRenderObservable.add(() => {
+    const tp = taxi.root.position;
+    taxiBlob.position.set(tp.x, 0.035, tp.z);
+    taxiBlob.rotation.y = taxi.root.rotation ? taxi.root.rotation.y : 0;
+  });
+
   const p = taxi.root.position;
   const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
   const q = taxi.root.rotationQuaternion;
