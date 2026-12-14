@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b349';
+const BUILD = 'b350';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -142,6 +142,25 @@ let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-10, 1.5, 62);
 let camMode = 0;
 let shakeT = 0, rollCur = 0;   // b335: إحساس السرعة — اهتزاز وميل
+
+/* patch b347 — باقة إحساس السرعة: تفاوت الاهتزاز بالسطح، ميل من معدل الدوران الحقيقي،
+   مفتاح A/B للمقارنة (?ct4fx=0)، واحترام prefers-reduced-motion. كود كاميرا بحت. */
+const CAMFX_ON = (() => { try { return new URLSearchParams(location.search).get('ct4fx') !== '0'; } catch (e) { return true; } })();
+const CAMFX_CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+const CAMFX_AMP = { road: 0.016, plaza: 0.024, sidewalk: 0.035, curb: 0.05 };   // متر
+const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 0.05, CAMFX_ROLL_SIGN = -1;       // rad لكل م/ث²
+const camFxState = { amp: 0, roll: 0, surface: 'road', fov: 0 };
+function camFxSurface(x, z) {
+  if (SQUARE && x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1) return 'plaza';
+  const blocks = (city && city.BLOCKS) || [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!b || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+    const edge = Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
+    return edge < 0.26 ? 'curb' : edge < 4 ? 'sidewalk' : 'road';
+  }
+  return 'road';
+}
 const _rollDir = new Vector3(), _rollUp = new Vector3(), _rollSide = new Vector3();
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
@@ -1438,7 +1457,7 @@ function perfRefreshTick(dtMs) {
   }
 }
 try {
-  window.__ct4perf = { start: perfStart, report: perfReport, state: () => ({ ...PERF, on: PERF.on }) };
+  window.__ct4perf = { start: perfStart, report: perfReport, state: () => ({ ...PERF, on: PERF.on }), camfx: () => ({ ...camFxState, on: CAMFX_ON, calm: CAMFX_CALM }) };
   if (QP.get('ct4log') === '1') setTimeout(() => { try { perfStart(); } catch (e) {} }, 15000);
 } catch (e) {}
 
@@ -1782,11 +1801,13 @@ function snapCamera() {
   cam.position.copyFrom(camPos);
   camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
   // رجّة خفيفة لما البنزين مضغوط والعربية مسدودة على حافة — إحساس مش فيزيا
-  const ks = rescue ? rescue.kerbShake() : 0;
+  /* patch: بدل Math.random — موجات ثابتة. العشوائي كل فريم بيقرأ كأنه تقطيع. */
+  const ks = (CAMFX_ON && !CAMFX_CALM && rescue) ? rescue.kerbShake() : 0;
   if (ks > 0) {
-    camLook.x += (Math.random() - 0.5) * ks * 2;
-    camLook.y += (Math.random() - 0.5) * ks;
-    camLook.z += (Math.random() - 0.5) * ks * 2;
+    shakeT += 0.016;
+    camLook.x += Math.sin(shakeT * 37.1) * ks;
+    camLook.y += Math.sin(shakeT * 53.7 + 1.1) * ks * 0.5;
+    camLook.z += Math.cos(shakeT * 43.3 + 2.3) * ks;
   }
   cam.setTarget(camLook);
 }
@@ -1838,7 +1859,7 @@ function updateCamera(dt) {
   // والطريق قدامها يبان (كانت 8.4/3.5 والعربية كانت بتغطي تلت الشاشة)
   /* b304: ٨م ورا و٤م فوق بدل 11.8/5.0 — مع الـFOV الجديد ده اللي بيخلّي العربية في التلت
      السفلي من غير ما تبقى بعيدة. التنعيم أسّي: 1-exp(-k·dt) بـk=8 للمكان وk=12 للتصويب. */
-  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 1.6;
+  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
   const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35;
   const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back));
   const lerp = 1 - Math.exp(-8 * dt);
@@ -1871,15 +1892,24 @@ function updateCamera(dt) {
      كود بحت: مفيش أصول ولا ملفات، والتكلفة حسبة رياضية على الفريم. */
   const sfN = Math.min(1, Math.abs(taxi.speed || 0) / 26);
   shakeT += dt;
-  const amp = 0.011 * sfN * sfN;
+  /* patch: الاهتزاز بيتفاوت بالسطح (طريق/ميدان/رصيف/كيرب) وبياخد رجّة الكيرب من rescue */
+  const surf = camFxSurface(taxi.root.position.x, taxi.root.position.z);
+  let amp = CAMFX_AMP[surf] * (surf === 'road' ? sfN * sfN : Math.min(1, Math.abs(taxi.speed || 0) / 8));
+  amp = Math.max(amp, Math.min(0.05, rescue ? rescue.kerbShake() : 0));
+  if (!CAMFX_ON || CAMFX_CALM) amp = 0;
   if (amp > 1e-4) {
     cam.position.x += Math.sin(shakeT * 41.3) * amp;
     cam.position.y += Math.sin(shakeT * 57.7 + 1.7) * amp * 0.6;
     cam.position.z += Math.cos(shakeT * 47.9 + 3.1) * amp;
   }
-  const rollWant = Math.max(-0.05, Math.min(0.05,
-    ((taxi.steerAngle || 0) * 0.55 + (taxi.driftSigned || 0) * 0.35) * sfN));
+  /* patch: الميل من معدل الدوران الحقيقي (yaw rate × سرعة = تسارع جانبي) مش من زاوية الدركسيون،
+     فالعربية مش بتميل وهي بتزحلق من غير ما تلف. */
+  let yawRate = 0;
+  if (Math.abs(taxi.speed || 0) > 1) { try { yawRate = taxi.body.angvel().y; } catch (e) { yawRate = 0; } }
+  const rollWant = (!CAMFX_ON || CAMFX_CALM) ? 0 : Math.max(-CAMFX_ROLL_MAX, Math.min(CAMFX_ROLL_MAX,
+    CAMFX_ROLL_SIGN * (taxi.speed || 0) * yawRate * CAMFX_ROLL_K));
   rollCur += (rollWant - rollCur) * Math.min(1, dt * 7);
+  camFxState.amp = amp; camFxState.roll = rollCur; camFxState.surface = surf; camFxState.fov = cam ? cam.fov : 0;
   if (Math.abs(rollCur) > 1e-4) {
     _rollDir.copyFrom(camLook).subtractInPlace(cam.position);
     const len = _rollDir.length();
