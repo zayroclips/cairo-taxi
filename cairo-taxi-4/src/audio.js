@@ -217,6 +217,29 @@ export function createAudio() {
     o.connect(f1); f1.connect(g); g.connect(master);
     o.start(now); o.stop(now + dur + 0.05);
   }
+  /* b381: نغمات التحدي — البوابة، تحذير آخر ١٠ ثواني، ونتيجة. كلها من نفس الـmaster
+     فالكتم والفوماير شغالين عليها. */
+  function chime(kind) {
+    if (!started || !ctx || S.mute) return;
+    try {
+      const now = ctx.currentTime;
+      const seq = kind === 'gate' ? [[880, 0.10], [1320, 0.10]]
+        : kind === 'warn' ? [[520, 0.12], [520, 0.12]]
+        : kind === 'win' ? [[660, 0.11], [880, 0.11], [1320, 0.16]]
+        : [[440, 0.14], [294, 0.2]];
+      let at = now;
+      for (const [f, d] of seq) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, at);
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(kind === 'warn' ? 0.22 : 0.3, at + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+        o.connect(g); g.connect(master);
+        o.start(at); o.stop(at + d + 0.03);
+        at += d * 0.85;
+      }
+    } catch (e) {}
+  }
   function babble(kind) {
     if (!ctx || S.mute) return;
     if (!takeVoice(600)) return;
@@ -336,6 +359,7 @@ export function createAudio() {
     // عجل بيلف مكانه (العربية مسدودة على حافة): بيستخدم نفس صرير الكاوتش
     setSpin: (on) => { spinOn = !!on; },
     speechAvailable: () => speechOk,
+    chime,   // b381: نغمات التحدي (gate / warn / win / lose)
     /* b379: النظام بيوقف الـAudioContext بعد خروج من التطبيق/مكالمة، ومفيش حاجة كانت
        بترجّعه — اللعبة تفضل صامتة لحد reload. */
     resume: () => { try { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) {} },

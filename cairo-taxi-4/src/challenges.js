@@ -190,6 +190,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     }
     const tail = ok ? (reward ? ' · +' + reward + ' ج.م' : ' · الجايزة اتقبضت قبل كده') : '';
     const line = (ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail;
+    try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime(ok ? 'win' : 'lose'); } catch (e) {}   // b381
     if (hud.setJob) hud.setJob(line);
     /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
        كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
@@ -268,6 +269,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if(!g){finish(false,'المسار مش متاح');return;}
       const d = Math.hypot(g.x - p.x, g.z - p.z);
       if (d < 10) {   // b374: ٧م كانت ضيقة — عدّية على ٨م ماكانتش بتتحسب والعدّاد يكمل للفشل
+        try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime('gate'); } catch (e) {}   // b381
         g.mat.emissiveColor = new Color3(0.3, 0.4, 0.4);
         st.idx++;
         if (st.idx >= gates.length) { finishTrial(c,secs,st.target||c.target); return; }
@@ -275,6 +277,11 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       paintArrow();
       const tgt = st.target || c.target;
       const left = Math.max(0, Math.round(tgt - secs));
+      /* b381: اللاعب ماكانش يعرف إن الوقت بيخلص غير لما يخسر. تنبيه صوتي عند آخر ١٠ ثواني. */
+      if (left <= 10 && !st.warned) {
+        st.warned = true;
+        try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime('warn'); } catch (e) {}
+      }
       if (hud.setJob) hud.setJob(getLang() === 'en'
         ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
         : `${c.icon} ${c.name} · بوابة ${st.idx + 1}/${gates.length} · فاضل ${left} ث`);
