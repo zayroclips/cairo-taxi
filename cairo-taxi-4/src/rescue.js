@@ -113,7 +113,9 @@ export function createRescue(opts) {
     if (!spot) spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
-    if (!spot) spot = clearSpot(p.x, p.z, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2, MIN_MOVE);
+    /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
+       تكرار في فريم واحد. بقى بمدى معقول ٢٥٠م. */
+    if (!spot) spot = clearSpot(p.x, p.z, Math.min(250, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2), MIN_MOVE);
     if (!spot) return null;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
