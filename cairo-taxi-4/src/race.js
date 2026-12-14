@@ -406,7 +406,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (sub) {
       /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
       const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
-      const lines = [orderText()];
+      const lines = [digits(orderText())];   // b380: الكارت بأرقام عربية زي باقي سطوره
       /* b367: ترتيب واضح برقم مركز لكل واحد لسه بيسابق (كانت أسماء مقلوبة ٣·٢·١). */
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
       /* b368: سطر واحد بالنقط الوسطى كان بيتقلب بصريًا في العربي — بقى بند في كل سطر. */
@@ -419,7 +419,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
     if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + fmtTime(secs) + ' · +' + prize + ' EGP') : ('سباق خلص · ' + fmtTime(secs) + ' · +' + prize + ' ج.م'));   // b374: الـHUD لاتيني بالكامل
-    finishTimer=setTimeout(stop, 7000);   // b367: ٣.٥ ث كانت قليلة لقراءة الترتيب
+    /* b380: ٧ ثواني كانت بتختفي قبل ما اللاعب يقرا الأرقام. بقت ١٤ ثانية + أي لمسة
+       على الشاشة تقفلها فورًا. */
+    finishTimer=setTimeout(stop, 14000);
+    if (box && !box.__ct4Tap) {
+      box.__ct4Tap = true;
+      box.addEventListener('click', () => { if (state === 'done') stop(); });
+    }
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
 

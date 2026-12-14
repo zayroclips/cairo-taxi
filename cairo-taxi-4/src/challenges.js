@@ -171,6 +171,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
   }
 
   function finish(ok, text, elapsed) {
+    hideHud();   // b380: السهم كان بيفضل ظاهر ٨-١٢ ث بعد الفشل (النجاح كان بينضّفه)
     const c = CHALLENGES.find((x) => x.id === st.id);
     if (!c) return null;   // b374: نداء من غير تحدي شغال كان بيرمي TypeError ويوقف الفريم
     const walletBefore=jobs.money();
