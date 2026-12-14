@@ -1358,7 +1358,7 @@
   },
   {
    "key": "s0170",
-   "ar": "<span class=\"max\">أقصى مستوى</span>",
+   "ar": "<span class=\"max\">أقصى ليفل</span>",
    "en": "<span class=\"max\">Max level</span>",
    "where": [
     "src/garage.js"
@@ -2235,7 +2235,7 @@
   {
    "key": "s0277",
    "ar": "عيلة/شنطة",
-   "en": "Family",
+   "en": "Family / Bag",
    "where": [
     "src/jobs.js"
    ]
@@ -2471,7 +2471,7 @@
   },
   {
    "key": "s0306",
-   "ar": "وقّف جنب أي زبون على الأسفلت، هيركب تلقائي",
+   "ar": "وقّف جنب أي راكب على الأسفلت، هيركب تلقائي",
    "en": "Pull up next to any passenger on the street and they get in",
    "where": [
     "src/jobs.js"
@@ -2903,7 +2903,7 @@
   },
   {
    "key": "s0360",
-   "ar": "زبون",
+   "ar": "راكب",
    "en": "passenger",
    "where": [
     "src/jobs.js",
@@ -3057,7 +3057,7 @@
   {
    "key": "s0379",
    "ar": "تاكسي القاهرة 4.0",
-   "en": "Cairo Taxi",
+   "en": "Cairo Taxi 4.0",
    "where": [
     "src/main.js",
     "public/index.html"
@@ -3217,7 +3217,7 @@
   },
   {
    "key": "s0399",
-   "ar": "مفيش زباين مستنيين",
+   "ar": "مفيش ركاب مستنيين",
    "en": "No passengers waiting",
    "where": [
     "src/qa.js"
@@ -3701,7 +3701,7 @@
   {
    "key": "s0459",
    "ar": "<div class=\"stitle\">تاكسي القاهرة 4.0</div>",
-   "en": "<div class=\"stitle\">Cairo Taxi</div>",
+   "en": "<div class=\"stitle\">Cairo Taxi 4.0</div>",
    "where": [
     "src/screens.js"
    ]
@@ -3949,7 +3949,7 @@
   },
   {
    "key": "s0490",
-   "ar": "زبونة",
+   "ar": "راكبة",
    "en": "Passenger",
    "where": [
     "src/story-data.js"
@@ -3966,7 +3966,7 @@
   {
    "key": "s0492",
    "ar": "اطمني يا حاجة، الشنطة هتوصل قبل ما الدوا يبرد.",
-   "en": "Don't worry, hagga, the bag gets there before the medicine goes cold.",
+   "en": "Don't worry, ma'am, the bag gets there before the medicine goes cold.",
    "where": [
     "src/story-data.js"
    ]
@@ -4005,7 +4005,7 @@
   },
   {
    "key": "s0497",
-   "ar": "فيه تاكسي أبيض بيلفّ حواليك من الصبح. اسمه أبو المجد، بياخد الزباين من تحت إيدك وبيضحك.",
+   "ar": "فيه تاكسي أبيض بيلفّ حواليك من الصبح. اسمه أبو المجد، بياخد الركاب من تحت إيدك وبيضحك.",
    "en": "A white cab has been circling you since morning. His name is Abou El-Magd, he takes passengers from under your nose and laughs.",
    "where": [
     "src/story-data.js"
@@ -4101,7 +4101,7 @@
   },
   {
    "key": "s0509",
-   "ar": "الطلب ده بتاع شركة، ٣ وقفات. لو خلّصتهم بالترتيب في وقت معقول، بقى عندك زبون دايم.",
+   "ar": "الطلب ده بتاع شركة، ٣ وقفات. لو خلّصتهم بالترتيب في وقت معقول، بقى عندك راكب دايم.",
    "en": "This one's a company job, 3 stops. Finish them in order and in decent time and you've got a regular.",
    "where": [
     "src/story-data.js"
@@ -4333,7 +4333,7 @@
   },
   {
    "key": "s0538",
-   "ar": "الزبون",
+   "ar": "الراكب",
    "en": "The passenger",
    "where": [
     "src/story.js"
@@ -4545,7 +4545,7 @@
   {
    "key": "s0564",
    "ar": "هتلعب إيه؟",
-   "en": "Choose your ride",
+   "en": "What do you want to play?",
    "where": [
     "public/index.html"
    ]
@@ -4680,7 +4680,7 @@
   },
   {
    "key": "s0581",
-   "ar": "وقّف جنب أي زبون على الأسفلت — هيركب لوحده.",
+   "ar": "وقّف جنب أي راكب على الأسفلت — هيركب لوحده.",
    "en": "Pull up next to any passenger on the street — they get in on their own.",
    "where": [
     "public/index.html"
@@ -4697,7 +4697,7 @@
   {
    "key": "s0583",
    "ar": "وصّله لنقطة النزول.",
-   "en": "Get them to their stop.",
+   "en": "Get them to their drop-off.",
    "where": [
     "public/index.html"
    ]
@@ -4792,7 +4792,7 @@
   },
   {
    "key": "s0595",
-   "ar": "للمستوى الجاي",
+   "ar": "لليفل الجاي",
    "en": "to next level",
    "where": [
     "src/meta.js"
@@ -4824,7 +4824,7 @@
   },
   {
    "key": "s0599",
-   "ar": "تحدي يومي",
+   "ar": "تحدي اليوم",
    "en": "Daily Challenge",
    "where": [
     "src/meta.js"
@@ -4936,7 +4936,7 @@
   },
   {
    "key": "s0613",
-   "ar": "مستوى",
+   "ar": "ليفل",
    "en": "Level",
    "where": [
     "src/meta.js"
@@ -4944,7 +4944,7 @@
   },
   {
    "key": "s0614",
-   "ar": "أقصى مستوى",
+   "ar": "أقصى ليفل",
    "en": "Max level",
    "where": [
     "src/meta.js"

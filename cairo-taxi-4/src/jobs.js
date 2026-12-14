@@ -388,7 +388,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
-    say(tr('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
+    say(tr('وقّف جنب أي راكب على الأسفلت، هيركب تلقائي'));
     showWaiting();
   }
 
@@ -698,7 +698,7 @@ export function createJobs(scene, taxi, hud) {
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
         if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+Math.round(nd)+tr(' م · وقّف جوّه الدايرة')));
-        else say(tr('وقّف جنب أي زبون على الأسفلت، هيركب تلقائي'));
+        else say(tr('وقّف جنب أي راكب على الأسفلت، هيركب تلقائي'));
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say(tr('قرّب ناحية الأسفلت عشان الراكب يركب'));
@@ -928,7 +928,7 @@ export function createJobs(scene, taxi, hud) {
         // البانل لازم يعرض نفس اللي هيتدفع: مضاعف المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥)
         // كان ناقص هنا بس، فاللي بيشوفه اللاعب غير اللي بيقبضه.
         const fare = base != null ? Math.round(base * kd.fare * (vehFareMul || 1)) : null;
-        return { id: w.id, name: nmOut(w.pname) || ('زبون ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
+        return { id: w.id, name: nmOut(w.pname) || ('راكب ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
           road: roadM,
           tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * (vehFareMul || 1) * kd.tip) : 0,
           street: streetLabel(w.pick.s) };

@@ -355,7 +355,7 @@ export function initQA(ctx, opts) {
   qa.pickupTest = () => {
     const W = (ctx.jobs && ctx.jobs.waiting) ? ctx.jobs.waiting() : null;
     if (!W) return { fail: 'jobs.waiting مش موجودة' };
-    if (!W.length) return { fail: 'مفيش زباين مستنيين', count: 0 };
+    if (!W.length) return { fail: 'مفيش ركاب مستنيين', count: 0 };
     const S = ctx.streets || [];
     const out = [];
     let ok = true;

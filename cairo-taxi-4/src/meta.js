@@ -248,7 +248,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-icon"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM5 7.2v10.3h14V7.2l-7 4.6z"/></svg></div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</span> ${label('للمستوى الجاي', 'to next level')}</span></div>
+      <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</span> ${label('لليفل الجاي', 'to next level')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -263,7 +263,7 @@ export function createMeta(jobs, taxi, opts) {
         <button data-go="showroom"><span>🏛</span>${label('المعرض', 'Showroom')}</button>
       </div>
       <div class="m-grid">
-        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي يومي', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
+        <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي اليوم', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
         <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('من قايمة الوقفة','From the pause menu')}</small></div>
       </div>
       <div style="height:10px"></div>
@@ -339,7 +339,7 @@ export function createMeta(jobs, taxi, opts) {
     const veh = VEHICLES.map((v) => {
       const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
       const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
-      const requirement = v.price ? label(`مستوى ${num(v.gate)} · ${num(v.price)} ج.م`, `Level ${num(v.gate)} · ${num(v.price)} EGP`) : label('مجانًا','Free');
+      const requirement = v.price ? label(`ليفل ${num(v.gate)} · ${num(v.price)} ج.م`, `Level ${num(v.gate)} · ${num(v.price)} EGP`) : label('مجانًا','Free');
       return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مُختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('المستوى مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
     }).join('');
     const parts = gems();
@@ -364,7 +364,7 @@ export function createMeta(jobs, taxi, opts) {
         </div>
         <b class="pr amt">${num(cost)} ${tr('ج.م')}</b>
         <div class="buy">
-          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى مستوى') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى ليفل') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
         </div>
       </div>`;
     }).join('');

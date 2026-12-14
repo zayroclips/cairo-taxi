@@ -43,7 +43,7 @@ export function createStory(scene, taxi, hud, jobs) {
     const kind = m.type === 'chase' ? 'chase' : (m.type === 'timed' ? 'timed' : 'ride');
     jobs.startMission({
       kind,
-      pickLabel: m.client ? (isEn() ? 'Fare · ' + tr(m.client) : 'زبون ' + m.client) : tr('الزبون'),
+      pickLabel: m.client ? (isEn() ? 'Fare · ' + tr(m.client) : 'راكب ' + m.client) : tr('الراكب'),
       place: tr(m.destination || 'وسط البلد'),
       cash: (m.payout && m.payout.cash) || 60,
       onEnd: () => { playLines(m.lines || [], advance); }
