@@ -4,7 +4,7 @@ import { CLASSIC_CARS, carById } from './cars-classic.js';
 import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang, num } from './i18n.js';
 import { CHALLENGES } from './daily.js';
-import { CHALLENGES as PLAYABLE } from './challenges.js';
+import { CHALLENGES as PLAYABLE, medalStateOf } from './challenges.js';
 const label = (ar, en) => getLang() === 'en' ? en : ar;
 const vehicleName = v => label(v.ar, v.en);
 const speedCar = goal => CLASSIC_CARS.slice().sort((a,b)=>a.price-b.price).find(c => Math.round(100*c.speed) >= goal+2);
@@ -420,9 +420,23 @@ export function createMeta(jobs, taxi, opts) {
       ${c.id === active ? `<span class="m-soon">${label('تحدي اليوم','Today')}</span>` : ''}</li>`).join('');
     // التحديات اللي بتتلعب فعلًا (٦) — نفس اللي في Time Trials، بنفس الـid اللي chals.start بياخده.
     // الـ٣٠ اللي تحت تعريفات أهداف اليوم مش تحدي بيتلعب، فمكانهاش زرار «العب».
-    const playRows = PLAYABLE.map((c) => `<li class="m-up m-playable"><bdi dir="${label('rtl','ltr')}">${c.icon} ${label(c.name, tr(c.name))}</bdi>
+    /* b390: الشاشة دي كان فيها زرار «العب» وبس — مفيش ميداليات ولا أفضل زمن، فمينا يقبض
+       دهب ويرجع يلاقي الكارت زي ما هو. بقت بتقرا نفس الحالة من موديول التحديات. */
+    const playRows = PLAYABLE.map((c) => {
+      const st = medalStateOf(c.id) || { medals: {}, best: null };
+      const en2 = getLang() === 'en';
+      const mn = en2 ? { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' } : { bronze: 'برونز', silver: 'فضة', gold: 'دهب' };
+      const chips = ['bronze', 'silver', 'gold'].map((tier) => {
+        const got = !!st.medals[tier];
+        const col = got ? (tier === 'gold' ? '#f5c542' : tier === 'silver' ? '#cfd8e3' : '#c98a4b') : '#3a4653';
+        return `<span style="color:${col};font-weight:800">${got ? '●' : '○'} ${mn[tier]}</span>`;
+      }).join(' ');
+      const best = st.best == null ? (en2 ? 'no record' : 'مفيش رقم') : (st.kind === 'trial' ? st.best.toFixed(1) + (en2 ? 's' : ' ث') : st.best + (en2 ? ' pts' : ' نقطة'));
+      return `<li class="m-up m-playable"><bdi dir="${label('rtl','ltr')}">${c.icon} ${label(c.name, tr(c.name))}</bdi>
       <small>${label(c.desc, tr(c.desc))}</small>
-      <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`).join('');
+      <small style="display:block;margin-top:4px;font-size:11px">${chips} · ${en2 ? 'best' : 'أفضل'}: <b>${best}</b></small>
+      <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`;
+    }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2></div>
       <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ٣٠ هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>

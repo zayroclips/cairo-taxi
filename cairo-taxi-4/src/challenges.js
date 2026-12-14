@@ -29,7 +29,9 @@ const writeRec = (v) => { try { localStorage.setItem(saveKey(KEY), JSON.stringif
 const MEDALS = KEY + '.medals';
 const readMedals = () => { try { return JSON.parse(localStorage.getItem(saveKey(MEDALS)) || '{}') || {}; } catch (e) { return {}; } };
 const writeMedals = (v) => { try { localStorage.setItem(saveKey(MEDALS), JSON.stringify(v)); } catch (e) {} };
-const TIER_SHARE = { bronze: 0.5, silver: 0.75, gold: 1 };
+/* b390: الحصة **تراكمية لحد ١٠٠٪** من جايزة التحدي — برونز ٥٠٪ + فضة ٢٥٪ + دهب ٢٥٪.
+   قبل كده كانت ٥٠/٧٥/١٠٠ منفصلة، فاللي بياخد الدهب على طول كان بيقبض ٢.٢٥× الجايزة. */
+const TIER_SHARE = { bronze: 0.5, silver: 0.25, gold: 0.25 };
 const TIER_ORDER = ['bronze', 'silver', 'gold'];
 function tiersFor(c) {
   if (c.kind === 'trial') return { bronze: c.target, silver: Math.round(c.target * 0.8), gold: Math.round(c.target * 0.6) };
@@ -45,6 +47,17 @@ function tierOf(c, value) {
 }
 const TIER_NAME = { bronze: 'برونز', silver: 'فضة', gold: 'دهب' };
 const TIER_NAME_EN = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
+
+/* b390: قراءة حالة الميداليات من أي شاشة تانية (شاشة التحديات في الميتا) — نفس التخزين. */
+export function medalStateOf(id) {
+  const c = CHALLENGES.find((x) => x.id === id);
+  if (!c) return null;
+  const r = readRec()[id];
+  const best = c.kind === 'trial'
+    ? (Number.isFinite(r && r.seconds) && r.seconds > 0 ? r.seconds : null)
+    : (Number.isFinite(r) && r > 0 ? r : null);
+  return { medals: readMedals()[id] || {}, best, tiers: tiersFor(c), prize: c.prize, kind: c.kind };
+}
 
 export function createChallenges(scene, taxi, hud, jobs, opts) {
   const box = document.getElementById('chals');
@@ -400,8 +413,15 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (b.dataset.close) box.hidden = true;
   });
 
+  function medalState(id) {
+    const c = CHALLENGES.find((x) => x.id === id);
+    if (!c) return null;
+    return { medals: readMedals()[id] || {}, best: bestFor(c), tiers: tiersFor(c), prize: c.prize, kind: c.kind };
+  }
+
   return {
     open() { rec=readRec();render(); if (box) box.hidden = false; },
+    medalState,
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
     close() { if (box) box.hidden = true; },

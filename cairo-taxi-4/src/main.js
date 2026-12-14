@@ -45,13 +45,14 @@ import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { initCg, cgLoadingStop, cgGameplayStart, cgGameplayStop } from './cg-bridge.js';
 import { setPaused as clockSetPaused } from './clock.js';
+import { installSaveBridge, migrateLocalToCloud } from './save.js';   // b389: الحفظ على SDK.data
 import { createLobby } from './lobby.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b388';
+const BUILD = 'b390';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -553,6 +554,8 @@ async function boot() {
     pauseGame: () => { qaPaused = true; },
     resumeGame: () => { qaPaused = false; }
   }).then((ok) => {
+    /* b389: بعد ما الـSDK يبقى جاهز — نلف الحفظ ونرفع أي حفظ محلي قديم مرة واحدة. */
+    try { installSaveBridge(); if (ok) migrateLocalToCloud(); } catch (e) {}
     if (ok) { cgLoadingStop(); cgGameplayStart(); }
     /* b379: فشل SDK المنصة كان بيتبلع — اللعبة تشتغل من غير إعلانات ولا gameplayStart
        ولا حفظ سحابي ومحدش يعرف. */
@@ -1662,6 +1665,16 @@ function loop() {
     && !document.querySelector('.meta-root.on')
     && !(hud && hud.cardOpen && hud.cardOpen());
   if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
+  /* b390: شيب الفلوس في الهود (لاتيني بقاعدة جرجس) كان بيبان مع بيل الفلوس في شاشة
+     الميتا (عربي) على نفس الشاشة — رقمين لنفس الحاجة. الشيب بيختفي ورا أي قايمة. */
+  try {
+    const cashEl = document.getElementById('cash');
+    if (cashEl) {
+      const menuUp = !!(document.querySelector('.meta-root.on') || elShown('chals') || elShown('garage') || elShown('lobby'));
+      const want = menuUp ? 'hidden' : 'visible';
+      if (cashEl.style.visibility !== want) cashEl.style.visibility = want;
+    }
+  } catch (e) {}
   if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
