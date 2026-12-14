@@ -77,16 +77,17 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     return finishOrder.map((id, i) => (i + 1) + '. ' + (NAMES[id] || id)).join('  ·  ');
   }
 
-  function circuitPointAt(dist) {
+  function circuitPointAt(dist, hint) {
     if (!CIRCUIT || !CUM.len) return { x: 0, z: 0, dx: 0, dz: 1 };
     const n = CIRCUIT.pts.length;
     const d = ((dist % CUM.len) + CUM.len) % CUM.len;
-    let i = 0;
+    /* b370: hint = آخر قطعة وصلها الخصم — بنبدأ منها بدل ما نلف على ١٨٠ نقطة كل فريم. */
+    let i = (hint > 0 && hint < n && CUM.cum[hint] <= d) ? hint : 0;
     while (i < n && CUM.cum[i + 1] < d) i++;
     const a = CIRCUIT.pts[i % n], b = CIRCUIT.pts[(i + 1) % n];
     const seg = Math.max(1e-6, CUM.cum[i + 1] - CUM.cum[i]);
     const f = (d - CUM.cum[i]) / seg;
-    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz };
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz, i };
   }
 
   /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
@@ -143,7 +144,10 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   function placeAI(a) {
     if (!a || !a.body) return;
-    const q = circuitPointAt(CUM.cum[startIdx] + a.total);
+    /* b370: circuitPointAt بتلف على ~١٨٠ نقطة كل فريم لكل خصم. بنبدأ البحث من آخر قطعة
+       وصلها الخصم — التقدّم بطيء فمفيش داعي نبدأ من الصفر كل مرة. */
+    const q = circuitPointAt(CUM.cum[startIdx] + a.total, a.seg);
+    a.seg = q.i;
     const yaw = Math.atan2(q.dx, q.dz);
     a.body.position.x = q.x; a.body.position.z = q.z;
     a.body.rotation.y = yaw;
@@ -174,13 +178,14 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   const digits = (s) => isEn() ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
   function fmtTime(sec) {
     const m = Math.floor(sec / 60), s2 = sec - m * 60;
-    return digits(m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1));
+    return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
   }
   function paintPos() {
     if (!posEl) return;
     const rows = standings();
     const rank = rows.findIndex((r) => r.you) + 1;
-    posEl.textContent = digits(rank + '/' + rows.length);
+    const posTxt = rank + '/' + rows.length;
+    if (posEl.textContent !== posTxt) posEl.textContent = posTxt;   // b370: كتابة عند التغيّر بس
     const running = state === 'run';
     posEl.style.display = running ? 'block' : 'none';
     if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
@@ -200,7 +205,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         arrowEl.title = Math.round(Math.hypot(tx, tz)) + ' m';
       }
     }
-    if (timeEl) timeEl.textContent = fmtTime(elapsed);
+    if (timeEl) { const tt = fmtTime(elapsed); if (timeEl.textContent !== tt) timeEl.textContent = tt; }   // b370: ٦٠ كتابة/ث ← عند التغيّر بس
   }
 
   function build(n) {
@@ -411,7 +416,8 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         const gm = gates[i].mat;
         if (!gm) continue;
         const d = Math.hypot(camP.x - gates[i].x, camP.z - gates[i].z);
-        gm.alpha = d >= 8 ? 0.85 : Math.max(0.08, 0.85 * (d / 8));
+        const na = d >= 8 ? 0.85 : Math.max(0.08, 0.85 * (d / 8));
+        if (Math.abs((gm.alpha || 0) - na) > 0.01) gm.alpha = na;   // b370: ٨ كتابات/فريم ← عند التغيّر بس
       }
     }
     if (state === 'count') {
