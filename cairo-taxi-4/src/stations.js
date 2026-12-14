@@ -448,7 +448,8 @@ export function createStations(scene, spots, opts) {
       m.emissiveTexture = A.tex;
       m.emissiveColor = new Color3(0.55, 0.55, 0.55);
       m.specularColor = new Color3(0, 0, 0);
-      m.backFaceCulling = false;   // اللافتة تبان من الوشين مهما كان اتجاه الميش
+      /* b335: كانت بتعرض النص مرايا من ضهرها — بقى وش واحد مقروء */
+      m.backFaceCulling = true;
       return m;
     })(), false);
     // لافتات المحطة اتكتبت في إحداثيات محلية — بنحطها في مكانها بدوران المحطة

@@ -311,7 +311,7 @@ export function createJobs(scene, taxi, hud) {
   const pos = () => taxi.root.position;
   const dist = (t) => { const p = pos(); return Math.hypot(t.x - p.x, t.z - p.z); };
   // وقت السباق الهود بيعرض السباق بس — نصوص الفري رووم (قرّب/وقّف…) مالهاش لازمة
-  const say = (text) => { if (document.body && document.body.classList.contains('racing')) return; if (hud.setJob) hud.setJob(text); };
+  const say = (text, holdMs) => { if (document.body && document.body.classList.contains('racing')) return; if (hud.setJob) hud.setJob(text, holdMs); };
   const onStreetEdge=(p,s)=>{
     if(!s?.axis)return false;
     const along=s.axis==='z'?p.z:p.x, cross=s.axis==='z'?p.x:p.z;
@@ -476,7 +476,7 @@ export function createJobs(scene, taxi, hud) {
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     if (hud && hud.toast) hud.toast(tr('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)'), 5200, 'danger');
-    say(tr('المشوار اتلغى · ') + J.name + tr(' نزل · ') + meters + tr(' م'));
+    say(tr('المشوار اتلغى · ') + J.name + tr(' نزل · ') + meters + tr(' م'), 8000);
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
@@ -528,7 +528,7 @@ export function createJobs(scene, taxi, hud) {
     const secs = Math.round((simMs - J.t0) / 1000);
     if (aud && aud.say) aud.say(tr('لا لا، أنا نازل هنا. اتأخرت عليّا'));
     if (hud && hud.toast) hud.toast(tr('خلص الوقت — ') + J.name + tr(' نزل ومشي'), 5200, 'danger');
-    say(tr('خلص الوقت · ') + J.name + tr(' نزل · العداد وقف عند ') + fare + tr(' ج.م'));
+    say(tr('خلص الوقت · ') + J.name + tr(' نزل · العداد وقف عند ') + fare + tr(' ج.م'), 8000);
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
@@ -609,7 +609,7 @@ export function createJobs(scene, taxi, hud) {
     if (aud && aud.say && ok !== false) aud.say(tr('شكراً يا باشا'));
     say(isEn()
       ? ('Arrived' + why + ' · fare ' + fmtMoney(fare) + (tip ? ' + tip ' + fmtMoney(tip) : '') + (combo ? ' + combo ' + fmtMoney(combo) : '') + ' = ' + fmtMoney(total))
-      : ('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م'));
+      : ('وصلنا' + why + ' · أجرة ' + fare + ' ج.م' + (tip ? ' + بقشيش ' + tip : '') + (combo ? ' + مكافأة ' + combo : '') + ' = ' + total + ' ج.م'), 8000);
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {

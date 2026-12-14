@@ -994,7 +994,9 @@ export function buildCity(scene, q, opts = {}) {
   plateMat.diffuseTexture = plateAtlas.tex; plateMat.diffuseColor = new Color3(0, 0, 0);
   plateMat.emissiveTexture = plateAtlas.tex; plateMat.emissiveColor = new Color3(0.75, 0.75, 0.75);
   plateMat.specularColor = new Color3(0.1, 0.1, 0.1);
-  plateMat.backFaceCulling = false;
+  /* b335: الوش الخلفي للافتة كان بيقرا النص معكوس (مرايا) — قفلنا الوش الخلفي
+     وبقى لكل لافتة كواد تاني بنفس الـUV متجه للضهر. */
+  plateMat.backFaceCulling = true;
   signMats.push(plateMat);
   const plateQuads = [];
   const platePoles = new Map();
@@ -1004,8 +1006,12 @@ export function buildCity(scene, q, opts = {}) {
       const sNS = STREETS[i], sEW = STREETS[10 + 1 + j];
       const px2 = gx(i) + wNS(i) / 2 + 3.2, pz2 = gz(j) + wEW(j) / 2 + 3.2;
       const r1 = plateAtlas.uv.get(sNS.ar), r2 = plateAtlas.uv.get(sEW.ar);
-      if (r1) plateQuads.push({ x: px2, y: 3.6, z: pz2, w: 3.2, h: 1.0, yaw: Math.PI * 0.75, u0: r1.u0, v0: r1.v0, u1: r1.u1, v1: r1.v1 });
-      if (r2) plateQuads.push({ x: px2, y: 4.65, z: pz2, w: 3.2, h: 1.0, yaw: -Math.PI * 0.25, u0: r2.u0, v0: r2.v0, u1: r2.u1, v1: r2.v1 });
+      const pushPlate = (r, y, yaw) => {
+        plateQuads.push({ x: px2, y, z: pz2, w: 3.2, h: 1.0, yaw, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
+        plateQuads.push({ x: px2, y, z: pz2, w: 3.2, h: 1.0, yaw: yaw + Math.PI, u0: r.u0, v0: r.v0, u1: r.u1, v1: r.v1 });
+      };
+      if (r1) pushPlate(r1, 3.6, Math.PI * 0.75);
+      if (r2) pushPlate(r2, 4.65, -Math.PI * 0.25);
       addInst(platePoles, 'pp', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(px2, 2.2, pz2)));
     }
   }
@@ -1058,9 +1064,10 @@ export function buildCity(scene, q, opts = {}) {
     const m = new StandardMaterial('bbm' + bbMats.length, scene);
     m.disableLighting=true; m.diffuseColor.set(0,0,0);
     m.emissiveTexture=t; m.emissiveColor.set(0,0,0); m.specularColor.set(0,0,0);
-    m.specularColor = new Color3(0.05, 0.05, 0.05); m.backFaceCulling = false;
+    /* b335: البيلبورد كان بيعرض النص مرايا من ضهره — قفلنا الضهر وبنعمل كواد تاني */
+    m.specularColor = new Color3(0.05, 0.05, 0.05); m.backFaceCulling = true;
     bbMats.push(m); signMats.push(m);
-    const panel=wallMesh('bb' + bbMats.length,[{x,y,z,w,h,yaw,u0:0,v0:0,u1:1,v1:1}],m,scene,root);
+    const panel=wallMesh('bb' + bbMats.length,[{x,y,z,w,h,yaw,u0:0,v0:0,u1:1,v1:1},{x,y,z,w,h,yaw:yaw + Math.PI,u0:0,v0:0,u1:1,v1:1}],m,scene,root);
     panel.setEnabled(t.isReady());
     if(!t.isReady())t.onLoadObservable.addOnce(()=>panel.setEnabled(true));
   };

@@ -95,6 +95,19 @@ export function createHUD(opts) {
   const streetAr = document.querySelector('#street .ar');
   const streetEn = document.querySelector('#street .en');
   const jobEl = document.querySelector('#job .ar');
+  /* b335: سطر المشوار كان بيفضل على الشاشة للأبد بعد ما المشوار يخلص.
+     بقى ينمسح لوحده بعد مدة، وأي سطر جديد بيلغي المؤقت. */
+  let jobClearTimer = 0;
+  const armJobClear = (ms) => {
+    if (jobClearTimer) clearTimeout(jobClearTimer);
+    jobClearTimer = setTimeout(() => {
+      jobClearTimer = 0;
+      if (!jobEl) return;
+      jobEl.dataset.jobText = ''; jobEl.textContent = '';
+      const bx = jobEl.parentElement;
+      if (bx) { bx.style.maxHeight = ''; bx.style.overflow = ''; }
+    }, ms || 7000);
+  };
   const cashEl = document.getElementById('cash');
   const fuelBar = document.getElementById('fuelbar');
   const dmgBar = document.getElementById('dmgbar');
@@ -679,9 +692,11 @@ export function createHUD(opts) {
     },
     setQuality(k) { setActive(qButtons, k); },
     station(info) { stationBar(info); },
-    setJob(t) {
+    setJob(t, holdMs) {
       if (!jobEl) return;
       const str = String(t == null ? '' : t);
+      if (jobClearTimer) { clearTimeout(jobClearTimer); jobClearTimer = 0; }
+      if (str && holdMs > 0) armJobClear(holdMs);
       if (jobEl.dataset.jobText === str) return;
       jobEl.dataset.jobText = str;
       const i = str.lastIndexOf('\u00b7');

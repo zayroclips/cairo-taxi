@@ -49,7 +49,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b334';
+const BUILD = 'b335';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -64,7 +64,17 @@ const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
 const colliderNames = new Map();
 const boundaryWalls = [];
-const perf = { draws: 0, max: 0, triangles: 0 };
+const perf = { draws: 0, max: 0, triangles: 0, sdraws: 0, striangles: 0, inShadow: false };
+/* b335: عشان perf() تفرّق بين المشهد الأساسي وخريطة الضل، بنعلّم الفريم وقت ما
+   خريطة الضل بتترسم — الـRTT بيولّع قبل/بعد الرسم بتاعه. */
+function markShadowPass() {
+  try {
+    const sm = shadowGen && shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
+    if (!sm) return;
+    if (sm.onBeforeRenderObservable) sm.onBeforeRenderObservable.add(() => { perf.inShadow = true; });
+    if (sm.onAfterRenderObservable) sm.onAfterRenderObservable.add(() => { perf.inShadow = false; });
+  } catch (e) {}
+}
 
 let lastErrToast = 0;
 function fail(e) {
@@ -130,6 +140,8 @@ let world;
 let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-10, 1.5, 62);
 let camMode = 0;
+let shakeT = 0, rollCur = 0;   // b335: إحساس السرعة — اهتزاز وميل
+const _rollDir = new Vector3(), _rollUp = new Vector3(), _rollSide = new Vector3();
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0, perchedT = 0;
@@ -241,6 +253,7 @@ async function boot() {
     shadowGen.usePercentageCloserFiltering = true;
     shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    markShadowPass();
   }
 
   await stage(0.42, 'بناء وسط البلد وميدان التحرير…');
@@ -294,6 +307,21 @@ async function boot() {
   snapCamera();
   applySpotCam();
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
+  /* b335: ظل ملامس تحت التاكسي. في b334 الكود ده كان غلط جوّه autoPilot (اللي بيشتغل
+     في ?qa=1 بس) فالتاكسي مكانش ليه ظل في اللعب الحقيقي. */
+  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 4.6, height: 2.6 }, scene);
+  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.62);
+  taxiBlobMesh.isPickable = false;
+  taxiBlobMesh.alwaysSelectAsActiveMesh = true;
+  taxiBlobMesh.renderingGroupId = 0;
+  taxiBlobMesh.onBeforeRenderObservable.add(() => {
+    const tp = taxi.root.position;
+    const tq = taxi.root.rotationQuaternion;
+    taxiBlobMesh.position.set(tp.x, 0.035, tp.z);
+    taxiBlobMesh.rotation.y = tq
+      ? Math.atan2(2 * (tq.w * tq.y + tq.x * tq.z), 1 - 2 * (tq.y * tq.y + tq.z * tq.z))
+      : (taxi.root.rotation ? taxi.root.rotation.y : 0);
+  });
   // مباني المدينة مش بترمي ظل: الظل بيتبني كل فريم لكل الـcasters وده كان بيقتل الـFPS
   // على الشاشات الكبيرة. ظل العربية والمرور والمشاة كفاية على مستوى الشارع.
   // if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
@@ -343,8 +371,14 @@ async function boot() {
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
     engine[name] = function (mode, start, count, instances) {
-      perf.draws++;
-      if (mode === 0) perf.triangles += (count / 3) * (instances || 1);
+      // b335: رقمين منفصلين — pass المشهد الأساسي وpass خريطة الضل
+      if (perf.inShadow) {
+        perf.sdraws++;
+        if (mode === 0) perf.striangles += (count / 3) * (instances || 1);
+      } else {
+        perf.draws++;
+        if (mode === 0) perf.triangles += (count / 3) * (instances || 1);
+      }
       return draw(mode, start, count, instances);
     };
   }
@@ -676,7 +710,12 @@ async function boot() {
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
-    perf: () => ({ dc: perf.draws, triangles: Math.round(perf.triangles), max: perf.max, active: scene.getActiveMeshes().length }),
+    perf: () => ({
+      dc: perf.draws, triangles: Math.round(perf.triangles),
+      dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
+      dcTotal: perf.draws + perf.sdraws, trianglesTotal: Math.round(perf.triangles + perf.striangles),
+      max: perf.max, active: scene.getActiveMeshes().length
+    }),
     eco: () => eco.state(),
     // ?qa=1 بس: نفس مسار زرار التفويلة/الإصلاح في المحطة بالحرف — لاختبار الدخان من الكونسول
     ecoRefuel: () => (qaActive() && eco && eco.refuel ? eco.refuel() : null),
@@ -944,6 +983,7 @@ function setQuality(k) {
     shadowGen = new ShadowGenerator(q.shadow, sun);
     shadowGen.usePercentageCloserFiltering = true;
     shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    markShadowPass();
     for (const m of taxi.meshes) shadowGen.addShadowCaster(m);
     // Match boot: do not add all city geometry to the shadow pass.
   }
@@ -1038,17 +1078,6 @@ function autoPilot(inp) {
   if (jst !== 'pickup' && jst !== 'drop') { autoOn = false; inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
   const g = jobs && jobs.goal ? jobs.goal() : null;
   if (!g) { inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
-  // b334: ظل ملامس تحت التاكسي — قرص أرضي بيتحرك مع العربية كل إطار
-  const taxiBlob = MeshBuilder.CreateGround('taxiBlob', { width: 4.6, height: 2.6 }, scene);
-  taxiBlob.material = blobShadowMaterial(scene, 'taxiBlob', 0.62);
-  taxiBlob.isPickable = false;
-  taxiBlob.renderingGroupId = 0;
-  taxiBlob.onBeforeRenderObservable.add(() => {
-    const tp = taxi.root.position;
-    taxiBlob.position.set(tp.x, 0.035, tp.z);
-    taxiBlob.rotation.y = taxi.root.rotation ? taxi.root.rotation.y : 0;
-  });
-
   const p = taxi.root.position;
   const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
   const q = taxi.root.rotationQuaternion;
@@ -1409,7 +1438,7 @@ function tuneRenderScale(dtMs) {
 
 function renderFrame() {
   if (qaSkipRender) return;
-  perf.draws = perf.triangles = 0;
+  perf.draws = perf.triangles = perf.sdraws = perf.striangles = 0;
   scene.render();
   perf.max = Math.max(perf.draws, perf.max);
 }
@@ -1567,6 +1596,9 @@ function loop() {
   {
     let fovWant = fovForViewport(engine);
     try { if (turbo && turbo.state && turbo.state().active) fovWant += 0.14; } catch (e) {}
+    /* b335: الـFOV بيفتح مع السرعة نفسها (مش التربو بس) */
+    const sfFov = Math.min(1, Math.abs(taxi.speed || 0) / 26);
+    fovWant += 0.085 * sfFov * sfFov;
     if (cam) cam.fov += (fovWant - cam.fov) * Math.min(1, dt * 6);
   }
   updateCamera(dt);
@@ -1699,6 +1731,7 @@ function snapCamera() {
 
 function updateCamera(dt) {
   const p = taxi.root.position;
+  if (camMode !== 0) cam.upVector.set(0, 1, 0);   // b335: كاميرات الـQA مش بتاخد ميل
   // b314: كاميرا QA ثابتة حوالين العربية — الزاوية/المسافة/الارتفاع بأيدينا عشان
   // نقدر نصوّر العربية من ٣/٤ قدام من غير ما نسوق. للـQA بس (?qa=1).
   if (camMode === 7 && camOverride) {
@@ -1772,6 +1805,37 @@ function updateCamera(dt) {
   _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.exp(-12 * dt));
   cam.setTarget(camLook);
+  /* b335: إحساس السرعة — اهتزاز خفيف بيزيد مع السرعة، وميل في المنعطفات.
+     كود بحت: مفيش أصول ولا ملفات، والتكلفة حسبة رياضية على الفريم. */
+  const sfN = Math.min(1, Math.abs(taxi.speed || 0) / 26);
+  shakeT += dt;
+  const amp = 0.011 * sfN * sfN;
+  if (amp > 1e-4) {
+    cam.position.x += Math.sin(shakeT * 41.3) * amp;
+    cam.position.y += Math.sin(shakeT * 57.7 + 1.7) * amp * 0.6;
+    cam.position.z += Math.cos(shakeT * 47.9 + 3.1) * amp;
+  }
+  const rollWant = Math.max(-0.05, Math.min(0.05,
+    ((taxi.steerAngle || 0) * 0.55 + (taxi.driftSigned || 0) * 0.35) * sfN));
+  rollCur += (rollWant - rollCur) * Math.min(1, dt * 7);
+  if (Math.abs(rollCur) > 1e-4) {
+    _rollDir.copyFrom(camLook).subtractInPlace(cam.position);
+    const len = _rollDir.length();
+    if (len > 1e-3) {
+      _rollDir.scaleInPlace(1 / len);
+      _rollUp.set(0, 1, 0);
+      const dot = _rollUp.dot(_rollDir);
+      _rollUp.subtractInPlace(_rollDir.scale(dot));
+      if (_rollUp.lengthSquared() > 1e-6) {
+        _rollUp.normalize();
+        Vector3.CrossToRef(_rollDir, _rollUp, _rollSide);
+        const cc = Math.cos(rollCur), ss = Math.sin(rollCur);
+        cam.upVector.set(_rollUp.x * cc + _rollSide.x * ss, _rollUp.y * cc + _rollSide.y * ss, _rollUp.z * cc + _rollSide.z * ss);
+      }
+    }
+  } else {
+    cam.upVector.set(0, 1, 0);
+  }
 }
 
 boot().catch(fail);
