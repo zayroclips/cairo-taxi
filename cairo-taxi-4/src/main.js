@@ -49,7 +49,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b337';
+const BUILD = 'b339';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -661,6 +661,8 @@ async function boot() {
       return out.slice(0, 40);
     },
     onPad: () => padOn,
+    /* b339: عرض سطر المشوار على المستوى الأعلى — اختبار مؤقت السطر من غير سواقة */
+    setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); const e = document.querySelector('#job .ar'); return e ? e.textContent : null; },
     // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
     // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
     // b321: الجراج بيفتح على الورشة لو العربية متضررة (مكان زرار التصليح)
@@ -696,6 +698,8 @@ async function boot() {
       return camOverride;
     },
     camReset: () => { if (!qaActive()) return null; camOverride = null; camMode = 0; return true; },
+    /* b338: عرض سطر المشوار في الـQA — عشان اختبار المؤقت يبقى حتمي من غير سواقة */
+    setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); return hud && hud.jobText ? hud.jobText() : null; },
     place: (x, z) => {
       if (!qaActive()) return null;
       const px2 = Number(x), pz2 = Number(z);
