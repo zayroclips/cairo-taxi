@@ -387,11 +387,16 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       const lines = [orderText()];
       /* b367: ترتيب واضح برقم مركز لكل واحد لسه بيسابق (كانت أسماء مقلوبة ٣·٢·١). */
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
-      if (finishOrder.length < totalRacers) lines.push((isEn() ? 'Still racing: ' : 'لسه بيسابقوا: ') +
-        still.map((r, i) => digits(myPlace + 1 + i) + '· ' + NAMES[r.id]).join(' · '));
+      /* b368: سطر واحد بالنقط الوسطى كان بيتقلب بصريًا في العربي — بقى بند في كل سطر. */
+      if (finishOrder.length < totalRacers) {
+        lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
+      }
       sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>';
     }
-    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + secs.toFixed(1) + ' s · +' + prize + ' EGP') : ('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م'));
+    /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
+       بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
+    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + fmtTime(secs) + ' · +' + prize + ' EGP') : ('سباق خلص · ' + fmtTime(secs) + ' · +' + digits(prize) + ' ج.م'));
     finishTimer=setTimeout(stop, 7000);   // b367: ٣.٥ ث كانت قليلة لقراءة الترتيب
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
