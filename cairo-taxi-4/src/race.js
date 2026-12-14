@@ -70,6 +70,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
+  let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
   function orderText() {
@@ -130,7 +131,11 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         trim.isPickable = false; trim.rotationQuaternion = null;
       }
       meshes.push(root); if (trim) meshes.push(trim);
-      const rec = { body: root, cabin: trim, total: -18 - i * 12, speed: aiSpeeds[i % aiSpeeds.length], finished: false };
+      /* b366: الخصوم كانوا بيبدأوا ١٨/٣٠/٤٢ م **ورا** خط البداية، فاللاعب مايشوفهمش أبدًا
+         (كاميرا مطاردة بدون مرايا). بقوا على الشبكة **قدّامه** — ١٢/٢٤/٣٦ م — ومسافة
+         الفوز بتاعتهم بتزيد بنفس المقدار عشان أوقاتهم تفضل زي ما هي بالظبط. */
+      const headStart = 12 + i * 12;
+      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], finished: false };
       ai.push(rec);
       placeAI(rec);
     }
@@ -153,7 +158,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
       a.total += a.speed * dt;
       placeAI(a);
-      if (!a.finished && goal > 0 && a.total >= goal) { a.finished = true; recordFinish('ai' + i); }
+      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i); }
     }
   }
 
@@ -222,10 +227,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       /* b356: بوابة خط البداية/النهاية مكانتش بتتعمل خالص. العربية بتقف على نفس
          النقطة، فالكاميرا كانت بتبقى جوه الإطار والميش الأزرق الشفاف يغطي نص الشاشة.
          خط النهاية فاضل مرسوم أبيض على الأسفلت. وباقي البوابات اتخنّت وبقى ليها عمق. */
+      /* b366: بوابة النهاية مكانتش مرسومة خالص بعد b356، فالمخرج الوحيد كان قايمة الوقفة:
+         اللاعب يعدّي خط النهاية من حارة بعيدة، والشرط القديم (٣ م) مايحسبهاش، والعداد يفضل شغال.
+         رجعنا نرسمها بإطار أبيض + اتساع الشرط لعرض الإطار نفسه. */
       const isFinishGate = (i === count - 1);
       const POST = 0.55, PH = 5.6, BAR_H = 0.6;
       let gateMesh = null, mat = null;
-      if (!isFinishGate) {
+      {
         const parts = [];
         for (const sgn of [-1, 1]) {
           const post = MeshBuilder.CreateBox('gatePost' + i + (sgn < 0 ? 'L' : 'R'), { width: POST, height: PH, depth: POST }, scene);
@@ -241,11 +249,11 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         if (!gateMesh) { gateMesh = parts[0]; for (let k = 1; k < parts.length; k++) parts[k].dispose(); }
         gateMesh.name = 'raceGate' + i;
         mat = new StandardMaterial('raceGateMat' + i, scene);
-        mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
+        mat.emissiveColor = isFinishGate ? new Color3(0.95, 1, 0.95) : new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
         mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false;
         meshes.push(gateMesh);
       }
-      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz });
+      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW });
     }
     buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
@@ -296,6 +304,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   function highlight() {
     for (let i = 0; i < gates.length; i++) {
       if (!gates[i].mat) continue;
+      if (i === gates.length - 1) continue;   // بوابة النهاية بيفضل لونها الأبيض
       const on = i === idx;
       gates[i].mat.emissiveColor = on ? new Color3(0.25, 1, 0.5) : new Color3(0.18, 0.5, 0.8);
     }
@@ -345,10 +354,11 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const walletBefore=jobs.money();
     finishedSeconds=secs;
     recordFinish('me');
-    /* b352: الجايزة بقت على المركز — الفوز ليه وزن، والخسارة مش بتدفع زي الفوز */
-    const placeMult = [1.6, 1.15, 0.8, 0.5];
+    /* b366: سلّم ثابت لكل مركز بدل المضاعفات — اللاعب يعرف رقمه قبل ما يبدأ.
+       الأول في ٨٥ث = ٥٧٠ · الرابع في ١٣٠ث = ١٢٠ (فرق ٤.٧× بدل ٣.٢×). */
+    const placePrize = [500, 300, 200, 120];
     const myIdx = Math.max(0, finishOrder.indexOf('me'));
-    const prize = Math.round((90 + Math.max(0, 180 - secs) * 2) * placeMult[Math.min(myIdx, 3)]);
+    const prize = (placePrize[Math.min(myIdx, 3)] || 120) + Math.round(Math.max(0, 120 - secs) * 2);
     jobs.addMoney(prize);
     const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
@@ -402,9 +412,20 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const perpX = g.dz, perpZ = -g.dx;
     const along = (p.x - g.x) * g.dx + (p.z - g.z) * g.dz;
     const lateral = Math.abs((p.x - g.x) * perpX + (p.z - g.z) * perpZ);
-    const crossed = lastAlong !== null && lastAlong < 0 && along >= 0 && lateral < 3.0;
+    /* b366: الشرط كان `lateral < 3.0` = ممر ٦ م في طريق ٢٠-٢٤ م، واللاعب بيعدّي من أي حارة.
+       بقى عرض الإطار نفسه (نصف عرضه لكل ناحية) — البوابة المنطقية = البوابة اللي شايفها. */
+    const gateHalfW = g.halfW || 9;
+    const planeCrossed = lastAlong !== null && lastAlong < 0 && along >= 0;
+    let crossed = planeCrossed && lateral < gateHalfW;
+    /* شبكة أمان: عدّى مستوى البوابة برّه الإطار؟ ما تعلّقش السباق للأبد — بتتحسب بعد ٣ ث. */
+    if (planeCrossed && !crossed) {
+      const nn = performance.now();
+      if (!missedAt) missedAt = nn;
+      else if (nn - missedAt > 3000) { crossed = true; missedAt = 0; }
+    } else if (along < 0) missedAt = 0;
     lastAlong = along;
     if (crossed) {
+      missedAt = 0;
       idx++;
       resetGateTracker();
       if (idx >= gates.length) {
