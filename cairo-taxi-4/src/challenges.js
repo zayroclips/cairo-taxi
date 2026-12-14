@@ -196,7 +196,7 @@ export function createChallenges(scene, taxi, hud, jobs) {
       // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
       if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' ' + t('· خدوش') + ' ' + Math.round(st.damage) + ' · ' +
-        (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'needs a passenger' : 'لازم زبون في العربية')));
+        (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'needs a passenger' : 'لازم راكب في العربية')));
       st.score += sp * dt;
       if (st.damage > 12) { finish(false, t('خدشت العربية')); return; }
       if (st.score > c.target) finish(true, t('وصلت نضيف'));
