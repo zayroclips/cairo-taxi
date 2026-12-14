@@ -287,8 +287,10 @@ html[lang="en"] .ltitle-en{display:block;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing #cash{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
 /* b348: نص النتيجة كان ٦٢px وبيلف على ٣ سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
-#race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:0 8px;}
-#race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;}
+#race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:10px 18px;
+  background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.38);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
+#race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;padding:8px 14px;
+  background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.24);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
 /* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
    بيوصّل للاتنين مفتوحين في نفس الوقت. متغيّرهاش من غير ما تراجع screens.js esc(). */

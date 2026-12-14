@@ -1,6 +1,7 @@
 import { saveKey } from './qa-mode.js';
 // السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';   // b349: دمج أجزاء البوابة في ميش واحد
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
@@ -173,13 +174,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const count = n || 8;
     for (let i = 0; i < count; i++) {
       const q = CIRCUIT ? CIRCUIT.pts[(startIdx + Math.round((i + 1) * total / count)) % total] : { x: 0, z: 0 };
-      /* b348: البوابة كانت قطرها ١١م وبتاخد نص الشاشة — بقت ٦٫٥م */
-      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 6.5, thickness: 0.45, tessellation: 26 }, scene);
+      /* b349: حلقة أصغر (٦م) وشفافة — مش بتملا الكادر ومش بتحجب الرؤية */
+      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 6.0, thickness: 0.34, tessellation: 26 }, scene);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(q.x, 2.5, q.z);
+      ring.position.set(q.x, 2.4, q.z);
       const mat = new StandardMaterial('raceGateMat' + i, scene);
       mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
-      mat.disableLighting = true; ring.material = mat; ring.isPickable = false;
+      mat.disableLighting = true; mat.alpha = 0.55; ring.material = mat; ring.isPickable = false;
       meshes.push(ring);
       gates.push({ x: q.x, z: q.z, ring, mat });
     }
@@ -265,7 +266,8 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
-    try { document.body.classList.remove('racing'); } catch (e) {}
+    /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
+       فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
     recordFinish('me');
     if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
     const myPlace = finishOrder.indexOf('me') + 1;
