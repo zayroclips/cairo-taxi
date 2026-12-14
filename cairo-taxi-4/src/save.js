@@ -18,8 +18,11 @@ export function installSaveBridge() {
   if (installed || typeof window === 'undefined' || !window.Storage) return installed;
   installed = true;
   try {
+    /* مهم: في كروم `localStorage.setItem` ملكية على الكائن نفسه (own property) مش على
+       Storage.prototype — فلفّ البروتوتايب لوحده مش بيمسك أي نداء. بنلف الاتنين. */
     const proto = window.Storage.prototype;
     const get0 = proto.getItem, set0 = proto.setItem, rem0 = proto.removeItem;
+    const lsObj = window.localStorage;
     proto.getItem = function (k) {
       try {
         if (PREFIX.test(String(k))) {
@@ -44,6 +47,12 @@ export function installSaveBridge() {
       } catch (e) {}
       return rem0.call(this, k);
     };
+    try {
+      const g1 = lsObj.getItem, s1 = lsObj.setItem, r1 = lsObj.removeItem;
+      lsObj.getItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) { const v = s.get(k); if (v != null) return String(v); } } } catch (e) {} return g1.call(this, k); };
+      lsObj.setItem = function (k, v) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.set(k, String(v)); } } catch (e) {} return s1.call(this, k, v); };
+      lsObj.removeItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); } } catch (e) {} return r1.call(this, k); };
+    } catch (e) {}
     return true;
   } catch (e) { return false; }
 }
