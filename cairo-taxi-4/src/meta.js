@@ -589,6 +589,15 @@ export function createMeta(jobs, taxi, opts) {
     if (taxi && taxi.setTuning) taxi.setTuning({ power: e.power, speed: e.speed, grip: e.grip });
     try { if (jobs && jobs.setFareMul) jobs.setFareMul(e.fareMul); } catch (err) {}
     try { window.__ct4Fx = e; } catch (err) {}
+    /* b364: اللاعب بيدفع ١٥٠٠+ ج.م على عربية، الأداء بيتغيّر فعلًا والشكل لأ — كان بيفضل
+       سايق نفس التاكسي الأبيض. اللون موجود في CLASSIC_CARS، ودهان الجايزة من تحدي اليوم
+       (ct4.gift.paint.v1) ليه الأولوية لو موجود. الموديل المختلف شغل أكبر — لسه مؤجل. */
+    try {
+      let giftPaint = null;
+      try { giftPaint = JSON.parse(localStorage.getItem('ct4.gift.paint.v1') || 'null'); } catch (e2) {}
+      const paint = giftPaint || (CLASSIC_CARS.find((x) => x.id === e.car) || carById('lada')).color;
+      if (taxi && taxi.setPaint && paint) taxi.setPaint(paint);
+    } catch (err) {}
     if (opts && opts.onEffects) opts.onEffects(e);
   }
 
