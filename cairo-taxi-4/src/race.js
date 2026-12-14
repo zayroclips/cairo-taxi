@@ -22,10 +22,23 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   /* b387: حد السباقات اليومي — أول ٣ سباقات بجايزة كاملة، وبعدهم ٣٠٪. السباق كان بيكسب
      ~٤٠× المشوار، فده كان بيقتل حلقة الزبون → الأجرة → التطوير. */
   const DAY_KEY = 'race.day';
-  function dayStamp() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  function racesToday() { try { const o = JSON.parse(localStorage.getItem(saveKey(DAY_KEY)) || '{}'); return o.day === dayStamp() ? (o.n || 0) : 0; } catch (e) { return 0; } }
-  function bumpRaces() { try { localStorage.setItem(saveKey(DAY_KEY), JSON.stringify({ day: dayStamp(), n: racesToday() + 1 })); } catch (e) {} }
-  const FULL_RACES = 3, CAP_MUL = 0.3;
+  /* b388: الساعة بتاعة الجهاز مش مرجع موثوق — اللاعب يغيّر تاريخ الموبايل وياخد ٣ سباقات
+     كاملة كل مرة. القاعدة: بنصفّر العدّاد لما اليوم يتغيّر للأمام بس. لو الساعة رجعت لورا
+     (ts أحدث من دلوقتي بأكتر من دقيقة) بنحافظ على العدّاد زي ما هو. */
+  /* b388: العدّاد اليومي بقى **نافذة متحركة ٦ ساعات** بدل «تاريخ اليوم». تاريخ اليوم كان
+     بيتصفّر بتغيير ساعة الجهاز؛ والنافذة كمان بتحسب أي طابع زمني في المستقبل (ساعة رجعت
+     لورا) على إنه «حصل حالًا»، فالرجوع لورا مابيفتحش السباق. */
+  const WINDOW_MS = 6 * 3600 * 1000, FULL_RACES = 3, CAP_MUL = 0.3, KEEP_STAMPS = 12;
+  function readDay() { try { const o = JSON.parse(localStorage.getItem(saveKey(DAY_KEY)) || '{}'); return Array.isArray(o.ts) ? o.ts : []; } catch (e) { return []; } }
+  function racesToday() {
+    const now = Date.now();
+    return readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS).length;
+  }
+  function bumpRaces() {
+    const now = Date.now();
+    const keep = readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS * 4).concat([now]).slice(-KEEP_STAMPS);
+    try { localStorage.setItem(saveKey(DAY_KEY), JSON.stringify({ ts: keep })); } catch (e) {}
+  }
 
   /* b345: حلبة مقفولة — مسار واحد ثابت حوالين بلوك ٢×٢ في شبكة الشوارع،
      بدل ٤ بوابات عشوائية على شوارع مفتوحة. نقطة البداية/النهاية بتتحط عند أقرب
@@ -429,7 +442,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
       }
       sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>'
-        + (capped ? '<br><span style="color:#f0b45a;font-weight:700">' + (isEn() ? 'Daily race prize used up — 30% from here' : 'جوايز السباق النهاردة خلصت — ٣٠٪ من هنا') + '</span>' : '');
+        + (capped ? '<br><span style="color:#f0b45a;font-weight:700">' + (isEn() ? 'Full race prize used up — 30% for the next few hours' : 'جايزة السباق الكاملة خلصت — ٣٠٪ لحد ما الـ٦ ساعات يخلصوا') + '</span>' : '');
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
