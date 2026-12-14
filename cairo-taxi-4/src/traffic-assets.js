@@ -6,9 +6,6 @@ import { modelUrl } from './character-asset.js';
 // القريبة كانت ماشية بقفاها (جرجس لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
 const RIDER_Y=0.52;   // نفس ارتفاع الراكب في traffic.js
 const DETAIL_YAW_OFFSET = 0;
-// b315: عدد العربيات اللي بتاخد الموديل المفصّل (glTF) بدل الشكل الهندسي المبسّط.
-// كان ٤ على الموبايل و١٠ على الديسكتوب — جرجس طلب ٤ بالظبط (مش ٦) عشان الأداء.
-const DETAIL_CARS = 4;
 const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
@@ -72,7 +69,7 @@ export function createTrafficAssets(scene,compact){
     until-=dt;
     if(until<=0){
       until=.3;
-      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?115:220)**2).sort((a,b)=>a.d-b.d).slice(0,DETAIL_CARS).map(o=>o.c);
+      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?115:220)**2).sort((a,b)=>a.d-b.d).slice(0,compact?4:10).map(o=>o.c);
       const wanted=new Set(nearest);
       for(const c of nearest)attach(c);
       for(const [c,s] of states)s.wanted=wanted.has(c);

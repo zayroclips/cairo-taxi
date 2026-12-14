@@ -269,18 +269,18 @@ function blockSkip(i, j) {
 // ---------- الـ12 archetype ----------
 // كل واحد geometry واحد بسيط (٤-١٢ بدائي مدمجين)، بيتنسخ بالـinstancing
 const ARCH = [
-  { id: 'apt',    w: 26, d: 22, h: 20, floors: 6, bays: 5, seed: 11 },
-  { id: 'apt2',   w: 22, d: 20, h: 17, floors: 5, bays: 4, seed: 23, balcony: true },
-  { id: 'old',    w: 30, d: 24, h: 16, floors: 4, bays: 7, seed: 31, cornice: true },
+  { id: 'apt',    w: 26, d: 22, h: 20, floors: 6, bays: 5, seed: 11, balcony: true, grille: true },
+  { id: 'apt2',   w: 22, d: 20, h: 17, floors: 5, bays: 4, seed: 23, balcony: true, grille: true },
+  { id: 'old',    w: 30, d: 24, h: 16, floors: 4, bays: 7, seed: 31, cornice: true, grille: true },
   { id: 'tower',  w: 20, d: 20, h: 34, floors: 10, bays: 4, seed: 47, fins: true },
   { id: 'glass',  w: 24, d: 24, h: 28, floors: 8, bays: 6, seed: 59 },
   { id: 'low',    w: 30, d: 18, h: 11, floors: 3, bays: 8, seed: 67 },
   { id: 'gov',    w: 38, d: 26, h: 21, floors: 6, bays: 9, seed: 71, cornice: true },
   { id: 'arcade', w: 28, d: 22, h: 18, floors: 5, bays: 6, seed: 83, arcade: true },
-  { id: 'narrow', w: 13, d: 24, h: 14, floors: 4, bays: 3, seed: 97 },
-  { id: 'tank',   w: 24, d: 22, h: 17, floors: 5, bays: 5, seed: 103 },
+  { id: 'narrow', w: 13, d: 24, h: 14, floors: 4, bays: 3, seed: 97, balcony: true, grille: true },
+  { id: 'tank',   w: 24, d: 22, h: 17, floors: 5, bays: 5, seed: 103, balcony: true, grille: true },
   { id: 'water',  w: 22, d: 22, h: 32, floors: 9, bays: 5, seed: 113, balcony: true },
-  { id: 'shop3',  w: 26, d: 20, h: 13, floors: 4, bays: 6, seed: 127, cornice: true }
+  { id: 'shop3',  w: 26, d: 20, h: 13, floors: 4, bays: 6, seed: 127, cornice: true, grille: true }
 ];
 
 function buildArchetype(scene, a, material, mobile) {
@@ -308,6 +308,49 @@ function buildArchetype(scene, a, material, mobile) {
       const y = (a.h / a.floors) * k + 0.2;
       flatBox(a.w * 0.94, 0.28, 1.1, 0, y, a.d / 2 + 0.55);
       flatBox(a.w * 0.94, 0.9, 0.12, 0, y + 0.55, a.d / 2 + 1.05);
+      // b316: عمودين بيقفلوا البلكونة من الجناب — البلكونة بقت صندوق مش لوح
+      flatBox(0.12, 0.9, 1.0, -a.w * 0.47, y + 0.55, a.d / 2 + 0.55);
+      flatBox(0.12, 0.9, 1.0, a.w * 0.47, y + 0.55, a.d / 2 + 0.55);
+      // حبل غسيل على بلكونة من كل اتنين (قضيب رفيع فوق السور)
+      if (!mobile && (k & 1) === 0) flatBox(a.w * 0.7, 0.045, 0.045, 0, y + 1.5, a.d / 2 + 0.85);
+    }
+  }
+  // b316: حديد على الشبابيك — ٣ قضايا رأسية + إطار، على الدور الأول والتاني بس
+  // (كلها جوّه نفس الميش المدمج، فمفيش أي draw call زيادة)
+  if (a.grille) {
+    // حديد الشبابيك: quads مسطحة (٤ رؤوس للقضيب) مش صناديق (٢٤ رؤوس) —
+    // نفس المنظر من الشارع بـ١/٦ من الرؤوس، والميش لسه واحد مدمج
+    const bays = Math.max(2, Math.round(a.bays));
+    const bw = a.w / bays;
+    const gf = mobile ? 1 : Math.min(2, Math.max(1, a.floors - 2));
+    const gp = [], gi = [], gu = [];
+    const zf = a.d / 2 + 0.04;
+    const quad = (x0, y0, x1, y1) => {
+      const n = gp.length / 3;
+      gp.push(x0, y0, zf, x1, y0, zf, x1, y1, zf, x0, y1, zf);
+      for (let q = 0; q < 4; q++) gu.push(0.52, 0.035);
+      gi.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    };
+    for (let f = 1; f <= gf; f++) {
+      const y = (a.h / a.floors) * f + (a.h / a.floors) * 0.45;
+      for (let k = 0; k < bays; k++) {
+        const x = -a.w / 2 + (k + 0.5) * bw;
+        const gw = Math.min(bw * 0.55, 1.5);
+        quad(x - gw / 2, y + 0.60, x + gw / 2, y + 0.66);
+        quad(x - gw / 2, y - 0.66, x + gw / 2, y - 0.60);
+        for (let b = 0; b < 3; b++) {
+          const bx = x - gw / 2 + (b + 0.5) * (gw / 3);
+          quad(bx - 0.02, y - 0.62, bx + 0.02, y + 0.62);
+        }
+      }
+    }
+    if (gp.length) {
+      const gm = new Mesh('grille_' + a.id, scene);
+      const vd = new VertexData(), nr = [];
+      VertexData.ComputeNormals(gp, gi, nr);
+      vd.positions = gp; vd.indices = gi; vd.normals = nr; vd.uvs = gu;
+      vd.applyToMesh(gm);
+      parts.push(gm);
     }
   }
   if (a.arcade) {
@@ -780,6 +823,27 @@ export function buildCity(scene, q, opts = {}) {
           if (c === cols - 1) addShops(cx + hw2, cz - hd2, cx + hw2, cz + hd2, 1, 0);
           if (r2 === 0) addShops(cx - hw2, cz - hd2, cx + hw2, cz - hd2, 0, -1);
           if (r2 === rows - 1) addShops(cx - hw2, cz + hd2, cx + hw2, cz + hd2, 0, 1);
+          // b316: تكييفات على واجهات العمارة (مش المحلات بس) — نفس ميش التكييف
+          // المتنسخ، فبتزيد صفر draw call. هاش محلي عشان منزحلقش نداءات rand()
+          // بتاعة تخطيط المدينة.
+          {
+            let hs = ((i * 73856093) ^ (j * 19349663) ^ (c * 83492791) ^ ((r2 + 1) * 2654435761)) >>> 0;
+            const rnd2 = () => { hs = (hs * 1664525 + 1013904223) >>> 0; return hs / 4294967296; };
+            const bH = a.h * sy, flH = bH / a.floors;
+            const acN = mobile ? 1 : 3;
+            for (let k = 0; k < acN; k++) {
+              const face = Math.floor(rnd2() * 4);
+              const fl2 = 1 + Math.floor(rnd2() * Math.max(1, a.floors - 1));
+              const yAC = flH * fl2 + flH * 0.3;
+              const along = (rnd2() - 0.5) * 0.62;
+              let ax2, az2, ayaw;
+              if (face === 0) { ax2 = cx + along * fw; az2 = cz - hd2 - 0.19; ayaw = Math.PI; }
+              else if (face === 1) { ax2 = cx + along * fw; az2 = cz + hd2 + 0.19; ayaw = 0; }
+              else if (face === 2) { ax2 = cx - hw2 - 0.19; az2 = cz + along * fd; ayaw = -Math.PI / 2; }
+              else { ax2 = cx + hw2 + 0.19; az2 = cz + along * fd; ayaw = Math.PI / 2; }
+              addInst(acInst, 'ac', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(ayaw, 0, 0), new Vector3(ax2, yAC, az2)));
+            }
+          }
           // Rooftop dishes are sparse and instanced. Use a hash so street layout never rerolls.
           const dishSeed=(i*101+j*47+c*19+r2*7)%29;
           if(dishSeed<(mobile?2:5)){
