@@ -309,6 +309,13 @@ export function initInput(handlers = {}) {
     setTimeout(placeGasHint, 1200);
   }
 }
+/* أرقام مسار اللمس (b392) */
+const TOUCH_MAX = 0.62;      // سقف دوران اللمس = ٦٢٪ من القفل الكامل (كان ١.٠)
+const TOUCH_RATE = 6.5;      // معدل التنعيم — ياخد ~٠.٢ ث للوصول للسقف
+const DRAG_DEADZONE = 0.08;  // ٨٪ من عرض الشاشة قبل ما السحب يبدأ يلف
+const DRAG_GAIN = 0.8;
+let tSteer = 0, lastRead = 0;
+
 export function readInput() {
   ensureGasHint();
   const k = input.keys, t = input.touch;
@@ -328,7 +335,18 @@ export function readInput() {
   }
   // يمين = إشارة موجبة: +X هو يمين العربية لما وشها +Z (نظام Babylon الأيسر)،
   // فموجب steer بيلف العجلات ناحية يمين الشاشة. كان معكوس قبل كده.
-  input.steer = ((k.right ? 1 : 0) + t.right) - ((k.left ? 1 : 0) + t.left) + (input.drag || 0) + (input.gsteer || 0);
+  /* b392: مسار اللمس منفصل عن الكيبورد. أزرار اللمس كانت بتدي قفل كامل (١.٠) في فريم
+     واحد، فالعربية تتقذف مع أول لمسة (شكوى جرجس). بقت: سقف ٦٢٪ + منحدر ناعم (~٠.٢ ث)
+     + ديدزون للسحب. الكيبورد زي ما هو بالظبط — قفل كامل فوري. */
+  const _n = performance.now();
+  const rdt = Math.min(0.05, Math.max(0.001, (_n - lastRead) / 1000));
+  lastRead = _n;
+  const tTarget = ((t.right ? 1 : 0) - (t.left ? 1 : 0)) * TOUCH_MAX;
+  tSteer += (tTarget - tSteer) * Math.min(1, rdt * TOUCH_RATE);
+  const dragRaw = input.drag || 0;
+  const dragAdj = Math.abs(dragRaw) <= DRAG_DEADZONE ? 0
+    : Math.sign(dragRaw) * ((Math.abs(dragRaw) - DRAG_DEADZONE) / (1 - DRAG_DEADZONE)) * DRAG_GAIN;
+  input.steer = ((k.right ? 1 : 0) - (k.left ? 1 : 0)) + tSteer + dragAdj + (input.gsteer || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand || input.ghand);
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)

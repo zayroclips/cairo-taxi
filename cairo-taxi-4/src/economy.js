@@ -181,6 +181,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   }
 
   // الضرر بيتضاعف على التعديلات بدل ما يلغيها: بنلف setTuning وبنطبّق معامل الضرر فوق أي قيمة
+  let boostGraceUntil = 0;
   const base = { power: taxi.tuning.power, grip: taxi.tuning.grip, speed: taxi.tuning.speed };
   const K = { power: 1, grip: 1, speed: 1 };
   const origSet = taxi.setTuning.bind(taxi);
@@ -220,7 +221,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // ٥٠ كم/س ≈ ٣١%، ١٠٠ كم/س ≈ ٥٥% (سقف).
     while (dmgWindow.length && h.t - dmgWindow[0].t >= DMG_WIN_SEC) dmgWindow.shift();
     const spentInWin = dmgWindow.reduce((a, e) => a + e.d, 0);
-    const allow = Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0016), DMG_WIN_CAP - spentInWin));
+    /* b393 (جرجس): «مع كل تربو العربية باظت». القياس: التربو نفسه بيضيف صفر ضرر، لكنه
+       بيرفع السرعة لـ٧٠+ فكل تلامس مع مرور/حيطة يبقى خبطة كبيرة، والضرر يتراكم لحد ١٠٠٪
+       في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
+       بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
+    const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
+    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0016), DMG_WIN_CAP - spentInWin));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
@@ -292,6 +298,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   }
 
   function update(dt) {
+    /* b393: التربو بيرفع السرعة، وبعد ما يخلص اللاعب لسه طاير — فالتلامس بعده بثانية كان
+       بياخد ضرر كامل. نافذة سماح ١.٥ ث بعد آخر تربو. */
+    try { if (taxi && taxi.boost && taxi.boost > 1.01) boostGraceUntil = performance.now() + 1500; } catch (e) {}
     // b345: في السباق مفيش استهلاك بنزين ولا تحذيرات — المود مش عن الاقتصاد
     if (document.body && document.body.classList.contains('racing')) return;
     const now = performance.now();
