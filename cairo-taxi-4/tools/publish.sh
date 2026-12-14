@@ -16,6 +16,7 @@ grep -q "const BUILD = '$TAG'" "$BUILD/src/main.js" || stop "src/main.js لسه 
 SIZE=$(stat -c%s "$IDX")
 [ "$SIZE" -ge 50000 ] || stop "index.html اللي هيتنشر $SIZE بايت (<50000) — ده الشِل مش الصفحة المبنية"
 grep -q 'bundleSrc' "$IDX" || stop "index.html مفيهوش bundleSrc — مش الصفحة المبنية"
+if grep -qE '__CT4_[A-Z_]*__|__PLACEHOLDER__' "$IDX"; then stop "index.html فيه بليس هولدرز ($(grep -oE '__CT4_[A-Z_]*__|__PLACEHOLDER__' "$IDX" | sort -u | tr '\n' ' ')) — ده التمبلت مش الملف المبني"; fi
 grep -q "data-build=\"$TAG\"" "$IDX" || stop "index.html مش مبني للـ$TAG"
 grep -q "bundle.$TAG.js" "$IDX" || stop "index.html مش بيشاور على bundle.$TAG.js"
 echo "PREFLIGHT_OK index=$SIZE bundle=$(stat -c%s "$BUILD/dist/local/bundle.$TAG.js")"
