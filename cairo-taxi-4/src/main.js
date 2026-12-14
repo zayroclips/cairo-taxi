@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b361';
+const BUILD = 'b362';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1063,6 +1063,11 @@ function startStoryMode(){
   story.startNext();
 }
 let qaPaused = false;
+/* b362: التاب المخفي مش كان بيوقف اللعبة. rAF بيتخنق لثانية في الفريم، فسقف الـdt
+   (٠.٢٥ث للمحاكاة) بيخلي العربية تتحرك ربع السرعة، بينما عدّاد السباق بياخد سقفه
+   هو (١.٠ث) ويمشي بالوقت الحقيقي — يعني اللاعب برّه اللعبة والعدّاد شغال والنتيجة
+   والجايزة بتتأثر. بقى الخروج من التاب = وقفة كاملة زي أي مودال. */
+let docHidden = false;
 // الزوم باللمس مسموح في الشاشات (اللوبي/الإعدادات/التحكم/عن اللعبة) ومقفول جوّه السواقة،
 // لأن زوم الصفحة بيبعّد الـHUD عن الكانفس واللاعب مش هيعرف يسوق.
 let zoomAllowed = null;
@@ -1123,7 +1128,15 @@ function setZoomable(on, force) {
     if (!on) assertZoomLocked();
   } catch (e) {}
 }
-function isPaused() { return qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
+function isPaused() { return docHidden || qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
+try {
+  document.addEventListener('visibilitychange', () => {
+    docHidden = !!document.hidden;
+    /* رجوع التاب: المرجع بتاع عدّاد السباق لازم يتصفّر قبل أول فريم، وإلا الفرق
+       بينه وبين الفريم اللي فات يبقى مدة الغياب كلها والسقف بيقصّه على ثانية. */
+    if (!docHidden && race && race.syncClock) { try { race.syncClock(); } catch (e) {} }
+  });
+} catch (e) {}
 // الزوم مسموح على أي شاشة قوائم: أي مودال مفتوح (حتى اللي مابيوقفش اللعبة زي شاشة السباق)
 // أو لوحة الإعدادات. الخريطة الكبيرة مستثناة لأن عندها pinch خاص بيها للخريطة نفسها.
 function zoomMenuOpen() {
