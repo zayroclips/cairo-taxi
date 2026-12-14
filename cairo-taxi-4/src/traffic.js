@@ -430,6 +430,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     parkedProbe: () => parkedCars.map((c) => ({ model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), on: !!(c.node.isEnabled && c.node.isEnabled()) })),
     cars,
     models: modelList.map((m) => m.id),
+    /* b348: ميش الموديل نفسه — السباق بيعمل منه instances لعربيات الخصوم بنفس تكلفة المرور */
+    modelMesh: (id) => models[id] || null,
     // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)
     meshCount: modelList.reduce((a, m) => a + (m.paint ? 2 : 1), 0),
     // فحص اتجاه: كل عربية بترجع اتجاه الميش واتجاه الحركة وحاصل الضرب بينهم

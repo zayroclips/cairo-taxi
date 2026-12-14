@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b347';
+const BUILD = 'b348';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -387,7 +387,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs);
+  race = createRace(scene, taxi, hud, jobs, traffic);
   chals = createChallenges(scene, taxi, hud, jobs);
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
@@ -851,7 +851,7 @@ async function boot() {
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => openBigMap(), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
-  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);
+  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(2), 900);   // b348: لفّتين
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
   const tq = new URLSearchParams(location.search).get('time');
   if (tq && TOD[tq]) setTimeout(() => applyTime(tq), 500);

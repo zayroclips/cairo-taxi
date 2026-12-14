@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b347" lang="ar" dir="rtl">
+<html data-build="b348" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -286,6 +286,9 @@ html[lang="en"] .ltitle-en{display:block;}
 #race[hidden]{display:none;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing #cash{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
+/* b348: نص النتيجة كان ٦٢px وبيلف على ٣ سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
+#race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:0 8px;}
+#race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
 /* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
    بيوصّل للاتنين مفتوحين في نفس الوقت. متغيّرهاش من غير ما تراجع screens.js esc(). */
@@ -869,7 +872,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b347';
+  var B = 'b348';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -910,7 +913,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2863571, qa: 2959680 };
+    var bundleSizes = { normal: 2864416, qa: 2960541 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

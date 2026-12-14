@@ -8,7 +8,7 @@ import { isEn } from './i18n.js';
 
 const BEST_KEY = 'cairo-taxi4.race.best.v1';
 
-export function createRace(scene, taxi, hud, jobs) {
+export function createRace(scene, taxi, hud, jobs, traffic) {
   const box = document.getElementById('race');
   const big = box && box.querySelector('.rbig');
   const sub = box && box.querySelector('.rsub');
@@ -67,6 +67,12 @@ export function createRace(scene, taxi, hud, jobs) {
 
   let startIdx = 0, finishMesh = null, finishMat = null;
   let ai = [], posEl = null, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [21, 24, 27];
+  let finishOrder = [], finishT0 = 0;
+  const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
+  function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
+  function orderText() {
+    return finishOrder.map((id, i) => (i + 1) + '. ' + (NAMES[id] || id)).join('  ·  ');
+  }
 
   function circuitPointAt(dist) {
     if (!CIRCUIT || !CUM.len) return { x: 0, z: 0, dx: 0, dz: 1 };
@@ -94,35 +100,52 @@ export function createRace(scene, taxi, hud, jobs) {
   function buildAI(n) {
     for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.mesh) a.mesh.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
-    const colors = [['#c94f3d', 0.9], ['#2f6fd0', 0.9], ['#e0b13a', 0.9]];
-    for (let i = 0; i < n; i++) {
-      const body = MeshBuilder.CreateBox('raceAI' + i, { width: 1.85, height: 0.78, depth: 4.3 }, scene);
-      const mat = new StandardMaterial('raceAIMat' + i, scene);
-      mat.diffuseColor = Color3.FromHexString(colors[i % colors.length][0]);
-      mat.specularColor = new Color3(0.2, 0.2, 0.2);
-      body.material = mat; body.isPickable = false;
-      const cabin = MeshBuilder.CreateBox('raceAICab' + i, { width: 1.6, height: 0.62, depth: 2.0 }, scene);
-      const mat2 = new StandardMaterial('raceAICabMat' + i, scene);
-      mat2.diffuseColor = new Color3(0.12, 0.14, 0.17);
-      cabin.material = mat2; cabin.isPickable = false; cabin.parent = body;
-      cabin.position.y = 0.66;
-      body.position.y = 0.55;
-      meshes.push(body);
-      /* الخصوم بيبدأوا ورا خط البداية بمسافات متفاوتة، بسرعات متفاوتة */
-      const rec = { body, cabin, mat, mat2, total: -18 - i * 12, speed: aiSpeeds[i % aiSpeeds.length] };
+    /* b348: الخصوم عربيات حقيقية من ميش المرور نفسه (instance = درو كول واحد زي أي عربية مرور)،
+       مش مكعبات. تلات موديلات × تلات ألوان. */
+    /* الموديلات اللي عندها ميش بودي ملوّن (paint) بس — 'taxi' مثلاً بوديه ميش trim مفيش له لون instance */
+    const want = ['fiat', 'lada', 'hatch', 'micro'];   // عربيات ملاكي بس — التراك مش خصم سباق
+    const avail = [];
+    for (const id of want) {
+      const mm = traffic && traffic.modelMesh ? traffic.modelMesh(id) : null;
+      if (mm && mm.paint) avail.push(mm);
+    }
+    const cols = ['#c0392b', '#2f6fd0', '#e0b13a'];
+    for (let i = 0; i < n && avail.length; i++) {
+      const mm = avail[i % avail.length];
+      if (!mm || !mm.paint) continue;                       // مفيش مرور؟ مش بنحط مكعبات مكانه
+      const root = mm.paint.createInstance('raceAI' + i);
+      root.isPickable = false; root.rotationQuaternion = null;
+      if (root.instancedBuffers) root.instancedBuffers.color = Color3.FromHexString(cols[i % cols.length]);
+      let trim = null;
+      if (mm.trim) {
+        trim = mm.trim.createInstance('raceAI' + i + '_t');
+        trim.isPickable = false; trim.rotationQuaternion = null;
+      }
+      meshes.push(root); if (trim) meshes.push(trim);
+      const rec = { body: root, cabin: trim, total: -18 - i * 12, speed: aiSpeeds[i % aiSpeeds.length], finished: false };
       ai.push(rec);
-      placeAI(rec);            // b347: يتحدد مكانه على المسار فورًا، مش عند أول تحديث
+      placeAI(rec);
     }
   }
 
   function placeAI(a) {
     if (!a || !a.body) return;
     const q = circuitPointAt(CUM.cum[startIdx] + a.total);
+    const yaw = Math.atan2(q.dx, q.dz);
     a.body.position.x = q.x; a.body.position.z = q.z;
-    a.body.rotation.y = Math.atan2(q.dx, q.dz);
+    a.body.rotation.y = yaw;
+    if (a.cabin) {                 // b348: الـtrim instance منفصل — لازم يتحرك مع البودي
+      a.cabin.position.x = q.x; a.cabin.position.z = q.z; a.cabin.rotation.y = yaw;
+    }
   }
   function aiStep(dt) {
-    for (const a of ai) { a.total += a.speed * dt; placeAI(a); }
+    const goal = laps * CUM.len;
+    for (let i = 0; i < ai.length; i++) {
+      const a = ai[i];
+      a.total += a.speed * dt;
+      placeAI(a);
+      if (!a.finished && goal > 0 && a.total >= goal) { a.finished = true; recordFinish('ai' + i); }
+    }
   }
 
   /* الترتيب: تنازلي بالمسافة الحقيقية على المسار. السرعة مش داخلة في الحساب. */
@@ -150,9 +173,10 @@ export function createRace(scene, taxi, hud, jobs) {
     const count = n || 8;
     for (let i = 0; i < count; i++) {
       const q = CIRCUIT ? CIRCUIT.pts[(startIdx + Math.round((i + 1) * total / count)) % total] : { x: 0, z: 0 };
-      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 11, thickness: 0.6, tessellation: 28 }, scene);
+      /* b348: البوابة كانت قطرها ١١م وبتاخد نص الشاشة — بقت ٦٫٥م */
+      const ring = MeshBuilder.CreateTorus('raceGate' + i, { diameter: 6.5, thickness: 0.45, tessellation: 26 }, scene);
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(q.x, 3.2, q.z);
+      ring.position.set(q.x, 2.5, q.z);
       const mat = new StandardMaterial('raceGateMat' + i, scene);
       mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
       mat.disableLighting = true; ring.material = mat; ring.isPickable = false;
@@ -186,7 +210,7 @@ export function createRace(scene, taxi, hud, jobs) {
   function dispose() {
     for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
     meshes = []; gates = []; finishMesh = null; finishMat = null;
-    for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
+    for (const a of ai) { if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
     if (posEl) posEl.style.display = 'none';
   }
@@ -201,6 +225,7 @@ export function createRace(scene, taxi, hud, jobs) {
   function start(nLaps) {
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
+    finishOrder = []; finishT0 = performance.now();
     build(8);
     /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
        بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
@@ -241,8 +266,17 @@ export function createRace(scene, taxi, hud, jobs) {
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     try { document.body.classList.remove('racing'); } catch (e) {}
-    if (big) big.textContent = isEn() ? ('Done! ' + secs.toFixed(1) + ' s') : ('خلصت! ' + secs.toFixed(1) + ' ث');
-    if (sub) sub.textContent = isEn() ? ('+' + prize + ' EGP' + (isBest ? ' · New best time' : ' · Best ' + best.toFixed(1) + ' s')) : ('+' + prize + ' ج.م' + (isBest ? ' · أفضل زمن جديد' : ' · أفضل ' + best.toFixed(1) + ' ث'));
+    recordFinish('me');
+    if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
+    const myPlace = finishOrder.indexOf('me') + 1;
+    if (big) big.textContent = (isEn() ? 'P' + myPlace + ' of ' + (ai.length + 1) + ' · ' : 'المركز ' + myPlace + ' من ' + (ai.length + 1) + ' · ') + secs.toFixed(1) + (isEn() ? ' s' : ' ث');
+    if (sub) {
+      /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
+      const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
+      const lines = [orderText()];
+      if (finishOrder.length < ai.length + 1) lines.push(isEn() ? 'Still racing: ' : 'لسه بيسابقوا: ' + rest.filter((r) => finishOrder.indexOf(r.id) < 0).map((r) => NAMES[r.id]).join(' · '));
+      sub.innerHTML = lines.join('<br>') + '<br>' + (isEn() ? '+' + prize + ' EGP' : '+' + prize + ' ج.م');
+    }
     if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + secs.toFixed(1) + ' s · +' + prize + ' EGP') : ('سباق خلص · ' + secs.toFixed(1) + ' ث · +' + prize + ' ج.م'));
     finishTimer=setTimeout(stop, 3500);
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
