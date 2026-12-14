@@ -2,16 +2,22 @@
 // شاشة «التحكم» بتتبني من خريطة المفاتيح نفسها (input.js) — مش ممكن تعرض اختصار مش مربوط
 import { keyHelp } from './input.js';
 import { translateTree, t, getLang, setLang } from './i18n.js';
-const SAVE_PREFIX = 'cairo-taxi4.';
+/* b363: مفاتيح الحفظ على بادئتين — القديمة `cairo-taxi4.` (الصوت/التحديات/الجراج/المحفظة/أفضل زمن/الحكاية)
+   والجديدة `ct4.` (الميتا/الاقتصاد/التربس/الإعدادات). التصدير كان بياخد القديمة بس،
+   فالباك أب كان بيطلع أفضل زمن وبس والاستيراد بيرجّع اللاعب صفر فلوس وعربيات. */
+const SAVE_PREFIXES = ['cairo-taxi4.', 'ct4'];   // 'ct4' بدون نقطة كمان: فيه مفتاح اسمه ct4intro
+
+const isSaveKey = (k) => SAVE_PREFIXES.some((p) => String(k).startsWith(p));
 
 export function createScreens(opts) {
   const box = document.getElementById('screen');
   const body = box && box.querySelector('.sbody');
   let open = null;      // الشاشة المفتوحة دلوقتي
+  let clearArmed = 0;   // وقت تسليح زرار مسح الحفظ
   let parent = null;    // الشاشة اللي رجعنا منها (null = اتفتحت من اللعب على طول)
 
   function keys() {
-    try { return Object.keys(localStorage).filter((k) => k.startsWith(SAVE_PREFIX)); } catch (e) { return []; }
+    try { return Object.keys(localStorage).filter(isSaveKey); } catch (e) { return []; }
   }
 
   function exportSave() {
@@ -31,7 +37,7 @@ export function createScreens(opts) {
       try {
         const d = JSON.parse(String(fr.result));
         if (!d || !d.keys) throw new Error('bad');
-        for (const k in d.keys) if (k.startsWith(SAVE_PREFIX)) localStorage.setItem(k, d.keys[k]);
+        for (const k in d.keys) if (isSaveKey(k)) localStorage.setItem(k, d.keys[k]);
         location.reload();
       } catch (e) {
         alert('الملف مش صالح');
@@ -96,7 +102,7 @@ export function createScreens(opts) {
         '<button data-lang="ar" class="' + (getLang() === 'ar' ? 'on' : '') + '">' + t('عربي') + '</button>' +
         '<button data-lang="en" class="' + (getLang() === 'en' ? 'on' : '') + '">English</button>' +
         '</span></div>' +
-        '<div class="srow"><b>' + t('الحفظ') + '</b><span class="seg"><button data-act="export">' + t('تصدير') + '</button><button data-act="import">' + t('استيراد') + '</button></span></div>' +
+        '<div class="srow"><b>' + t('الحفظ') + '</b><span class="seg"><button data-act="export">' + t('تصدير') + '</button><button data-act="import">' + t('استيراد') + '</button><button data-act="clear" class="danger">' + (getLang() === 'en' ? 'Erase' : 'مسح') + '</button></span></div>' +
         '<button class="sbtn" data-act="back">' + t('رجوع') + '</button>';
     } else if (name === 'controls') {
       // الشيت طويل: المحتوى بيسكرول جوه .sscroll وزرار الرجوع ثابت تحت بره منطقة السكرول
@@ -172,6 +178,21 @@ export function createScreens(opts) {
       if (act === 'radio') { if (opts.onRadio) opts.onRadio(); render('pause'); return; }
       if (act === 'station') { if (opts.onStation) opts.onStation(); render('pause'); return; }
       if (act === 'export') { exportSave(); return; }
+      /* b363: مسح الحفظ — ضغطتين في ٤ ثواني. الضغطة الأولى بتسلّح الزرار، والتانية بتمسح.
+         مفيش confirm() لأن المتصفحات بتحجبه في بعض السياقات. */
+      if (act === 'clear') {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-act="clear"]') : null;
+        const now = Date.now();
+        if (!clearArmed || now - clearArmed > 4000) {
+          clearArmed = now;
+          if (btn) { btn.textContent = getLang() === 'en' ? 'Sure? tap again' : 'متأكد؟ اضغط تاني'; btn.classList.add('armed'); }
+          return;
+        }
+        clearArmed = 0;
+        try { for (const k of Object.keys(localStorage)) if (isSaveKey(k)) localStorage.removeItem(k); } catch (err) {}
+        location.reload();
+        return;
+      }
       if (act === 'import') {
         const inp = document.createElement('input');
         inp.type = 'file'; inp.accept = '.json,application/json';
