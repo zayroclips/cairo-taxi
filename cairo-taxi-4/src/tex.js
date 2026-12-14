@@ -272,16 +272,20 @@ export function streetPlateTex(scene, ar, en) {
 // ---------- لوحة محل ----------
 // بنرسم اللافتة في كانفس مستقل بمقاس مرن (عشان الأطلس يستخدم نفس الكود)
 function signCanvas(opt, W, H, storefront = false) {
-  const { ar, en, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b' } = opt;
+  const { ar, en, sub, bg = '#12243a', fg = '#ffffff', accent = '#f0c24b' } = opt;
   const c = cv(W, H), x = c.getContext('2d');
   const s = W / 640;
   x.fillStyle = bg; x.fillRect(0, 0, W, H);
   x.fillStyle = accent; x.fillRect(0, 0, W, 10 * s); x.fillRect(0, H - 10 * s, W, 10 * s);
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  const arY = en ? 66 * s : 92 * s, enY = 128 * s;
+  // b312: سطر وصفي صغير تحت النوع («مفتوح ٢٤ ساعة» · «توصيل» …) — مش اسم علم
+  const arY = (en || sub) ? (sub ? 54 * s : 66 * s) : 92 * s, enY = sub ? 138 * s : 128 * s;
   x.font = '700 ' + Math.round(86 * s) + 'px Cairo, sans-serif'; x.direction = 'rtl';
   x.lineWidth = 8 * s; x.strokeStyle = 'rgba(0,0,0,.55)'; x.strokeText(ar, W / 2, arY, W - 40 * s);
   x.fillStyle = fg; x.fillText(ar, W / 2, arY, W - 40 * s);
+  if (sub) { x.fillStyle = accent; x.font = '700 ' + Math.round(44 * s) + 'px Cairo, sans-serif'; x.direction = 'rtl';
+    x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(sub, W / 2, 96 * s, W - 60 * s);
+    x.fillText(sub, W / 2, 96 * s, W - 60 * s); }
   if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = (storefront?'800 ':'700 ') + Math.round((storefront?46:38)*s) + (storefront?'px system-ui, sans-serif':'px Cairo, sans-serif'); x.direction = 'ltr';
     x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50 * s);
     x.fillText(en, W / 2, enY, W - 50 * s); }

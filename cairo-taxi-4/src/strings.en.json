@@ -1,8 +1,8 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 712,
+ "count": 700,
  "translation": {
-  "translated": 658,
+  "translated": 657,
   "skip": 60,
   "todo": 0,
   "skip_keys": [
@@ -597,70 +597,6 @@
    ]
   },
   {
-   "key": "s0064",
-   "ar": "قهوة ريتش",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0065",
-   "ar": "جروبي",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0066",
-   "ar": "كشري أبو طارق",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0067",
-   "ar": "مطعم فلفلة",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0068",
-   "ar": "صيدلية العزبي",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0069",
-   "ar": "مكتبة مدبولي",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0070",
-   "ar": "أبو عوف",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0071",
-   "ar": "سينما مترو",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
    "key": "s0072",
    "ar": "عصير القصب",
    "en": "SKIP",
@@ -717,22 +653,6 @@
    ]
   },
   {
-   "key": "s0079",
-   "ar": "تكييفات النصر",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0080",
-   "ar": "حلواني التونسي",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
    "key": "s0081",
    "ar": "صيانة موبايلات",
    "en": "SKIP",
@@ -751,14 +671,6 @@
   {
    "key": "s0083",
    "ar": "سوبر ماركت النيل",
-   "en": "SKIP",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0084",
-   "ar": "كشري الزعيم",
    "en": "SKIP",
    "where": [
     "src/city.js"
@@ -792,14 +704,6 @@
    "key": "s0088",
    "ar": "برادة مياه في كل شارع",
    "en": "Water cooler on every street",
-   "where": [
-    "src/city.js"
-   ]
-  },
-  {
-   "key": "s0089",
-   "ar": "اتصل ١٩١٩١",
-   "en": "Call 19191",
    "where": [
     "src/city.js"
    ]
