@@ -49,7 +49,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b340';
+const BUILD = 'b341';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -663,6 +663,10 @@ async function boot() {
     onPad: () => padOn,
     /* b339: عرض سطر المشوار على المستوى الأعلى — اختبار مؤقت السطر من غير سواقة */
     setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); const e = document.querySelector('#job .ar'); return e ? e.textContent : null; },
+    /* b341: أدوات قياس الكاب — بتثبت إن الكتابة على `maxFPS` بتغيّر معدل الرندر فعلاً،
+       وإن `undefined` بيرجّعه من غير كاب (مش بيوقّف الرندر زي 0). */
+    cap: (n) => { if (!qaActive()) return null; setFpsCap(n); return { maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), capFps: PERF.capFps || 0, renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
+    refresh: (hz) => { if (!qaActive()) return null; PERF.refresh = Math.round(hz) || 0; applyFpsCap(); return { refresh: PERF.refresh, maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
     // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
     // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
     // b321: الجراج بيفتح على الورشة لو العربية متضررة (مكان زرار التصليح)
@@ -1350,7 +1354,8 @@ function perfStart() {
 function perfReport() {
   const r = {
     build: BUILD, frames: PERF.dt.length, refresh_hz: PERF.refresh,
-    maxFps: engine ? engine.maxFps : null, aa: AA_ON, dpr: window.devicePixelRatio || 1,
+    maxFPS: engine ? (engine.maxFPS === undefined ? null : engine.maxFPS) : null, capFps: PERF.capFps || 0,
+    aa: AA_ON, dpr: window.devicePixelRatio || 1,
     scaling: engine ? engine.getHardwareScalingLevel() : null, renderScale, scaleFloorHit: TUNE.floorHit,
     render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null,
     dt_ms: { p50: +perfPct(PERF.dt, 0.5).toFixed(1), p95: +perfPct(PERF.dt, 0.95).toFixed(1), p99: +perfPct(PERF.dt, 0.99).toFixed(1), max: +Math.max(0, ...PERF.dt).toFixed(1) },
@@ -1365,13 +1370,24 @@ function perfSample(dtMs, cpuMs) {
   PERF.dt.push(dtMs); PERF.cpu.push(cpuMs); PERF.draws.push(perf.draws);
   if (PERF.dt.length >= PERF.cap) { PERF.on = false; perfReport(); }
 }
+/* b341: الكاب كان مكتوب `engine.maxFps` — والاسم الصح في Babylon هو `maxFPS`.
+   `maxFps` كان بيتحط كخاصية جديدة على الأوبجكت ومحدش بيقراها، يعني **الكاب كان مش شغال
+   خالص**: على شاشة ١٢٠Hz اللعبة كانت بترندر ١٢٠ إطار/ث = ضعف الشغل والحرارة.
+   وكمان `maxFPS = 0` بيوقف الرندر تمامًا (بيحط _minFrameTime = MAX_VALUE)، فإلغاء الكاب
+   لازم يكون `undefined` — الـgetter بيعتبر undefined = «من غير كاب». */
+function setFpsCap(n) {
+  if (!engine) return;
+  const v = (typeof n === 'number' && isFinite(n) && n > 0) ? Math.round(n) : undefined;
+  try { engine.maxFPS = v; } catch (e) {}
+  PERF.capFps = v === undefined ? 0 : v;
+}
 function applyFpsCap() {
   if (!engine) return;
   const raw = QP.get('ct4cap');
-  if (raw !== null) { const n = Math.round(Number(raw)); engine.maxFps = isFinite(n) && n > 0 ? n : 0; return; }
+  if (raw !== null) { const n = Math.round(Number(raw)); setFpsCap(isFinite(n) && n > 0 ? n : undefined); return; }
   // نسبة ٢:١ بين الشاشة والكاب = إيقاع منتظم: ٩٠→٤٥ و١٢٠→٦٠. تحت ٨٥Hz مفيش كاب.
   // كاب ٩٠→٦٠ (نسبة ١.٥:١) بيدّي إيقاع غير منتظم — ممنوع.
-  engine.maxFps = PERF.refresh >= 85 ? Math.round(PERF.refresh / 2) : 0;
+  setFpsCap(PERF.refresh >= 85 ? Math.round(PERF.refresh / 2) : undefined);
 }
 function perfRefreshTick(dtMs) {
   if (PERF.refresh || PERF._tries >= 12) return;
@@ -1428,13 +1444,18 @@ function tuneRenderScale(dtMs) {
   const p95 = perfPct(TUNE.frames, 0.95);
   TUNE.frames.length = 0;
   TUNE.steps++;
+  /* b341: الحد ٢٢ms كان ثابت، وكاب ٤٥ (فريم كل ٢٢.٢ms) بيعدّيه على طول — فالمقياس كان
+     بينزل بالدقة للأرضية من غير أي سبب حقيقي. الحد دلوقتي بياخد الكاب في حسابه. */
+  const capFps = (engine && engine.maxFPS) ? engine.maxFPS : 0;
+  const targetMs = capFps > 0 ? 1000 / capFps : 16.7;
+  const hiMs = Math.max(22, targetMs * 1.25);
   let next = renderScale;
-  if (p95 > 22 && renderScale > 0.75) next = Math.max(0.75, renderScale - 0.125);
+  if (p95 > hiMs && renderScale > 0.75) next = Math.max(0.75, renderScale - 0.125);
   else if (p95 < 13 && renderScale < 1.5) next = Math.min(1.5, renderScale + 0.125);
   if (next !== renderScale) { applyRenderScale(engine, next); saveRenderScale(); }
-  if (next <= 0.75 && p95 > 22) TUNE.floorHit = true;
-  const settled = p95 <= 22 && p95 >= 13;
-  if (settled || TUNE.steps >= 4 || (next === 0.75 && p95 > 22)) {
+  if (next <= 0.75 && p95 > hiMs) TUNE.floorHit = true;
+  const settled = p95 <= hiMs && p95 >= 13;
+  if (settled || TUNE.steps >= 4 || (next === 0.75 && p95 > hiMs)) {
     TUNE.done = true;
     try { console.log('[ct4perf] renderScale=' + renderScale + ' p95=' + p95.toFixed(1) + 'ms' + (TUNE.floorHit ? ' (FLOOR 0.75 reached)' : '')); } catch (e) {}
   }
