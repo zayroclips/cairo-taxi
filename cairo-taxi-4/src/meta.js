@@ -424,7 +424,7 @@ export function createMeta(jobs, taxi, opts) {
       <small>${label(c.desc, tr(c.desc))}</small>
       <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2></div>
-      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة أهداف الـ٣٠ تحدي، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
+      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ٣٠ هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
       <ol class="m-challenge-list m-play-list">${playRows}</ol>
       <ol class="m-challenge-list">${rows}</ol></div>`;

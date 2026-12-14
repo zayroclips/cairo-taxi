@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b374';
+const BUILD = 'b375';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -386,7 +386,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -461,7 +461,7 @@ async function boot() {
     onRace: () => startRace(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
-    onLobby: () => { if (lobby) lobby.open(); },
+    onLobby: () => goLobby(),
     onPauseChange: (isOpen) => {
       setZoomable(zoomMenuOpen(), true);   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
       // CrazyGames: الشاشات/الوقفة = توقف عن اللعب، والقفل = رجوع للعب
@@ -1131,7 +1131,48 @@ function setZoomable(on, force) {
 function isPaused() { return docHidden || qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
 /* b369: بدء سباق وسط مشوار كان بيعمل teleport للعربية ٢٠٠+ متر ويجمّد العدّاد،
    فاللاعب يرجع يلاقي نفسه بعيد عن نقطة النزول. السباق مش بيبدأ غير في الفاضي. */
+
+/* b375: «الرئيسية» في نص سباق كانت بتفتح اللوبي على طول من غير تحذير والعدّاد بيكمل ورا.
+   بقى فيه تأكيد صريح، واللعبة بتوقف وهو مفتوح، والاختيار «اخرج» بيلغي السباق فورًا. */
+let raceExitEl = null;
+function hideRaceExit() { if (raceExitEl) { raceExitEl.hidden = true; raceExitEl.style.display = 'none'; } }
+function showRaceExit() {
+  if (!raceExitEl) {
+    const el = document.createElement('div');
+    el.id = 'raceExit';
+    el.hidden = true;
+    el.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.72);padding:20px;';
+    el.innerHTML = '<div style="max-width:340px;width:100%;background:#101820;border:1px solid #24405a;border-radius:16px;padding:18px 16px;text-align:center;color:#e8f2fb;font-family:inherit">'
+      + '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + (isEn() ? 'You are mid-race. Quit and lose this attempt?' : 'انت في نص سباق — هتخرج وتخسر المحاولة؟') + '</p>'
+      + '<div style="display:flex;gap:10px">'
+      + '<button data-act="yes" style="flex:1;padding:12px;border-radius:12px;border:1px solid #7a2f2f;background:#2a1518;color:#ffb4b4;font:inherit;font-size:14px">' + (isEn() ? 'Quit' : 'اخرج') + '</button>'
+      + '<button data-act="no" style="flex:1;padding:12px;border-radius:12px;border:1px solid #1f6b46;background:#0f2a1e;color:#9cf0c4;font:inherit;font-size:14px">' + (isEn() ? 'Keep racing' : 'كمّل السباق') + '</button></div></div>';
+    el.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) return;
+      const act = b.getAttribute('data-act');
+      hideRaceExit();
+      if (act === 'yes') { try { if (race) race.stop(); } catch (e) {} if (lobby) lobby.open(); }
+    });
+    document.body.appendChild(el);
+    raceExitEl = el;
+  }
+  raceExitEl.hidden = false; raceExitEl.style.display = 'flex';
+}
+function goLobby() {
+  try { if (race && race.state && race.state() !== 'idle') { showRaceExit(); return; } } catch (e) {}
+  if (lobby) lobby.open();
+}
 function startRace(laps) {
+  /* b375: الضغط على «سباق» وانت في سباق كان بيعيد التشغيل من الأول (العدّاد يرجع ٠:٠٠).
+     بقى إلغاء صريح — ضغطة تانية تخرج من السباق. */
+  try {
+    if (race && race.state && race.state() !== 'idle') {
+      race.stop();
+      try { hud.toast(isEn() ? 'Race cancelled' : 'السباق اتلغى', 2200, 'info'); } catch (e) {}
+      return false;
+    }
+  } catch (e) {}
   try {
     const st = jobs && jobs.state ? jobs.state().state : 'idle';
     if (chals && chals.active && chals.active()) { try { chals.stop(); } catch (e) {} }   // b374: السباق بيلغي التحدي بدل ما يتنافسوا على نفس الشارع
@@ -1337,6 +1378,7 @@ function modalList() {
     { n: 'map', on: () => !!(map && map.isBig && map.isBig()), close: () => map && map.toggle(false) },
     { n: 'garage', on: () => elShown('garage'), close: () => garage && garage.close() },
     { n: 'chals', on: () => elShown('chals'), close: () => chals && chals.close() },
+    { n: 'raceExit', on: () => !!(raceExitEl && !raceExitEl.hidden), close: () => hideRaceExit() },
     { n: 'race', on: () => elShown('race'), close: () => race && race.stop(), pauses: false },
     { n: 'story', on: () => elShown('dlg'), close: () => story && story.close && story.close() },
     // شاشات الميتا (جراج/ورشة/معرض/تحديات/تحدي اليوم) وبانل الزباين كانوا بره السجل،
@@ -1578,6 +1620,9 @@ function loop() {
   perfRefreshTick(engine.getDeltaTime());
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
+  /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
+     واللاعب بره). اللوبي مش مصدر وقفة، فالسباق بيقف هنا صراحةً — والأفضل: يتلغي خالص. */
+  try { if (race && race.state && race.state() !== 'idle' && elShown('lobby')) race.stop(); } catch (e) {}
   const pausedNow = isPaused();
   // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
   // الشيب بيظهر لما اللعبة واقفة ومفيش قايمة/كارت/لوبي قدام اللاعب.
