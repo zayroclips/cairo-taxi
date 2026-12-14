@@ -11,7 +11,7 @@ export function createHUD(opts) {
   const kmh = document.getElementById('kmh');
   const paxEl = document.getElementById('paxPanel');
   let pausedChip = null;
-  let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = false, paxWasIdle = false, paxWasMoving = false, curKmh = 0;
+  let paxAcc = 0, paxSig = '', paxBusy = false, paxCollapsed = true, paxWasIdle = false, paxWasMoving = false, curKmh = 0;
   // بانل الزباين على جنب الشاشة: اسم + مسافة + أجرة متوقعة، واللاعب هو اللي يختار
   function paintPax() {
     if (!paxEl) return;
@@ -28,9 +28,6 @@ export function createHUD(opts) {
     const shift = narrow ? 116 * liveToasts : 0;
     if (!narrow && paxEl.style.top) { paxEl.style.top = ''; paxEl.style.maxHeight = ''; }   // تحويل من موبايل لشاشة كبيرة: نشيل التنسيق المضمّن
     if (narrow) {
-      paxEl.style.top = (100 + shift) + 'px';
-      // الارتفاع على قد المحتوى: كل الصفوف تبان من غير سكرول، والسقف بيتقلّل بس لما يكون فيه توست فوق
-      paxEl.style.maxHeight = liveToasts ? 'min(45vh, calc(100vh - 400px))' : 'min(45vh, calc(100vh - 268px))';
     }
     if (tog && narrow) tog.style.top = (64 + shift) + 'px';
     if (!list.length) {
@@ -40,11 +37,11 @@ export function createHUD(opts) {
     }
     // البانل بيتقفل لزرار صغير طول ما العربية ماشية، ويفتح لوحده لما تقف — مش بس وقت المشوار
     const moving = curKmh > 6;   // curKmh بتتحدّث في update — paintPax مش شايفة taxi
-    if (moving !== paxWasMoving) { paxCollapsed = moving; paxWasMoving = moving; paxSig = ''; }
+    paxWasMoving = moving;   // مفيش فتح/قفل تلقائي: اللاعب هو اللي بيفتح اللوحة
     paxWasIdle = (st === 'idle');
     if (tog) {
       tog.style.display = 'block';   // '' كان بيرجّع display:none من الـCSS فالزرار ما كانش بيبان خالص
-      const want = paxCollapsed ? (isEn() ? ('Passengers ' + list.length) : ('الزباين ' + list.length)) : '×';
+      const want = paxCollapsed ? (isEn() ? (list.length + ' passengers nearby · tap') : (list.length + ' زباين قريبين — اضغط')) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
     syncPaxChip();
@@ -69,7 +66,12 @@ export function createHUD(opts) {
   const paxTog = document.getElementById('paxToggle');
   // تبديل اللغة من الإعدادات: البانل والزرار لازم يتعاد رسمهم بالنص الجديد
   try { document.addEventListener('ct4:lang', () => { paxSig = ''; if (paxTog) paxTog.textContent = ''; }); } catch (e) {}
-  if (paxTog) paxTog.addEventListener('click', () => { paxCollapsed = !paxCollapsed; paxSig = ''; });
+  // b326: سطر المهمة بيتفتح بالضغط (كان pointer-events:none فمفيش ضغط بيوصل أصلاً)
+  try {
+    const jobBox = document.getElementById('job');
+    if (jobBox) jobBox.addEventListener('click', () => { jobBox.classList.toggle('open'); });
+  } catch (e) {}
+  if (paxTog) paxTog.addEventListener('click', () => { paxCollapsed = !paxCollapsed; paxSig = ''; try { paintPax(); } catch (e) {} });
   if (paxEl) paxEl.addEventListener('click', (ev) => {
     const b = ev.target && ev.target.closest ? ev.target.closest('button[data-pax]') : null;
     if (!b || paxBusy) return;
@@ -404,7 +406,7 @@ export function createHUD(opts) {
 
   function toastUp(on) { try { document.body.classList.toggle('toastup', !!on); } catch (e) {} }
   function anyToast() { const n = performance.now(); return TOASTS.some((s) => s.until > n); }
-  function showToast(txt, ms, type, group) {
+  function showToast(txt, ms, type, group, onTap) {
     txt = tLine(txt);   // شبكة أمان: أي نص ديناميكي بيتترجم قبل العرض
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
     const intro = document.getElementById('intro');
@@ -443,6 +445,11 @@ export function createHUD(opts) {
     const s = TOASTS[slot];
     s.group=group;
     s.el.textContent = txt;
+    // b321: توست بيوعد بحاجة لازم يوصّل لها — الضغط بيفتح الشاشة المطلوبة
+    // ممنوع try/catch حول مستمع ضغط: الإيرور هنا هو الباج
+    s.el.onclick = onTap ? () => { onTap(); } : null;
+    s.el.style.pointerEvents = onTap ? 'auto' : 'none';
+    s.el.style.cursor = onTap ? 'pointer' : 'default';
     s.el.style.cssText = toastPos(slot) + toastLook() +
       'z-index:59;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
@@ -639,7 +646,8 @@ export function createHUD(opts) {
 
   return {
     tripResult, shareCard,
-    panelOpen: () => !!(panel && !panel.hidden),
+    // لوحة الزباين بتحسب «شاشة مفتوحة» برضه — كانت بترجّع false وهي ظاهرة على الشاشة
+    panelOpen: () => !!((panel && !panel.hidden) || (paxEl && paxEl.classList.contains('on') && !paxCollapsed)),
     togglePanel: () => { if (panel && panel.hidden) openPanel(); else closePanel(); return !!(panel && !panel.hidden); },
     closePanel,
     cardOpen: () => !!cardEl,
@@ -791,11 +799,11 @@ export function createHUD(opts) {
       if (box && box.classList.contains('on') !== !!active) box.classList.toggle('on', !!active);
     },
     // تحذير متكرر بفترة تهدئة: بيتكرر لو الحالة لسه موجودة، مش مرة واحدة في العمر زي التلميح
-    warn(key, txt, cdMs, type) {
+    warn(key, txt, cdMs, type, onTap) {
       const now = performance.now();
       if (warnAt[key] && now - warnAt[key] < (cdMs || 10000)) return false;
       warnAt[key] = now;
-      showToast(txt, 3000, type || 'warn');
+      showToast(txt, 3000, type || 'warn', undefined, onTap);
       return true;
     },
     setRadio(name, on) { paintRadio(name, on); },

@@ -534,18 +534,37 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   // من غير double-sided واحد منهم بيختفي حسب اتجاه الكاميرا.
   mat.checker.backFaceCulling = false;
   mat.checker.emissiveColor = new BABYLON.Color3(0.1, 0.1, 0.1);
-  mat.sign.diffuseTexture = textTexture(BABYLON, scene, "sign", opts.signText || "تاكسي", {
+  // b321: اللوحة بتتبدّل مع اللغة — كانت «تاكسي» عربي في الوضع الإنجليزي.
+  // (الملف مابيستوردش i18n؛ بنقرا اللغة من documentElement.lang اللي i18n بيحطه)
+  const signLabel = () => opts.signText || ((typeof document !== 'undefined' && document.documentElement && /^en/i.test(document.documentElement.lang || '')) ? 'TAXI' : 'تاكسي');
+  const signTex = textTexture(BABYLON, scene, "sign", signLabel(), {
     hmirror: false,
     w: 512,
     h: 160,
     size: 112,
   });
+  // b319: الفليب لازم يتحط على التكستشر **قبل** تركيبه على المادة، وإلا مابيسريش.
+  // الاتنين (الوش القدام والخلفي) بيقروا صح بيه — اتأكد بصورة من az=0 وaz=180.
+  signTex.uScale = -1;
+  signTex.uOffset = 1;
+  mat.sign.diffuseTexture = signTex;
+  try {
+    document.addEventListener('ct4:lang', () => {
+      const tx = textTexture(BABYLON, scene, 'sign', signLabel(), { hmirror: false, w: 512, h: 160, size: 112 });
+      tx.anisotropicFilteringLevel = 8; tx.uScale = -1; tx.uOffset = 1;
+      mat.sign.diffuseTexture = tx; mat.sign.emissiveTexture = tx;
+    });
+  } catch (e) {}
   // لافتة السقف مش متأثرة بالإضاءة: على 390 كانت بتطلع بلوك غامق مش مقروء
   mat.sign.diffuseTexture.anisotropicFilteringLevel = 8;
   mat.sign.diffuseColor = new BABYLON.Color3(0, 0, 0);
   mat.sign.emissiveTexture = mat.sign.diffuseTexture;
   mat.sign.emissiveColor = new BABYLON.Color3(1, 1, 1);
   mat.sign.specularColor = new BABYLON.Color3(0, 0, 0);
+  // b318: الوش اللي بيبص للكاميرا كان بيتشال بالـbackface culling (اتجاه الرؤوس
+  // معاكس للكاميرا على جنب واحد)، فكان بيبان الصندوق فاضي. لوح اللوحة مسطح
+  // ورقيق فمفيش ضرر إنه يترسم من الوشين.
+  mat.sign.backFaceCulling = false;
   mat.plateTex = mk("taxi-plate-tex", "#ffffff");
   mat.plateTex.diffuseTexture = textTexture(BABYLON, scene, "plate", opts.plate || "٧٣٤٥", {
     w: 320,
@@ -717,12 +736,6 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     }
   }
 
-  /* ---- b314: تثبيت صندوق لوحة السقف بعد التجميع ---- */
-  {
-    const sb = scene.getMeshByName('sign-box');
-    if (sb) sb.position.set(0, 1.60, 0.02);
-  }
-
   /* ---- trim on the doors ---- */
   for (const s of [-1, 1]) {
     // the checker band: the one thing that says "Cairo taxi" from 30 m
@@ -887,35 +900,25 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   rp.material = mat.plateTex;
 
   /* ---- roof sign ---- */
-  // b314: صندوق اللوحة كان بيرجع للأصل (0,0,0) بعد التجميع، فكان بيظهر كصندوق
-  // بيج تحت العربية. بنثبّته بعد التجميع على السقف فوق الوشوش.
-  const signBase = attach(box(BABYLON, scene, "sign-base", 0.84, 0.05, 0.22, 0, 1.442, -0.28));
-  signBase.material = mat.trim;
-  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.578, -0.28));
-  // العلبة نفسها بيضا من غير كلام؛ الكلام على وشين مسطحين برّه العلبة،
-  // عشان وش الصندوق اللي ورا بيعرض التكستشر مقلوب
+  // b318: اللوحة بقت ميش واحد. الصندوق نفسه شايل النص على وشّه القدام والخلف
+  // (faceUV على مادة `mat.sign`)، بدل لوحين مسطحين كانوا على z = 0.02 ± 0.096
+  // وصندوق على z = -0.28 — اللوحين دول كانوا بيتحجبوا جوّه/ورا الصندوق ومحدش
+  // شافهم. كمان شيلنا `sign-base`: كان بيلمس السقف في مكان مش مكان الصندوق.
+  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.578, 0.02));
   signBox.material = mk("taxi-sign-blank", "#f4f1e8");
-  for (const s of [-1, 1]) {
-    // +x is the car's LEFT: looking at the +z face, +x runs to the right of
-    // the screen, so u must rise with x there and fall with x on the -z face.
-    // Otherwise one side of the sign reads mirrored.
-    const zz = 0.02 + s * 0.096;
-    // ترتيب الرؤوس بيعكس اتجاه u على وش -z، فالكلام بيقري صح من قدام ومن ورا
-    // من غير قلب تكستشر (قلب التكستشر كان بيخلي الوش اللي ورا مقلوب)
-    const x0 = s > 0 ? -0.37 : 0.37;
+  // النص على لوحين مسطحين برّه الصندوق بـ٢٥مم. ٦مم مكانوش كافيين: الـdepth
+  // buffer (خصوصًا على swiftshader) كان بيخلي الصندوق يكسب المعركة ويغطي النص.
+  for (const sgn of [-1, 1]) {
+    const zz = 0.02 + sgn * 0.115;
+    const x0 = sgn > 0 ? -0.37 : 0.37;
     const x1 = -x0;
     const face = attach(
-      quad(
-        BABYLON,
-        "sign-face",
-        [
-          { x: x0, y: 1.435, z: zz },
-          { x: x1, y: 1.435, z: zz },
-          { x: x1, y: 1.765, z: zz },
-          { x: x0, y: 1.765, z: zz },
-        ],
-        scene
-      )
+      quad(BABYLON, "sign-face", [
+        { x: x0, y: 1.435, z: zz },
+        { x: x1, y: 1.435, z: zz },
+        { x: x1, y: 1.765, z: zz },
+        { x: x0, y: 1.765, z: zz },
+      ], scene)
     );
     face.material = mat.sign;
   }
@@ -971,28 +974,57 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
       if (!byMaterial.has(key)) byMaterial.set(key, []);
       byMaterial.get(key).push(m);
     }
+    // b317: ميش اللي مش بيتدمج (مادة لوحده، زي `sign-box` بمادة `taxi-sign-blank`)
+    // لازم يفضل موضعه زي ما الكود حطه. قبل كده كنا بنصفّر transform **كل** اللي
+    // في القايمة، فالصندوق كان بيرجع لأصل الـshell ويقع تحت العربية (world y
+    // 0.04–0.38 بدل 1.6). اللي بيتدمج بس هو اللي matrices بتاعته اتحرقت في
+    // الرؤوس، فهو اللي محتاج transform صفري.
     const merged = [];
     for (const [, group] of byMaterial) {
       if (group.length < 2) {
-        merged.push(group[0]);
+        merged.push({ m: group[0], baked: false });
         continue;
       }
       const one = BABYLON.Mesh.MergeMeshes(group, true, true, undefined, false, false);
-      if (one) merged.push(one);
-      else merged.push(...group);
+      if (one) merged.push({ m: one, baked: true });
+      else for (const g of group) merged.push({ m: g, baked: false });
     }
-    // MergeMeshes bakes the world matrix into the vertices; at build time the
-    // shell is at identity, so the merged mesh belongs back under the shell
-    // with no transform of its own.
-    for (const m of merged) {
-      m.parent = shell;
-      m.position.set(0, 0, 0);
-      m.rotationQuaternion = new BABYLON.Quaternion(0, 0, 0, 1);
-      m.rotation.set(0, 0, 0);
-      m.scaling.set(1, 1, 1);
+    for (const e of merged) {
+      e.m.parent = shell;
+      if (!e.baked) continue;
+      e.m.position.set(0, 0, 0);
+      e.m.rotationQuaternion = new BABYLON.Quaternion(0, 0, 0, 1);
+      e.m.rotation.set(0, 0, 0);
+      e.m.scaling.set(1, 1, 1);
     }
-    shellMeshes = merged;
+    shellMeshes = merged.map((e) => e.m);
     shell.position.y = rideOffset;
+  }
+
+  /* ---- b318: اللوحة على السقف بالقياس، مش برقم ثابت ----
+   * رقم ثابت بيطير أول ما السقف يتغيّر (حصل في b315 وb317). بنقرا أعلى رأس
+   * في ميش الجسم (مادة taxiPaint) جوّه مساحة اللوحة نفسها — دي سطح السقف
+   * تحت الصندوق بالظبط — ونحط قاعدة الصندوق عليه.
+   */
+  const SIGN_Z = 0.02, SIGN_H = 0.34, SIGN_HALF_Z = 0.14;
+  let roofTop = null;
+  for (const m of shellMeshes) {
+    if (!m.material || m.material.name !== 'taxiPaint') continue;
+    const p = m.getVerticesData('position');
+    if (!p) continue;
+    // الرؤوس في مساحة الـshell: الدمج حرق الـmatrix والـshell كان على صفر
+    for (let i = 0; i < p.length; i += 3) {
+      const z = p[i + 2];
+      if (z < SIGN_Z - SIGN_HALF_Z || z > SIGN_Z + SIGN_HALF_Z) continue;
+      const y = p[i + 1];
+      if (roofTop === null || y > roofTop) roofTop = y;
+    }
+  }
+  if (roofTop !== null) {
+    signBox.position.set(0, roofTop + SIGN_H / 2, SIGN_Z);   // قاعدة الصندوق = سطح السقف
+    const signFaces = shellMeshes.find((m) => m.name.indexOf('sign-face') === 0);
+    if (signFaces) signFaces.position.y = roofTop - 1.435;   // والنص بيتزحزح معاه
+    signBox.metadata = { roofTop: +roofTop.toFixed(3), signZ: SIGN_Z, signH: SIGN_H };
   }
 
   const meshes = [...shellMeshes, ...wheelSet.flatMap((w) => w.meshes)];

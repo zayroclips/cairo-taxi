@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b316';
+const BUILD = 'b326';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -234,8 +234,10 @@ async function boot() {
     const x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
     const w = x1 - x0, d = z1 - z0;
     if (w < 2 || d < 2) continue;
-    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 9, (z0 + z1) / 2));
-    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 9, d / 2), rb).handle, 'city block');
+    // b323: ارتفاع الحاجز ٣م بدل ١٨م — ٣م كفاية توقف أي عربية، و١٨م كان بيخلّي
+    // أشعة الكاميرا والاستعلامات تشوف حيطة مش موجودة فوق السطح.
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 1.5, (z0 + z1) / 2));
+    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2), rb).handle, 'city block');
   }
   const addBoxCollider = (cx, cy, cz, hw, hh, hd, name, rot) => {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
@@ -306,7 +308,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
+  hud = createHUD({ onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => race && race.start(2), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => { if (lobby) lobby.open(); }, onMute: () => toggleMute(), onRadio: () => (audio ? audio.toggleRadio() : false), onStation: () => (audio ? audio.nextStation() : ''), stationName: () => (audio ? audio.state().stationName : ''), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -323,7 +325,7 @@ async function boot() {
   race = createRace(scene, taxi, hud, jobs);
   chals = createChallenges(scene, taxi, hud, jobs);
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
-  if (garage) garage.open = () => { if (meta) meta.open('showroom'); };
+  if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
   audio = createAudio();
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
@@ -331,7 +333,7 @@ async function boot() {
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
-  daily = createDaily({ jobs, eco, taxi, turbo, hud });
+  daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
   // على الشاشات الضيقة الخريطة الكبيرة تغطّي البانل فبيقفل؛ على الواسعة بيفضلوا جانب لجانب
   const mapNarrow = () => (window.innerWidth || 0) < 600;
   map = createMinimap({ taxi, jobs, eco, hud, onOpen: (isBig) => {
@@ -359,7 +361,7 @@ async function boot() {
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
-    onGarage: () => (screens && screens.close(), meta ? meta.open('showroom') : (garage && garage.open())),
+    onGarage: () => (screens && screens.close(), meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())),
     onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
     onTrials: () => (screens && screens.close(), chals && chals.open()),
     onRace: () => race && race.start(2),
@@ -383,7 +385,7 @@ async function boot() {
       else if (m === 'race') { setTimeout(() => { if (race) race.start(2); }, 180); }
       else if (m === 'chals') { if (meta) meta.open('challenges'); }
       else if (m === 'daily') { if (meta) meta.open('daily'); }
-      else if (m === 'garage') { if (meta) meta.open('showroom'); else if (garage) garage.open(); }
+      else if (m === 'garage') { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
       else if (m === 'workshop') { if (meta) meta.open('workshop'); }
       else if (m === 'story') startStoryMode();
       else if (m === 'map') openBigMap();
@@ -568,6 +570,19 @@ async function boot() {
       return kmh;
     },
     hitLog: () => qaActive() ? eco.hitLog() : null,
+    impactLog: () => qaActive() ? eco.impactLog() : null,
+    deadStops: () => deadStops.slice(),
+    launchAt: (x, z, headingDeg, kmh) => {
+      if (!qaActive()) return null;
+      const h = Number(headingDeg) * Math.PI / 180, v = Number(kmh) / 3.6;
+      taxi.body.setTranslation({ x: Number(x), y: 0.9, z: Number(z) }, true);
+      taxi.body.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
+      taxi.body.setLinvel({ x: Math.sin(h) * v, y: 0, z: Math.cos(h) * v }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      return { x: Number(x), z: Number(z), headingDeg: Number(headingDeg), kmh: Number(kmh) };
+    },
+    setDamage: (n) => { if (!qaActive() || !eco || !eco.qaSet) return null; eco.qaSet({ dmg: Number(n) }); return eco.state().dmg; },
+    clearHits: () => { if (qaActive() && eco && eco.clearHits) eco.clearHits(); return true; },
     palms: (x,z,r=35) => qaActive() ? city.palms.filter(p=>Math.hypot(p.x-x,p.z-z)<=r) : null,
     cameraState: () => qaActive() ? ({mode:camMode,pos:cam.position.asArray(),speed:taxi.speed,insidePalms:palmCamera.at(cam.position).map(o=>({id:o.id,part:o.part})),constrained:cameraPalmId}) : null,
     collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
@@ -584,7 +599,8 @@ async function boot() {
     onPad: () => padOn,
     // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
     // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
-    garageOpen: () => (meta ? meta.open('showroom') : (garage ? garage.open() : null)),
+    // b321: الجراج بيفتح على الورشة لو العربية متضررة (مكان زرار التصليح)
+    garageOpen: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage ? garage.open() : null)),
     vehicle: {
       pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
       speed: () => {
@@ -668,7 +684,12 @@ async function boot() {
     },
     // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
     jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
+    // للفحص: تجربة إنقاذ فورية — بترجّع هل لقى مكان يرجّع العربية له
+    rescueDebug: () => (rescue && rescue.debug ? rescue.debug() : null),
+    rescueTry: () => { if (!rescue || !rescue.tryNow) return null; const before = rescue.info ? rescue.info().count : null; const r = rescue.tryNow(); return { fired: r !== null, last: r, countBefore: before, countAfter: rescue.info ? rescue.info().count : null }; },
     kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
+    // الاسم الصح: ده مش حساس رصيف — ده «بنزين مضغوط والعربية مش بتتحرك» (wheelspin).
+    wheelspin: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
     assistOn: (on) => { assistOff = (on === false); return !assistOff; },
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
@@ -1052,6 +1073,10 @@ let padOn = false, padMesh = null;
 let qaSkipRender = false;
 let guideAcc = 0;
 let physicsTime = 0, groundColliderHandle;
+// b322: سجل التوقفات الميتة (هبوط > ٣٠ كم/س في خطوة واحدة)
+const deadStops = [];
+// أسطح مش عوائق: أي تلامس معاها ميطلعش ضرر (b320)
+const HARMLESS_CONTACT = /ground|kerb|curb|sidewalk|pavement|road|plaza (island|ramp|apron)|marking|paint stripe/i;
 let turboWas = false;
 function doHorn() {
   if (!audio) return;
@@ -1103,7 +1128,7 @@ function modalList() {
     // فـEsc مكانش بيقفلهم وكان اللاعب يتوه لو زرار الرجوع طلع بره الشاشة.
     { n: 'meta', on: () => !!(document.querySelector('.meta-root.on')), close: () => meta && meta.close && meta.close() },
     // بانل الزباين لوحة جانبية مش مودال: ميقفش اللعبة (كان بيوقفها من غير أي لافتة)
-    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax(), pauses: false, hist: false },
+    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax(), pauses: true, hist: false },
     { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close(), back: () => !!(screens && screens.back && screens.back()) }
   ];
 }
@@ -1344,6 +1369,32 @@ function loop() {
     if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
+    // b322: لوجر التوقف الميت — أي هبوط سرعة > ٣٠ كم/س في خطوة واحدة بيتسجّل
+    // بالموضع وأسماء كل الكوليدرات الملموسة والسرعة قبل/بعد والزمن.
+    {
+      const v1ds = taxi.body.linvel();
+      const sp0 = Math.hypot(v0.x, v0.z), sp1 = Math.hypot(v1ds.x, v1ds.z);
+      if (sp0 - sp1 > 8.33) {
+        const tp = taxi.body.translation();
+        const touched = [];
+        try {
+          world.contactPairsWith(taxi.collider, (other) => {
+            const t = other.translation();
+            touched.push({ name: colliderNames.get(other.handle) || 'unlabelled', x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10 });
+          });
+        } catch (e) {}
+        const rec = {
+          t: +physicsTime.toFixed(2),
+          fromKmh: +(sp0 * 3.6).toFixed(1), toKmh: +(sp1 * 3.6).toFixed(1),
+          x: +tp.x.toFixed(2), z: +tp.z.toFixed(2),
+          heading: +((Math.atan2(v0.x, v0.z) * 180) / Math.PI).toFixed(0),
+          touched,
+        };
+        deadStops.push(rec);
+        if (deadStops.length > 40) deadStops.shift();
+        try { console.warn('[DEADSTOP]', JSON.stringify(rec)); } catch (e) {}
+      }
+    }
     if (eco) {
       const v1 = taxi.body.linvel();
       // Contact impulse, not frame-to-frame speed loss (braking and governors aren't crashes).
@@ -1351,16 +1402,25 @@ function loop() {
         let best = null;
         world.contactPairsWith(taxi.collider, (other) => {
           if (other.handle === groundColliderHandle) return;
+          // b320: الأرض/الكيرب/الرصيف/منحدرات الميدان مش عوائق — أي تلامس معاها
+          // صفر ضرر. قبل كده أي contact بيتبني عليه خبطة، فالضرر كان بيزيد
+          // بالسواقة العادية من غير أي خبطة حقيقية.
+          const nm = colliderNames.get(other.handle) || '';
+          if (HARMLESS_CONTACT.test(nm)) return;
           let impulse = 0;
+          let ny = 0;
           world.contactPair(taxi.collider, other, (m) => {
             const normal = m.normal();
             for (let i = 0; i < m.numContacts(); i++) impulse += Math.abs(m.contactImpulse(i)) * Math.hypot(normal.x, normal.z);
+            ny = normal.y;
           });
-          if (!best || impulse > best.impulse) best = { impulse, other };
+          // تلامس رأسي = نزلة/مطب، مش خبطة في حيطة
+          if (Math.abs(ny) > 0.55) return;
+          if (!best || impulse > best.impulse) best = { impulse, other, ny };
         });
         if (best) {
           const dv = best.impulse / taxi.body.mass();
-          if (eco.impact({ t: physicsTime, dv, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+          if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
           // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
           try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
         }
@@ -1434,7 +1494,9 @@ function loop() {
   if (eco) {
     const es = eco.state();
     if (es.fuel < 22) hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000);
-    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000);
+    // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
+    // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
+    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
   }
   tuneRenderScale(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);

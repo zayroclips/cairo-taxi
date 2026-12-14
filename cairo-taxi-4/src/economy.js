@@ -58,7 +58,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const j = JSON.parse(localStorage.getItem(ECO_KEY) || 'null');
       if (!j || j.v !== 1) return;
       if (isFinite(j.fuel)) E.fuel = Math.max(0, Math.min(100, j.fuel));
-      if (isFinite(j.dmg)) E.dmg = Math.max(0, Math.min(1, j.dmg));
+      // b320: الضرر مبيترجعش من التخزين — كان بيخلي العربية تبدأ الجلسة متضررة
+      // وتطلع رسالة «العربية اتضررت — الجراج بيصلّحها» وهي واقفة ٠ كم/س.
+      if (isFinite(j.dmg) && j.dmg > 0) E.dmg = 0;
       if (isFinite(j.combo)) E.combo = Math.max(0, Math.min(CFG.comboMax, j.combo | 0));
       if (typeof j.freeDone === 'boolean') E.freeDone = j.freeDone;   // التفويلة المجانية مرة واحدة للاعب، مش كل refresh
     } catch (e) {}
@@ -94,7 +96,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const side = i % 2 ? 1 : -1;
     const t = 0.32 + 0.18 * i;
     const along = st.from + (st.to - st.from) * t;
-    const off = side * (st.w * 0.5 - 1.0);   // الكنوبي الجديد أوسع: دخلنا متر ونص جوه البلوك عشان ماياكلش الحارة
+    // محطة WAQOOD (i=1) كانت بلاطتها جوّه الأسفلت: نص عمق البلاطة 4.5م، وكانت متمركزة 1م جوّه الحد
+    // فكانت بتدخل 3.5م في الشارع. بقت على حرف الشارع بالظبط (حواف البلاطة = حد الأسفلت) — موافقة جرجس على دي بس
+    const off = side * (i === 1 ? (st.w * 0.5 + 4.55) : (st.w * 0.5 - 1.0));
     const x = st.axis === 'z' ? st.c + off : along;
     const z = st.axis === 'z' ? along : st.c + off;
     // +Z المحلي لازم يبص على الشارع عشان الكنوبي واللافتات تبان من الطريق
@@ -190,17 +194,33 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const say = (t) => { if (hud && hud.setJob) hud.setJob(t); };
 
   let priceSaid = 0, lastHit = null, lastHitT = -Infinity;
+  // ميزانية الضرر على الزمن: خبطة واحدة مسموح لها ٠.٢٥ كحد أقصى، وأي ١٠ ثواني
+  // مجموعها ٠.٦٥ — فالضرر يتراكم بالزمن مش بعدد الخبطات (طلعة رصيف واحدة مش بتهد العربية)
+  const DMG_HIT_CAP = 0.22, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.70;
+  const dmgWindow = [];
   const hitLog = [];
+  // b320: سجل تشخيصي لكل نداء impact — الخبطات اللي بتتحسب واللي بتترمي.
+  // عشان نعرف الضرر بيزيد من إيه بالظبط (نوع الكوليدر + dv + فرق السرعة الحقيقي).
+  const impactLog = [];
   function impact(h) {
     // ثانية كاملة بين الخبطات: عربية بتزحف على الحيطة كانت بتسجّل ٦ خبطات في ٣ ثواني
-    const counted = h.dv >= 5.5 && h.t - lastHitT >= 1.0;
+    // b320: فرق السرعة الحقيقي (مش impulse/mass، اللي بيطلع كبير على أي تلامس
+    // طويل) + لازم يبقى عدّى ١.٠ث من آخر خبطة محسوبة
+    const dvReal = (h.realDv !== undefined && h.realDv !== null) ? h.realDv : h.dv;
+    const counted = dvReal >= 5.5 && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
+    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
+    if (impactLog.length > 400) impactLog.shift();
     if (!counted) return false;
     lastHitT = h.t;
     // الضرر مع مربع فرق السرعة مش خطي: الخبطة على ٢٥ كم/س كانت بتاخد ٥٣% لأن كل
     // تلامس متكرر على الحيطة كان بيتحسب خبطة جديدة. دلوقتي: ٢٥ كم/س ≈ ٨%،
     // ٥٠ كم/س ≈ ٣١%، ١٠٠ كم/س ≈ ٥٥% (سقف).
-    E.dmg = Math.min(1, E.dmg + Math.min(0.55, h.dv * h.dv * 0.0016));
+    while (dmgWindow.length && h.t - dmgWindow[0].t >= DMG_WIN_SEC) dmgWindow.shift();
+    const spentInWin = dmgWindow.reduce((a, e) => a + e.d, 0);
+    const allow = Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0016), DMG_WIN_CAP - spentInWin));
+    if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); }
+    lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
     // المخالفة (لجنة/رادار) هي اللي بتصفّر بالكامل (تحت في مسار viols).
     E.combo = Math.max(0, (E.combo || 0) - 1); violTrip = true;
@@ -437,7 +457,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     impact,
     hitInfo: () => lastHit,
     hitLog: () => hitLog.slice(),
-    clearHits: () => { hitLog.length = 0; },
+    impactLog: () => impactLog.slice(),
+    clearHits: () => { hitLog.length = 0; impactLog.length = 0; },
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.dmg === 'number') E.dmg = Math.max(0, Math.min(1, o.dmg)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

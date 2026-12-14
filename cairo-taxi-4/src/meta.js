@@ -241,9 +241,9 @@ export function createMeta(jobs, taxi, opts) {
     const pct = Math.max(0, Math.min(100, Math.round(((t - prevAt) / Math.max(1, nextAt - prevAt)) * 100)));
     return `<div class="m-bar">
       <div class="m-pill"><span class="m-coin">🪙</span><b class="amt">${num(money())} ${label('ج.م', 'EGP')}</b></div>
-      <div class="m-pill"><span class="m-gem">🔧</span><b>${num(gems())}</b><small>${label('قطع غيار', 'Parts')}</small></div>
+      <div class="m-pill"><span class="m-gem"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="display:inline-block;vertical-align:-2px"><path fill="currentColor" d="M21.7 6.3a5.2 5.2 0 0 1-6.6 6.6l-7.4 7.4a2.1 2.1 0 0 1-3-3l7.4-7.4a5.2 5.2 0 0 1 6.6-6.6l-3 3 2.4 2.4z"/></svg></span><b>${num(gems())}</b><small>${label('قطع غيار', 'Parts')}</small></div>
       <div style="flex:1"></div>
-      <div class="m-icon">✉</div><div class="m-icon">⚙</div>
+      <div class="m-icon"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM5 7.2v10.3h14V7.2l-7 4.6z"/></svg></div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
       <div class="row"><span>${label('لفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</span> ${label('للمستوى الجاي', 'to next level')}</span></div>
@@ -347,6 +347,9 @@ export function createMeta(jobs, taxi, opts) {
     const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${num(Math.round(damage * 100))}%`) : (en ? 'No damage' : 'العربية سليمة');
     // الزرار بيفضل قابل للضغط حتى وهو مقفول، عشان اللاعب ياخد سبب واضح بدل ما الضغط يعدي ساكت
     const repairLocked = damage <= 0;
+    // الزرار نفسه يتقفل ويقول السبب — نفس سلوك صفوف التطوير
+    const repairCost = parts >= 1 ? 0 : Math.round(damage * 200);
+    const repairShort = !repairLocked && repairCost > money();
     const ups = UPGRADES.map((u) => {
       const l = s.upgrades[u.id] || 0;
       const cost = upCost(u, l);
@@ -368,7 +371,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      <div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairLocked ? (en ? 'Nothing to repair' : 'مفيش حاجة محتاجة تصليح') : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(Math.round(damage * 200))} EGP` : `تصليح كامل — أرخص · ${num(Math.round(damage * 200))} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair class="${repairLocked ? 'is-blocked' : ''}" aria-disabled="${repairLocked ? 'true' : 'false'}">${en ? 'Repair' : 'تصليح'}</button></div></div>
+      ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough EGP · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
       ${ups}
       <button class="m-btn" data-go="home">${tr('رجوع')}</button>
     </div>`;
@@ -600,6 +603,8 @@ export function createMeta(jobs, taxi, opts) {
   });
 
   function open(which) {
+    // لو العربية متضررة، الجراج بيفتح على الورشة (مكان زرار التصليح) مش على المعرض
+    if (!which && (opts?.damage?.() || 0) > 0) which = 'workshop';
     opts?.onOpen?.();
     root.classList.add('on');
     screen = which || 'home';
@@ -611,6 +616,21 @@ export function createMeta(jobs, taxi, opts) {
     applyEffects();
   }
   function close() { root.classList.remove('on'); if (opts && opts.onClose) opts.onClose(); }
+
+  // الشاشة كانت بتفضل على حالة قديمة — اللاعب يشوف «فلوسك مش كافية» وهو معاه فلوس
+  let lastSig = '';
+  const uiSig = () => [money(), gems(), Math.round((opts?.damage?.() || 0) * 100), (state().level || 0)].join('|');
+  setInterval(() => {
+    try {
+      if (!root.classList.contains('on')) return;
+      if (root.querySelector('.m-confirm[open]')) return;
+      const sg = uiSig();
+      if (sg === lastSig) return;
+      lastSig = sg;
+      if (screen === 'showroom') showroom(); else if (screen === 'workshop') workshop();
+      else if (screen === 'daily') dailyScreen(); else if (screen === 'challenges') challengeList(); else home();
+    } catch (e) {}
+  }, 500);
 
   // التطبيقات لازم تتظبط من أول اللعبة مش أول ما اللاعب يفتح شاشة —
   // من غير كده مضاعف أجرة المركبة بيفضل ١ لحد أول زيارة للورشة.

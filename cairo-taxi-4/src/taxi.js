@@ -209,7 +209,7 @@ export class Taxi {
         vc.setWheelBrake(2, 114 + 167 * f); vc.setWheelBrake(3, 114 + 167 * f);
         vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
         this.revHold = 0;
-      } else if (back < 0.35 && (this.revHold || 0) < 0.4) {
+      } else if (back < 0.35 && (this.revHold || 0) < 0.22) {
         // (٢) واقفة: أول 0.4 ث فرامل خفيفة على العجل الأربعة بس — زي ما جرجس طلب
         // («فرامل خفيف ثم الرجوع»). مفيش أي عزم عكسي في الفترة دي.
         for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 260); }
@@ -218,8 +218,10 @@ export class Taxi {
         // Reverse thrust is applied at the center of mass and ramps in after the stop hold.
         for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
         this.revHold = (this.revHold || 0) + dt;
-        const t = (this.revHold || 0) - 0.4;
-        const ramp = Math.max(0,Math.min(1,t/0.45));
+        // b325: الوقفة الخفيفة قبل الرجوع اتقصّرت 0.4→0.22 والرامب 0.45→0.28 — العربية كانت
+        // بتاخد 0.85 ث قبل ما تبدأ تخرج من زنقة، واللاعب مش مستني (مينا: الريفرس القصير مش بيفكّها)
+        const t = (this.revHold || 0) - 0.22;
+        const ramp = Math.max(0,Math.min(1,t/0.28));
         // رجوع أسرع: كان 4.7 ومعدل تسارع بطيء — بقى 8.0
         const accel = Math.min(8.0*ramp, Math.max(0, REVERSE_CAP-back)*11+0.3*Math.max(0,back))*Math.min(1.10,this.tuning.power);
         const horizontal=Math.hypot(fx0,fz0);

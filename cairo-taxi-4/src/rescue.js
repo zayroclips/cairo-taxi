@@ -25,6 +25,7 @@ export function createRescue(opts) {
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
+  let hardT = 0, dbg = {};   // خط الدفاع المطلق
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -142,17 +143,23 @@ export function createRescue(opts) {
     } catch (e) {}
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
-    if (flipT > 3) { flipT = 0; rescue('auto'); return; }
+    if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
     // برّه الطريق وواقفة 5 ثواني = إنقاذ برضه، حتى لو اللاعب سايب الموبايل
     {
       const pp = taxi.root.position;
       const rr = nearestRoad(pp.x, pp.z);
       const far = rr && rr.d > 13;
       if (far && Math.abs(taxi.speed || 0) < 0.6) offT += dt; else offT = 0;
-      if (offT > 5) { offT = 0; rescue('auto'); return; }
+      if (offT > 5 && !trying && autoOk) { offT = 0; rescue('auto'); return; }
     }
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
+    // b325: الإنقاذ الأوتوماتيك كان بيسبق اللاعب — ٥ مرات في ٤ دقايق. لو اللاعب دايس
+    // فرامل/ريفرس أو بيعافر بالدريكسون، دي مش عربية تايهة — دي عربية بتتحاول. سيبها.
+    // الريفرس في اللعبة دي هو زرار الفرامل — يعني «دايس فرامل وواقف» = اللاعب بيحاول يخرج ومش قادر.
+    // ده مش «بيعافر» زي البنزين على حيطة: البنزين ليه wheelspin وإرشاد، الريفرس ليه إنقاذ.
+    const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
+    const autoOk = !playerWorking;
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
     const p = taxi.root.position;
     // نسجّل آخر نقطة صالحة جوه الحدود وعلى أسفلت عشان نرجع لها لو احتجنا
@@ -160,6 +167,9 @@ export function createRescue(opts) {
       const rr0 = nearestRoad(p.x, p.z);
       if (rr0 && rr0.d < 8) lastValid = { x: p.x, z: p.z, axis: rr0.axis, street: rr0.street };
     }
+    // نقلة كبيرة في فريم واحد (إنقاذ/سباون/QA) = تاريخ المواضع القديم بقى كدب: نافذة الـ٥ ثواني
+    // كانت بتحسب المسافة من مكان قبل النقلة (٣٣٩م في القياس) فالعدّاد بيفتكر إن العربية بتتقدّم.
+    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; }
     if (!lastPos) lastPos = { x: p.x, z: p.z };
     winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
     lastPos.x = p.x; lastPos.z = p.z;
@@ -180,9 +190,9 @@ export function createRescue(opts) {
     const winDisp = ref ? Math.hypot(p.x - ref.x, p.z - ref.z) : 0;
     if (winDisp > NO_PROG_DIST) noProgT = 0;
     else if (blocked) noProgT += dt; else noProgT = Math.max(0, noProgT - dt * 0.5);
-    if (noProgT >= NO_PROG_TIME) { noProgT = 0; rescue('auto'); return; }
+    if (noProgT >= NO_PROG_TIME && autoOk) { noProgT = 0; rescue('auto'); return; }
     if (winT >= STUCK_WIN) {
-      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.3) rescue('auto');
+      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.3 && autoOk) rescue('auto');
       winT = 0; winD = 0; gasT = 0;
     }
     // العربية واقفة تمامًا والبنزين مضغوط: اللاعب مش فاهم إنه محتاج يرجع لورا.
@@ -203,8 +213,18 @@ export function createRescue(opts) {
     // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
     // بالتناقص مش التصفير: اللاعب اللي بيدوس ويسب الدواسة كل ثانية كان العدّاد بيرجع صفر
     // وعمره ما بيوصل، وده اللي خلّى العربية تقعد عالقة ٩٠ ثانية من غير إنقاذ.
-    if (sp < STUCK_SPEED && blocked) stuck += dt; else stuck = Math.max(0, stuck - dt * 0.25);
-    if (stuck >= STUCK_TIME) rescue('auto');
+    // (أ) خط الدفاع المطلق: إدخال مضغوط ٥ ثواني **و** إزاحة ٠.٠٠ من الموضع (مش السرعة —
+    // الاهتزاز في الـmesh بيكدب في sp). اللاعب الواقف باختياره مفيش إدخال فمش بيتمس.
+    const pressing = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
+    dbg = { pressing, winDisp: +winDisp.toFixed(3), hardT: +hardT.toFixed(2), sp: +sp.toFixed(2), trying };
+    if (pressing && winDisp < 0.30) hardT += dt; else hardT = 0;   // ٠.٣٠م في ٥ ث = ارتعاش في الـmesh مش حركة
+    if (hardT >= 5) { hardT = 0; rescue('hard'); return; }
+    // stuck = مدة بقاء الإزاحة الفعلية < ٠.٠٥م (نافذة ثانية واحدة من hist).
+    // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.
+    const ref1 = hist.length >= 4 ? hist[hist.length - 4] : null;
+    const d1 = ref1 ? Math.hypot(p.x - ref1.x, p.z - ref1.z) : 0;
+    if (d1 < 0.05) stuck += dt; else stuck = 0;
+    if (stuck >= STUCK_TIME && autoOk) rescue('auto');
   }
 
   return {
@@ -213,7 +233,9 @@ export function createRescue(opts) {
     last: () => last,
     lastValid: () => lastValid,
     log: () => log.slice(),
+    tryNow: () => { const before = count; const r = rescue('manual'); return { moved: count !== before, last }; },
     stuckFor: () => Math.round(stuck * 10) / 10,
+    debug: () => dbg,
     noProgFor: () => Math.round(noProgT * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
     flipFor: () => Math.round(flipT * 10) / 10,

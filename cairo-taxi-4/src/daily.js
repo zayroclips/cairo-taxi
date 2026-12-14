@@ -117,9 +117,12 @@ export function createChallenges(ctx) {
     if (hudEl || typeof document === 'undefined') return;
     hudEl = document.createElement('div');
     hudEl.id = 'dailyChip';
-    hudEl.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 10px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:center;max-width:46vw;pointer-events:none';
+    hudEl.style.cssText = 'position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(12,20,28,.86);border:1px solid #22303d;border-radius:12px;padding:6px 10px;color:#e9f0f6;font:700 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:center;max-width:46vw;pointer-events:auto;cursor:pointer';
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     document.body.appendChild(hudEl);
+    // b326: الشريحة كانت شكل زرار ومش بتعمل حاجة — بقت بتفتح شاشة التحديات (والبادج بيفتح شاشة واقفة)
+    // ممنوع try/catch حول مستمع ضغط: لو ضغط اللاعب بيرمي، ده الباج نفسه
+    hudEl.onclick = () => { if (ctx && ctx.onTap) ctx.onTap(); };
     renderHud();
   }
   function renderHud() {
