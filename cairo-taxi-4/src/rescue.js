@@ -143,6 +143,12 @@ export function createRescue(opts) {
         return;
       }
     } catch (e) {}
+    // تعريفات الإدخال لازم تسبق أي استخدام: كانت متعرّفة بعد الفحصين بتوع flipT/offT
+    // فبتضرب TDZ (Cannot access 've' before initialization) وتوقف الإطار كله — الإنقاذ يموت.
+    const sp = Math.abs(taxi.speed || 0);
+    const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
+    const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
+    const autoOk = !playerWorking;
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
@@ -154,14 +160,6 @@ export function createRescue(opts) {
       if (far && Math.abs(taxi.speed || 0) < 0.6) offT += dt; else offT = 0;
       if (offT > 5 && !trying && autoOk) { offT = 0; rescue('auto'); return; }
     }
-    const sp = Math.abs(taxi.speed || 0);
-    const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
-    // b325: الإنقاذ الأوتوماتيك كان بيسبق اللاعب — ٥ مرات في ٤ دقايق. لو اللاعب دايس
-    // فرامل/ريفرس أو بيعافر بالدريكسون، دي مش عربية تايهة — دي عربية بتتحاول. سيبها.
-    // الريفرس في اللعبة دي هو زرار الفرامل — يعني «دايس فرامل وواقف» = اللاعب بيحاول يخرج ومش قادر.
-    // ده مش «بيعافر» زي البنزين على حيطة: البنزين ليه wheelspin وإرشاد، الريفرس ليه إنقاذ.
-    const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
-    const autoOk = !playerWorking;
     // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
     const p = taxi.root.position;
     // نسجّل آخر نقطة صالحة جوه الحدود وعلى أسفلت عشان نرجع لها لو احتجنا
@@ -219,7 +217,12 @@ export function createRescue(opts) {
     // الاهتزاز في الـmesh بيكدب في sp). اللاعب الواقف باختياره مفيش إدخال فمش بيتمس.
     const pressing = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     dbg = { pressing, winDisp: +winDisp.toFixed(3), hardT: +hardT.toFixed(2), sp: +sp.toFixed(2), trying };
-    if (pressing && winDisp < 0.30) hardT += dt; else hardT = 0;   // ٠.٣٠م في ٥ ث = ارتعاش في الـmesh مش حركة
+    // الحركة من إزاحة الموضع في نافذة ثانية (d1) مش من winDisp: العربية الملزوقة جمعت ٠.٧٨م ارتعاش
+    // في ٥ ثواني، فشرط «أقل من ٠.٣٠» ما اتحققش والعدّاد ما بدأش خالص في لعب حقيقي.
+    const refMv = hist.length >= 4 ? hist[hist.length - 4] : null;
+    const d1mv = refMv ? Math.hypot(p.x - refMv.x, p.z - refMv.z) : 0;
+    const movingNow = d1mv >= 0.15 || sp >= 1.2;
+    if (pressing && !movingNow) hardT += dt; else hardT = 0;
     if (hardT >= 5) { hardT = 0; rescue('hard'); return; }
     // stuck = مدة بقاء الإزاحة الفعلية < ٠.٠٥م (نافذة ثانية واحدة من hist).
     // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.

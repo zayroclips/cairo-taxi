@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b327';
+const BUILD = 'b328';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -402,7 +402,7 @@ async function boot() {
   let wxHudAcc = 0;
   scene.onBeforeRenderObservable.add(() => {
     const dt = engine.getDeltaTime() / 1000;
-    weather.update(dt);
+    upd('weather', () => weather.update(dt));
     wxHudAcc += dt;
     if (wxHudAcc > 0.5) { wxHudAcc = 0; if (hud) hud.setWeather(weather.state()); }
   });
@@ -1106,6 +1106,8 @@ try {
   }, true);
 } catch (e) {}
 let padOn = false, padMesh = null;
+// تشخيص (QA فقط): أي update بيرمي، اسمه يتطبع قبل ما الإيرور يطلع — على مستوى الموديول عشان كل المستدعين يشوفوه
+const upd = (n, f) => { if (!__CT4_QA_BUILD__) return f(); try { return f(); } catch (e) { try { console.error('[UPDATE_FAIL] ' + n + ' :: ' + (e && e.message)); } catch (_) {} throw e; } };
 let qaSkipRender = false;
 let guideAcc = 0;
 let physicsTime = 0, groundColliderHandle;
@@ -1392,7 +1394,7 @@ function loop() {
   if (pausedNow) { showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
-  if (traffic) traffic.update(dt);
+  if (traffic) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
   let steps = 0, driftMeters = 0;
   while (physAcc >= FIXED && steps < 15) {
@@ -1479,7 +1481,10 @@ function loop() {
     // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
     // الأرقام القديمة (196/166) كانت أصغر من شبكة الشوارع (±470) فكانت
     // بتقفل العربية قبل ما توصل لشوارع زي كورنيش النيل والجمهورية.
-    const BX = AREA.x1 - 0.5, BX0 = -470, BZ = AREA.z1 - 0.5, BZ0 = AREA.z0 + 0.5;
+    // حدود العالم = حدود الأسفلت المبني. الشوارع الأخيرة على ±450 وعرضها 24م → الأسفلت لـ±462،
+    // فالحاجز على ±458 بيسيب اللاعب على آخر شارع وميمنعش الفراغ اللي كان بيوصل له عند ±470.
+    const LIM = 458;
+    const BX = Math.min(AREA.x1 - 0.5, LIM), BX0 = Math.max(AREA.x0 + 0.5, -LIM), BZ = Math.min(AREA.z1 - 0.5, LIM), BZ0 = Math.max(AREA.z0 + 0.5, -LIM);
     const pp = taxi.root.position;
     if (!padOn && (pp.x > BX || pp.x < BX0 || pp.z > BZ || pp.z < BZ0)) {
       const cx = Math.max(BX0, Math.min(BX, pp.x));
@@ -1490,9 +1495,9 @@ function loop() {
       hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 6000, 'warn');
     }
   }
-  if (rescue) rescue.update(dt, inp);
+  if (rescue) upd('rescue', () => rescue.update(dt, inp));
   if (turbo) {
-    turbo.update(dt, inp);
+    upd('turbo', () => turbo.update(dt, inp));
     // دفعة التربو: صوت عند البداية + وهج على الشاشة طول الدفعة
     const ts = turbo.state();
     if (ts.active !== turboWas) {
@@ -1502,21 +1507,21 @@ function loop() {
     }
   }
   if (map) {
-    map.update(dt);
+    upd('map', () => map.update(dt));
     // سطر التعليمات الطاير فوق الأسفلت اتشال: مكانه شاشة البداية وزرار «؟».
     // أي حد بياخد سكرين شوت في أول ٥ ثواني كان بيشوف صندوق فوق العربية.
     guideAcc = 0;
   }
-  if (jobs) jobs.update(dt);
+  if (jobs) upd('jobs', () => jobs.update(dt));
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
-  if (eco) eco.update(dt);
-  if (garage) garage.update();
-  if (race) race.update(dt);
-  if (audio) audio.update(taxi, inp);
-  if (chals) chals.update(dt, driftMeters);
+  if (eco) upd('eco', () => eco.update(dt));
+  if (garage) upd('garage', () => garage.update());
+  if (race) upd('race', () => race.update(dt));
+  if (audio) upd('audio', () => audio.update(taxi, inp));
+  if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
-  peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null);
+  upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null));
   /* b304: التربو يفتح الـFOV ٨° (0.14 rad) ويرجع بنعومة — إحساس سرعة مش سرعة زيادة */
   {
     let fovWant = fovForViewport(engine);
