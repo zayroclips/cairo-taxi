@@ -88,6 +88,8 @@ function surfaceHalfWidth(stations, z, y) {
 }
 
 /** سطح الهيكل: سلسلة مقاطع بتتغطى بجلد واحد، مع غطاء عند الطرفين */
+// b314: count = عدد نقط المقطع الواحد. ٦ = سداسي فبيبان «صندوق» من قريب.
+// ١٠ بيدوّر الجسم من غير أي draw call زيادة (الموديل instance واحد).
 function loft(stations, count, capStart = true, capEnd = true) {
   const rings = stations.map((s) => ringPoints(s).map((p) => ({ x: p.x, y: p.y, z: s.z })));
   const positions = [];
@@ -497,8 +499,8 @@ function addSedanGlass(trim, cabin) {
 function buildFiat() {
   const paint = makeGroup();
   const trim = makeGroup();
-  push(paint, null, loft(FIAT_BODY, 6));
-  push(paint, null, loft(FIAT_CABIN, 6));
+  push(paint, null, loft(FIAT_BODY, 10));
+  push(paint, null, loft(FIAT_CABIN, 10));
   addSedanGlass(trim, FIAT_CABIN);
   addLamps(trim, { width: 1.50, frontZ: 1.955, rearZ: -1.955, lampY: 0.605 });
   addBumper(trim, 0.455, 1.925, 0.72, 1);
@@ -579,8 +581,8 @@ const LADA_SPEC = {
 function buildLada() {
   const paint = makeGroup();
   const trim = makeGroup();
-  push(paint, null, loft(LADA_BODY, 6));
-  push(paint, null, loft(LADA_CABIN, 6));
+  push(paint, null, loft(LADA_BODY, 10));
+  push(paint, null, loft(LADA_CABIN, 10));
   addScreen(trim, LADA_CABIN, { zBase: 0.845, zTop: 0.535, halfW: 0.545, face: { x: 0, y: 0.5, z: 0.86 } });
   addScreen(trim, LADA_CABIN, { zBase: -1.415, zTop: -1.245, halfW: 0.545, face: { x: 0, y: 0.4, z: -0.9 } });
   addSideGlass(trim, LADA_CABIN, { zA: 0.40, zB: -1.14, yBot: 0.945, yTop: 1.24 });
@@ -625,7 +627,7 @@ const MICRO_SPEC = {
 function buildMicro() {
   const body = makeGroup();
   const white = hex('#eeede4');
-  push(body, white, loft(MICRO_BODY, 6));
+  push(body, white, loft(MICRO_BODY, 10));
   // زجاج أمامي (مائل) وخلفي
   push(body, hex(GLASS), quad([
     { x: -0.66, y: 1.14, z: 2.262 },

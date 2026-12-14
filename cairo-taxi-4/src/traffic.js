@@ -104,7 +104,11 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     return filtered.length?filtered:(c.model==='bus'||c.model==='micro'?STREETS.filter(s=>s.major):c.model==='tuk'?STREETS.filter(s=>!s.major):candidates);
   }
   function setupCar(c, i) {
-    const pool=routes(c,STREETS), s=pool[i%pool.length];
+    const p0 = taxi.root.position;
+    // b314: أول ٨ عربيات بتترسب حوالين اللاعب على الشوارع القريبة منه على طول —
+    // قبل كده كانت بتتقسم على الـ٢٢ شارع، فأقرب عربية كانت على ١٦٠ متر والشارع
+    // بيبان فاضي من أول ثانية اللعب.
+    const pool=routes(c,STREETS), s=(i < 8 ? (streetsNear(p0)[i % 4] || pool[i % pool.length]) : pool[i % pool.length]);
     const dir = i % 2 ? 1 : -1;
     c.s = s;
     c.axis = s.axis;
@@ -115,9 +119,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const span = tRange(s);
     c.t = span.from + ((i * 0.137 + 0.1) % 1) * (span.to - span.from);
     c.hy = c.spec.collider.hy;
-    const p0 = taxi.root.position;
     const base = s.axis === 'z' ? p0.z : p0.x;
     if (near) c.t = Math.max(s.from, Math.min(s.to, base + (i - count / 2) * 7));
+    else if (i < 8) c.t = Math.max(s.from, Math.min(s.to, base + (i - 3.5) * 22));
     const pos = worldPos(c);
     c.node.position.set(pos.x, 0, pos.z);
     if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
@@ -160,15 +164,23 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const across = Math.abs((s.axis === 'z' ? p.x : p.z) - s.c);
     // إعادة الترسب بعيدة عن اللاعب: قبل كده كانت بتحط عربية على ٦٠-٧٠ م منه
     // (قفزة ١٠٠-١٠٠٠ م في إطار واحد وبتظهر قدامه) — دلوقتي ١٣٠ م على الأقل.
-    const MIN_R = 130;
+    // b314: النطاق بقى ٤٥–١٤٠ م **ورا الكاميرا أو على جنبها** بدل ١٣٠ م+ في أي
+    // اتجاه. قبل كده العربية كانت بتتنقل بعيد عشان ما تظهرش قدام اللاعب، والنتيجة
+    // إن الشارع حواليه كان فاضي. الشرط الجديد: قريبة، بس مش في مجال النظر.
+    const cam0 = scene.activeCamera;
+    let fx = null;
+    try { const r0 = cam0.getForwardRay(1); fx = r0 ? r0.direction : null; } catch (e) { fx = null; }
     let t = 0;
-    for (let attempt = 0; attempt < 10; attempt++) {
+    for (let attempt = 0; attempt < 16; attempt++) {
       const off = across < 45
-        ? (MIN_R + Math.random() * 110) * (Math.random() < 0.5 ? 1 : -1)
+        ? (45 + Math.random() * 95) * (Math.random() < 0.5 ? 1 : -1)
         : (Math.random() - 0.5) * (rng.to - rng.from);
       t = Math.max(rng.from, Math.min(rng.to, along + off));
       const q = s.axis === 'z' ? { x: s.c + c.lane, z: t } : { x: t, z: s.c + c.lane };
-      if (Math.hypot(q.x - p.x, q.z - p.z) >= MIN_R) break;
+      const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 40 || d > 145) continue;
+      if (fx && (dx * fx.x + dz * fx.z) / d > 0.2) continue;   // قدام اللاعب = ممنوع
+      break;
     }
     // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
     // النقطة بالظبط (فجوة ٠ متر) والفرق بينهم مابيتصلّحش لوحدهم
@@ -332,7 +344,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     const viewpoint=taxi.root.position;
     for (const c of cars) {
       const pos = worldPos(c);
-      const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 150**2;
+      // b314: نصف قطر الإظهار اتقصّ من ١٥٠ لـ١١٠ م — التوزيع الجديد بيحط ٨–١٢ عربية
+      // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
+      const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2;
       if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);

@@ -590,6 +590,13 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   cabin.material = mat.body;
   cabin.receiveShadows = true;
 
+  /* ---- b314: قاع العربية ----
+     القشرة مفتوحة من تحت، فكان بيبان أرض/بلاط من جوّه العربية كأنه صندوق
+     طالع منها. صفيحة غامقة تقفل القاع — نفس ماتيريال الـtrim، بتتدمج معاه
+     فمفيش draw call زيادة. */
+  const floorPan = attach(box(BABYLON, scene, "floor-pan", 1.52, 0.06, 3.30, 0, 0.30, -0.02));
+  floorPan.material = mat.trim;
+
   /* ---- glass ---- */
   const gw = 0.01; // how proud of the surface the glass sits
 
@@ -713,14 +720,17 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   /* ---- trim on the doors ---- */
   for (const s of [-1, 1]) {
     // the checker band: the one thing that says "Cairo taxi" from 30 m
-    const band = attach(
-      sideStrip(
-        BABYLON,
-        "checker-band",
-        { z0: -1.62, z1: 1.66, y0: 0.58, y1: 0.80, steps: 24, offset: 0.004, side: s },
-        scene
-      )
-    );
+    // b314: الشريط quad مسطح رأسي بارتفاع ثابت 0.56–0.78 على خط واحد، بعيد
+    // ٢٠مم لبرّه عن سطح الجسم — مستوي، مش تابع لانحناء الجنب، فمستحيل يتلوّى.
+    const bx = s * 0.872;
+    const zF = 1.66, zR = -1.66, yLo = 0.56, yHi = 0.78;
+    const band = attach(s > 0
+      ? quad(BABYLON, "checker-band", [
+          { x: bx, y: yLo, z: zF }, { x: bx, y: yLo, z: zR },
+          { x: bx, y: yHi, z: zR }, { x: bx, y: yHi, z: zF }], scene)
+      : quad(BABYLON, "checker-band", [
+          { x: bx, y: yLo, z: zR }, { x: bx, y: yLo, z: zF },
+          { x: bx, y: yHi, z: zF }, { x: bx, y: yHi, z: zR }], scene));
     band.material = mat.checker;
 
   /* b311 — الشريط على الضهر والوش.
@@ -871,9 +881,9 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   rp.material = mat.plateTex;
 
   /* ---- roof sign ---- */
-  const signBase = attach(box(BABYLON, scene, "sign-base", 0.84, 0.05, 0.22, 0, 1.465, 0.02));
+  const signBase = attach(box(BABYLON, scene, "sign-base", 0.84, 0.05, 0.22, 0, 1.442, -0.28));
   signBase.material = mat.trim;
-  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.60, 0.02));
+  const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.578, -0.28));
   // العلبة نفسها بيضا من غير كلام؛ الكلام على وشين مسطحين برّه العلبة،
   // عشان وش الصندوق اللي ورا بيعرض التكستشر مقلوب
   signBox.material = mk("taxi-sign-blank", "#f4f1e8");

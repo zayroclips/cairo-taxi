@@ -48,7 +48,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b313';
+const BUILD = 'b314';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -129,6 +129,7 @@ let world;
 let camPos = new Vector3(-8, 4.6, 74);
 let camLook = new Vector3(-10, 1.5, 62);
 let camMode = 0;
+let camOverride = null;   // b314: كاميرا QA (camMode 7)
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0, perchedT = 0;
 const FIXED = 1 / 60;
@@ -606,7 +607,26 @@ async function boot() {
         snapCamera();
         if (jobs) jobs.start();
       },
-    camMode: () => camMode
+    camMode: () => camMode,
+    // b314: تحكم كامل في كاميرا المراجعة + تحطيط العربية في إحداثي (QA بس)
+    cam: (az = 35, dist = 7, h = 2.2) => {
+      if (!qaActive()) return null;
+      camOverride = { az: Number(az) || 0, dist: Math.max(2, Number(dist) || 7), h: Number(h) || 2.2 };
+      camMode = 7;
+      return camOverride;
+    },
+    camReset: () => { if (!qaActive()) return null; camOverride = null; camMode = 0; return true; },
+    place: (x, z) => {
+      if (!qaActive()) return null;
+      const px2 = Number(x), pz2 = Number(z);
+      if (!isFinite(px2) || !isFinite(pz2)) return null;
+      taxi.body.setTranslation({ x: px2, y: 0.85, z: pz2 }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      try { taxi.root.position.set(px2, taxi.root.position.y, pz2); } catch (e) {}
+      try { camPos.set(px2, camPos.y, pz2); } catch (e) {}
+      return { x: px2, z: pz2 };
+    },
     },
     stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
@@ -624,6 +644,10 @@ async function boot() {
     drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]), g: { gas: input.gas || 0, brake: input.gbrake || 0, hand: input.ghand || 0, turbo: input.gturbo || 0, drag: input.drag || 0 }, ctl: getControlsScheme() }),
     camMode: () => camMode,
+    // b314: نفس الهوكس دي متاحة من فوق كمان (كانت جوه vehicle) — QA بس
+    cam: (az, dist, h) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.cam) ? window.__ct4.vehicle.cam(az, dist, h) : null,
+    camReset: () => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.camReset) ? window.__ct4.vehicle.camReset() : null,
+    place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     choosePax: (id) => qaActive() && jobs && jobs.choose ? jobs.choose(id) : false,
@@ -1531,6 +1555,15 @@ function snapCamera() {
 
 function updateCamera(dt) {
   const p = taxi.root.position;
+  // b314: كاميرا QA ثابتة حوالين العربية — الزاوية/المسافة/الارتفاع بأيدينا عشان
+  // نقدر نصوّر العربية من ٣/٤ قدام من غير ما نسوق. للـQA بس (?qa=1).
+  if (camMode === 7 && camOverride) {
+    const a = camOverride.az * Math.PI / 180;
+    const d = camOverride.dist, h = camOverride.h;
+    cam.position.copyFrom(clearCameraPosition(p, new Vector3(p.x + Math.sin(a) * d, p.y + h, p.z + Math.cos(a) * d)));
+    cam.setTarget(new Vector3(p.x, p.y + 0.72, p.z));
+    camPos.copyFrom(cam.position); return;
+  }
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
   const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
   const speedF = Math.min(1, Math.abs(taxi.speed) / 26);
