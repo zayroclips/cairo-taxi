@@ -202,15 +202,15 @@ const BODY_STATIONS = [
 /** greenhouse: beltline to roof. The rake of the screens is the yTop ramp. */
 const CABIN_STATIONS = [
   { z: -1.20, hw: 0.665, y0: 0.93, y1: 0.965, n: 6 },
-  { z: -1.05, hw: 0.755, y0: 0.93, y1: 1.03, n: 6 },
-  { z: -0.88, hw: 0.785, y0: 0.93, y1: 1.20, n: 7 },
+  { z: -1.05, hw: 0.755, y0: 0.93, y1: 1.09, n: 6 },
+  { z: -0.88, hw: 0.785, y0: 0.93, y1: 1.26, n: 7 },
   { z: -0.68, hw: 0.795, y0: 0.93, y1: 1.375, n: 8 },
   { z: -0.46, hw: 0.80, y0: 0.93, y1: 1.44, n: 8 },
   { z: 0.00, hw: 0.80, y0: 0.93, y1: 1.46, n: 8 },
   { z: 0.30, hw: 0.80, y0: 0.93, y1: 1.452, n: 8 },
-  { z: 0.52, hw: 0.795, y0: 0.93, y1: 1.34, n: 8 },
-  { z: 0.72, hw: 0.785, y0: 0.93, y1: 1.17, n: 7 },
-  { z: 0.88, hw: 0.765, y0: 0.93, y1: 1.02, n: 6 },
+  { z: 0.52, hw: 0.795, y0: 0.93, y1: 1.42, n: 8 },
+  { z: 0.72, hw: 0.785, y0: 0.93, y1: 1.30, n: 7 },
+  { z: 0.88, hw: 0.765, y0: 0.93, y1: 1.08, n: 6 },
   { z: 1.00, hw: 0.665, y0: 0.93, y1: 0.955, n: 6 },
 ];
 
@@ -717,6 +717,12 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     }
   }
 
+  /* ---- b314: تثبيت صندوق لوحة السقف بعد التجميع ---- */
+  {
+    const sb = scene.getMeshByName('sign-box');
+    if (sb) sb.position.set(0, 1.60, 0.02);
+  }
+
   /* ---- trim on the doors ---- */
   for (const s of [-1, 1]) {
     // the checker band: the one thing that says "Cairo taxi" from 30 m
@@ -881,6 +887,8 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   rp.material = mat.plateTex;
 
   /* ---- roof sign ---- */
+  // b314: صندوق اللوحة كان بيرجع للأصل (0,0,0) بعد التجميع، فكان بيظهر كصندوق
+  // بيج تحت العربية. بنثبّته بعد التجميع على السقف فوق الوشوش.
   const signBase = attach(box(BABYLON, scene, "sign-base", 0.84, 0.05, 0.22, 0, 1.442, -0.28));
   signBase.material = mat.trim;
   const signBox = attach(box(BABYLON, scene, "sign-box", 0.80, 0.34, 0.18, 0, 1.578, -0.28));
