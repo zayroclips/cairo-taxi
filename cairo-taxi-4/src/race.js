@@ -69,6 +69,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   let startIdx = 0, finishMesh = null, finishMat = null;
   let ai = [], posEl = null, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [21, 24, 27];
   let finishOrder = [], finishT0 = 0;
+  let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
   function orderText() {
@@ -182,7 +183,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       mat.emissiveColor = new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
       mat.disableLighting = true; mat.alpha = 0.55; ring.material = mat; ring.isPickable = false;
       meshes.push(ring);
-      gates.push({ x: q.x, z: q.z, ring, mat });
+      gates.push({ x: q.x, z: q.z, ring, mat, dx: q.dx, dz: q.dz });
     }
     buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
@@ -216,6 +217,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (posEl) posEl.style.display = 'none';
   }
 
+  function resetGateTracker() { lastAlong = null; }
   function highlight() {
     for (let i = 0; i < gates.length; i++) {
       const on = i === idx;
@@ -241,7 +243,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
+    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null;
     highlight();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -299,9 +301,17 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     if (state !== 'run') return;
     const p = taxi.root.position;
     const g = gates[idx];
-    const d = Math.hypot(g.x - p.x, g.z - p.z);
-    if (d < 7) {
+    /* b351: البوابة كانت بتتحسب بمسافة ٧م من مركزها ونصف قطرها ٣م — يعني ٤م سماحية:
+       اللاعب يعدّيها من الحارة المقابلة أو يلفّ قدامها وتتحسب. بقى **اختبار عبور حقيقي**:
+       الانزياح الجانبي أقل من نصف القطر + المسافة الطولية بتغيّر إشارتها (من سالب لموجب). */
+    const perpX = g.dz, perpZ = -g.dx;
+    const along = (p.x - g.x) * g.dx + (p.z - g.z) * g.dz;
+    const lateral = Math.abs((p.x - g.x) * perpX + (p.z - g.z) * perpZ);
+    const crossed = lastAlong !== null && lastAlong < 0 && along >= 0 && lateral < 3.0;
+    lastAlong = along;
+    if (crossed) {
       idx++;
+      resetGateTracker();
       if (idx >= gates.length) {
         idx = 0;
         if (lap >= laps) { finish(); return; }
@@ -321,6 +331,8 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
+    gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
+    idxForQA: () => idx,
     lapForQA: () => myLap,
     finishForQA:finish,
     snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
