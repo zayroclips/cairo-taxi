@@ -42,6 +42,18 @@ export function createRace(scene, taxi, hud, jobs) {
     return { pts, x0, x1, z0, z1, wNS, wEW };
   })();
 
+  /* b347: جدول المسافة التراكمية على الحلبة — كل الترتيب مبني على المسافة الحقيقية
+     على المسار، مش على السرعة ولا على المسافة المستقيمة للعربية. */
+  const CUM = (() => {
+    if (!CIRCUIT) return { cum: [], len: 0 };
+    const cum = [0];
+    for (let i = 1; i <= CIRCUIT.pts.length; i++) {
+      const a = CIRCUIT.pts[i - 1], b = CIRCUIT.pts[i % CIRCUIT.pts.length];
+      cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    return { cum, len: cum[cum.length - 1] };
+  })();
+
   function nearestOnCircuit(p) {
     if (!CIRCUIT) return 0;
     let best = 0, bd = Infinity;
@@ -54,6 +66,80 @@ export function createRace(scene, taxi, hud, jobs) {
   }
 
   let startIdx = 0, finishMesh = null, finishMat = null;
+  let ai = [], posEl = null, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [21, 24, 27];
+
+  function circuitPointAt(dist) {
+    if (!CIRCUIT || !CUM.len) return { x: 0, z: 0, dx: 0, dz: 1 };
+    const n = CIRCUIT.pts.length;
+    const d = ((dist % CUM.len) + CUM.len) % CUM.len;
+    let i = 0;
+    while (i < n && CUM.cum[i + 1] < d) i++;
+    const a = CIRCUIT.pts[i % n], b = CIRCUIT.pts[(i + 1) % n];
+    const seg = Math.max(1e-6, CUM.cum[i + 1] - CUM.cum[i]);
+    const f = (d - CUM.cum[i]) / seg;
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz };
+  }
+
+  /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
+  function playerTotal() {
+    if (!CIRCUIT || !CUM.len) return 0;
+    const i = nearestOnCircuit(taxi.root.position);
+    const s = CUM.cum[i];
+    const p = ((s - CUM.cum[startIdx]) % CUM.len + CUM.len) % CUM.len;
+    if (lastP > CUM.len * 0.75 && p < CUM.len * 0.25) myLap++;      // عدّى خط البداية
+    lastP = p;
+    return (myLap - 1) * CUM.len + p;
+  }
+
+  function buildAI(n) {
+    for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.mesh) a.mesh.dispose(); if (a.cabin) a.cabin.dispose(); }
+    ai = [];
+    const colors = [['#c94f3d', 0.9], ['#2f6fd0', 0.9], ['#e0b13a', 0.9]];
+    for (let i = 0; i < n; i++) {
+      const body = MeshBuilder.CreateBox('raceAI' + i, { width: 1.85, height: 0.78, depth: 4.3 }, scene);
+      const mat = new StandardMaterial('raceAIMat' + i, scene);
+      mat.diffuseColor = Color3.FromHexString(colors[i % colors.length][0]);
+      mat.specularColor = new Color3(0.2, 0.2, 0.2);
+      body.material = mat; body.isPickable = false;
+      const cabin = MeshBuilder.CreateBox('raceAICab' + i, { width: 1.6, height: 0.62, depth: 2.0 }, scene);
+      const mat2 = new StandardMaterial('raceAICabMat' + i, scene);
+      mat2.diffuseColor = new Color3(0.12, 0.14, 0.17);
+      cabin.material = mat2; cabin.isPickable = false; cabin.parent = body;
+      cabin.position.y = 0.66;
+      body.position.y = 0.55;
+      meshes.push(body);
+      /* الخصوم بيبدأوا ورا خط البداية بمسافات متفاوتة، بسرعات متفاوتة */
+      const rec = { body, cabin, mat, mat2, total: -18 - i * 12, speed: aiSpeeds[i % aiSpeeds.length] };
+      ai.push(rec);
+      placeAI(rec);            // b347: يتحدد مكانه على المسار فورًا، مش عند أول تحديث
+    }
+  }
+
+  function placeAI(a) {
+    if (!a || !a.body) return;
+    const q = circuitPointAt(CUM.cum[startIdx] + a.total);
+    a.body.position.x = q.x; a.body.position.z = q.z;
+    a.body.rotation.y = Math.atan2(q.dx, q.dz);
+  }
+  function aiStep(dt) {
+    for (const a of ai) { a.total += a.speed * dt; placeAI(a); }
+  }
+
+  /* الترتيب: تنازلي بالمسافة الحقيقية على المسار. السرعة مش داخلة في الحساب. */
+  function standings() {
+    const rows = [{ id: 'me', total: myTotal, you: true }];
+    for (let i = 0; i < ai.length; i++) rows.push({ id: 'ai' + i, total: ai[i].total, speed: ai[i].speed });
+    rows.sort((a, b) => b.total - a.total);
+    return rows;
+  }
+
+  function paintPos() {
+    if (!posEl) return;
+    const rows = standings();
+    const rank = rows.findIndex((r) => r.you) + 1;
+    posEl.textContent = rank + '/' + rows.length;
+    posEl.style.display = state === 'run' ? 'block' : 'none';
+  }
 
   function build(n) {
     dispose();
@@ -73,6 +159,17 @@ export function createRace(scene, taxi, hud, jobs) {
       meshes.push(ring);
       gates.push({ x: q.x, z: q.z, ring, mat });
     }
+    buildAI(3);
+    myTotal = 0; myLap = 1; lastP = 0;
+    if (!posEl) {
+      posEl = document.createElement('div');
+      posEl.id = 'racePos';
+      posEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:23;' +
+        'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
+        'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
+      document.body.appendChild(posEl);
+    }
+    paintPos();
     // خط البداية/النهاية: شريط عريض على الأسفلت عند نقطة البداية
     if (CIRCUIT && total) {
       const s0 = CIRCUIT.pts[startIdx];
@@ -89,6 +186,9 @@ export function createRace(scene, taxi, hud, jobs) {
   function dispose() {
     for (const m of meshes) { if (m.material) m.material.dispose(); m.dispose(); }
     meshes = []; gates = []; finishMesh = null; finishMat = null;
+    for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
+    ai = [];
+    if (posEl) posEl.style.display = 'none';
   }
 
   function highlight() {
@@ -102,6 +202,19 @@ export function createRace(scene, taxi, hud, jobs) {
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
     build(8);
+    /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
+       بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
+    try {
+      const q0 = CIRCUIT ? CIRCUIT.pts[startIdx] : null;
+      if (q0 && taxi && taxi.body) {
+        const yaw0 = Math.atan2(q0.dx, q0.dz);
+        taxi.body.setTranslation({ x: q0.x, y: 0.85, z: q0.z }, true);
+        taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setRotation({ x: 0, y: Math.sin(yaw0 / 2), z: 0, w: Math.cos(yaw0 / 2) }, true);
+        try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
+      }
+    } catch (e) {}
     idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0;
     highlight();
     if (box) box.hidden = false;
@@ -160,11 +273,19 @@ export function createRace(scene, taxi, hud, jobs) {
       }
       highlight();
     }
+    myTotal = playerTotal();
+    aiStep(dt);
+    paintPos();
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
     if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
   }
 
   return {start,stop,update,state:()=>state,best:()=>best??0,
+    /* QA: ترتيب حي + إمكانية تحريك خصم على المسار لاختبار قاعدة الترتيب */
+    standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
+    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
+    playerTotalForQA: () => Math.round(myTotal * 10) / 10,
+    lapForQA: () => myLap,
     finishForQA:finish,
     snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
       gate:state==='idle'||state==='done'?null:idx+1,elapsed:state==='run'?(performance.now()-t0)/1000:state==='done'?finishedSeconds:0})};
