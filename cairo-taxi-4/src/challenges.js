@@ -53,6 +53,24 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     document.body.appendChild(distEl);
   }
   function hideHud() { if (arrowEl) arrowEl.style.display = 'none'; if (distEl) distEl.style.display = 'none'; }
+  let resEl = null, resTimer = 0;
+  function showResultBanner(text, ok) {
+    if (!resEl) {
+      resEl = document.createElement('div');
+      resEl.id = 'chResult';
+      resEl.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:40;' +
+        'max-width:320px;width:calc(100% - 40px);padding:16px 18px;border-radius:16px;text-align:center;' +
+        'font:800 16px Cairo,system-ui;line-height:1.6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+      document.body.appendChild(resEl);
+    }
+    resEl.textContent = text;
+    resEl.style.background = ok ? '#0d2418' : '#2a0d0f';
+    resEl.style.border = '1px solid ' + (ok ? '#2ECC71' : '#E5484D');
+    resEl.style.color = ok ? '#a8f0c6' : '#ffc2c4';
+    resEl.style.display = 'block';
+    clearTimeout(resTimer);
+    resTimer = setTimeout(() => { if (resEl) resEl.style.display = 'none'; }, 6000);
+  }
   function paintArrow() {
     const g = gates[st.idx];
     if (!g || !taxi || !taxi.root) { hideHud(); return; }
@@ -63,10 +81,13 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     const fx = f ? f.x : 0, fz = f ? f.z : 1;
     const deg = Math.round(Math.atan2(fz * tx - fx * tz, fx * tx + fz * tz) * 180 / Math.PI);
     const m = Math.round(Math.hypot(tx, tz));
-    arrowEl.style.display = 'grid';
-    arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(' + deg + 'deg)';
-    distEl.style.display = 'block';
-    const txt = m + ' م';
+    /* b379: الوحدة كانت عربي دايمًا؛ والـdisplay كان بيتكتب كل فريم — التحويل كل فريم،
+       الـdisplay لأ. */
+    if (arrowEl.style.display !== 'grid') arrowEl.style.display = 'grid';
+    if (distEl.style.display !== 'block') distEl.style.display = 'block';
+    const rot = 'translateX(-50%) translateX(-64px) rotate(' + deg + 'deg)';
+    if (arrowEl.style.transform !== rot) arrowEl.style.transform = rot;
+    const txt = (getLang() === 'en') ? (m + ' m') : (m + ' م');
     if (distEl.textContent !== txt) distEl.textContent = txt;
   }
 
@@ -98,8 +119,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     /* b377: المسافة كانت ممكن تطلع من آخر الشارع (أو من حدود المدينة) فالبوابة الأخيرة
        تقع على الفراغ واللاعب يفضل يدوّر عليها. بنقصّ المدى على اللي الشارع بيسمح بيه. */
     const s0=best.s, lo0=s0.from+30, hi0=s0.to-30;
+    if (hi0 <= lo0) return [];   // b379: شارع أقصر من ٦٠م — مفيش مسار أصلاً
     let span2=span;
     const room = best.dir>0 ? hi0-best.first : best.first-lo0;
+    if (room < span2*0.6) return [];   // b379: مساحة أقل من ٦٠٪ من المدى = مش تحدي، ندوّر على شارع غيره
     if (room < span2) span2 = Math.max(60, room);
     const end0 = Math.max(lo0, Math.min(hi0, best.first + best.dir*span2));
     return Array.from({length:c.gates},(_,i)=>{
@@ -116,10 +139,24 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
        اللي شغال. التحدي بيمشي في المدينة الفاضية بس. */
     try { if (opts && opts.canStart && !opts.canStart()) { if (hud && hud.toast) hud.toast('خلّص اللي في إيدك الأول', 2600, 'warn'); return; } } catch (e) {}
     dispose();
+    if (resEl) resEl.style.display = 'none';
     st = { id, kind: c.kind, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
     lastTick = 0;
     if (c.kind === 'trial') {
-      for (const [i,g] of routeFor(c).entries()) {
+      const route = routeFor(c);
+      if (!route.length) {   // b379: مسار فاضي = بوابات متراصة وجايزة باطلة
+        st.id = null; st.kind = null;
+        if (hud.toast) hud.toast((getLang() === 'en') ? 'No room for this route here' : 'مفيش مساحة للمسار هنا — جرّب من مكان تاني', 3000, 'warn');
+        return;
+      }
+      /* b379: الهدف الزمني كان ثابت (٩٥/١٣٠/١٦٠ ث) مهما كان طول المسار — فلو المسار
+         اتقصّر، التحدي يبقى ببلاش. الهدف بقى مربوط بطول المسار الفعلي. */
+      {
+        const f0 = route[0], l0 = route[route.length - 1];
+        const spanUsed = Math.hypot(l0.x - f0.x, l0.z - f0.z);
+        st.target = Math.min(c.target, Math.max(40, Math.round(spanUsed / 2.2) + 20));
+      }
+      for (const [i,g] of route.entries()) {
         const ring = MeshBuilder.CreateTorus('chGate' + i, { diameter: 11, thickness: 0.6, tessellation: 24 }, scene);
         ring.rotation.x = Math.PI / 2; ring.position.set(g.x, 3.2, g.z);
         const mat = new StandardMaterial('chMat' + i, scene);
@@ -155,7 +192,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (hud.setJob) hud.setJob(line);
     /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
        كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
-    if (hud.toast) { try { hud.toast(line, 6000, ok ? 'good' : 'warn'); } catch (e) {} }
+    if (hud.toast) { try { hud.toast(line, 6000, ok ? 'success' : 'warn'); } catch (e) {} }
+    /* b379: التوست بيتقطع بأي تحذير أو بيتخفي لو كارت مشوار مفتوح. بانل نتيجة ثابت
+       فوق الكل هو الضمان الوحيد إن اللاعب يشوف نتيجته. */
+    try { showResultBanner(line, ok); } catch (e) {}
     st.id = null; st.kind = null;
     dispose();
     // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
@@ -179,14 +219,14 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     return c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds:null):
       Number.isFinite(r)&&r>0?r:null;
   };
-  const finishTrial=(c,secs)=>finish(secs<=c.target,secs.toFixed(1)+' ث',secs);
+  const finishTrial=(c,secs,tgt)=>finish(secs<=(tgt||c.target),secs.toFixed(1)+' ث',secs);
   const finishDrift=c=>finish(st.score>=c.target,'سكور '+Math.round(st.score));
   function finishForQA(id,values){
     if(st.id!==id||!st.kind)return {error:'Start the matching challenge first'};
     const c=CHALLENGES.find(x=>x.id===id);
     if(c.kind==='trial'){
       if(!Number.isFinite(values?.seconds)||values.seconds<=0)return {error:'Expected a positive time in seconds'};
-      return finishTrial(c,values.seconds);
+      return finishTrial(c,values.seconds,st.target||c.target);
     }
     if(c.kind==='drift'){
       if(!Number.isFinite(values?.score)||values.score<0)return {error:'Expected a nonnegative score'};
@@ -229,14 +269,15 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if (d < 10) {   // b374: ٧م كانت ضيقة — عدّية على ٨م ماكانتش بتتحسب والعدّاد يكمل للفشل
         g.mat.emissiveColor = new Color3(0.3, 0.4, 0.4);
         st.idx++;
-        if (st.idx >= gates.length) { finishTrial(c,secs); return; }
+        if (st.idx >= gates.length) { finishTrial(c,secs,st.target||c.target); return; }
       }
       paintArrow();
-      const left = Math.max(0, Math.round(c.target - secs));
+      const tgt = st.target || c.target;
+      const left = Math.max(0, Math.round(tgt - secs));
       if (hud.setJob) hud.setJob(getLang() === 'en'
         ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
         : `${c.icon} ${c.name} · بوابة ${st.idx + 1}/${gates.length} · فاضل ${left} ث`);
-      if (secs > c.target) finish(false, 'فات الوقت');
+      if (secs > (st.target || c.target)) finish(false, 'فات الوقت');
       return;
     }
 
@@ -272,7 +313,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (!st.id) return false;
     st.id = null; st.kind = null; lastTick = 0;
     dispose();
-    if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
+    if (hud.setJob) hud.setJob((getLang() === 'en') ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
     return true;
   }
 

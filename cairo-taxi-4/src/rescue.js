@@ -18,6 +18,7 @@ export function createRescue(opts) {
   const STUCK_DIST = 1.5;    // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
   const STUCK_WIN = 8;
   const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
+  let missTries = 0;   // b379: محاولات استعادة فاشلة ورا بعض (مفيش مكان فاضي)
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
   let anchor = null, noProgT = 0, sinceTry = 99, hist = [], histT = 0, nowT = 0;
@@ -116,7 +117,14 @@ export function createRescue(opts) {
     /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
        تكرار في فريم واحد. بقى بمدى معقول ٢٥٠م. */
     if (!spot) spot = clearSpot(p.x, p.z, Math.min(250, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2), MIN_MOVE);
-    if (!spot) return null;
+    /* b379: لو مفيش مكان فاضي (العربية محشورة) الاستعادة كانت ترجع null كل فريم في صمت —
+       اللاعب عالق ومفيش رسالة ولا مخرج. بعد ٣ محاولات بنقوله يعمل إيه. */
+    if (!spot) {
+      missTries++;
+      if (missTries === 3 && hud && hud.toast) hud.toast('مش لاقي مكان فاضي — جرّب استعادة العربية من القايمة', 7000, 'warn');
+      return null;
+    }
+    missTries = 0;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     place(spot.x, spot.z, yaw);
     count++;

@@ -50,7 +50,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b378';
+const BUILD = 'b379';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -486,12 +486,25 @@ async function boot() {
       // 'play' = اقفل اللوبي وكمّل من مكانك
     }
   });
-  const wakeAudio = () => { if (audio) audio.start(); };
+  /* b379: النداء كان بـ{once:true} — يعني مرة واحدة في عمر الصفحة. أي وقفة من النظام
+     (خروج من التطبيق/مكالمة/قفل شاشة) كانت بتسيب اللعبة صامتة للأبد. */
+  const wakeAudio = () => { if (!audio) return; try { audio.start(); audio.resume && audio.resume(); } catch (e) {} };
   const bh = document.getElementById('bhorn');
   if (bh) bh.onclick = () => doHorn();
-  addEventListener('pointerdown', wakeAudio, { once: true });
-  addEventListener('keydown', wakeAudio, { once: true });
+  addEventListener('pointerdown', wakeAudio);
+  addEventListener('keydown', wakeAudio);
 
+  /* b379: مفيش فحص واحد لصحة التخزين — على وضع التصفح الخاص أو متصفح فيسبوك/إنستجرام
+     اللاعب بيلعب ساعة وكل حاجة بتضيع في صمت. */
+  try {
+    const probeK = 'ct4.probe', probeV = String(Date.now());
+    localStorage.setItem(probeK, probeV);
+    const okSave = localStorage.getItem(probeK) === probeV;
+    localStorage.removeItem(probeK);
+    if (!okSave && hud && hud.toast) hud.toast(isEn() ? 'Your browser is blocking saves — progress will not be kept' : 'المتصفح بيمنع الحفظ — تقدّمك مش هيتحفظ', 12000, 'danger');
+  } catch (e) {
+    if (hud && hud.toast) hud.toast(isEn() ? 'Your browser is blocking saves — progress will not be kept' : 'المتصفح بيمنع الحفظ — تقدّمك مش هيتحفظ', 12000, 'danger');
+  }
   weather = makeWeather({ tod: TOD, apply: applyWeather, scene, camera: () => scene.activeCamera, count: q.key === 'mobile' ? 420 : 1300, road: () => (city && city.roadMat) });
   let wxHudAcc = 0;
   scene.onBeforeRenderObservable.add(() => {
@@ -538,7 +551,12 @@ async function boot() {
     unmuteAudio: () => { try { if (audio) audio.setMute(false); } catch (e) {} },
     pauseGame: () => { qaPaused = true; },
     resumeGame: () => { qaPaused = false; }
-  }).then((ok) => { if (ok) { cgLoadingStop(); cgGameplayStart(); } });
+  }).then((ok) => {
+    if (ok) { cgLoadingStop(); cgGameplayStart(); }
+    /* b379: فشل SDK المنصة كان بيتبلع — اللعبة تشتغل من غير إعلانات ولا gameplayStart
+       ولا حفظ سحابي ومحدش يعرف. */
+    else { try { console.warn('[ct4] CrazyGames SDK not available — ads/gameplayStart/cloud save are off'); } catch (e) {} }
+  }).catch((e) => { try { console.warn('[ct4] initCg failed: ' + (e && e.message ? e.message : e)); } catch (e2) {} });
   addEventListener('resize', () => { engine.resize(); if (cam) cam.fov = fovForViewport(engine); });
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
@@ -1190,6 +1208,9 @@ try {
     /* رجوع التاب: المرجع بتاع عدّاد السباق لازم يتصفّر قبل أول فريم، وإلا الفرق
        بينه وبين الفريم اللي فات يبقى مدة الغياب كلها والسقف بيقصّه على ثانية. */
     if (!docHidden && race && race.syncClock) { try { race.syncClock(); } catch (e) {} }
+    /* b379: عدّاد التحدي كان بياخد +١ ثانية كل رجوع من الخلفية لأنه ماكانش بيتصفّر هنا. */
+    if (!docHidden && chals && chals.syncClock) { try { chals.syncClock(); } catch (e) {} }
+    if (!docHidden && audio && audio.resume) { try { audio.resume(); } catch (e) {} }   // b379: الصوت بعد أي وقفة
   });
 } catch (e) {}
 // الزوم مسموح على أي شاشة قوائم: أي مودال مفتوح (حتى اللي مابيوقفش اللعبة زي شاشة السباق)

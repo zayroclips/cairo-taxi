@@ -357,11 +357,12 @@ export function createHUD(opts) {
   let hints = (() => { try { return JSON.parse(localStorage.getItem(HKEY) || '{}') || {}; } catch (e) { return {}; } })();
   // رسائل على شاشتين بنفس فكرة أولويات 3.1.0: خطر > تحذير > معلومة
   const TOASTS = [];
-  const TPRI = { info: 0, success: 1, warn: 2, danger: 3, combo: 2 };
+  const TPRI = { info: 0, success: 1, good: 1, warn: 2, danger: 3, combo: 2 };   // b379: 'good' كان مش موجود = أولوية صفر
   const TSTYLE = {
     warn: 'background:#2a1f0b;border:1px solid #FFC800;color:#FFD24A',
     danger: 'background:#2a0d0f;border:1px solid #E5484D;color:#ffc2c4',
-    success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
+    success: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6',
+    good: 'background:#0d2418;border:1px solid #2ECC71;color:#a8f0c6'
   };
   // على الموبايل التوست كان بيقع فوق الخريطة وفوق الأزرار. بقى تحت: فوق كلستر
   // الأزرار بسطر واحد، ومش بيلمس الخريطة ولا سهم الشمال
@@ -805,7 +806,9 @@ export function createHUD(opts) {
         timerDeadline = performance.now() + Math.max(0, sec) * 1000;
         timerEl.style.display = 'block';
         paintTimer();
-        if (!timerInt) timerInt = setInterval(paintTimer, 250);
+        /* b379: المؤقّت كان شغال والتاب مخفي (المتصفح بينزّله ١ هرتز) فالرقم ينزل طول
+           الغياب، ولما ترجع jobs.update يعيد ضبط الـdeadline والشيب ينط لفوق. */
+        if (!timerInt) timerInt = setInterval(() => { if (!document.hidden) paintTimer(); }, 250);
       } catch (e) {}
     },
     setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n, 'hud'); },

@@ -336,6 +336,9 @@ export function createAudio() {
     // عجل بيلف مكانه (العربية مسدودة على حافة): بيستخدم نفس صرير الكاوتش
     setSpin: (on) => { spinOn = !!on; },
     speechAvailable: () => speechOk,
+    /* b379: النظام بيوقف الـAudioContext بعد خروج من التطبيق/مكالمة، ومفيش حاجة كانت
+       بترجّعه — اللعبة تفضل صامتة لحد reload. */
+    resume: () => { try { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) {} },
     /* b342: باص الصوت لراديو الملفات — نفس الـctx ونفس الـmaster، فالكتم والفوماير شغالين عليه. */
     bus: () => ({ ctx, master }),
     state: () => ({ ...S, started, stationName: STATIONS[S.station % STATIONS.length].name })
