@@ -19,6 +19,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
 
   function readBest() { try { const saved=localStorage.getItem(saveKey(BEST_KEY)); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
   function writeBest(v) { try { localStorage.setItem(saveKey(BEST_KEY), String(v)); } catch (e) {} }
+  /* b387: حد السباقات اليومي — أول ٣ سباقات بجايزة كاملة، وبعدهم ٣٠٪. السباق كان بيكسب
+     ~٤٠× المشوار، فده كان بيقتل حلقة الزبون → الأجرة → التطوير. */
+  const DAY_KEY = 'race.day';
+  function dayStamp() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function racesToday() { try { const o = JSON.parse(localStorage.getItem(saveKey(DAY_KEY)) || '{}'); return o.day === dayStamp() ? (o.n || 0) : 0; } catch (e) { return 0; } }
+  function bumpRaces() { try { localStorage.setItem(saveKey(DAY_KEY), JSON.stringify({ day: dayStamp(), n: racesToday() + 1 })); } catch (e) {} }
+  const FULL_RACES = 3, CAP_MUL = 0.3;
 
   /* b345: حلبة مقفولة — مسار واحد ثابت حوالين بلوك ٢×٢ في شبكة الشوارع،
      بدل ٤ بوابات عشوائية على شوارع مفتوحة. نقطة البداية/النهاية بتتحط عند أقرب
@@ -391,10 +398,13 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     recordFinish('me');
     /* b366: سلّم ثابت لكل مركز بدل المضاعفات — اللاعب يعرف رقمه قبل ما يبدأ.
        الأول في ٨٥ث = ٥٧٠ · الرابع في ١٣٠ث = ١٢٠ (فرق ٤.٧× بدل ٣.٢×). */
-    const placePrize = [500, 300, 200, 120];
+    const placePrize = [150, 100, 70, 40];   // b387: كانت [500,300,200,120] — ٤٠× أسرع من المشوار
     const myIdx = Math.max(0, finishOrder.indexOf('me'));
-    const prize = (placePrize[Math.min(myIdx, 3)] || 120) + Math.round(Math.max(0, 120 - secs) * 2);
+    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + Math.round(Math.max(0, 90 - secs));
+    const capped = racesToday() >= FULL_RACES;
+    const prize = capped ? Math.round(basePrize * CAP_MUL) : basePrize;
     jobs.addMoney(prize);
+    bumpRaces();
     const isBest = best===null || secs<best;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
@@ -418,7 +428,8 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
         for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
       }
-      sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>';
+      sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>'
+        + (capped ? '<br><span style="color:#f0b45a;font-weight:700">' + (isEn() ? 'Daily race prize used up — 30% from here' : 'جوايز السباق النهاردة خلصت — ٣٠٪ من هنا') + '</span>' : '');
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
