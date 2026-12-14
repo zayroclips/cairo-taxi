@@ -923,19 +923,18 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     face.material = mat.sign;
   }
 
-  // b331: النص على جنبي اللافتة — من الجنب كانت بتتقري صندوق رمادي فاضي.
-  // الصندوق اتوسّع من ٠٫١٨ لـ٠٫٢٦، والوشين الجانبيين خدوا نفس تيكستشر النص
-  // (الوش بيتكرر بالعكس عشان يبان من الناحيتين مهما كانت زاوية الكاميرا).
+  // b331: جنب اللافتة — النص بيتكسر على ٢٦ سم (الحروف بتبان مدوّرة)، فبدل
+  // كلمة مشوّهة حطينا شريط أفقي غامق على الوشين: علامة بصرية نظيفة بتتقري من بعيد.
   for (const sgn of [-1, 1]) {
     const x = sgn * 0.402;
-    const pts = [
-      { x, y: 1.44, z: 0.02 - 0.132 },
-      { x, y: 1.44, z: 0.02 + 0.132 },
-      { x, y: 1.76, z: 0.02 + 0.132 },
-      { x, y: 1.76, z: 0.02 - 0.132 },
+    const band = [
+      { x, y: 1.585, z: 0.02 - 0.132 },
+      { x, y: 1.585, z: 0.02 + 0.132 },
+      { x, y: 1.655, z: 0.02 + 0.132 },
+      { x, y: 1.655, z: 0.02 - 0.132 },
     ];
-    attach(quad(BABYLON, "sign-side", pts, scene)).material = mat.sign;
-    attach(quad(BABYLON, "sign-side-b", pts.slice().reverse(), scene)).material = mat.sign;
+    attach(quad(BABYLON, "sign-band", band, scene)).material = mat.trim;
+    attach(quad(BABYLON, "sign-band-b", band.slice().reverse(), scene)).material = mat.trim;
   }
 
   /* ---- exhaust ---- */
