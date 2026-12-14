@@ -44,13 +44,14 @@ import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
 import { initCg, cgLoadingStop, cgGameplayStart, cgGameplayStop } from './cg-bridge.js';
+import { setPaused as clockSetPaused } from './clock.js';
 import { createLobby } from './lobby.js';
 import { createEconomy } from './economy.js';
 import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b382';
+const BUILD = 'b383';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1213,6 +1214,7 @@ try {
        بينه وبين الفريم اللي فات يبقى مدة الغياب كلها والسقف بيقصّه على ثانية. */
     if (!docHidden && race && race.syncClock) { try { race.syncClock(); } catch (e) {} }
     /* b379: عدّاد التحدي كان بياخد +١ ثانية كل رجوع من الخلفية لأنه ماكانش بيتصفّر هنا. */
+    try { clockSetPaused(docHidden || isPaused()); } catch (e) {}   // b383: نفس الساعة قبل أول فريم بعد الرجوع
     if (!docHidden && chals && chals.syncClock) { try { chals.syncClock(); } catch (e) {} }
     if (!docHidden && audio && audio.resume) { try { audio.resume(); } catch (e) {} }   // b379: الصوت بعد أي وقفة
   });
@@ -1649,6 +1651,9 @@ function loop() {
      واللاعب بره). اللوبي مش مصدر وقفة، فالسباق بيقف هنا صراحةً — والأفضل: يتلغي خالص. */
   try { if (race && race.state && race.state() !== 'idle' && elShown('lobby')) race.stop(); } catch (e) {}
   const pausedNow = isPaused();
+  /* b383: الساعة الموحّدة — لازم تتزامن في الحلقة (لو التاب اتبيّض الحلقة بتقف فمعالج
+     visibilitychange لوحده مش كفاية) وفي المعالج كمان. */
+  try { clockSetPaused(pausedNow || docHidden); } catch (e) {}
   // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
   // الشيب بيظهر لما اللعبة واقفة ومفيش قايمة/كارت/لوبي قدام اللاعب.
   // (الشرط القديم كان بيمنع الظهور خالص لأن كل مصادر الوقفة مودالات.)

@@ -1,4 +1,5 @@
 import { saveKey } from './qa-mode.js';
+import { now } from './clock.js';
 // السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -450,7 +451,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       /* b346: العنوان الفرعي في العد التنازلي كان بيكرر نفس سطر المشوار اللي تحت العربية —
          بقى فاضي، والعدّاد الكبير لوحده هو اللي بيبان. */
       if (sub) sub.textContent = '';
-      if (cd <= 0) { state = 'run'; t0 = performance.now(); elapsed = 0; lastTick = performance.now(); if (box) box.hidden = true; }
+      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; }
       return;
     }
     if (state !== 'run') return;
@@ -471,7 +472,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     /* b374: الشبكة كانت بتحسب أي عدّية لمستوى البوابة على أي بُعد — يعني تقطع من شوارع
        داخلية وتاخد البوابات من ٢٠٠م. بقت تشتغل بس لو اللاعب لسه قريب من الإطار (٣×نصف عرضه). */
     if (planeCrossed && !crossed && lateral < gateHalfW * 3) {
-      const nn = performance.now();
+      const nn = now();
       if (!missedAt) missedAt = nn;
       else if (nn - missedAt > 3000) { crossed = true; missedAt = 0; }
     } else if (along < 0 || lateral >= gateHalfW * 3) missedAt = 0;
@@ -490,7 +491,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     }
     /* b355: العدّاد كان بيجمع dt المتقصّص (سقف ٠٫٢٥ث للفريم)، فعلى ١٤ فريم/ث كان بيخسر
        ~٣٠٪ من الوقت. بقى بياخد الوقت الحقيقي بين فريمين — والقوائم بتوقفه لأن update مش بيتنادى. */
-    const _now = performance.now();
+    const _now = now();
     if (!lastTick) lastTick = _now;
     const rawDt = Math.min(1.0, Math.max(0, (_now - lastTick) / 1000));   // ١ث سقف لتجميد التاب
     lastTick = _now;
@@ -506,7 +507,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
-    syncClock: () => { lastTick = performance.now(); },
+    syncClock: () => { lastTick = now(); },   // b383: الساعة الموحّدة بتوقف نفسها، الدالة باقية للتوافق
     /* QA: ترتيب حي + إمكانية تحريك خصم على المسار لاختبار قاعدة الترتيب */
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },

@@ -1,5 +1,6 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
 import { PRESETS, isPhone } from './quality.js';
+import { now } from './clock.js';   // b383: مؤقّت المشوار على ساعة اللعبة
 import { isEn, money, t as tr, tLine, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
 import { cgMidgame } from './cg-bridge.js';
@@ -117,7 +118,7 @@ export function createHUD(opts) {
   let timerEl = null, timerInt = 0, timerDeadline = 0, abandonEl = null, abandonKey = null;
   function paintTimer() {
     if (!timerEl) return;
-    const s = Math.max(0, Math.round((timerDeadline - performance.now()) / 1000));
+    const s = Math.max(0, Math.round((timerDeadline - now()) / 1000));
     const clock = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
     // عدّادين مختلفين في نفس الشاشة: ده وقت المشوار الكلي، والتاني «الراكب مستني».
     // ونفس نمط التحذير على الاتنين: اللاعب مايخسرش مشوار من غير إنذار.
@@ -803,7 +804,7 @@ export function createHUD(opts) {
           if (timerInt) { clearInterval(timerInt); timerInt = 0; }
           return;
         }
-        timerDeadline = performance.now() + Math.max(0, sec) * 1000;
+        timerDeadline = now() + Math.max(0, sec) * 1000;
         timerEl.style.display = 'block';
         paintTimer();
         /* b379: المؤقّت كان شغال والتاب مخفي (المتصفح بينزّله ١ هرتز) فالرقم ينزل طول

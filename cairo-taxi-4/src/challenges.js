@@ -1,4 +1,5 @@
 import { saveKey } from './qa-mode.js';
+import { now } from './clock.js';
 // التحديات: بوابات بعدّاد / بدون خدش / دريفت (من 3.1.0: modules/challenges.js)
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -257,7 +258,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     const p = taxi.root.position;
     const sp = Math.abs(taxi.speed);
     // update() only runs on unpaused gameplay frames. Keep the timer on that same clock.
-    const _n = performance.now();
+    const _n = now();
     if (!lastTick) lastTick = _n;
     const rawDt = Math.min(1.0, Math.max(0, (_n - lastTick) / 1000));
     lastTick = _n;
@@ -355,7 +356,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
 
   return {
     open() { rec=readRec();render(); if (box) box.hidden = false; },
-    syncClock: () => { lastTick = performance.now(); },   // b373: زي عدّاد السباق
+    syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
     close() { if (box) box.hidden = true; },
     start, update, finishForQA, resetForQA, snapshot,
