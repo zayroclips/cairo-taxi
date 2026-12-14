@@ -141,7 +141,9 @@ export function createRace(scene, taxi, hud, jobs) {
       cd -= dt;
       const n = Math.max(1, Math.ceil(cd));
       if (big) big.textContent = cd > 0 ? String(n) : (isEn() ? 'Go!' : 'يلا!');
-      if (sub) sub.textContent = isEn() ? ('Race · ' + (laps === 1 ? '1 lap' : laps + ' laps')) : ('سباق · ' + (laps === 1 ? 'لفّة واحدة' : laps + ' لفّات'));
+      /* b346: العنوان الفرعي في العد التنازلي كان بيكرر نفس سطر المشوار اللي تحت العربية —
+         بقى فاضي، والعدّاد الكبير لوحده هو اللي بيبان. */
+      if (sub) sub.textContent = '';
       if (cd <= 0) { state = 'run'; t0 = performance.now(); if (box) box.hidden = true; }
       return;
     }
