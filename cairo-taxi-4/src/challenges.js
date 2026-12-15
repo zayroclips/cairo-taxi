@@ -258,7 +258,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       }else rec[c.id]=Math.max(Number.isFinite(previous)?previous:0,Math.round(st.score));
       writeRec(rec);
     }
-    const tail = ok ? ((medal ? ' · ميدالية ' + TIER_NAME[medal] : '') + (reward ? ' · +' + reward + ' ج.م' : '')) : '';
+    /* b442: الميدالية والجنيه كانوا عربي متجمّدين، فسطر نتيجة التحدي الإنجليزي كان
+       بيطلع «· ميدالية دهب · +150 ج.م» وسط نص إنجليزي. */
+    const medalEn = { 'دهب': 'Gold', 'فضة': 'Silver', 'برونز': 'Bronze' };
+    const tail = ok ? ((medal ? (isEn() ? ' · ' + (medalEn[TIER_NAME[medal]] || 'Gold') + ' medal' : ' · ميدالية ' + TIER_NAME[medal]) : '') + (reward ? ' · +' + reward + (isEn() ? ' EGP' : ' ج.م') : '')) : '';
     const line = (ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail;
     try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime(ok ? 'win' : 'lose'); } catch (e) {}   // b381
     if (hud.setJob) hud.setJob(line);
@@ -313,8 +316,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     return c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds:null):
       Number.isFinite(r)&&r>0?r:null;
   };
-  const finishTrial=(c,secs,tgt)=>finish(secs<=(tgt||c.target),secs.toFixed(1)+' ث',secs);
-  const finishDrift=c=>finish(st.score>=c.target,'سكور '+Math.round(st.score));
+  const finishTrial=(c,secs,tgt)=>finish(secs<=(tgt||c.target),secs.toFixed(1)+(isEn()?' s':' ث'),secs);
+  const finishDrift=c=>finish(st.score>=c.target,(isEn()?'Score ':'سكور ')+Math.round(st.score));
   function finishForQA(id,values){
     if(st.id!==id||!st.kind)return {error:'Start the matching challenge first'};
     const c=CHALLENGES.find(x=>x.id===id);

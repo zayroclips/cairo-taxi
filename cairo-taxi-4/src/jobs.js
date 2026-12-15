@@ -928,7 +928,7 @@ export function createJobs(scene, taxi, hud) {
         // البانل لازم يعرض نفس اللي هيتدفع: مضاعف المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥)
         // كان ناقص هنا بس، فاللي بيشوفه اللاعب غير اللي بيقبضه.
         const fare = base != null ? Math.round(base * kd.fare * (vehFareMul || 1)) : null;
-        return { id: w.id, name: nmOut(w.pname) || ('راكب ' + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
+        return { id: w.id, name: nmOut(w.pname) || ((isEn() ? 'Passenger ' : 'راكب ') + (w.id + 1)), dist: d, fare, kind: kd.ar, kindId: kd.id,
           road: roadM,
           tipExp: kd.tip > 0 && base != null ? Math.round(base * kd.fare * (vehFareMul || 1) * kd.tip) : 0,
           street: streetLabel(w.pick.s) };

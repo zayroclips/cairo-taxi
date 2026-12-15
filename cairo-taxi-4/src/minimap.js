@@ -552,8 +552,10 @@ export function createMinimap(opts) {
     // «وصلت» لازم تطابق شرط إتمام المشوار بالظبط: 4.5 م + وقوف.
     // قبل كده كانت بتقول وصلت على 7 م واللاعب لسه لازم يزحف جوه الحلقة
     const dd = Math.hypot(dx, dz);
-    if (dd < 4.5) return Math.abs(taxi.speed) < 1.4 ? 'وصلت' : 'قف هنا';
-    if (dd < 9) return 'قرّب جوّه الحلقة';
+    /* b442: سطر الإرشاد كان عربي متجمّد (بيتحط textContent مباشرة، مش بيمر على المترجم) */
+    const EN = isEn();
+    if (dd < 4.5) return EN ? (Math.abs(taxi.speed) < 1.4 ? 'Arrived' : 'Stop here') : (Math.abs(taxi.speed) < 1.4 ? 'وصلت' : 'قف هنا');
+    if (dd < 9) return EN ? 'Move closer to the ring' : 'قرّب جوّه الحلقة';
     const q = taxi.root.rotationQuaternion;
     const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
     let diff = Math.atan2(dx, dz) - yaw;
@@ -561,8 +563,8 @@ export function createMinimap(opts) {
     while (diff < -Math.PI) diff += Math.PI * 2;
     const st = streetAt(goal.x, goal.z);
     const nm = st ? ' · ' + streetLabel(st) : '';
-    if (Math.abs(diff) < 0.3) return 'على طول' + nm;
-    return (diff > 0 ? 'لف يمين' : 'لف شمال') + nm;
+    if (Math.abs(diff) < 0.3) return (EN ? 'Straight' : 'على طول') + nm;
+    return (EN ? (diff > 0 ? 'Turn right' : 'Turn left') : (diff > 0 ? 'لف يمين' : 'لف شمال')) + nm;
   }
 
   function setZoom(z) {
