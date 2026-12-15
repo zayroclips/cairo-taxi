@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b456';
+const BUILD = 'b457';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2227,8 +2227,9 @@ function loop() {
     const es = eco.state();
     /* b407: كانت بتتكرر كل ١٢ ثانية طول ما التانك تحت ٢٢٪ — اللاعب شافها مرتين ورا بعض.
        بقت مرة واحدة لكل نوبة نقص، وبتترجع بعد التفويلة بس. */
+    /* b457: التحذير ده اتشال — economy.js بيدي تحذير واحد بالرقم عند ٢٠٪ وعند ١٠٪،
+       وكان الاتنين بيطلعوا مع بعض فوق بعض (ضجيج). التحذير الوحيد بقى هناك. */
     if (es.fuel > 25) fuelWarnShown = false;
-    else if (es.fuel < 22 && !fuelWarnShown && hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000)) fuelWarnShown = true;
     // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
     // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
     if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
