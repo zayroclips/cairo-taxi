@@ -402,7 +402,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
 
     if (st.kind === 'nodamage') {
       // خبطة = هبوط مفاجئ في السرعة (فرق أكتر من 7 م/ث في فريم)
-      try { st.hits = Math.max(0, ((opts && opts.hitCount) ? opts.hitCount() : hitBase) - hitBase); } catch (e) {}
+      // Compare the session counter with the baseline captured for this attempt.
+      st.hits = Math.max(0, (opts?.hitCount?.() ?? st.hitBase) - st.hitBase);
       const drop = st.lastSpeed - sp;
       /* b397: «الوقوف عشان تركب الراكب» كان بيتحسب خبطة! أي هبوط سرعة > ٧ م/ث = خدش،
          وده بيحصل طبيعي وانت بتوقف للراكب — فالتحدي كان بيفشل بعد ثواني من الركوب
@@ -490,7 +491,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     /* b395: توزيع أفضل النتايج لكل تحدي — بيتقرا من الكونسول أو من الهوك عشان نراجع
        العتبات على بيانات حقيقية بعد أسبوع لعب. */
     stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {},
-      live: (st.id === c.id) ? { hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
+      live: (st.id === c.id) ? { hitThreshold: opts?.hitThreshold?.() ?? null, hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
     /* b398: التشخيص — نفس الرقم اللي على الشاشة ونفس اللي الميدالية بتقراه. */
     /* b401: `outcome` بقى بيتحسب من **نفس بوابة القبض** — يعني بس بعد ما التحدي يخلص فعلًا
        (نجاح أو فشل). المحاولة الملغية (ونش/مشوار اتلغى) بترجع null، مش 'gold'.
@@ -501,7 +502,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       const wouldBe = (c && c.kind === 'nodamage') ? (hits >= 3 ? 'failed' : hits === 0 ? 'gold' : hits === 1 ? 'silver' : 'bronze') : null;
       const fresh = lastResult && (performance.now() - lastResult.at) < 8000;
       const outcome = fresh ? (lastResult.ok ? (lastResult.medal || null) : 'failed') : null;
-      return { id: st.id, hits, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted', outcome, wouldBe, lastResult: lastResult ? { id: lastResult.id, ok: lastResult.ok, medal: lastResult.medal, msAgo: Math.round(performance.now() - lastResult.at) } : null };
+      return { id: st.id, hits, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'economy.countedImpacts', hitThreshold: opts?.hitThreshold?.() ?? null, outcome, wouldBe, lastResult: lastResult ? { id: lastResult.id, ok: lastResult.ok, medal: lastResult.medal, msAgo: Math.round(performance.now() - lastResult.at) } : null };
     },
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,

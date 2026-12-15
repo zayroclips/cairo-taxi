@@ -202,6 +202,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const DMG_HIT_CAP = 0.22, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.70;
   const dmgWindow = [];
   const hitLog = [];
+  let countedImpacts = 0;
+  const HIT_THRESHOLD = 5.5;
   // b320: سجل تشخيصي لكل نداء impact — الخبطات اللي بتتحسب واللي بتترمي.
   // عشان نعرف الضرر بيزيد من إيه بالظبط (نوع الكوليدر + dv + فرق السرعة الحقيقي).
   const impactLog = [];
@@ -210,12 +212,13 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // b320: فرق السرعة الحقيقي (مش impulse/mass، اللي بيطلع كبير على أي تلامس
     // طويل) + لازم يبقى عدّى ١.٠ث من آخر خبطة محسوبة
     const dvReal = (h.realDv !== undefined && h.realDv !== null) ? h.realDv : h.dv;
-    const counted = dvReal >= 5.5 && h.t - lastHitT >= 1.0;
+    const counted = dvReal >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
     if (!counted) return false;
     lastHitT = h.t;
+    countedImpacts++;
     // الضرر مع مربع فرق السرعة مش خطي: الخبطة على ٢٥ كم/س كانت بتاخد ٥٣% لأن كل
     // تلامس متكرر على الحيطة كان بيتحسب خبطة جديدة. دلوقتي: ٢٥ كم/س ≈ ٨%،
     // ٥٠ كم/س ≈ ٣١%، ١٠٠ كم/س ≈ ٥٥% (سقف).
@@ -479,6 +482,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     impact,
     hitInfo: () => lastHit,
     hitLog: () => hitLog.slice(),
+    hitCount: () => countedImpacts,
+    hitThreshold: HIT_THRESHOLD,
     impactLog: () => impactLog.slice(),
     clearHits: () => { hitLog.length = 0; impactLog.length = 0; },
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.dmg === 'number') E.dmg = Math.max(0, Math.min(1, o.dmg)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
