@@ -760,13 +760,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
       highlight();
     }
-    /* b355: العدّاد كان بيجمع dt المتقصّص (سقف ٠٫٢٥ث للفريم)، فعلى ١٤ فريم/ث كان بيخسر
-       ~٣٠٪ من الوقت. بقى بياخد الوقت الحقيقي بين فريمين — والقوائم بتوقفه لأن update مش بيتنادى. */
+    /* b432 (مينا): العدّاد كان بياخد الوقت الحقيقي (rawDt) والخصوم بيمشوا بـdt المتقصّص —
+       فسباق ١٠٫٥ فريم/ث كان بيطلع ١٢٤ ث و٢٫٨ فريم/ث ١٦٣ ث لنفس الحلبة. الاتنين بقوا على
+       نفس ساعة المحاكاة: العربية بتتحرك بـdt، فالخصوم والعدّاد لازم ياخدوا نفس الـdt. */
     const _now = now();
     if (!lastTick) lastTick = _now;
-    const rawDt = Math.min(1.0, Math.max(0, (_now - lastTick) / 1000));   // ١ث سقف لتجميد التاب
     lastTick = _now;
-    elapsed += rawDt;
+    elapsed += dt;
     myTotal = playerTotal();
     aiStep(dt);
     paintPos();
