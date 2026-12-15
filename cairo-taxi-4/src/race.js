@@ -195,6 +195,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
+  /* b435 (خطة ٨٫٢): المركز بيتحسب كل ٠٫١ ث، وظهوره ما بيتغيّرش غير لو ثبت ٠٫٢٥ ث. */
+  let posTick = 0, posShown = 0, posCand = 0, posCandFor = 0;
+  /* b435 (خطة ٨٫٧): لقطة موضع العربية قبل ما السباق ينقلها لخط البداية — بترجع عند الخروج. */
+  let preSnap = null;
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
   const finishTimes = {};
@@ -305,12 +309,24 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const m = Math.floor(sec / 60), s2 = sec - m * 60;
     return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
   }
-  function paintPos() {
+  function paintPos(dt) {
     if (!posEl) return;
-    const rows = standings();
-    const rank = rows.findIndex((r) => r.you) + 1;
-    const posTxt = rank + '/' + rows.length;
-    if (posEl.textContent !== posTxt) posEl.textContent = posTxt;   // b370: كتابة عند التغيّر بس
+    /* b435 (خطة ٨٫٢): كان المركز بيتحسب ويتكتب كل فريم — يوميض مع كل تقارب بين عربيتين.
+       بقى: حساب كل ٠٫١ ث، وكتابة بس لما المركز الجديد يثبت ٠٫٢٥ ث. */
+    posTick += (typeof dt === 'number' ? dt : 0);
+    if (posTick >= 0.1) {
+      posTick = 0;
+      const rows = standings();
+      const rank = rows.findIndex((r) => r.you) + 1;
+      if (posShown < 1) { posShown = rank; posCand = rank; posCandFor = 0; }   // b435: أول قراءة فورًا — كان بيقف على ٠/٤
+      else if (rank !== posShown) {
+        if (rank !== posCand) { posCand = rank; posCandFor = 0; }
+        else posCandFor += 0.1;
+        if (posCandFor >= 0.25 - 1e-6) { posShown = rank; posCandFor = 0; }
+      } else { posCand = rank; posCandFor = 0; }
+      const posTxt = posShown + '/' + rows.length;
+      if (posEl.textContent !== posTxt) posEl.textContent = posTxt;   // b370: كتابة عند التغيّر بس
+    }
     const running = state === 'run';
     posEl.style.display = running ? 'block' : 'none';
     if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
@@ -493,6 +509,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     build(8);
     /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
        بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
+    /* b435 (٨٫٧): لقطة موضع العربية قبل النقل لخط البداية — بترجع في stop().
+       لو فيه لقطة قديمة (العب تاني) بنسيبها، عشان الرجوع يبقى لمكان ما قبل أول سباق. */
+    if (!preSnap) {
+      try { const t = taxi.body.translation(); const r = taxi.body.rotation(); preSnap = { x: t.x, y: t.y, z: t.z, q: { x: r.x, y: r.y, z: r.z, w: r.w } }; } catch (e) { preSnap = null; }
+    }
     try {
       const q0 = CIRCUIT ? CIRCUIT.pts[startIdx] : null;
       if (q0 && taxi && taxi.body) {
@@ -505,6 +526,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
     } catch (e) {}
     idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
+    posTick = 0; posShown = 0; posCand = 0; posCandFor = 0;
     tPress = -1; heldSince = -1; perfectStart = false; bogLeft = 0; firstRivalAt = 0; manualResets = 0; autoResets = 0; goShownAt = 0; cd = TOTAL_CD;
     lamps(1);
     try { opts.traffic && opts.traffic.pauseAll && opts.traffic.pauseAll(); } catch (e) {}
@@ -528,6 +550,19 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function stop() {
     clearTimeout(finishTimer);finishTimer=0;
     state = 'idle'; dispose();
+    /* b435 (٨٫٧): استعادة موضع العربية اللي كانت فيه قبل السباق — السباق بينقلها
+       لخط البداية، فمن غير كده اللاعب بيفضل مرمي على الحلبة بعد ما يخرج. */
+    if (preSnap) {
+      try {
+        const P = preSnap;
+        taxi.body.setTranslation({ x: P.x, y: P.y, z: P.z }, true);
+        taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setRotation(P.q, true);
+        try { taxi.root.position.set(P.x, taxi.root.position.y, P.z); } catch (e) {}
+      } catch (e) {}
+      preSnap = null;
+    }
     lamps(-1);
     try { opts.traffic && opts.traffic.resumeAll && opts.traffic.resumeAll(); } catch (e) {}
     try { document.body.classList.remove('racing'); } catch (e) {}
@@ -651,12 +686,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
-      sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
+      /* b435 (جرجس): العنوان «مفيش جايزة» + السبب + «ما خلّصتش السباق» = تلات جمل
+         بيقولوا نفس الحاجة. الحالة بتتقال مرة واحدة، فالسطر الأخير بيتشال لما مفيش تعزية. */
+      const tail = dnf
         ? (prize > 0
           ? '<span style="color:#f0b45a;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
-          : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'You did not finish the race' : 'ما خلّصتش السباق') + '</span>')
-        : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
-;
+          : '')
+        : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>';
+      sub.innerHTML = lines.join('<br>') + (tail ? '<br>' + tail : '');
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
@@ -774,9 +811,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (!lastTick) lastTick = _now;
     lastTick = _now;
     elapsed += dt;
-    myTotal = playerTotal();
+    /* b435 (خطة ٨٫٢): cummax — الرجوع لورا جوه نفس البوابة كان بيقلّل تقدّم اللاعب
+       فمركزه يهتز وهو واقف. أقصى مسافة وصلها هي اللي بتحسب. */
+    { const p = playerTotal(); if (p > myTotal) myTotal = p; }
     aiStep(dt);
-    paintPos();
+    paintPos(dt);
     const secs = elapsed.toFixed(1);   // b354: عدّاد واحد بس — نفس اللي في الشيب، مش ساعة حيطة
     if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
   }
@@ -797,6 +836,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
+    /* b435: فحص الترتيب (cadence + debounce) ولقطة الموضع وعدّاد إعادة المحاولة */
+    posForQA: () => ({ shown: posShown, cand: posCand, candFor: +posCandFor.toFixed(2), tick: +posTick.toFixed(2), text: posEl ? posEl.textContent : null }),
+    snapForQA: () => (preSnap ? { x: +preSnap.x.toFixed(2), z: +preSnap.z.toFixed(2) } : null),
+    resetCountForQA: () => ({ manual: manualResets, auto: autoResets }),
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
     nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
     infoForQA: () => ({
