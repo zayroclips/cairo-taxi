@@ -69,7 +69,10 @@ export function createTrafficAssets(scene,compact){
     until-=dt;
     if(until<=0){
       until=.3;
-      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?115:220)**2).sort((a,b)=>a.d-b.d).slice(0,compact?4:10).map(o=>o.c);
+      /* b437 (أداء): الموديلات التفصيلية للعربيات كانت أغلى بند مثلثات في المشهد
+         (٥٢ ألف مثلث لأربع عربيات). النطاق اتقصّر والعدد قلّ — العربية البعيدة
+         بترجع للموديل المدمج اللي كان شغال أصلاً، ومفيش أي فرق في اللعب. */
+      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?70:130)**2).sort((a,b)=>a.d-b.d).slice(0,compact?3:5).map(o=>o.c);
       const wanted=new Set(nearest);
       for(const c of nearest)attach(c);
       for(const [c,s] of states)s.wanted=wanted.has(c);
