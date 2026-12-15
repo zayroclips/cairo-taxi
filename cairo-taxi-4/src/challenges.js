@@ -99,24 +99,36 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
   function hideHud() { if (arrowEl) arrowEl.style.display = 'none'; if (distEl) distEl.style.display = 'none'; }
   let resEl = null, resTimer = 0;
   let lastResult = null;   // b401: نتيجة آخر تحدي خلص فعلًا — مصدر `outcome` في التشخيص
-  function showResultBanner(text, ok) {
-    if (!resEl) {
-      resEl = document.createElement('div');
-      resEl.id = 'chResult';
-      /* b446: مكانه فوق (٢٦٪ من فوق) وبحجم أصغر — بيقول النتيجة من غير ما يغطي الطريق */
-      resEl.style.cssText = 'position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:70;' +
-        'max-width:300px;width:calc(100% - 56px);padding:12px 14px;border-radius:14px;text-align:center;' +
-        'font:800 14.5px Cairo,system-ui;line-height:1.5;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
-      document.body.appendChild(resEl);
-    }
-    resEl.innerHTML = text;   // b448: البادج SVG/حرف مش إيموجي
-    resEl.style.background = ok ? '#0d2418' : '#2a0d0f';
-    resEl.style.border = '1px solid ' + (ok ? '#2ECC71' : '#E5484D');
-    resEl.style.color = ok ? '#a8f0c6' : '#ffc2c4';
-    resEl.style.display = 'block';
-    clearTimeout(resTimer);
-    resTimer = setTimeout(() => { if (resEl) resEl.style.display = 'none'; }, 6000);
+  /* b449 (مينا/جرجس): البانر «موجود ومش باين». عشان كده بقى عنصر مستقل في <body>:
+     بيتعمل مرة واحدة، عمره ما بيتبني ولا بيتمسح، z-index 9999، والظهور بـopacity.
+     مفيش أي علاقة بينه وبين شريط الحالة (#job) أو أي حاوية بتتبني كل فريم. */
+  function ensureResEl() {
+    if (resEl || typeof document === 'undefined' || !document.body) return resEl;
+    resEl = document.createElement('div');
+    resEl.id = 'chResult';
+    resEl.setAttribute('role', 'status');
+    resEl.style.cssText = 'position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:9999;' +
+      'max-width:300px;width:calc(100% - 56px);padding:12px 14px;border-radius:14px;text-align:center;' +
+      'font:800 14.5px Cairo,system-ui;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.45);' +
+      'pointer-events:none;opacity:0;transition:opacity .18s;direction:inherit';
+    document.body.appendChild(resEl);
+    return resEl;
   }
+  function showResultBanner(text, ok) {
+    const el = ensureResEl();
+    if (!el) return;
+    el.innerHTML = text;
+    el.style.background = ok ? '#0d2418' : '#2a0d0f';
+    el.style.border = '1px solid ' + (ok ? '#2ECC71' : '#E5484D');
+    el.style.color = ok ? '#a8f0c6' : '#ffc2c4';
+    el.style.opacity = '1';
+    clearTimeout(resTimer);
+    resTimer = setTimeout(() => { if (el) el.style.opacity = '0'; }, 6000);
+    try { console.info('[CHRES] shown ok=' + !!ok + ' at=' + Math.round(performance.now())); } catch (e) {}
+  }
+  /* العنصر بيتعمل من أول تحميل — مش أول ما تيجي نتيجة */
+  try { ensureResEl(); } catch (e) {}
+
   function paintArrow() {
     const g = gates[st.idx];
     if (!g || !taxi || !taxi.root) { hideHud(); return; }
