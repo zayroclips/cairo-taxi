@@ -61,7 +61,7 @@ export function createScreens(opts) {
     // «التحديات» بقت تفتح شاشة التحدي اليومي، فالـ٦ تحديات الزمنية محتاجة مدخلها الخاص
     if (opts.onTrials) out.push(['trials', 'تحديات الزمن']);
     if (opts.challengeActive?.()) out.push(['cancelChallenge', getLang() === 'en' ? 'Cancel challenge' : 'إلغاء التحدي']);
-    if (opts.onRace) out.push(['race', 'سباق']);
+    if (opts.onRace) out.push(['race', 'سباق' + (opts.raceAttempts ? (opts.raceAttempts() || '') : '')]);   // b422: محاولة ١/٣
     if (opts.onStory) out.push(['story', 'القصة']);
     const s = aud();
     if (opts.onMute) out.push(['mute', s && s.mute ? 'الصوت: مقفول' : 'الصوت: شغال']);

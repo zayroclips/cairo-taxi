@@ -316,11 +316,13 @@ export function createHUD(opts) {
     bc.onclick = () => opts.onChallenges();
     sgrp.appendChild(markSec(bc));
   }
+  let raceBtnEl = null;
   if (sgrp && opts.onRace) {
     const br = document.createElement('button');
     br.textContent = tr('سباق');
     br.onclick = () => opts.onRace();
     sgrp.appendChild(markSec(br));
+    raceBtnEl = br;
   }
   if (sgrp && opts.onGarage) {
     const bg = document.createElement('button');
@@ -485,7 +487,7 @@ export function createHUD(opts) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
         el.style.cssText = toastPos(i) + toastLook() +
-          'z-index:59;' +
+          'z-index:9999;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:inherit';
         document.body.appendChild(el);
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
@@ -511,7 +513,7 @@ export function createHUD(opts) {
     s.el.style.pointerEvents = onTap ? 'auto' : 'none';
     s.el.style.cursor = onTap ? 'pointer' : 'default';
     s.el.style.cssText = toastPos(slot) + toastLook() +
-      'z-index:59;' +
+      'z-index:9999;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
     s.el.style.opacity = '1';
@@ -708,7 +710,17 @@ export function createHUD(opts) {
     stRepairBtn.style.display = rc > 0 ? 'inline-block' : 'none';
   }
 
+  /* b422 (مينا): اللاعب لازم يشوف فاضل له كام محاولة قبل ما يترفض، مش بعدها.
+     الرقم بيتحدّث من race.js عند كل بداية/نهاية/خروج. */
+  function setRaceAttempts(left, max) {
+    if (!raceBtnEl) return;
+    const base = tr('سباق');
+    if (typeof left !== 'number' || typeof max !== 'number') { raceBtnEl.textContent = base; return; }
+    const dg = (v) => (document.documentElement.lang === 'en' ? String(v) : String(v).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]));
+    raceBtnEl.textContent = base + ' · ' + tr('محاولة') + ' ' + dg(Math.min(max, Math.max(1, (left | 0) + 1))) + '/' + dg(max);
+  }
   return {
+    setRaceAttempts,
     tripResult, shareCard,
     // لوحة الزباين بتحسب «شاشة مفتوحة» برضه — كانت بترجّع false وهي ظاهرة على الشاشة
     panelOpen: () => !!((panel && !panel.hidden) || (paxEl && paxEl.classList.contains('on') && !paxCollapsed)),

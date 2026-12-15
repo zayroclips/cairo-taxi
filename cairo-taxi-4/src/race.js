@@ -8,6 +8,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
 import { RACE_CFG } from './race/constants.js';
+import { buildTrackFromStreets } from './race/track.js';
+import { buildBarriers } from './race/barriers.js';
 import { commitReward } from './race/rewards.js';
 import { isEn } from './i18n.js';
 
@@ -82,7 +84,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b345: حلبة مقفولة — مسار واحد ثابت حوالين بلوك ٢×٢ في شبكة الشوارع،
      بدل ٤ بوابات عشوائية على شوارع مفتوحة. نقطة البداية/النهاية بتتحط عند أقرب
      نقطة على المسار للعربية، فاللاعب مش محتاج يتنقل قبل ما يبدأ. */
-  const CIRCUIT = (() => {
+  /* b421 (خطة كلود ٣٫١): الحلبة بقت من مولّد المسارات — حلقة عضوية على شبكة الشوارع
+     الحقيقية بدل مستطيل بلوكين. عرض الطريق لكل نقطة بياخده من الشارع اللي النقطة عليه،
+     فالبوابات بتتقاس على عرض الأسفلت الصح. المستطيل القديم فضل كخطة بديلة لو المولّد فشل. */
+  function rectCircuit() {
     const ns = STREETS.filter((s) => s.axis === 'z').sort((a, b) => a.c - b.c);
     const ew = STREETS.filter((s) => s.axis === 'x').sort((a, b) => a.c - b.c);
     if (ns.length < 6 || ew.length < 6) return null;
@@ -102,6 +107,28 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
     }
     return { pts, x0, x1, z0, z1, wNS, wEW };
+  }
+
+  const TRACK_SEED = RACE_CFG.track.seeds || 6;
+  function roadWidthAt(x, z) {
+    let best = RACE_CFG.track.defaultWidth, bd = Infinity;
+    for (const st of STREETS) {
+      const off = Math.abs((st.axis === 'z' ? x : z) - st.c);
+      if (off < bd) { bd = off; best = st.w || RACE_CFG.track.defaultWidth; }
+    }
+    return best;
+  }
+  const CIRCUIT = (() => {
+    let t = null;
+    try { t = buildTrackFromStreets(STREETS, TRACK_SEED); } catch (e) { t = null; }
+    if (!t || !t.ok || !t.pts || t.pts.length < 12) return rectCircuit();
+    const pts = t.pts, n = pts.length;
+    const out = pts.map((q, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+      const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      return { x: q.x, z: q.z, dx: dx / L, dz: dz / L, roadW: roadWidthAt(q.x, q.z) };
+    });
+    return { pts: out, seed: t.seed, genLen: t.length };
   })();
 
   /* b347: جدول المسافة التراكمية على الحلبة — كل الترتيب مبني على المسافة الحقيقية
@@ -127,7 +154,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return best;
   }
 
-  let startIdx = 0, finishMesh = null, finishMat = null;
+  let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
   let finishOrder = [], elapsed = 0, lastTick = 0;
@@ -280,6 +307,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        وطول اللفّة زي ما هو — بس مفيش بوابتين على نفس خط النظر. */
     /* البوابة الأولى مش على خط البداية (كانت بتخلي أول بوابة على بعد لفّة كاملة)،
        والتامنة هي خط البداية/النهاية نفسه. */
+    /* b421: حواجز فيزيائية على حافتَي المسار — بتتبني مع البوابات وبتتشال في dispose(). */
+    if (opts.world && CIRCUIT && CUM.len) {
+      try {
+        barriers = buildBarriers(opts.world, opts.RAPIER, { pts: CIRCUIT.pts, cum: CUM.cum, len: CUM.len });
+      } catch (e) { barriers = null; }
+    }
     const GATE_FRACS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
     for (let i = 0; i < count; i++) {
       const frac = count === GATE_FRACS.length ? GATE_FRACS[i] : (i + 1) / count;
@@ -380,6 +413,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        بقى بيمسح بس المواد اللي السباق نفسه عملها (البوابات وخط النهاية). */
     for (const m of meshes) { try { if (m.__ct4OwnMat && m.material) m.material.dispose(); } catch (e) {} try { m.dispose(); } catch (e) {} }
     meshes = []; gates = []; finishMesh = null; finishMat = null;
+    if (barriers) { try { barriers.dispose(); } catch (e) {} barriers = null; }
     for (const a of ai) { if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
     /* b367: كان بيخفي شيب المركز بس — السهم والمؤقت كانوا بيفضلوا عايمين على الشاشة
@@ -399,10 +433,15 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
   }
 
+  /* b422: «محاولة ١/٣» جنب زر السباق — بيتحدّث عند البداية والنهاية والخروج. */
+  function syncAttempts() {
+    try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), FULL_RACES); } catch (e) {}
+  }
   function start(nLaps) {
     /* b422 (طلب جرجس): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
     if (racesToday() >= FULL_RACES) {
       try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك (٣ من ٣) — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
+      syncAttempts();
       return false;
     }
     clearTimeout(finishTimer);finishTimer=0;
@@ -477,10 +516,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const prize = dnf ? consolation : basePrize;
     if (dnf) bumpFails();
     if (prize > 0) commitReward(jobs.addMoney, prize);
-    bumpRaces();
+    /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد
+       كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
     const isBest = newRecord;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
+    syncAttempts();
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
     if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
@@ -548,7 +589,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (state === 'count') {
       cd -= dt;
       countdownText();
-      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; try { bumpRaces(); } catch (e) {} }
+      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; try { bumpRaces(); } catch (e) {} syncAttempts(); }
       return;
     }
     if (state !== 'run') return;
@@ -619,7 +660,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
   }
 
-  return {start,stop,update,state:()=>state,best:()=>best??0,
+  /* b422: نص العدّاد اللي قايمة الوقفة بتقراه عند كل رسم. */
+  function attemptsLabel() {
+    const used = racesToday();
+    if (used >= FULL_RACES) return isEn() ? ' · attempts used up' : ' · المحاولات خلصت';
+    return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(FULL_RACES);
+  }
+  syncAttempts();   // b422: العدّاد يبان من أول فتحة، مش بعد أول سباق
+  return {start,stop,update,state:()=>state,best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel,
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */

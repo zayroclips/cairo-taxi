@@ -1,0 +1,60 @@
+/* b421 (خطة كلود ٥٫٤ / سطر ٢٠١٣): حواجز فيزيائية غير مرئية على حافتَي مسار السباق.
+   قطعة كل ١٢ م (مش قطعة واحدة طويلة، عشان الـbroadphase)، سمك ٠٫٥ م وارتفاع ١٫٢ م،
+   على بعد عرض/٢ + ٠٫٦ من منتصف المسار. بتتبني مع build() وبتتشال مع dispose()،
+   فالشوارع بترجع زي ما كانت أول ما اللاعب يخرج من السباق. */
+export function buildBarriers(world, RAPIER, track, opts = {}) {
+  if (!world || !RAPIER || !track || !track.pts || track.pts.length < 8) return { count: 0, dispose() {} };
+  const CHUNK = opts.chunk || 12;          // طول القطعة بالمتر
+  const THICK = opts.thick || 0.5;         // السمك — الخطة بتطلب ≥ ٠٫٥ م
+  const HEIGHT = opts.height || 1.2;
+  const PAD = opts.pad ?? 0.6;
+  const defW = opts.defaultWidth || 9;
+  const pts = track.pts, n = pts.length;
+  const bodies = [], colliders = [];
+
+  /* نمشي على المسار بطول القوس، كل خطوة CHUNK متر، وعند كل خطوة بنحط صندوق
+     على كل جنب. الاتجاه من نقطة البداية للنهاية، والعمودي عليه هو اتجاه الجنب. */
+  const at = (dist) => {
+    const L = track.len;
+    let d = ((dist % L) + L) % L;
+    let i = 0;
+    while (i < n - 1 && track.cum[i + 1] < d) i++;
+    const seg = Math.max(1e-6, track.cum[i + 1] - track.cum[i]);
+    const f = (d - track.cum[i]) / seg;
+    const a = pts[i], b = pts[(i + 1) % n];
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz, w: a.roadW || defW };
+  };
+
+  const L = track.len;
+  for (let d = 0; d < L; d += CHUNK) {
+    const len = Math.min(CHUNK, L - d);
+    if (len < 1) continue;
+    const a = at(d), b = at(d + len);
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    const vx = b.x - a.x, vz = b.z - a.z;
+    const segLen = Math.hypot(vx, vz);
+    if (segLen < 0.05) continue;
+    const ux = vx / segLen, uz = vz / segLen;
+    const nx = -uz, nz = ux;                       // عمودي على المسار
+    const yaw = Math.atan2(ux, uz);
+    const rot = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+    const halfLen = segLen / 2 + 0.15;             // تراكب بسيط — مفيش فتحات بين القطع
+    for (const side of [1, -1]) {
+      const off = (a.w || defW) / 2 + PAD;
+      const cx = mx + nx * off * side, cz = mz + nz * off * side;
+      const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, HEIGHT / 2, cz));
+      const cd = RAPIER.ColliderDesc.cuboid(THICK / 2, HEIGHT / 2, halfLen).setRotation(rot);
+      colliders.push(world.createCollider(cd, rb));
+      bodies.push(rb);
+    }
+  }
+
+  return {
+    count: colliders.length,
+    dispose() {
+      for (const c of colliders) { try { world.removeCollider(c, false); } catch (e) {} }
+      for (const b of bodies) { try { world.removeRigidBody(b); } catch (e) {} }
+      colliders.length = 0; bodies.length = 0;
+    }
+  };
+}
