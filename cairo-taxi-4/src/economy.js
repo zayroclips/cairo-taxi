@@ -122,6 +122,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   });
   solidN += stationBuild.solidN;
   const stations = stationBuild.list.map((s) => ({ x: s.x, z: s.z, yaw: s.yaw }));
+  let nearestStationDist = null;   // b454: مسافة أقرب محطة — بيعرضها الهود لما البنزين يقل
   // ---------- باعة الشارع + موتوسيكلات الدليفري ----------
   const vendorBuild = createVendors(scene, {
     RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames
@@ -291,10 +292,20 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
   function service() {
     const p = taxi.root.position, v = Math.abs(taxi.speed);
-    let at = null;
-    for (const s of stations) { if (Math.hypot(p.x - s.x, p.z - s.z) <= 11 && v <= 1.4) { at = s; break; } }
-    if (!at) { if (hud && hud.station) hud.station(null); return null; }
-    const info = { fuel: E.fuel, dmg: E.dmg, fuelCost: fuelCost(), repairCost: repairCost(), refuel: refuelNow, repair: repairNow };
+    /* b454 (جرجس/مينا): نصف القطر كان ١١ متر + لازم واقف. اللاعب اللي واقف جنب المحطة
+       على ١٤ متر ماكانش بيشوف أي صف. بقى ٤٠ متر للتزويّد، والصف بيفضل ظاهر لحد ٦٠ متر
+       وبيكتب المسافة، فمفيش «مرة يظهر ومرة لأ». */
+    let at = null, near = null, nd = Infinity;
+    for (const s of stations) {
+      const d = Math.hypot(p.x - s.x, p.z - s.z);
+      if (d < nd) { nd = d; near = s; }
+      if (d <= 40) { at = s; break; }
+    }
+    nearestStationDist = Math.round(nd);
+    if (!at && nd > 60) { if (hud && hud.station) hud.station(null); return null; }
+    const stUse = at || near;
+    const stDist = Math.round(Math.hypot(p.x - stUse.x, p.z - stUse.z));
+    const info = { fuel: E.fuel, dmg: E.dmg, fuelCost: fuelCost(), repairCost: repairCost(), refuel: refuelNow, repair: repairNow, far: !at, dist: stDist };
     // الزرار بيعرض السعر قبل الدفع؛ واللاعب اللي مش معاه فلوس بيفوّل مجانًا أول مرة
     if (jobs.money() <= 1 && !E.freeDone) info.fuelCost = 0;
     /* b371: كان بيتبني ويترسم كل فريم — بقى كل ٠.٢ ث أو لما تتغيّر المحطة. */
@@ -438,7 +449,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
-    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo }); }
+    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist }); }
     /* b371: saveEco كانت بتتنادى ~٧ مرات في الثانية طول السواقة (أعلى كتابة على
        localStorage في اللعبة). الحفظ بقى كل ٤ ثواني، والعمليات المهمة (تفويلة/تصليح/خبطة/
        نهاية مشوار) بتحفظ لوحدها في مكانها. */
@@ -446,7 +457,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (saveAcc > 4) { saveAcc = 0; saveEco(); }
   }
 
-  if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });
+  if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist });
 
   return {
     update,
@@ -454,7 +465,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
-    state: () => ({ vendors: vendorBuild.list.length, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
+    state: () => ({ stationDist: nearestStationDist, vendors: vendorBuild.list.length, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
     radarGate,
     committeeList: () => committees.map((c,i)=>({index:i,axis:c.axis,x:+c.x.toFixed(2),z:+c.z.toFixed(2),
@@ -485,7 +496,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     workshopRepair: () => {
       if (E.dmg <= 0) return false;
       E.dmg = 0; E.repairs++; saveEco();
-      if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo });
+      if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist });
       return true;
     },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
