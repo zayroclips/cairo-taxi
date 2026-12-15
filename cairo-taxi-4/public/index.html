@@ -51,6 +51,7 @@
   #lobby button:active, #intro button:active, #screen button:active, #chals button:active, #garage button:active, #dlg button:active { transform: scale(.97); transition: transform 80ms; }
 }
 </style>
+<meta name="ct4-rapier" content="__CT4_RAPIER_WASM__">
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>تاكسي القاهرة 4.0</title>
@@ -1135,12 +1136,9 @@ function ct4Load() {
   var rb = document.getElementById('bootRetry');
   if (rb) rb.addEventListener('click', retry);
   /* Bundle, physics and version check start together; only execution waits for the version check. */
-  try {
-    var physics = document.createElement('link');
-    physics.rel = 'preload'; physics.as = 'fetch'; physics.crossOrigin = 'anonymous';
-    physics.href = '__CT4_RAPIER_WASM__';
-    document.head.appendChild(physics);
-  } catch (e) {}
+  /* b458: الـpreload بتاع الـwasm اتشال — كان بينافس الباندل على نفس الأنبوب
+     (على 3G بطيء ده بيطوّل التحميل بدل ما يقصّره). بينزل بعد الباندل دلوقتي.
+     اسم الملف لسه في <meta name="ct4-rapier"> لو احتجناه. */
   start();
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
