@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b423" lang="ar" dir="rtl">
+<html data-build="b424" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -299,8 +299,8 @@ body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing 
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
 /* b423 (مينا): كارت الترتيب كان بيتشرشح على عمود ضيق ١٠٩px والتاكسي بيبان من ورا الشفافية
    ويغطي الصفوف. بقى بعرض محسوب وخلفية أكتر عتامة، وبينه وبين العنوان مسافة. */
-#race .rsub{min-width:min(76vw,320px);background:rgba(6,11,18,.97);border-color:rgba(120,190,255,.34);}
-#race .rbig{margin-bottom:4px;background:rgba(6,11,18,.97);}
+#race .rsub{min-width:min(76vw,320px);background:#060b12;border-color:rgba(120,190,255,.34);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+#race .rbig{margin-bottom:4px;background:#060b12;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
 /* عزل الأرقام والأوقات: من غير كده «٩٠.٠» بتتقري «٠.٠٩» في سياق عربي */
 #race .nb{unicode-bidi:isolate;direction:ltr;display:inline-block;}
 /* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
@@ -889,7 +889,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b423';
+  var B = 'b424';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -930,7 +930,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2903612, qa: 3006466 };
+    var bundleSizes = { normal: 2904019, qa: 3006869 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

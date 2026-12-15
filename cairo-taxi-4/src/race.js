@@ -161,7 +161,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
-  function recordFinish(id) { if (finishOrder.indexOf(id) < 0) finishOrder.push(id); }
+  const finishTimes = {};
+  function recordFinish(id, t) { if (finishOrder.indexOf(id) < 0) { finishOrder.push(id); finishTimes[id] = (typeof t === 'number' ? t : elapsed); } }
   function orderText() {
     return finishOrder.map((id, i) => (i + 1) + '. ' + (NAMES[id] || id)).join('  ·  ');
   }
@@ -247,7 +248,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
       a.total += a.speed * dt;
       placeAI(a);
-      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i); }
+      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); }
     }
   }
 
@@ -450,6 +451,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
     finishOrder = [];
+    for (const k of Object.keys(finishTimes)) delete finishTimes[k];
     gatesCrossed = 0;
     bestLoaded = false;
     build(8);
@@ -501,12 +503,24 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const dnf = !!flags.dnf;
     const walletBefore=jobs.money();
     finishedSeconds=secs;
-    recordFinish('me');
+    recordFinish('me', secs);
     /* b366: سلّم ثابت لكل مركز بدل المضاعفات — اللاعب يعرف رقمه قبل ما يبدأ.
        الأول في ٨٥ث = ٥٧٠ · الرابع في ١٣٠ث = ١٢٠ (فرق ٤.٧× بدل ٣.٢×). */
     const placePrize = [150, 100, 70, 40];   // b387: كانت [500,300,200,120] — ٤٠× أسرع من المشوار
     const myPlaceFixed = forcePlace > 0 ? forcePlace : 0;
     const myIdx = Math.max(0, (myPlaceFixed || (finishOrder.indexOf('me') + 1)) - 1);
+    /* b423 (مينا): المركز الرابع المكتمل معناه التلاتة سبقوه — لازم يظهروا خلّصوا
+       بأزمنتهم، مش «لسه بيسابقوا». القسر بالمركز للفحص بس؛ في اللعب الحقيقي
+       finishOrder بيتكتب من نفس مسار الخصوم. */
+    if (myPlaceFixed > 1) {
+      const ahead = [];
+      for (let i = 0; i < myPlaceFixed - 1 && i < ai.length; i++) ahead.push('ai' + i);
+      if (ahead.length) {
+        finishOrder = ahead.concat(['me']);
+        ahead.forEach((id, i) => { finishTimes[id] = Math.max(1, secs - (ahead.length - i) * 2.5); });
+      }
+    }
+
     /* ٩٫٣: مكافأة السرعة = min(60, (par − الزمن) × 2.5)، وpar = طول الحلبة ÷ 25. */
     const RC = RACE_CFG.rewards;
     const par = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
@@ -551,16 +565,17 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (sub) {
       /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
       const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
-      const lines = [digits(orderText())];   // b380: الكارت بأرقام عربية زي باقي سطوره
-      /* b367: ترتيب واضح برقم مركز لكل واحد لسه بيسابق (كانت أسماء مقلوبة ٣·٢·١). */
+      /* b423: جدول الترتيب بيظهر لكل واحد مركزه وزمنه — اللي خلّص بزمنه، واللي لسه
+         بيسابق برقمه. سطر «١. أنت» اللي كان فوق بقى مكرر مع العنوان فاتشال. */
+      const lines = [];
+      finishOrder.forEach((id, i) => {
+        const t = finishTimes[id];
+        lines.push(iso(digits(i + 1)) + '. ' + (NAMES[id] || id) + (typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : ''));
+      });
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
-      /* b368: سطر واحد بالنقط الوسطى كان بيتقلب بصريًا في العربي — بقى بند في كل سطر. */
-      if (finishOrder.length < totalRacers) {
+      if (still.length) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
-        /* b423: لو المركز متحدد قسرًا (QA) ومفيش حد خلّص غيري، الخصوم بياخدوا ١،٢،٣
-           بدل ٥،٦،٧ — الترتيب يبقى زي اللعب الحقيقي. */
-        const stillBase = (myPlaceFixed && finishOrder.length <= 1) ? 0 : myPlace;
-        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(stillBase + 1 + i2)) + '. ' + NAMES[still[i2].id]);
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + NAMES[still[i2].id]);
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
