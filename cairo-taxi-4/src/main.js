@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b438';
+const BUILD = 'b439';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -553,7 +553,8 @@ async function boot() {
     }
     sync();
   })();
-  installErrorBar();   // b436: من أول تشغيل — أي خطأ بعد كده بيبان على الشاشة
+  installErrorBar();   // b436: من أول تشغيل
+  patchGLCounters();   // b439: عدّاد draw/tri الحقيقي للشيب — أي خطأ بعد كده بيبان على الشاشة
   /* b438: على الموبايل — إطفاء الـIBL وتحويل مواد الـGLB لـStandard بعد ما الموديلات
      تخلص تحميل (بيتعمل مرتين عشان الموديلات بتوصل متأخرة، والتاني مش بيأثر لو خلص). */
   if (isPhone()) {
@@ -833,7 +834,30 @@ async function boot() {
     /* b342: راديو الملفات — قراءة الحالة وتشغيل تراك بالرقم (مفيش ملفات في الـbuild لحد دلوقتي) */
     raceObj: () => race,   // b347 QA: قراءة الترتيب وتحريك خصم على المسار
     race: () => (race && race.infoForQA ? race.infoForQA() : null),
-    pedsActors: (n) => (peds && peds.setActorCount ? peds.setActorCount(n) : null),   // b353 A/B للمشاة الواقعيين
+    pedsActors: (n) => (peds && peds.setActorCount ? peds.setActorCount(n) : null),
+    tier: (n) => (n === undefined ? { tier: qTier, scale: renderScale, fps: +fpsLast.toFixed(1) } : setTier(n)),   // b439
+    /* b439: تدقيق التسريب العربي في الوضع الإنجليزي — بيمشي على كل نص ظاهر على الشاشة
+       ويرجّع اللي فيه حروف عربية. ده بيحوّل «فيه حاجة ناقصة؟» لرقم. */
+    arabicLeaks: () => {
+      const out = [];
+      try {
+        const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        let n;
+        while ((n = w.nextNode())) {
+          const t = (n.nodeValue || '').trim();
+          if (!t || !/[\u0600-\u06FF]/.test(t)) continue;
+          const el = n.parentElement;
+          if (!el) continue;
+          const st = getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden' || +st.opacity < 0.05) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) continue;
+          if (!out.includes(t)) out.push(t.slice(0, 48));
+          if (out.length >= 40) break;
+        }
+      } catch (e) {}
+      return out;
+    },   // b353 A/B للمشاة الواقعيين
     pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
@@ -1831,8 +1855,42 @@ function installErrorBar() {
 }
 
 /* b436 (جرجس): عدّاد fps ظاهر دايمًا — رقم واحد ١٠px في الركن. أي بلاغ عن بطء أو
-   «العربية مش بتتحرك» يبقى معاه رقم من تليفون اللاعب، مش تخمين من عندنا. */
-let fpsChip = null, fpsAcc = 0, fpsFrames = 0;
+   «العربية مش بتتحرك» يبقى معاه رقم من تليفون اللاعب، مش تخمين من عندنا.
+   b439: بقى شيب تشخيص كامل: fps · tier · canvas · dpr · scale · draw · tri. */
+let fpsChip = null, fpsAcc = 0, fpsFrames = 0, fpsLast = 0;
+/* عدّاد النداءات الحقيقي — بنعوّق سياق الـWebGL مرة واحدة ونعدّ على الفريم */
+let glDraw = 0, glTri = 0, glPatched = false, glFrames = 0;
+function patchGLCounters() {
+  if (glPatched) return; glPatched = true;
+  try {
+    const P = window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype;
+    if (!P) return;
+    const de = P.drawElements, da = P.drawArrays, dei = P.drawElementsInstanced, dai = P.drawArraysInstanced;
+    if (de) P.drawElements = function (m, c) { glDraw++; glTri += (c / 3) | 0; return de.apply(this, arguments); };
+    if (da) P.drawArrays = function (m, f, c) { glDraw++; glTri += (c / 3) | 0; return da.apply(this, arguments); };
+    if (dei) P.drawElementsInstanced = function (m, c, t, o, n2) { glDraw++; glTri += (((c / 3) | 0) * n2); return dei.apply(this, arguments); };
+    if (dai) P.drawArraysInstanced = function (m, f, c, n2) { glDraw++; glTri += (((c / 3) | 0) * n2); return dai.apply(this, arguments); };
+  } catch (e) {}
+}
+/* b439 (جرجس): سلّم جودة تلقائي — Redmi بـ٢ إطار وموبايل تاني بـ٦٠ محتاجين إعدادين
+   مختلفين. بينزل درجة لوحده لو الـfps < ٢٥ لمدة ثانيتين، ومش بيرجع لفوق في نفس
+   الجلسة (منع التذبذب). الدرجة بتغيّر دقة الرندر وعدد المشاة. */
+const QTIERS = [
+  { scale: 0.75, peds: 75 },
+  { scale: 0.65, peds: 40 },
+  { scale: 0.55, peds: 20 },
+  { scale: 0.50, peds: 12 }
+];
+let qTier = 0, qBadMs = 0;
+function setTier(n) {
+  n = Math.max(0, Math.min(QTIERS.length - 1, n | 0));
+  qTier = n;
+  const T = QTIERS[n];
+  try { renderScale = T.scale; engine.setHardwareScalingLevel(Math.max(0.4, 1 / T.scale)); } catch (e) {}
+  try { if (typeof peds !== 'undefined' && peds && peds.setActorCount) peds.setActorCount(T.peds); } catch (e) {}
+  qBadMs = 0;
+  return { tier: qTier, scale: T.scale, peds: T.peds };
+}
 function fpsChipTick(dtMs) {
   try {
     if (!fpsChip) {
@@ -1846,8 +1904,19 @@ function fpsChipTick(dtMs) {
     fpsAcc += dtMs; fpsFrames++;
     if (fpsAcc >= 500) {
       const fps = fpsFrames * 1000 / fpsAcc;
-      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps';
-      fpsAcc = 0; fpsFrames = 0;
+      fpsLast = fps;
+      const cv = document.querySelector('canvas');
+      const dr = glFrames ? Math.round(glDraw / glFrames) : 0;
+      const tr = glFrames ? Math.round(glTri / glFrames) : 0;
+      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier +
+        ' · ' + (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) +
+        ' · s' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr);
+      fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
+      /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
+      if (fps > 0 && fps < 25 && performance.now() > 3000) {
+        qBadMs += 500;
+        if (qBadMs >= 2000 && qTier < QTIERS.length - 1) setTier(qTier + 1);
+      } else { qBadMs = 0; }
     }
   } catch (e) {}
 }
@@ -1861,7 +1930,8 @@ function loop() {
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   perfRefreshTick(engine.getDeltaTime());
-  fpsChipTick(engine.getDeltaTime());   // b436: العدّاد الظاهر
+  glFrames++;
+  fpsChipTick(engine.getDeltaTime());   // b436/b439: شيب التشخيص
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت

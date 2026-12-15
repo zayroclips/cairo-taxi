@@ -322,7 +322,7 @@ export function createHUD(opts) {
   let raceBtnEl = null;
   if (sgrp && opts.onRace) {
     const br = document.createElement('button');
-    br.textContent = tr('سباق');
+    br.textContent = isEn() ? 'Race' : 'سباق';   // b439: «سباق» كانت بتسرّب في الوضع الإنجليزي
     br.onclick = () => opts.onRace();
     sgrp.appendChild(markSec(br));
     raceBtnEl = br;
@@ -717,7 +717,7 @@ export function createHUD(opts) {
      الرقم بيتحدّث من race.js عند كل بداية/نهاية/خروج. */
   function setRaceAttempts(left, max) {
     if (!raceBtnEl) return;
-    const base = tr('سباق');
+    const base = isEn() ? 'Race' : 'سباق';   // b439: نفس التسريب في ليبل المحاولات
     if (typeof left !== 'number' || typeof max !== 'number') { raceBtnEl.textContent = base; return; }
     const dg = (v) => (document.documentElement.lang === 'en' ? String(v) : String(v).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]));
     raceBtnEl.textContent = base + ' · ' + tr('محاولة') + ' ' + dg(Math.min(max, Math.max(1, (left | 0) + 1))) + '/' + dg(max);
