@@ -21,6 +21,10 @@ export function createRescue(opts) {
   let missTries = 0;   // b379: محاولات استعادة فاشلة ورا بعض (مفيش مكان فاضي)
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
+  /* b439 (مينا): «You were stuck — back on the road» كان بيطلع من أول تحميل من غير أي
+     لمس — العربية واقفة ٠ كم/س فعدّاد «عالق» يشتغل قبل ما اللاعب يبدأ. الإنقاذ التلقائي
+     بقى ممنوع لحد ما اللاعب يتحرك فعلاً (٥ كم/س أو ٢٠ متر من نقطة البداية). */
+  let everMoved = false, spawnAt = null;
   let anchor = null, noProgT = 0, sinceTry = 99, hist = [], histT = 0, nowT = 0;
   // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
@@ -163,7 +167,13 @@ export function createRescue(opts) {
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
-    const autoOk = !playerWorking;
+    if (!everMoved) {
+      try {
+        if (!spawnAt) spawnAt = { x: taxi.root.position.x, z: taxi.root.position.z };
+        if (sp > 5 || Math.hypot(taxi.root.position.x - spawnAt.x, taxi.root.position.z - spawnAt.z) > 20) everMoved = true;
+      } catch (e) {}
+    }
+    const autoOk = !playerWorking && everMoved;
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
