@@ -351,6 +351,12 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       score:c?st.score:0,best:c?bestFor(c):null};
   }
 
+  function warnLastTen(left) {
+    if (left > 10 || st.warned) return;
+    st.warned = true;
+    try { opts?.audio?.()?.chime?.('warn'); } catch (e) {}
+  }
+
   function update(dt, driftMeters) {
     if (!st.kind) return;
     const c = CHALLENGES.find((x) => x.id === st.id);
@@ -377,11 +383,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       paintArrow();
       const tgt = st.target || c.target;
       const left = Math.max(0, Math.round(tgt - secs));
-      /* b381: اللاعب ماكانش يعرف إن الوقت بيخلص غير لما يخسر. تنبيه صوتي عند آخر ١٠ ثواني. */
-      if (left <= 10 && !st.warned) {
-        st.warned = true;
-        try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime('warn'); } catch (e) {}
-      }
+      warnLastTen(left);
       if (hud.setJob) hud.setJob(getLang() === 'en'
         ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
         : `${c.icon} ${c.name} · بوابة ${st.idx + 1}/${gates.length} · فاضل ${left} ث`);
@@ -392,6 +394,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (st.kind === 'drift') {
       if (driftMeters > 0) st.score += driftMeters * 12;
       const left = Math.max(0, Math.round(c.duration - secs));
+      if (secs < c.duration) warnLastTen(left);
       if (hud.setJob) {
         const score = Math.round(st.score);
         hud.setJob(getLang() === 'en' ? `${c.icon} ${t(c.name)} · Score ${score} · ${left}s left` : `${c.icon} ${c.name} · سكور ${score} · فاضل ${left} ث`);
