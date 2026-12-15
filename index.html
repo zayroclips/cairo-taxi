@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b451" lang="ar" dir="rtl">
+<html data-build="b452" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -273,7 +273,9 @@ html[lang="en"] .ltitle-en{display:block;}
 /* b450 (مينا): شارة الفلوس كانت بتطفو في نص الشاشة فوق الكبوت وبتقطع سطر التوجيه.
    الأب #bottom فيه transform فـposition:fixed جواه بيقعد مكانه — عشان كده الشارة
    اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
-#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(46px + env(safe-area-inset-bottom));z-index:21;}
+/* b452 (مينا): الشارة كانت بتقع على زرار Horn (تقاطع ٣٠٠٨ بكسل²). بقت فوق صف الأزرار
+   كلها في نفس العمود الشمال. */
+#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));z-index:21;}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
 #dlg[hidden]{display:none;}
 #dlg .card{width:100%;max-width:420px;background:rgba(10,17,26,.94);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);}
@@ -933,7 +935,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b451';
+  var B = 'b452';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
