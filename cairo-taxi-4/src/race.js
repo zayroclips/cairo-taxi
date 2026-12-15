@@ -417,8 +417,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
   }
 
-  function finish(secs=elapsed, forcePlace=0) {
+  function finish(secs=elapsed, forcePlace=0, flags={}) {
     if(state!=='run')return null;
+    /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
+    const dnf = !!flags.dnf;
     const walletBefore=jobs.money();
     finishedSeconds=secs;
     recordFinish('me');
@@ -429,10 +431,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const myIdx = Math.max(0, (myPlaceFixed || (finishOrder.indexOf('me') + 1)) - 1);
     const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + Math.round(Math.max(0, 90 - secs));
     const capped = racesToday() >= FULL_RACES;
-    const prize = capped ? Math.round(basePrize * CAP_MUL) : basePrize;
-    jobs.addMoney(prize);
+    const prize = dnf ? 0 : (capped ? Math.round(basePrize * CAP_MUL) : basePrize);
+    if (prize > 0) jobs.addMoney(prize);
     bumpRaces();
-    const isBest = best===null || secs<best;
+    const isBest = !dnf && (best===null || secs<best);
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
@@ -461,7 +463,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
         for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
       }
-      sub.innerHTML = lines.join('<br>') + '<br><span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>'
+      sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
+        ? '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'No prize — you did not finish the race' : 'مفيش جايزة — ما خلّصتش السباق') + '</span>'
+        : '<span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
         + (capped ? '<br><span style="color:#f0b45a;font-weight:700">' + (isEn() ? 'Full race prize used up — 30% for the next few hours' : 'جايزة السباق الكاملة خلصت — ٣٠٪ لحد ما الـ٦ ساعات يخلصوا') + '</span>' : '');
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
@@ -510,7 +514,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         ai.map((a, i) => ({ id: 'ai' + i, total: a.total || 0 }))
           .sort((x, y) => y.total - x.total)
           .forEach((r) => { if (r.total >= CUM.len && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
-        finish(elapsed, ai.length + 1);
+        finish(elapsed, ai.length + 1, { dnf: true });
         return;
       }
     }
