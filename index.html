@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b449" lang="ar" dir="rtl">
+<html data-build="b450" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -268,7 +268,10 @@ html[lang="en"] .ltitle-en{display:block;}
 #gate p{font-size:13px;color:#8ea6bd;margin:0;line-height:1.75;max-width:290px;}
 #gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
 #job .ar{font-size:12.5px;font-weight:700;color:#fff;max-width:200px;display:block;}
-#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;}
+/* b450 (مينا): شارة الفلوس كانت بتطفو في نص الشاشة فوق الكبوت وبتقطع سطر التوجيه.
+   الأب #bottom فيه transform فـposition:fixed جواه بيقعد مكانه — عشان كده الشارة
+   اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
+#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(46px + env(safe-area-inset-bottom));z-index:21;}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
 #dlg[hidden]{display:none;}
 #dlg .card{width:100%;max-width:420px;background:rgba(10,17,26,.94);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);}
@@ -428,7 +431,7 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   /* الأفقي: البانل والزرار جوّه الشاشة، وسطر المهمة بيلف بدل ما يتقص */
   #paxToggle{right:12px;top:10px;}
   #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
-  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:3em;}
+  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:4.6em;}
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
   /* لو البانل مفتوح، سطر المهمة ميمرّش تحته */
   body:has(#paxPanel.on) #job{right:212px;}
@@ -604,9 +607,11 @@ body.mapbig #ct4toast{display:none !important;}
       <div id="combochip" hidden>كومبو ×2</div>
     </div>
 <div id="bottom">
-  <div class="badge" id="cash">0 ج.م</div>
   <div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
 </div>
+<!-- b450: شارة الفلوس بره #bottom — الأب فيه transform فبيحوّل position:fixed ليه
+     لموضع جوّاه، فكانت بتقعد في نص الشاشة فوق الكبوت. -->
+<div class="badge" id="cash">0 ج.م</div>
 <div id="lobby" hidden>
   <svg class="lsky" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
@@ -923,7 +928,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b449';
+  var B = 'b450';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -964,7 +969,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2853577, qa: 2958254 };
+    var bundleSizes = { normal: 2853638, qa: 2958314 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
