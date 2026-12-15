@@ -5,7 +5,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS,SQUARE } from './city.js';
-import { getLang, t } from './i18n.js';
+import { getLang, isEn, t } from './i18n.js';
 
 const KEY = 'cairo-taxi4.chal.v1';
 

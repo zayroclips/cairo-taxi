@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b443';
+const BUILD = 'b444';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1014,6 +1014,7 @@ async function boot() {
     chalStats: () => { try { const s = chals && chals.stats ? chals.stats() : []; try { console.log('[ct4chal] ' + JSON.stringify(s)); } catch (e) {} return s; } catch (e) { return []; } },
     setLang: (v) => setLang(v),
     daily: () => daily,
+    chalsObj: () => (qaActive() ? chals : null),   // b444 QA: لإنهاء تحدي زمني/دريفت وفحص كارت النتيجة (مقفول برّه ?qa=1)
     paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
     hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
