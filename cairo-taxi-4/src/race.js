@@ -616,14 +616,21 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const HEAD = isEn()
       ? ['Congrats! You won', 'Nice! 2nd place', 'Good! 3rd place', 'Better next time']
       : ['مبروك! أنت الأول', 'حلو أوي! المركز التاني', 'كويس! المركز التالت', 'المرّة الجاية أحسن'];
-    const heading = HEAD[Math.min(myPlace, 4) - 1] || HEAD[3];
+    /* b434 (جرجس): السباق الفاشل كان بيطلع «مبروك! أنت الأول» لو اللاعب فشل وهو لسه
+       متصدّر — تهنئة بفوز وتحتها «مفيش جايزة» في نفس الكارت. الفشل عنوانه الفشل. */
+    const heading = dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
-      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Out of resets' }
-      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'استنفدت محاولات الرجوع' };
+      /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت' };
     const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
-    if (big) big.innerHTML = heading + '<br>' + (isEn()
-      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
-      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث'));
+    /* b434: في الفشل مفيش مركز يتقال — اللاعب ما خلّصش، فالمركز اللي بيتحسب من
+       الترتيب اللحظي بيطلع «١ من ٤» وهو واقف. السطر التاني بيبقى الزمن بس. */
+    if (big) big.innerHTML = heading + '<br>' + (dnf
+      ? iso(digits(secs.toFixed(1))) + (isEn() ? ' s' : ' ث')
+      : (isEn()
+        ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
+        : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث')));
     if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
     if (timeEl) timeEl.textContent = fmtTime(secs);
     if (arrowEl) arrowEl.style.display = 'none';
@@ -647,7 +654,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
         ? (prize > 0
           ? '<span style="color:#f0b45a;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
-          : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'No prize — you did not finish the race' : 'مفيش جايزة — ما خلّصتش السباق') + '</span>')
+          : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'You did not finish the race' : 'ما خلّصتش السباق') + '</span>')
         : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
 ;
     }
