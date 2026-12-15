@@ -37,7 +37,7 @@ import { createJobs } from './jobs.js';
 import { createStory } from './story.js';
 import { createGarage } from './garage.js';
 import { createRace } from './race.js';
-import { buildTrackFromStreets } from './race/track.js';
+import { buildTrackFromStreets, projectOnTrack } from './race/track.js';
 import { buildTrackMeshes } from './race/meshes.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';   // b342: مدخل راديو الملفات (مفيش ملفات في الـbuild)
@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b422';
+const BUILD = 'b423';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -700,9 +700,51 @@ async function boot() {
       const pts = tr.pts;
       const start = pts[0];
       const yaw = Math.atan2(pts[1].x - start.x, pts[1].z - start.z) * 180 / Math.PI;
-      window.__ct4.launchAt(start.x, start.z, yaw, 0);
+      window.__ct4.launchAt(start.x, start.z, yaw, 18);   // b423: سرعة ابتدائية ١٨ م/ث — اللفة تخلص جوه نافذة الاختبار
       window.__trackDrive = { pts, best: 0, offTrack: 0, samples: 0, len: tr.length };
       return { ok: true, length: tr.length, gates: tr.gates.length, start: { x: start.x, z: start.z } };
+    },
+    /* b423 (طلب مينا/جرجس): قياس اللفة بخطوة ثابتة ١/٦٠ من غير رندر — اللفة الواحدة
+       بتاخد ثواني بدل دقيقتين، فالستة سيدات يتقاسوا في أمر واحد. الفيزياء نفسها،
+       نفس taxi.update/world.step/postStep اللي في اللوب، بس من غير رسم. */
+    simLap: (seed, seconds) => {
+      if (!qaActive()) return null;
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      const pts = tr.pts;
+      const start = pts[0];
+      const yaw = Math.atan2(pts[1].x - start.x, pts[1].z - start.z) * 180 / Math.PI;
+      window.__ct4.launchAt(start.x, start.z, yaw, 18);
+      const T = { pts, dist: 0, laps: 0, offTrack: 0, samples: 0, len: tr.length, lateral: 0, exitAt: null, wp: 0 };
+      window.__trackDrive = T;
+      const total = Math.round((seconds || 150) / FIXED);
+      let maxLat = 0, lastX = null, lastZ = null;
+      const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      for (let i = 0; i < total; i++) {
+        const inp = readInput();
+        trackFollow(inp, FIXED);
+        taxi.update(FIXED, inp);
+        const v0 = taxi.body.linvel();
+        world.step();
+        taxi.postStep(FIXED, inp, v0);
+        taxi.syncVisual();
+        const p = taxi.root.position;
+        if (lastX !== null) T.dist += Math.hypot(p.x - lastX, p.z - lastZ);
+        lastX = p.x; lastZ = p.z;
+        if (i % 6 === 0) {
+          const pr = projectOnTrack(pts, p);
+          T.samples++;
+          T.lateral = +Math.abs(pr.lateral).toFixed(2);
+          if (T.lateral > maxLat) maxLat = T.lateral;
+          if (T.lateral > 9) { T.offTrack++; if (!T.exitAt && T.dist > 30) T.exitAt = { wp: T.wp, x: Math.round(p.x), z: Math.round(p.z), lat: T.lateral, dist: Math.round(T.dist) }; }
+        }
+        T.laps = Math.floor(T.dist / T.len);
+        if (T.laps >= 1) break;
+        if (T.exitAt) break;
+      }
+      window.__trackDrive = null;
+      const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      return { ok: true, seed: seed || 1, length: tr.length, dist: Math.round(T.dist), laps: T.laps, secs: +(T.dist / 15.7).toFixed(1), offFrac: +(T.offTrack / Math.max(1, T.samples)).toFixed(3), maxLat, exitAt: T.exitAt, ms };
     },
     trackPreview: (seed) => {
       if (!qaActive()) return null;

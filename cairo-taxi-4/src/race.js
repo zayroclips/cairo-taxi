@@ -261,6 +261,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   /* b367: أرقام عربية في واجهة عربية — الأرقام اللاتينية وسط نص عربي بتكسر الترتيب البصري. */
   const digits = (s) => isEn() ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+  /* b423: عزل ثنائي الاتجاه — أي رقم أو وقت بيتلف بـspan اتجاهه LTR عشان مايتقلبش
+     في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
+  const iso = (s) => '<span class="nb">' + s + '</span>';
   function fmtTime(sec) {
     const m = Math.floor(sec / 60), s2 = sec - m * 60;
     return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
@@ -529,6 +532,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
     if (big) big.classList.remove('rnum');
+    /* b423: اتجاه الكارت بيتحدد من اللغة صراحةً — كان بيورث اتجاه من حاوية فوق،
+       فسطر «المركز · الزمن» كان بيترتب LTR والأرقام تبان مقلوبة. */
+    if (big) big.style.direction = isEn() ? 'ltr' : 'rtl';
+    if (sub) sub.style.direction = isEn() ? 'ltr' : 'rtl';
     /* ٦٫٦: كارت النتيجة لكل مركز — مش «كسبت/خسرت» على كل حاجة. */
     const HEAD = isEn()
       ? ['Congrats! You won', 'Nice! 2nd place', 'Good! 3rd place', 'Better next time']
@@ -536,8 +543,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const heading = HEAD[Math.min(myPlace, 4) - 1] || HEAD[3];
     const failReason = dnf ? (isEn() ? 'You fell behind the pack' : 'اتأخرت عن الباقي') : '';
     if (big) big.innerHTML = heading + '<br>' + (isEn()
-      ? ('P' + myPlace + ' / ' + totalRacers + ' · ' + secs.toFixed(1) + ' s')
-      : ('المركز ' + digits(myPlace) + ' / ' + digits(totalRacers) + ' · ' + digits(secs.toFixed(1)) + ' ث'));
+      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
+      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث'));
     if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
     if (timeEl) timeEl.textContent = fmtTime(secs);
     if (arrowEl) arrowEl.style.display = 'none';
@@ -550,15 +557,18 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       /* b368: سطر واحد بالنقط الوسطى كان بيتقلب بصريًا في العربي — بقى بند في كل سطر. */
       if (finishOrder.length < totalRacers) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
-        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
+        /* b423: لو المركز متحدد قسرًا (QA) ومفيش حد خلّص غيري، الخصوم بياخدوا ١،٢،٣
+           بدل ٥،٦،٧ — الترتيب يبقى زي اللعب الحقيقي. */
+        const stillBase = (myPlaceFixed && finishOrder.length <= 1) ? 0 : myPlace;
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(stillBase + 1 + i2)) + '. ' + NAMES[still[i2].id]);
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
       sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
         ? (prize > 0
-          ? '<span style="color:#f0b45a;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
+          ? '<span style="color:#f0b45a;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
           : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'No prize — you did not finish the race' : 'مفيش جايزة — ما خلّصتش السباق') + '</span>')
-        : '<span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
+        : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
 ;
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.

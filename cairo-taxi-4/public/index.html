@@ -297,6 +297,12 @@ body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing 
 #race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;padding:8px 14px;
   background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.24);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
+/* b423 (مينا): كارت الترتيب كان بيتشرشح على عمود ضيق ١٠٩px والتاكسي بيبان من ورا الشفافية
+   ويغطي الصفوف. بقى بعرض محسوب وخلفية أكتر عتامة، وبينه وبين العنوان مسافة. */
+#race .rsub{min-width:min(76vw,320px);background:rgba(6,11,18,.97);border-color:rgba(120,190,255,.34);}
+#race .rbig{margin-bottom:4px;background:rgba(6,11,18,.97);}
+/* عزل الأرقام والأوقات: من غير كده «٩٠.٠» بتتقري «٠.٠٩» في سياق عربي */
+#race .nb{unicode-bidi:isolate;direction:ltr;display:inline-block;}
 /* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
    بيوصّل للاتنين مفتوحين في نفس الوقت. متغيّرهاش من غير ما تراجع screens.js esc(). */
 #chals{position:fixed;inset:0;z-index:46;background:rgba(4,8,12,.92);display:flex;padding:8px;overflow:hidden;}
