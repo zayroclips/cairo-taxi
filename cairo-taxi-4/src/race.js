@@ -417,7 +417,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
   }
 
-  function finish(secs=elapsed) {
+  function finish(secs=elapsed, forcePlace=0) {
     if(state!=='run')return null;
     const walletBefore=jobs.money();
     finishedSeconds=secs;
@@ -425,7 +425,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b366: سلّم ثابت لكل مركز بدل المضاعفات — اللاعب يعرف رقمه قبل ما يبدأ.
        الأول في ٨٥ث = ٥٧٠ · الرابع في ١٣٠ث = ١٢٠ (فرق ٤.٧× بدل ٣.٢×). */
     const placePrize = [150, 100, 70, 40];   // b387: كانت [500,300,200,120] — ٤٠× أسرع من المشوار
-    const myIdx = Math.max(0, finishOrder.indexOf('me'));
+    const myPlaceFixed = forcePlace > 0 ? forcePlace : 0;
+    const myIdx = Math.max(0, (myPlaceFixed || (finishOrder.indexOf('me') + 1)) - 1);
     const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + Math.round(Math.max(0, 90 - secs));
     const capped = racesToday() >= FULL_RACES;
     const prize = capped ? Math.round(basePrize * CAP_MUL) : basePrize;
@@ -437,7 +438,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
     if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
-    const myPlace = finishOrder.indexOf('me') + 1;
+    const myPlace = myPlaceFixed || (finishOrder.indexOf('me') + 1);
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
     if (big) big.classList.remove('rnum');
@@ -495,6 +496,24 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       return;
     }
     if (state !== 'run') return;
+    /* b416: كان السباق بيفضل مفتوح للأبد لو اللاعب وقف مكانه — الخصوم بيخلصوا واللاعب
+       بيقعد ينتظر نتيجة مفيش. دلوقتي أول ما الخصوم كلهم يخلصوا، السباق يقفل بخسارة
+       وبنفس معادلة الجايزة بتاعة المركز اللي هو فيه. */
+    if (ai.length && CUM.len) {
+      let allDone = true;
+      for (const a of ai) { if ((a.total || 0) < CUM.len) { allDone = false; break; } }
+      /* المركز وقت الإغلاق = عدد الخصوم اللي خلّصوا + ١ — مش من finishOrder لأن
+         آخر خصم ممكن يكون عدّى الخط في نفس الفريم قبل ما يتسجل. */
+      if (allDone) {
+        /* نسجّل الخصوم اللي عدّوا الخط بترتيب تقدّمهم قبل ما نقفل السباق، وإلا
+           كارت النتيجة يرقّم اللاعب غلط (٣ بدل ٤) والخصوم يفضلوا «بيسابقوا». */
+        ai.map((a, i) => ({ id: 'ai' + i, total: a.total || 0 }))
+          .sort((x, y) => y.total - x.total)
+          .forEach((r) => { if (r.total >= CUM.len && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
+        finish(elapsed, ai.length + 1);
+        return;
+      }
+    }
     const p = taxi.root.position;
     const g = gates[idx];
     /* b351: البوابة كانت بتتحسب بمسافة ٧م من مركزها ونصف قطرها ٣م — يعني ٤م سماحية:
