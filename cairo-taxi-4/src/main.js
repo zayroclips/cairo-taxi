@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b447';
+const BUILD = 'b448';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1015,6 +1015,8 @@ async function boot() {
     setLang: (v) => setLang(v),
     daily: () => daily,
     chalsObj: () => (qaActive() ? chals : null),
+    /* b448 QA: مواقع المشاة النشطين — عشان نقدر نوقف الكاميرا جنب واحد ونقارن الراس قبل/بعد */
+    pedsPos: () => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA() : null),
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
     perfSystems: () => {
       const out = [];
