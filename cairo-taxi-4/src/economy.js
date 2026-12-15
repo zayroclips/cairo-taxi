@@ -490,6 +490,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },
     // للفحص بس: تصفير latch تحذير البنزين وضبط البنزين على ٢١ — عشان الهوك يقدر يثبت التحذير
+    /* b451: ضبط البنزين لأي نسبة — الاختبار كان محتاج ٢٩ دقيقة سواقة عشان ينزل من ٥٥٪ لـ٢٠٪ */
+    qaFuelSet: (pct) => { const v = Math.max(0, Math.min(100, +pct)); E.fuel = v; fuelWarned[20] = false; fuelWarned[10] = false; return { fuel: E.fuel }; },
     qaFuelWarnReset: () => { fuelWarned[20] = false; fuelWarned[10] = false; E.fuel = 21; return { fuel: E.fuel, warned: { p20: fuelWarned[20], p10: fuelWarned[10] } }; },
     refuel: () => refuelNow(), repair: () => repairNow(), money: () => jobs.money(),
     impact,

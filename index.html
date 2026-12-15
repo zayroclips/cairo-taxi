@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b450" lang="ar" dir="rtl">
+<html data-build="b451" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -240,7 +240,9 @@ html[lang="en"] .ltitle-en{display:block;}
   #menu .sec{display:none;}
   #menu button{min-width:44px;min-height:44px;font-size:16px;padding:0 10px;display:flex;align-items:center;justify-content:center;}
   #top{max-width:calc(100% - 156px);}
-  #job{max-width:100%;display:block;min-width:0;white-space:normal;line-height:1.35;max-height:4em;overflow:hidden;}
+  /* b451 (مينا): clientHeight 33 مقابل scrollHeight 40 — السطر التاني كان بيتقطع.
+     مفيش سقف ارتفاع ومفيش قص. */
+  #job{max-width:100%;display:block;min-width:0;white-space:normal;line-height:1.35;max-height:none;overflow:visible;}
   #job .jline{display:inline;white-space:normal;}
   #job .jtail{display:inline;white-space:normal;}
   /* اللافتة المقسومة: سطرين عنوان + سطر مسافة — الحد القديم (2.9em) كان بيقص المسافة */
@@ -431,7 +433,9 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   /* الأفقي: البانل والزرار جوّه الشاشة، وسطر المهمة بيلف بدل ما يتقص */
   #paxToggle{right:12px;top:10px;}
   #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
-  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.25;max-height:4.6em;}
+  /* b451 (مينا): clientHeight 33 مقابل scrollHeight 40 = السطر التاني بيتقطع.
+     مفيش سقف ارتفاع ولا قص — السطر بيلف كامل. */
+  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:11px;line-height:1.3;max-height:none;min-height:2.6em;}
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
   /* لو البانل مفتوح، سطر المهمة ميمرّش تحته */
   body:has(#paxPanel.on) #job{right:212px;}
@@ -550,7 +554,8 @@ body.mapbig #ct4toast{display:none !important;}
   #paxToggle{bottom:calc(210px + env(safe-area-inset-bottom));top:auto!important;}
   #job{pointer-events:auto!important;cursor:pointer;}
   #job *{pointer-events:none!important;}
-  #job{white-space:normal;overflow:hidden;text-overflow:clip;max-height:2.7em;line-height:1.3;}
+  /* b451 (مينا): max-height 2.7em كان بيقص السطر التاني (clientHeight 33 مقابل scrollHeight 40) */
+  #job{white-space:normal;overflow:visible;text-overflow:clip;max-height:none;line-height:1.3;}
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:none;}
   /* b325: الذيل (تعليمة المشوار) ميتقصّش بنقط — بيتخفي والضغط بيفتحه */
   #job .jtail{display:none;}
@@ -928,7 +933,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b450';
+  var B = 'b451';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -969,7 +974,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2853638, qa: 2958314 };
+    var bundleSizes = { normal: 2853760, qa: 2958817 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
