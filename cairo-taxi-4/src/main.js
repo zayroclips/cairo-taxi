@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b450';
+const BUILD = 'b451';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -924,6 +924,19 @@ async function boot() {
       max: perf.max, active: scene.getActiveMeshes().length
     }),
     eco: () => eco.state(),
+    /* b451 (مينا): احداثيات محطات البنزين + كائنات الاقتصاد والمشاوير للفحص.
+       المحطة ميش واحد مدمج (اسمه مش station) — عشان كده مالقتهاش بالاسم. */
+    stationsPos: () => (eco && eco.stations ? eco.stations.map((s) => ({ x: Math.round(s.x * 10) / 10, z: Math.round(s.z * 10) / 10, yaw: s.yaw })) : null),
+    stationMeshes: () => {
+      const out = [];
+      for (const m of scene.meshes) {
+        const nm = (m.name || '').toLowerCase();
+        if (/^st|station|pump|fuel|pomp/.test(nm)) out.push({ name: m.name, tri: Math.round(m.getTotalIndices ? m.getTotalIndices() / 3 : 0) });
+      }
+      return out;
+    },
+    ecoObj: () => (qaActive() ? eco : null),
+    jobsObj: () => (qaActive() ? jobs : null),
     // ?qa=1 بس: نفس مسار زرار التفويلة/الإصلاح في المحطة بالحرف — لاختبار الدخان من الكونسول
     ecoRefuel: () => (qaActive() && eco && eco.refuel ? eco.refuel() : null),
     ecoRepair: () => (qaActive() && eco && eco.repair ? eco.repair() : null),

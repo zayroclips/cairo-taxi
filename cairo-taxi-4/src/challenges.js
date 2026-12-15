@@ -125,7 +125,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     el.style.opacity = '1';
     clearTimeout(resTimer);
     resTimer = setTimeout(() => { if (el) el.style.opacity = '0'; }, 6000);
-    try { console.info('[CHRES] shown ok=' + !!ok + ' at=' + Math.round(performance.now())); } catch (e) {}
+    /* ok هنا = التحدي نجح ولا فشل، مش ان البانر اتعرض. اللوج بقى بيقول الاتنين. */
+    try { console.info('[CHRES] banner=shown result=' + (ok ? 'win' : 'lose') + ' at=' + Math.round(performance.now())); } catch (e) {}
   }
   /* العنصر بيتعمل من أول تحميل — مش أول ما تيجي نتيجة */
   try { ensureResEl(); } catch (e) {}
