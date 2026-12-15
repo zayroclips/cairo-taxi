@@ -33,8 +33,17 @@ const writeMedals = (v) => { try { localStorage.setItem(saveKey(MEDALS), JSON.st
    قبل كده كانت ٥٠/٧٥/١٠٠ منفصلة، فاللي بياخد الدهب على طول كان بيقبض ٢.٢٥× الجايزة. */
 const TIER_SHARE = { bronze: 0.5, silver: 0.25, gold: 0.25 };
 const TIER_ORDER = ['bronze', 'silver', 'gold'];
+/* b394: عتبات **ثابتة** لتحديات الوقت، مبنية على المسار المقاس وسرعة مرجعية:
+   الكورنيش ٢٨٣م → ٢٠/٢٨/٣٨ ث (٥١/٣٦/٢٧ كم/س) · وسط البلد ٣٦١م → ٢٦/٣٦/٤٩ ·
+   لفّة المعادي ٥٩٨م → ٤٣/٥٨/٧٩. العتبة القديمة كانت ٦٠٪ من حد الفشل، فالدهب كان
+   بيمتد لـ٦٠ ث وكل من خلّص ياخده. */
+const TRIAL_TIERS = {
+  'trial-corniche': { gold: 20, silver: 28, bronze: 38 },
+  'trial-downtown': { gold: 26, silver: 36, bronze: 49 },
+  'trial-long': { gold: 43, silver: 58, bronze: 79 }
+};
 function tiersFor(c) {
-  if (c.kind === 'trial') return { bronze: c.target, silver: Math.round(c.target * 0.8), gold: Math.round(c.target * 0.6) };
+  if (c.kind === 'trial') return TRIAL_TIERS[c.id] || { bronze: c.target, silver: Math.round(c.target * 0.8), gold: Math.round(c.target * 0.6) };
   return { bronze: c.target, silver: Math.round(c.target * 1.25), gold: Math.round(c.target * 1.5) };
 }
 function tierOf(c, value) {
@@ -136,7 +145,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     const p=taxi.root.position, q=taxi.root.rotationQuaternion;
     const fx=q?2*(q.x*q.z+q.w*q.y):0, fz=q?1-2*(q.x*q.x+q.y*q.y):1;
     const span=c.gates===3?250:c.gates===4?325:400;
-    let best=null;
+    let best=null, bestOk=null;
     for(const s of STREETS){
       const ns=s.axis==='z', along=ns?p.z:p.x, across=ns?p.x:p.z, forward=ns?fz:fx;
       const lo=s.from+25,hi=s.to-25;
@@ -147,17 +156,22 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
         const islandAlong=ns?SQUARE.cz:SQUARE.cx,islandCross=ns?SQUARE.cx:SQUARE.cz;
         if(Math.abs(s.c-islandCross)<crossIsland+8&&Math.min(first,last)<islandAlong+alongIsland+8&&Math.max(first,last)>islandAlong-alongIsland-8)continue;
         const cost=Math.hypot(first-along,s.c-across)+(1-dir*forward)*10;
-        if(!best||cost<best.cost)best={cost,s,first,dir};
+        const room0 = dir > 0 ? (hi - 30) - first : first - (lo + 30);
+        if (!best || cost < best.cost) best = { cost, s, first, dir, room: room0 };
+        /* b394: كان بيرفض أول شارع مساحته أقل من ٦٠٪ وخلاص — فتحدي «وسط البلد» كان
+           بيرفض يبدأ من مواقع كتير («مفيش مساحة للمسار هنا»). دلوقتي بندوّر على كل
+           الشوارع وبنختار الأقرب **اللي مساحته كافية**، وبعدها الأقرب عمومًا. */
+        if (room0 >= span * 0.6 && (!bestOk || cost < bestOk.cost)) bestOk = { cost, s, first, dir, room: room0 };
       }
     }
+    if (bestOk) best = bestOk;
     if(!best)return [];
     /* b377: المسافة كانت ممكن تطلع من آخر الشارع (أو من حدود المدينة) فالبوابة الأخيرة
        تقع على الفراغ واللاعب يفضل يدوّر عليها. بنقصّ المدى على اللي الشارع بيسمح بيه. */
     const s0=best.s, lo0=s0.from+30, hi0=s0.to-30;
-    if (hi0 <= lo0) return [];   // b379: شارع أقصر من ٦٠م — مفيش مسار أصلاً
+    if (hi0 <= lo0) return [];   // شارع أقصر من ٦٠م — مفيش مسار أصلاً
     let span2=span;
     const room = best.dir>0 ? hi0-best.first : best.first-lo0;
-    if (room < span2*0.6) return [];   // b379: مساحة أقل من ٦٠٪ من المدى = مش تحدي، ندوّر على شارع غيره
     if (room < span2) span2 = Math.max(60, room);
     const end0 = Math.max(lo0, Math.min(hi0, best.first + best.dir*span2));
     return Array.from({length:c.gates},(_,i)=>{
@@ -268,6 +282,21 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if (hasBest) { paid[c.id]=true; changed=true; }
     }
     if (changed) writePaid(paid);
+    /* b394: الميداليات اللي اتاخدت بالعتبات الغلط بتتحسب من جديد من أفضل زمن محفوظ.
+       الفلوس المقبوضة بتفضل مع اللاعب — بس الميدالية لازم تعبّر عن الزمن الحقيقي. */
+    {
+      const md = readMedals(); let mdCh = false;
+      for (const c of CHALLENGES) {
+        if (c.kind !== 'trial') continue;
+        const r = rec[c.id];
+        const best = (Number.isFinite(r && r.seconds) && r.seconds > 0) ? r.seconds : null;
+        const tier = best ? tierOf(c, best) : null;
+        const want = { bronze: !!tier, silver: tier === 'gold' || tier === 'silver', gold: tier === 'gold' };
+        const cur = md[c.id] || {};
+        if (cur.bronze !== want.bronze || cur.silver !== want.silver || cur.gold !== want.gold) { md[c.id] = want; mdCh = true; }
+      }
+      if (mdCh) writeMedals(md);
+    }
   })();
 
   const bestFor=c=>{
@@ -388,10 +417,13 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       const best=c.kind==='trial'?(Number.isFinite(r?.seconds)&&r.seconds>0?r.seconds.toFixed(1):null):
         Number.isFinite(r)&&r>0?String(r):null;
       const md=readMedals()[c.id]||{};
+      /* b394: الدواير كانت بتاخد لون الـCSS فطلعت أبيض/أصفر/ذهبي غامق. لون صريح لكل ميدالية. */
+      const MEDAL_COLOR = { bronze: '#c98a4b', silver: '#cfd8e3', gold: '#f5c542' };
       const med = TIER_ORDER.map((tier) => {
         const got=!!md[tier];
         const nm=en?TIER_NAME_EN[tier]:TIER_NAME[tier];
-        return '<span class="cmedal'+(got?' got':'')+'" title="'+nm+'">'+(got?'●':'○')+' '+nm+'</span>';
+        const col = got ? MEDAL_COLOR[tier] : '#3a4653';
+        return '<span class="cmedal" title="'+nm+'" style="color:'+col+';font-weight:800">'+(got?'●':'○')+' '+nm+'</span>';
       }).join(' ');
       const goal=en?(c.kind==='drift'?`${c.target} pts in ${c.duration}s`:
         c.kind==='nodamage'?`${c.target} m without a scratch`:`${c.target} s`)
