@@ -228,7 +228,9 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (ok) {
       /* b386: كل ميدالية بتتقبض مرة واحدة. التحسين بيقبض فرق المستوى الجديد بس. */
       const value = c.kind === 'trial' ? Math.max(0.1, elapsed) : st.score;
-      medal = tierOf(c, value);
+      medal = c.kind === 'nodamage'
+        ? ((st.hits || 0) === 0 ? 'gold' : (st.hits === 1 ? 'silver' : (st.hits === 2 ? 'bronze' : null)))
+        : tierOf(c, value);
       if (medal) {
         const md = readMedals();
         const got = md[c.id] || {};
@@ -386,7 +388,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (st.kind === 'nodamage') {
       // خبطة = هبوط مفاجئ في السرعة (فرق أكتر من 7 م/ث في فريم)
       const drop = st.lastSpeed - sp;
-      if (drop > 7) st.damage += drop;
+      /* b395: عدّاد خبطات — الميداليات بقت ٠/١/٢ خبطة (قرار جرجس). */
+      if (drop > 7) { st.damage += drop; st.hits = (st.hits || 0) + 1; }
       st.lastSpeed = sp;
       // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
@@ -454,6 +457,9 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
   return {
     open() { rec=readRec();render(); if (box) box.hidden = false; },
     medalState,
+    /* b395: توزيع أفضل النتايج لكل تحدي — بيتقرا من الكونسول أو من الهوك عشان نراجع
+       العتبات على بيانات حقيقية بعد أسبوع لعب. */
+    stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {} })),
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
     close() { if (box) box.hidden = true; },

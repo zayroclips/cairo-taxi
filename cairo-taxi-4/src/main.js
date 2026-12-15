@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b394';
+const BUILD = 'b395';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -886,6 +886,8 @@ async function boot() {
     stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
     hud: () => hud,
     meta: () => meta,
+    /* b395: توزيع أفضل نتايج التحديات — للكونسول والفحص، عشان العتبات تتراجع على بيانات حقيقية. */
+    chalStats: () => { try { const s = chals && chals.stats ? chals.stats() : []; try { console.log('[ct4chal] ' + JSON.stringify(s)); } catch (e) {} return s; } catch (e) { return []; } },
     setLang: (v) => setLang(v),
     daily: () => daily,
     paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
