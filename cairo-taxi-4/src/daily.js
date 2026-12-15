@@ -263,5 +263,6 @@ export function createChallenges(ctx) {
     } catch (e) { return { ok: false, reason: 'error' }; }
   }
 
-  return { tick, challenge: () => ch, state: () => st, target, label: title, adAvailable, watchAd, complete, grant, hud: () => hudEl, dayKey };
+  const refresh = () => { try { ensureHud(); renderHud(); } catch (e) {} };
+  return { tick, refresh, challenge: () => ch, state: () => st, target, label: title, adAvailable, watchAd, complete, grant, hud: () => hudEl, dayKey };
 }

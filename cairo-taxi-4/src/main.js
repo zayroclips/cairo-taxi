@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b409';
+const BUILD = 'b410';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -442,7 +442,11 @@ async function boot() {
     } catch (e) {}
   } });
   screens = createScreens({
-    onLangChange: () => { try { hud.refreshLang(); } catch (e) {} },
+    onLangChange: () => {
+      try { hud.refreshLang(); } catch (e) {}
+      try { daily.refresh(); } catch (e) {}
+      try { if (chals && chals.open && !document.getElementById('chals').hidden) chals.open(); } catch (e) {}
+    },
     audio,
     controlsScheme: () => getControlsScheme(),
     onControlsScheme: (v) => setControlsScheme(v),

@@ -165,6 +165,11 @@ export function createMeta(jobs, taxi, opts) {
   .m-back{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid #2b3d4e;background:#16202b;color:#e9f0f6;font-size:17px;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   /* صف التطوير: سطر واحد. أيقونة + اسم + شريط المستوى تحته + السعر + زرار 110px. */
   .m-up{display:flex;align-items:center;gap:10px;background:#141e28;border:1px solid #22303d;border-radius:12px;padding:6px 10px;margin-bottom:8px;min-height:56px;max-height:64px}
+  .m-challenge-list .m-playable{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name play" "desc play" "meta play";align-items:center;gap:2px 10px;min-height:0;max-height:none;padding:10px 12px;overflow:hidden}
+  .m-playable > bdi{grid-area:name;font-size:13px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;min-width:0}
+  .m-playable > small{grid-area:desc;font-size:11px;line-height:1.45;color:#93a9bf;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .m-playable > small + small{grid-area:meta;-webkit-line-clamp:none;display:block;margin-top:2px;color:#c2d2e3}
+  .m-playable > .m-play{grid-area:play;align-self:center;justify-self:end;flex:0 0 auto}
   .m-up .ic{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#1b2733;display:grid;place-items:center;font-size:16px}
   .m-up .tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
   .m-up .tx > b{font-size:13px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
