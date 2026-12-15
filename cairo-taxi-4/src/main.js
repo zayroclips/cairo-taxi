@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b448';
+const BUILD = 'b449';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1966,6 +1966,53 @@ function fpsChipTick(dtMs) {
   } catch (e) {}
 }
 
+/* b449: LOD بالمسافة لكل نسخة — نفس عدد الأوبجكتس ونفس أماكنها، بس الحاجات
+   الصغيرة اللي بعيدة بتتشال من الرسم (مش من المشهد). مفيش نسخ ولا هندسة جديدة،
+   فمفيش خطر تغيير شكل: اللي قريب زي ما هو بالظبط. */
+const LOD = [];
+let lodAcc = 0;
+function lodBuild() {
+  const specs = [
+    [/^acUnit/, 80],        // وحدات تكييف على الأسطح — مش باينة بعد ٨٠م
+    [/^tlPostU/, 90],       // عمود إشارة
+    [/^lampPostU/, 95],     // عمود نور
+    [/^roofDishes/, 110],   // أطباق دش
+    [/^palmFronds/, 130],   // قمم النخل — بتفضل مسافة طويلة
+    [/^barrier_/, 150],     // حواجز الشارع
+    [/^trM/, 150]           // أجزاء المرور
+  ];
+  for (const m of scene.meshes) {
+    const nm = m.name || '';
+    let d = 0;
+    for (const [re, dd] of specs) { if (re.test(nm)) { d = dd; break; } }
+    if (!d || !m.instances || !m.instances.length) continue;
+    for (const inst of m.instances) {
+      let wm = null;
+      try { wm = inst.getWorldMatrix(); } catch (e) { wm = null; }
+      if (!wm || !wm.m) continue;
+      LOD.push({ inst, x: wm.m[12], z: wm.m[14], d2: d * d, on: true });
+    }
+  }
+  try { if (window.__ct4) window.__ct4.lodCount = LOD.length; } catch (e) {}
+}
+function lodTick(dt) {
+  if (!LOD.length) return;
+  lodAcc += dt;
+  if (lodAcc < 0.5) return;
+  lodAcc = 0;
+  const px = taxi.root.position.x, pz = taxi.root.position.z;
+  let hidden = 0;
+  for (let i = 0; i < LOD.length; i++) {
+    const o = LOD[i];
+    const dx = o.x - px, dz = o.z - pz;
+    const on = (dx * dx + dz * dz) <= o.d2;
+    if (on !== o.on) { o.on = on; o.inst.setEnabled(on); }
+    if (!on) hidden++;
+  }
+  lodHidden = hidden;
+}
+let lodHidden = 0, lodBuilt = false;
+
 function loop() {
   const _t0 = performance.now();
   sysFrameTop = ''; sysFrameTopMs = 0;
@@ -2102,6 +2149,7 @@ function loop() {
     if (lv.y > -2.5) taxi.body.setLinvel({ x: lv.x, y: -2.5, z: lv.z }, true);
   }
   { const _ts = performance.now(); taxi.syncVisual(); sysAdd('sync', performance.now() - _ts); }
+  { const _tl = performance.now(); lodTick(dt); sysAdd('lod', performance.now() - _tl); }
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
     // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
@@ -2174,6 +2222,7 @@ function loop() {
   }
   tuneRenderScale(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);
+  if (!LOD.length && !lodBuilt && performance.now() > 4000) { lodBuilt = true; try { lodBuild(); } catch (e) {} }
   /* b445: أي فريم > 80ms بيتسجل مع النظام اللي واخد أكبر وقت فيه — النطّات كانت
      بتحصل من غير ما نعرف مين السبب. */
   try {
