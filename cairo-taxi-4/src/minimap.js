@@ -481,6 +481,27 @@ export function createMinimap(opts) {
     g.closePath(); g.fill();
     g.restore();
 
+    /* b454: علامة المحطة على الخريطة المصغرة — كانت بترسم على الخريطة الكبيرة بس.
+       دايرة خضرا فيها «ب» أبيض. بتبان لما المحطة جوه مدى الخريطة (أو ٤٠٠ متر). */
+    try {
+      if (eco && eco.stations) {
+        const R = big ? 5.6 * dpr : 4.6 * dpr;
+        for (const st of eco.stations) {
+          const d = Math.hypot(st.x - p.x, st.z - p.z);
+          if (d > 400) continue;
+          const x = px(st.x), y = pz(st.z);
+          if (!(x > 4 && x < W - 4 && y > 4 && y < H - 4)) continue;
+          g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2);
+          g.fillStyle = '#1fbf6b'; g.fill();
+          g.lineWidth = 1.6 * dpr; g.strokeStyle = '#06251a'; g.stroke();
+          g.fillStyle = '#ffffff';
+          g.font = '700 ' + Math.round(R * 1.35) + 'px Cairo,system-ui,Tahoma';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText('ب', x, y + 0.5 * dpr);
+        }
+      }
+    } catch (e) {}
+
     // All six idle passengers have the same icon. Never promote one to a navigation arrow.
     lastPeopleDots = [];
     const people=jobs?.waiting?.()||[];

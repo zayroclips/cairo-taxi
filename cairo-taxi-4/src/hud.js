@@ -709,15 +709,20 @@ export function createHUD(opts) {
     if (!info) { stBar.style.display = 'none'; stHandlers = null; return; }
     stBar.style.display = 'flex';
     stHandlers = info;
-    const f = info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية');
+    /* b454: لو المحطة بعيدة (٤٠–٦٠ متر) الصف بيبان بالمسافة والزرار مقفول */
+    const f = info.far
+      ? (tr('تعبئة') + ' · ' + info.dist + (isEn() ? ' m' : ' م'))
+      : (info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية'));
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
+    stFuelBtn.style.opacity = info.far ? '.55' : '1';
+    stFuelBtn.style.pointerEvents = info.far ? 'none' : 'auto';
     /* b415: الزرار كان بيظهر بـ«٠ ج.م» جنب كلمة «أغلى» لما الضرر صغير جدًا والسعر
        بيتقرّب لصفر. النص والظهور بقوا من نفس الرقم المقرّب. */
     const rc = Math.max(0, Math.round(info.repairCost || 0));
     const r = (isEn() ? 'Quick fix · costs more' : 'تصليح سريع — أغلى') + ' · ' + money(rc);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
-    stRepairBtn.style.display = rc > 0 ? 'inline-block' : 'none';
+    stRepairBtn.style.display = (rc > 0 && !info.far) ? 'inline-block' : 'none';
   }
 
   /* b422 (مينا): اللاعب لازم يشوف فاضل له كام محاولة قبل ما يترفض، مش بعدها.
@@ -875,7 +880,13 @@ export function createHUD(opts) {
         fuelBar.parentNode.classList.toggle('low', fv < 20);
         /* b430: رقم النسبة جنب الاسم — العمود لوحده مش بيقول حاجة */
         /* b430: النسبة معزولة بـLRI/PDI — من غير كده «100%» بتتقري «%100» في العربي */
-        if (fuelLbl) { const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069'; if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; } }
+        if (fuelLbl) {
+          /* b454: تحت ٢٥٪ بيقول أقرب محطة فين — ٣ محطات في مدينة كبيرة واللاعب تايه */
+          const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0;
+          const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069' +
+            (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + o.stationDist + ' م') : '');
+          if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; }
+        }
       }
       if (dmgBar) {
         dmgBar.style.width = Math.max(0, Math.min(100, o.dmg * 100)) + '%';
