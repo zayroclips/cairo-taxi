@@ -524,6 +524,7 @@ export function createHUD(opts) {
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastKmh = -1;
   let lastStreet = '';
+  let lastTaxi = null;   // b409: آخر عربية شافها الـHUD — محتاجينها لإعادة رسم كارت الموقع وقت تغيير اللغة
   let lastNow = 0;
   let padTick = 0;
   // ---------- كارت نتيجة المشوار + مشاركته كصورة ----------
@@ -822,8 +823,25 @@ export function createHUD(opts) {
     setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n, 'hud'); },
     refreshLang() {
       lastStreet = '';
+      lastWx = '';
+      lastKmh = -1;
+      paxSig = '';
       if (jobEl) jobEl.dataset.jobText = '';
       if (cashEl && lastCash != null) cashEl.textContent = money(lastCash, 'hud');
+      /* b409: تغيير اللغة من الإعدادات والشاشة مفتوحة كان بيسيب كارت الموقع وشيب
+         المشاوير بالعربي لحد ما اللاعب يقفل الشاشة (اللوب واقف وهي مفتوحة). */
+      try {
+        const tx = document.querySelector('#street .ar');
+        if (tx && lastTaxi) {
+          const p = lastTaxi.root.position;
+          const s = streetAt(p.x, p.z);
+          tx.textContent = isEn() ? s.en : s.ar;
+          tx.dir = isEn() ? 'ltr' : 'rtl';
+          lastStreet = s.id + (isEn() ? ':en' : ':ar');
+        }
+      } catch (e) {}
+      try { paintPax(); } catch (e) {}
+      try { paintMute(opts.muted ? !!opts.muted() : false); } catch (e) {}
     },
     setEco(o) {
       if (fuelBar) {
@@ -883,6 +901,7 @@ export function createHUD(opts) {
       wxChip.classList.toggle('act', w.mode === 'live');
     },
     update(dt, taxi, engine) {
+      lastTaxi = taxi;
       // عدّاد الـFPS اتشال من اللعبة — بنحتاج بس دلتا الوقت الحقيقي لتحديث سطر الزباين
       const nowMs = performance.now();
       if (!lastNow) lastNow = nowMs;

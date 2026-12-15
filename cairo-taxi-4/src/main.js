@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b408';
+const BUILD = 'b409';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -442,6 +442,7 @@ async function boot() {
     } catch (e) {}
   } });
   screens = createScreens({
+    onLangChange: () => { try { hud.refreshLang(); } catch (e) {} },
     audio,
     controlsScheme: () => getControlsScheme(),
     onControlsScheme: (v) => setControlsScheme(v),

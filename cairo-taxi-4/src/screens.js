@@ -158,7 +158,7 @@ export function createScreens(opts) {
       const b = e.target.closest('button');
       if (!b) { if (e.target === box) close(); return; }
       const act = b.dataset.act;
-      if (b.dataset.lang) { setLang(b.dataset.lang); render('settings', parent); return; }
+      if (b.dataset.lang) { setLang(b.dataset.lang); if (opts.onLangChange) { try { opts.onLangChange(); } catch (e) {} } render('settings', parent); return; }
       if (b.dataset.q) { opts.onQuality(b.dataset.q); render('settings', parent); return; }
       if (b.dataset.t) { opts.onTime(b.dataset.t); render('settings', parent); return; }
       if (act === 'resume') { close(); return; }
