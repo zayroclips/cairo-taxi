@@ -232,6 +232,17 @@ export function createMeta(jobs, taxi, opts) {
   document.head.appendChild(css);
 
   root.setAttribute('data-no-i18n', ''); // Meta renders its strings; never translate an already-localized dom tree.
+  /* b457: كل تحديث (شراء أو الـinterval) كان بيعمل innerHTML من الأول ويرجّع السكرول لفوق */
+  let lastScroll = 0;
+  root.addEventListener('scroll', (e) => { const sc = e.target; if (sc && typeof sc.scrollTop === 'number') lastScroll = sc.scrollTop; }, true);
+  new MutationObserver(() => {
+    if (!lastScroll) return;
+    const els = root.querySelectorAll('*');
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      if (el.scrollHeight > el.clientHeight + 4) { if (Math.abs(el.scrollTop - lastScroll) > 2) el.scrollTop = lastScroll; break; }
+    }
+  }).observe(root, { childList: true, subtree: false });
   const money = () => (jobs && jobs.money ? jobs.money() : 0);
   // التوست لازم يعيش برّه root: كل رندر بيعمل root.innerHTML = '' فيمسحه قبل ما اللاعب يشوفه
   const toast = (t) => {
@@ -630,6 +641,7 @@ export function createMeta(jobs, taxi, opts) {
   });
 
   function open(which) {
+    lastScroll = 0;   /* b457: فتح جديد = من فوق */
     // لو العربية متضررة، الجراج بيفتح على الورشة (مكان زرار التصليح) مش على المعرض
     if (!which && (opts?.damage?.() || 0) > 0) which = 'workshop';
     opts?.onOpen?.();

@@ -12,6 +12,18 @@ const isSaveKey = (k) => SAVE_PREFIXES.some((p) => String(k).startsWith(p));
 export function createScreens(opts) {
   const box = document.getElementById('screen');
   const body = box && box.querySelector('.sbody');
+  /* b457: كل ضغطة كتم/راديو/طريقة تحكم كانت بتعيد بناء الصفحة وترجّع السكرول لفوق */
+  let lastScroll = 0, lastName = '';
+  if (body) {
+    body.addEventListener('scroll', (e) => {
+      const sc = e.target;
+      if (sc && sc.classList && sc.classList.contains('sscroll')) lastScroll = sc.scrollTop;
+    }, true);
+    new MutationObserver(() => {
+      const sc = body.querySelector('.sscroll');
+      if (sc && lastScroll > 0 && Math.abs(sc.scrollTop - lastScroll) > 2) sc.scrollTop = lastScroll;
+    }).observe(body, { childList: true });
+  }
   let open = null;      // الشاشة المفتوحة دلوقتي
   let clearArmed = 0;   // وقت تسليح زرار مسح الحفظ
   let parent = null;    // الشاشة اللي رجعنا منها (null = اتفتحت من اللعب على طول)
@@ -75,6 +87,7 @@ export function createScreens(opts) {
 
   function render(name, from) {
     if (!body) return;
+    if (name !== lastName) { lastScroll = 0; lastName = name; }
     parent = from === undefined ? null : from;
     body.classList.remove('sfoot');   // وضع «محتوى بيسكرول + زرار ثابت» للتحكم بس
     if (name === 'pause') {
