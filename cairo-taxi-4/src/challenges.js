@@ -267,10 +267,13 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (hud.setJob) hud.setJob(line);
     /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
        كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
-    if (hud.toast) { try { hud.toast(line, 6000, ok ? 'success' : 'warn'); } catch (e) {} }
+    /* b445 (جرجس/مينا): النتيجة كانت بتطلع مرتين — التوست + البانر. بقى واحد بس:
+       التوست، ولو التوست ما ظهرش (كارت مفتوح أو خانة مشغولة) البانر هو الضمان. */
+    let toastShown = false;
+    if (hud.toast) { try { toastShown = hud.toast(line, 6000, ok ? 'success' : 'warn') === true; } catch (e) {} }
     /* b379: التوست بيتقطع بأي تحذير أو بيتخفي لو كارت مشوار مفتوح. بانل نتيجة ثابت
        فوق الكل هو الضمان الوحيد إن اللاعب يشوف نتيجته. */
-    try { showResultBanner(line, ok); } catch (e) {}
+    if (!toastShown) { try { showResultBanner(line, ok); } catch (e) {} }
     lastResult = { id: c.id, ok: !!ok, medal: medal || null, at: performance.now() };
     st.id = null; st.kind = null;
     dispose();
