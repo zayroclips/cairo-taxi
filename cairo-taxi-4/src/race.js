@@ -200,11 +200,15 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b435 (خطة ٨٫٧): لقطة موضع العربية قبل ما السباق ينقلها لخط البداية — بترجع عند الخروج. */
   let preSnap = null;
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
-  const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
+  /* b441: الأسماء كانت عربي متجمّد، فكانت بتطلع في كارت النتيجة الإنجليزي
+     («. أنت ·»، «. الخصم ١»). بقت حسب اللغة. */
+  const NAMES_AR = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
+  const NAMES_EN = { me: 'You', ai0: 'Rival 1', ai1: 'Rival 2', ai2: 'Rival 3' };
+  const nmOf = (id) => (isEn() ? NAMES_EN : NAMES_AR)[id] || id;
   const finishTimes = {};
   function recordFinish(id, t) { if (finishOrder.indexOf(id) < 0) { finishOrder.push(id); finishTimes[id] = (typeof t === 'number' ? t : elapsed); } }
   function orderText() {
-    return finishOrder.map((id, i) => (i + 1) + '. ' + (NAMES[id] || id)).join('  ·  ');
+    return finishOrder.map((id, i) => (i + 1) + '. ' + nmOf(id)).join('  ·  ');
   }
 
   function circuitPointAt(dist, hint) {
@@ -675,12 +679,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const lines = [];
       finishOrder.forEach((id, i) => {
         const t = finishTimes[id];
-        lines.push(iso(digits(i + 1)) + '. ' + (NAMES[id] || id) + (typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : ''));
+        lines.push(iso(digits(i + 1)) + '. ' + nmOf(id) + (typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : ''));
       });
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
       if (still.length) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
-        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + NAMES[still[i2].id]);
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + nmOf(still[i2].id));
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');

@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b440';
+const BUILD = 'b441';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1879,9 +1879,13 @@ function fpsChipTick(dtMs) {
     if (!fpsChip) {
       fpsChip = document.createElement('div');
       fpsChip.id = 'fpsChip';
+      /* b441 (جرجس/مينا): الشيب كان سطر واحد ٣١٣ بكسل وبيتقاطع مع شارة التحدي اليومي
+         (٣ مشاوير) اللي في نص الشريط. بقى سطرين قصيرين على اليمين، بعرض أقصى ١٤٢
+         بكسل، فبيسيب الشارة والعدّاد لوحدهم في النص. */
       fpsChip.style.cssText = 'position:fixed;top:calc(46px + env(safe-area-inset-top));right:8px;z-index:30;' +
-        'pointer-events:none;font:700 10px ui-monospace,monospace;color:#9fe8ff;background:rgba(6,11,18,.55);' +
-        'border:1px solid rgba(120,190,255,.25);border-radius:6px;padding:1px 5px;direction:ltr;line-height:1.4';
+        'pointer-events:none;font:700 9px ui-monospace,monospace;color:#9fe8ff;background:rgba(6,11,18,.55);' +
+        'border:1px solid rgba(120,190,255,.25);border-radius:6px;padding:1px 5px;direction:ltr;line-height:1.35;' +
+        'max-width:120px;white-space:pre-line;text-align:right;';
       document.body.appendChild(fpsChip);
     }
     fpsAcc += dtMs; fpsFrames++;
@@ -1891,9 +1895,10 @@ function fpsChipTick(dtMs) {
       const cv = document.querySelector('canvas');
       const dr = glFrames ? Math.round(glDraw / glFrames) : 0;
       const tr = glFrames ? Math.round(glTri / glFrames) : 0;
-      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier +
-        ' · ' + (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) +
-        ' · s' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr);
+      /* b441: تلات سطور قصيرة بعرض ~١١٨ بكسل بدل سطر واحد ٣١٣ بكسل */
+      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '\n' +
+        (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
+        's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr);
       fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
       /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
       if (fps > 0 && fps < 25 && performance.now() > 3000) {

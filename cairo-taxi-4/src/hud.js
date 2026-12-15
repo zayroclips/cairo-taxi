@@ -604,6 +604,9 @@ export function createHUD(opts) {
 
   // «3 مخالفات» بدل رقم سايب: العربي بيتكلم كده
   function violWord(n) {
+    /* b441: الكلمة كانت عربي متجمّد، فكارت نتيجة المشوار الإنجليزي كان بيطلع
+       «3 مخالفات» وسط نص إنجليزي. */
+    if (isEn()) return n + (n === 1 ? ' violation' : ' violations');
     if (n === 1) return 'مخالفة واحدة';
     if (n === 2) return 'مخالفتين';
     if (n >= 3 && n <= 10) return n + ' مخالفات';
