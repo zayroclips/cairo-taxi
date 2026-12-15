@@ -24,13 +24,49 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   const leave = actions?.querySelector('[data-race=leave]');
   retry?.addEventListener('click', () => { if (state === 'done') opts.replay?.(laps); });
   leave?.addEventListener('click', () => { if (state === 'done') stop(); });
+  function ensureLamps() {
+    if (lampEls.length || !box) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'raceLamps';
+    wrap.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:14px;z-index:39;pointer-events:none';
+    for (let i = 0; i < 3; i++) {
+      const d = document.createElement('div');
+      d.style.cssText = 'width:28px;height:28px;border-radius:50%;background:#3A3F48;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:background .12s';
+      wrap.appendChild(d); lampEls.push(d);
+    }
+    document.body.appendChild(wrap);
+  }
+  function lamps(stage) {           // stage: 0..3 = عدد اللي نوّر، 4 = كله أخضر، -1 = مخفي
+    ensureLamps();
+    const wrap = document.getElementById('raceLamps');
+    if (!wrap) return;
+    wrap.style.display = stage < 0 ? 'none' : 'flex';
+    for (let i = 0; i < lampEls.length; i++) {
+      lampEls[i].style.background = stage >= 4 ? '#2ECC71' : (i < stage ? '#E5484D' : '#3A3F48');
+    }
+  }
   function countdownText() {
-    if (big) { big.textContent = String(Math.max(1, Math.ceil(cd))); big.classList.add('rnum'); }
+    const left = cd - GO_CD;                    // الوقت الباقي قبل GO
+    if (left > 0) {
+      const n = Math.max(1, Math.ceil(left));
+      if (big) { big.textContent = String(n); big.classList.add('rnum'); }
+      lamps(4 - Math.min(3, n));
+    } else if (cd > 0) {
+      if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
+      lamps(4);
+    }
     if (sub) sub.textContent = isEn()
       ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
       : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`;
   }
   let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false;
+  /* b426 (خطة ٨٫١/٨٫٢): العد التنازلي ٤٫٢ ث وGO عند ٣٫٠، بداية صاروخ/بداية بدري،
+     وأسباب الفشل (timeout / تخلّف / استنفاد الرجوع). */
+  const CNT = RACE_CFG.count;
+  const GO_AT = CNT.go;                        // ٣٫٠ ث → لحظة GO
+  const TOTAL_CD = CNT.total;                  // ٤٫٢ ث حالة count كاملة
+  const GO_CD = TOTAL_CD - GO_AT;              // قيمة cd عند GO (١٫٢)
+  let tPress = -1, heldSince = -1, perfectStart = false, bogLeft = 0, lampEls = [], lastTickNum = 0, goShownAt = 0;
 
   /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
   function trackKey() {
@@ -248,7 +284,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
       a.total += a.speed * dt;
       placeAI(a);
-      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); }
+      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); if (!firstRivalAt) firstRivalAt = elapsed; }
     }
   }
 
@@ -468,7 +504,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = 3.0; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
+    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
+    tPress = -1; heldSince = -1; perfectStart = false; bogLeft = 0; firstRivalAt = 0; manualResets = 0; autoResets = 0; goShownAt = 0; cd = TOTAL_CD;
+    lamps(1);
+    try { opts.traffic && opts.traffic.pauseAll && opts.traffic.pauseAll(); } catch (e) {}
     highlight();
     /* b358: السهم ما كانش بيتحسب غير في حالة run، فطول العد التنازلي كان بيفضل على
        آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
@@ -489,6 +528,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function stop() {
     clearTimeout(finishTimer);finishTimer=0;
     state = 'idle'; dispose();
+    lamps(-1);
+    try { opts.traffic && opts.traffic.resumeAll && opts.traffic.resumeAll(); } catch (e) {}
     try { document.body.classList.remove('racing'); } catch (e) {}
     if (box) box.hidden = true;
     if (actions) actions.hidden = true;
@@ -497,6 +538,26 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
   }
 
+  /* b426 (٨٫٢): الفشل له سبب — والسبب بيظهر في الكارت. */
+  let firstRivalAt = 0, manualResets = 0, autoResets = 0;
+  function fail(reason) {
+    if (state !== 'run') return null;
+    return finish(elapsed, 0, { dnf: true, reason });
+  }
+  function noteReset(kind) {
+    if (state !== 'run') return { counted: false };
+    if (kind === 'auto') { autoResets++; if (autoResets > RACE_CFG.reset.maxAuto) { fail('stuck'); return { counted: true, failed: true }; } }
+    else { manualResets++; if (manualResets > RACE_CFG.reset.maxManual) { fail('resets'); return { counted: true, failed: true }; } }
+    return { counted: true, manual: manualResets, auto: autoResets };
+  }
+  function inputScale() { return bogLeft > 0 ? CNT.bogMul : 1; }
+  function noteInput(inp) {
+    if (state !== 'count' || !inp) return;
+    const t = TOTAL_CD - cd;                    // ثواني من بداية العد
+    const on = (inp.throttle || 0) > 0.05;
+    if (on && heldSince < 0) { heldSince = t; if (tPress < 0) tPress = t; }
+    else if (!on) { heldSince = -1; }
+  }
   function finish(secs=elapsed, forcePlace=0, flags={}) {
     if(state!=='run')return null;
     /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
@@ -528,7 +589,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const prevBest = ensureBest();
     const newRecord = !dnf && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
     const pbBonus = newRecord ? RC.pb : 0;
-    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus;
+    const perfectBonus = (!dnf && perfectStart) ? RACE_CFG.rewards.perfectStart : 0;
+    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus + perfectBonus;
     const consolation = dnf ? consolationPrize(gatesCrossed) : 0;
     const prize = dnf ? consolation : basePrize;
     if (dnf) bumpFails();
@@ -555,7 +617,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       ? ['Congrats! You won', 'Nice! 2nd place', 'Good! 3rd place', 'Better next time']
       : ['مبروك! أنت الأول', 'حلو أوي! المركز التاني', 'كويس! المركز التالت', 'المرّة الجاية أحسن'];
     const heading = HEAD[Math.min(myPlace, 4) - 1] || HEAD[3];
-    const failReason = dnf ? (isEn() ? 'You fell behind the pack' : 'اتأخرت عن الباقي') : '';
+    const REASON = isEn()
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Out of resets' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'استنفدت محاولات الرجوع' };
+    const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
     if (big) big.innerHTML = heading + '<br>' + (isEn()
       ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
       : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث'));
@@ -614,10 +679,34 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (state === 'count') {
       cd -= dt;
       countdownText();
-      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; try { bumpRaces(); } catch (e) {} syncAttempts(); }
+      /* GO عند ٣٫٠ ث من بداية العد (cd = ١٫٢) — مش عند ٣٫٠ في قيمة cd */
+      if (cd <= GO_CD && state === 'count') {
+        state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = false;
+        try { bumpRaces(); } catch (e) {}
+        syncAttempts();
+        goShownAt = now();
+        try { opts.audio && opts.audio.chime && opts.audio.chime('win'); } catch (e) {}
+        const tPressed = tPress;
+        try { window.__ct4GoLog = { tPressed, heldSince, cdAtGo: +cd.toFixed(2) }; } catch (e) {}
+        if (tPressed >= GO_AT - CNT.perfectWindow && tPressed <= GO_AT) {
+          perfectStart = true;
+          try { opts.turboAdd && opts.turboAdd(RACE_CFG.turbo.perfectStartBonus); } catch (e) {}
+          try { hud.toast && hud.toast(isEn() ? 'Rocket start!' : 'بداية صاروخ!', 1200, 'success', 'raceperf'); } catch (e) {}
+        } else if (heldSince >= 0 && heldSince <= CNT.bogUntil) {
+          bogLeft = CNT.bogSec;
+          try { hud.toast && hud.toast(isEn() ? 'Early start!' : 'بدأت بدري!', 1600, 'warn', 'racebog'); } catch (e) {}
+        }
+        tPress = -1; heldSince = -1;
+      }
       return;
     }
     if (state !== 'run') return;
+    /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
+    const parSec = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
+    if (parSec > 0 && elapsed > parSec * RACE_CFG.hardLimitMul) { fail('timeout'); return; }
+    if (firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
+    if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
+    if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
     /* b416: كان السباق بيفضل مفتوح للأبد لو اللاعب وقف مكانه — الخصوم بيخلصوا واللاعب
        بيقعد ينتظر نتيجة مفيش. دلوقتي أول ما الخصوم كلهم يخلصوا، السباق يقفل بخسارة
        وبنفس معادلة الجايزة بتاعة المركز اللي هو فيه. */
@@ -692,7 +781,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(FULL_RACES);
   }
   syncAttempts();   // b422: العدّاد يبان من أول فتحة، مش بعد أول سباق
-  return {start,stop,update,state:()=>state,best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel,
+  return {start,stop,update,state:()=>state,best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */

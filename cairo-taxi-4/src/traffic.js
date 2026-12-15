@@ -376,7 +376,21 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     }
   }
 
+  /* b426 (خطة ٨٫٦): المرور بيتوقف ويتخبى خلال السباق — عربيات الشارع كانت بتقطع
+     خط السباق وبتلخبط العدّاد. بيرجع زي ما كان أول ما اللاعب يخرج. */
+  let paused = false;
+  function pauseAll() {
+    if (paused) return;
+    paused = true;
+    for (const c of cars) { try { c.node.setEnabled(false); } catch (e) {} if (c.rider) { try { c.rider.setEnabled(false); } catch (e) {} } if (c.blob) { try { c.blob.setEnabled(false); } catch (e) {} } if (c.rb) { try { c.rb.setEnabled(false); } catch (e) {} } }
+  }
+  function resumeAll() {
+    if (!paused) return;
+    paused = false;
+    for (const c of cars) { try { c.node.setEnabled(true); } catch (e) {} if (c.rb) { try { c.rb.setEnabled(true); } catch (e) {} } }
+  }
   function update(dt) {
+    if (paused) return;
     signalNow += dt;
     const nsGreen = lightPhase(signalNow * 1000);
     if (first) {
@@ -416,6 +430,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   return {
     update,
+    pauseAll, resumeAll,
+    paused: () => paused,
     detailCount: detail.detailCount,
     detailUpdate: detail.update,
     lightState: () => {

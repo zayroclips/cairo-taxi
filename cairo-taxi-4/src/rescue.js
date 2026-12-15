@@ -92,6 +92,7 @@ export function createRescue(opts) {
     b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     if (taxi.syncVisual) taxi.syncVisual();
     if (opts.snapCamera) opts.snapCamera();
+    if (opts.onReset) { try { opts.onReset(reason); } catch (e) {} }
   }
 
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده

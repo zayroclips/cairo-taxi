@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b424" lang="ar" dir="rtl">
+<html data-build="b429" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -26,7 +26,26 @@
   } catch (e) {}
 })();
 </script>
-<style>html.ct4-pre body{visibility:hidden;}</style>
+<style>html.ct4-pre body{visibility:hidden;}
+/* ===== b428 (مراجعة كلود ٥:١٥) — حركة دخول/خروج الشاشات =====
+   دخول ٢٤٠ms بـtranslateY(14px)+opacity، خروج ١٦٠ms، transform/opacity بس.
+   الخروج محتاج allow-discrete (Chrome 117+/Safari 17.4+) — من غيره بيتصرف زي الأول.
+   #panel مستثناة من الـtransform لأنها متوسّطة بـtranslate(-50%,-50%). */
+@media (prefers-reduced-motion: no-preference) {
+  #lobby, #intro, #screen, #chals, #garage, #dlg, #panel {
+    transition: opacity 160ms ease, transform 160ms ease, display 160ms allow-discrete;
+  }
+  #lobby:not([hidden]), #intro:not([hidden]), #screen:not([hidden]), #chals:not([hidden]), #garage:not([hidden]), #dlg:not([hidden]) {
+    opacity: 1; transform: none; transition-duration: 240ms;
+  }
+  #panel:not([hidden]) { opacity: 1; transition-duration: 240ms; }
+  @starting-style {
+    #lobby:not([hidden]), #intro:not([hidden]), #screen:not([hidden]), #chals:not([hidden]), #garage:not([hidden]), #dlg:not([hidden]) { opacity: 0; transform: translateY(14px); }
+    #panel:not([hidden]) { opacity: 0; }
+  }
+  #lobby button:active, #intro button:active, #screen button:active, #chals button:active, #garage button:active, #dlg button:active { transform: scale(.97); transition: transform 80ms; }
+}
+</style>
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>تاكسي القاهرة 4.0</title>
@@ -299,8 +318,8 @@ body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing 
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
 /* b423 (مينا): كارت الترتيب كان بيتشرشح على عمود ضيق ١٠٩px والتاكسي بيبان من ورا الشفافية
    ويغطي الصفوف. بقى بعرض محسوب وخلفية أكتر عتامة، وبينه وبين العنوان مسافة. */
-#race .rsub{min-width:min(76vw,320px);background:#060b12;border-color:rgba(120,190,255,.34);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
-#race .rbig{margin-bottom:4px;background:#060b12;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+#race .rsub{min-width:min(76vw,320px);background:#060b12;border-color:rgba(120,190,255,.34);}
+#race .rbig{margin-bottom:4px;background:#060b12;}
 /* عزل الأرقام والأوقات: من غير كده «٩٠.٠» بتتقري «٠.٠٩» في سياق عربي */
 #race .nb{unicode-bidi:isolate;direction:ltr;display:inline-block;}
 /* مقصود: #screen (75) فوق #chals (46) — الشاشات بتفتح فوق التحديات ومفيش طريق من الهود
@@ -889,7 +908,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b424';
+  var B = 'b429';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -930,7 +949,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2904019, qa: 3006869 };
+    var bundleSizes = { normal: 2908576, qa: 3011715 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

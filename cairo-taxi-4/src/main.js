@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b424';
+const BUILD = 'b429';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -169,6 +169,10 @@ let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0, perchedT = 0;
+let menuFrame = 0;
+/* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
+let _menuDiv = 0;
+function menuDiv() { if (!_menuDiv) { let n = 2; try { const v = QP.get('ct4menu'); if (v !== null) { const k = Math.round(Number(v)); if (isFinite(k) && k >= 1) n = k; } } catch (e) {} _menuDiv = n; } return _menuDiv; }
 const FIXED = 1 / 60;
 
 async function boot() {
@@ -245,6 +249,7 @@ async function boot() {
   cam.minZ = 0.5; cam.maxZ = 250;
   cam.updateUpVectorFromRotation = true;
   cam.fov = fovForViewport(engine);
+  if (FEEL) { try { cam.fovMode = 1; } catch (e) {} }   // b429: الزاوية بتتقري أفقية
   cam.inertia = 0; cam.speed = 0;
   scene.activeCamera = cam;
 
@@ -329,6 +334,8 @@ async function boot() {
 
   await stage(0.7, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
+  /* b429: تسارع أعلى ورا الفلاج — قوة الموتور بتتضرب في tuning.power (٨٢٠٠ × fade × power). */
+  if (FEEL) { try { taxi.tuning.power = 1.25; } catch (e) {} }
   snapCamera();
   applySpotCam();
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
@@ -411,7 +418,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, world, RAPIER });   // b421: الحواجز محتاجة الـworld
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور
   chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
@@ -421,7 +428,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
@@ -572,11 +579,11 @@ async function boot() {
        ولا حفظ سحابي ومحدش يعرف. */
     else { try { console.warn('[ct4] CrazyGames SDK not available — ads/gameplayStart/cloud save are off'); } catch (e) {} }
   }).catch((e) => { try { console.warn('[ct4] initCg failed: ' + (e && e.message ? e.message : e)); } catch (e2) {} });
-  addEventListener('resize', () => { engine.resize(); if (cam) cam.fov = fovForViewport(engine); });
+  addEventListener('resize', () => { engine.resize(); if (cam) { cam.fov = fovForViewport(engine); if (FEEL) { try { cam.fovMode = 1; } catch (e) {} } } });
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
     initQA({
-      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, streets: STREETS, area: AREA,
+      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, trafficMod: traffic, streets: STREETS, area: AREA,
       garage, chals, story, race, screens,
       setQuality: (k) => setQuality(k),
       isPaused: isPaused,
@@ -729,6 +736,7 @@ async function boot() {
         taxi.postStep(FIXED, inp, v0);
         taxi.syncVisual();
         const p = taxi.root.position;
+        const spdNow = Math.abs(taxi.speed || 0);
         if (lastX !== null) T.dist += Math.hypot(p.x - lastX, p.z - lastZ);
         lastX = p.x; lastZ = p.z;
         if (i % 6 === 0) {
@@ -739,12 +747,15 @@ async function boot() {
           if (T.lateral > 9) { T.offTrack++; if (!T.exitAt && T.dist > 30) T.exitAt = { wp: T.wp, x: Math.round(p.x), z: Math.round(p.z), lat: T.lateral, dist: Math.round(T.dist) }; }
         }
         T.laps = Math.floor(T.dist / T.len);
-        if (T.laps >= 1) break;
+        /* b425: رن طويل (٥ دقايق) مش بيقف عند أول لفة — بيقيس التباطؤ والتعليق. */
+        const stopLaps = seconds >= 250 ? 99 : 1;
+        if (spdNow < 1 && T.dist > 30) { T.slowSecs = (T.slowSecs || 0) + FIXED; if (T.slowSecs > 6 && !T.stuckAt) T.stuckAt = { x: Math.round(p.x), z: Math.round(p.z), dist: Math.round(T.dist), at: +(i * FIXED).toFixed(0) }; } else { T.slowSecs = 0; }
+        if (T.laps >= stopLaps) break;
         if (T.exitAt) break;
       }
       window.__trackDrive = null;
       const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-      return { ok: true, seed: seed || 1, length: tr.length, dist: Math.round(T.dist), laps: T.laps, secs: +(T.dist / 15.7).toFixed(1), offFrac: +(T.offTrack / Math.max(1, T.samples)).toFixed(3), maxLat, exitAt: T.exitAt, ms };
+      return { ok: true, seed: seed || 1, length: tr.length, dist: Math.round(T.dist), laps: T.laps, simSecs: +(total * FIXED).toFixed(0), offFrac: +(T.offTrack / Math.max(1, T.samples)).toFixed(3), maxLat, exitAt: T.exitAt, stuckAt: T.stuckAt || null, ms };
     },
     trackPreview: (seed) => {
       if (!qaActive()) return null;
@@ -1218,19 +1229,33 @@ function assertZoomLocked() {
     assertZoomLocked();
   }, 70);
 }
+/* b428 (مراجعة كلود ٥:١٥): كل فتح/قفل قائمة كان بيعمل layout إجباري — استبدال
+   <meta viewport> + قراءة offsetWidth + كتابة touch-action على كل زرار في الصفحة،
+   في نفس فريم بداية الحركة. بقى: استايل واحد بيتعمل مرة، والميتا بتتعدّل مش بتتبدّل،
+   ومفيش أي لمس للأزرار. */
+let zoomStyleDone = false;
+function ensureZoomStyle() {
+  if (zoomStyleDone) return; zoomStyleDone = true;
+  const st = document.createElement('style');
+  st.textContent = 'body.zoomok button,body.zoomok .k,body.zoomok [data-mode]{touch-action:manipulation!important}'
+    + 'body:not(.zoomok) button,body:not(.zoomok) .k,body:not(.zoomok) [data-mode]{touch-action:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+}
 function setZoomable(on, force) {
   if (!force && zoomAllowed === on && zoomDomOk(on)) return;
   zoomAllowed = on;
   try {
-    applyViewportMeta(on ? ZOOM_META.on : ZOOM_META.off);
-    // الميتا لوحدها مش كفاية: touch-action:none على html/body/#game/الأزرار بيبلع الـpinch،
-    // والقيمة الفعّالة هي تقاطع السلسلة كلها لحد html. فبنكتبها inline على السلسلة كلها.
+    ensureZoomStyle();
+    const want = on ? ZOOM_META.on : ZOOM_META.off;
+    const vv = window.visualViewport, zoomed = !!(vv && vv.scale > 1.01);
+    const cur = document.querySelector('meta[name="viewport"]');
+    if (zoomed || !cur) applyViewportMeta(want);
+    else if (cur.getAttribute('content') !== want) cur.setAttribute('content', want);
     document.body.classList.toggle('zoomok', on);
     const ta = on ? 'pinch-zoom' : 'none';
     for (const el of [document.documentElement, document.body, document.getElementById('game')]) {
-      if (el) el.style.touchAction = ta;
+      if (el && el.style.touchAction !== ta) el.style.touchAction = ta;
     }
-    document.querySelectorAll('button, .k, [data-mode]').forEach((b) => { b.style.touchAction = on ? 'manipulation' : 'none'; });
     if (!on) assertZoomLocked();
   } catch (e) {}
 }
@@ -1484,7 +1509,9 @@ function openBigMap() {
   // القفل بقى responsive جوّه onOpen بتاع الخريطة: ضيق = يقفل، واسع = جانب لجانب
   if (map) map.toggle(true);
 }
-const elShown = (id) => { const el = document.getElementById(id); return !!(el && !el.hidden); };
+/* b428: elShown بتتنادى ~٢٥ مرة في الفريم — getElementById كل مرة. بقى كاش بسيط. */
+const _elCache = {};
+const elShown = (id) => { let el = _elCache[id]; if (!el || !el.isConnected) el = _elCache[id] = document.getElementById(id); return !!(el && !el.hidden); };
 function modalList() {
   return [
     { n: 'lobby', on: () => elShown('lobby'), close: () => lobby && lobby.close() },
@@ -1594,6 +1621,9 @@ function anyOverlay() {
    ملاحظة للقياس: مع الكاب شغال، dt_ms بيبقى ≈ طول الكاب (٤٥ → ٢٢.٢ms). الرقم اللي يهم
    في الحالة دي هو cpu_ms. عايز أقصى fps خام؟ ?ct4cap=0. */
 const QP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+/* b429 (طلب جرجس/مينا): إحساس بديل ورا فلاج للمقارنة بس — الافتراضي زي ما هو بالحرف.
+   ?ct4feel=1 = توسيع أفقي في البورتريه + تسارع أعلى. */
+const FEEL = QP.get('ct4feel') === '1';
 let AA_ON = false;
 const PERF = { on: false, dt: [], cpu: [], draws: [], cap: 3600, refresh: 0, _r: [] };
 function perfPct(arr, p) {
@@ -1666,6 +1696,7 @@ try {
 function fovForViewport(eng) {
   try {
     const w = eng.getRenderWidth(), h = eng.getRenderHeight();
+    if (FEEL && h > w) return 0.70;   // b429: ٤٠° **أفقي** (fovMode=1) بدل ~٣٦° — توسيع على الجنبين
     return h > w ? 1.22 : 0.9;
   } catch (e) { return 0.9; }
 }
@@ -1759,7 +1790,10 @@ function loop() {
       if (cashEl.style.visibility !== want) cashEl.style.visibility = want;
     }
   } catch (e) {}
-  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
+  /* b428: واللعبة واقفة ورا القوائم كان المشهد بيترسم ٦٠ مرة/ث بـ~٢٩٠ ألف مثلث —
+     الـGPU كله مشغول والنص بيتلخبط. بقى فريم كل MENU_DIV. ?ct4menu=1 يرجّعه زي الأول. */
+  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } if ((menuFrame++ % menuDiv()) === 0) renderFrame(); return; }
+  menuFrame = 0;
   const inp = readInput();
   /* b420 (المرحلة ١): سواقة آلية على الحلبة — مقود حقيقي على المسار، مش تيلي بورت. */
   if (__CT4_QA_BUILD__ && window.__trackDrive) trackFollow(inp, dt);
@@ -1772,7 +1806,9 @@ function loop() {
   while (physAcc >= FIXED && steps < 15) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
-    const driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
+    let driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
+    /* ٨٫١: «بدأت بدري» = أول ٠٫٦ ث بعد GO تسارع ×٠٫٦ */
+    if (race && race.inputScale) { const sc = race.inputScale(); if (sc !== 1) driving = { ...driving, throttle: (driving.throttle || 0) * sc }; }
     taxi.update(FIXED, driving);
     const v0 = taxi.body.linvel();
     world.step();
@@ -1890,7 +1926,7 @@ function loop() {
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt));
   if (garage) upd('garage', () => garage.update());
-  if (race) upd('race', () => race.update(dt));
+  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(dt, inp)); }
   if (audio) upd('audio', () => audio.update(taxi, inp));
   if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
