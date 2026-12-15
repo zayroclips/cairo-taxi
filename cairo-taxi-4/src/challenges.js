@@ -103,9 +103,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (!resEl) {
       resEl = document.createElement('div');
       resEl.id = 'chResult';
-      resEl.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:40;' +
-        'max-width:320px;width:calc(100% - 40px);padding:16px 18px;border-radius:16px;text-align:center;' +
-        'font:800 16px Cairo,system-ui;line-height:1.6;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
+      /* b446: مكانه فوق (٢٦٪ من فوق) وبحجم أصغر — بيقول النتيجة من غير ما يغطي الطريق */
+      resEl.style.cssText = 'position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);z-index:70;' +
+        'max-width:300px;width:calc(100% - 56px);padding:12px 14px;border-radius:14px;text-align:center;' +
+        'font:800 14.5px Cairo,system-ui;line-height:1.5;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
       document.body.appendChild(resEl);
     }
     resEl.textContent = text;
@@ -225,6 +226,9 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (box) box.hidden = true;
   }
 
+  /* b447: نصوص نتيجة التحدي كانت عربي متجمّد في مواضع النداء (مش في القاموس)،
+     فبانر الفشل الإنجليزي كان بيطلع «No Scratches · خدشت العربية». */
+  const RSN = (ar, en) => (isEn() ? en : ar);
   function finish(ok, text, elapsed) {
     hideHud();   // b380: السهم كان بيفضل ظاهر ٨-١٢ ث بعد الفشل (النجاح كان بينضّفه)
     const c = CHALLENGES.find((x) => x.id === st.id);
@@ -267,13 +271,13 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (hud.setJob) hud.setJob(line);
     /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
        كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
-    /* b445 (المالك/مينا): النتيجة كانت بتطلع مرتين — التوست + البانر. بقى واحد بس:
-       التوست، ولو التوست ما ظهرش (كارت مفتوح أو خانة مشغولة) البانر هو الضمان. */
-    let toastShown = false;
-    if (hud.toast) { try { toastShown = hud.toast(line, 6000, ok ? 'success' : 'warn') === true; } catch (e) {} }
+    /* b446 (مينا): النتيجة كانت بتطلع مرتين، فلما شلت التكرار خليت التوست هو الأساسي
+       والبانر احتياطي — وده غلط: التوست بيتسرق من توست تاني في نفس الخانة أو بيتغطّى،
+       فالتحدي اللي بيخلص بسكور صفر كان بيعدّي من غير أي رسالة. البانر بقى هو الوحيد:
+       ثابت فوق الكل ٦ ثواني ومش ممكن يتسرق. مفيش توست للنتيجة خالص. */
     /* b379: التوست بيتقطع بأي تحذير أو بيتخفي لو كارت مشوار مفتوح. بانل نتيجة ثابت
        فوق الكل هو الضمان الوحيد إن اللاعب يشوف نتيجته. */
-    if (!toastShown) { try { showResultBanner(line, ok); } catch (e) {} }
+    try { showResultBanner(line, ok); } catch (e) {}
     lastResult = { id: c.id, ok: !!ok, medal: medal || null, at: performance.now() };
     st.id = null; st.kind = null;
     dispose();
@@ -339,8 +343,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if (!Number.isFinite(values?.hits) || values.hits < 0) return { error: 'Expected hits (>= 0)' };
       st.hits = values.hits;
       st.score = Number.isFinite(values?.meters) ? values.meters : c.target + 1;
-      if (st.hits >= 3) return finish(false, 'خدشت العربية');   // b400: نفس قاعدة اللعب
-      return finish(true, 'وصلت نضيف');
+      if (st.hits >= 3) return finish(false, RSN('خدشت العربية', 'You scratched the car'));   // b400: نفس قاعدة اللعب
+      return finish(true, RSN('وصلت نضيف', 'Arrived clean'));
     }
     return {error:'Probe supports timed, drift and nodamage challenges'};
   }
@@ -378,7 +382,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
 
     if (st.kind === 'trial') {
       const g = gates[st.idx];
-      if(!g){finish(false,'المسار مش متاح');return;}
+      if(!g){finish(false,RSN('المسار مش متاح','Route unavailable'));return;}
       const d = Math.hypot(g.x - p.x, g.z - p.z);
       if (d < 10) {   // b374: ٧م كانت ضيقة — عدّية على ٨م ماكانتش بتتحسب والعدّاد يكمل للفشل
         try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime('gate'); } catch (e) {}   // b381
@@ -393,7 +397,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if (hud.setJob) hud.setJob(getLang() === 'en'
         ? `${c.icon} ${t(c.name)} · Gate ${st.idx + 1}/${gates.length} · ${left}s left`
         : `${c.icon} ${c.name} · بوابة ${st.idx + 1}/${gates.length} · فاضل ${left} ث`);
-      if (secs > (st.target || c.target)) finish(false, 'فات الوقت');
+      if (secs > (st.target || c.target)) finish(false, RSN('فات الوقت', 'Time ran out'));
       return;
     }
 
@@ -436,8 +440,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
          ٣+ خبطة = خلصت من غير ميدالية (قرار المالك). */
 
       /* b400: ٣ خدوش أو أكتر = فشل. التحدي اسمه «بدون خدش» — مايصحّش يخلص «ناجح» بـ١٠ خدوش. */
-      if ((st.hits || 0) >= 3) { finish(false, t('خدشت العربية')); return; }
-      if (st.score > c.target) finish(true, t('وصلت نضيف'));
+      if ((st.hits || 0) >= 3) { finish(false, RSN('خدشت العربية', 'You scratched the car')); return; }
+      if (st.score > c.target) finish(true, RSN('وصلت نضيف', 'Arrived clean'));
     }
   }
 
