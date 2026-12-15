@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b397';
+const BUILD = 'b399';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -409,7 +409,7 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic);
-  chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio });   // b381: صوت التحدي
+  chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => { try { const l = (eco && eco.hitLog) ? eco.hitLog() : []; return l.filter((h) => h && h.counted).length; } catch (e) { return 0; } } });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
   audio = createAudio();
@@ -889,6 +889,7 @@ async function boot() {
     /* b395: توزيع أفضل نتايج التحديات — للكونسول والفحص، عشان العتبات تتراجع على بيانات حقيقية. */
     chalStart: (id) => { try { chals.start(id); return true; } catch (e) { return false; } },
     chalFinish: (id, vals) => { try { return chals.finishForQA(id, vals); } catch (e) { return { error: String(e && e.message) }; } },
+    chalDiag: () => { try { return chals.diag(); } catch (e) { return null; } },
     chalStats: () => { try { const s = chals && chals.stats ? chals.stats() : []; try { console.log('[ct4chal] ' + JSON.stringify(s)); } catch (e) {} return s; } catch (e) { return []; } },
     setLang: (v) => setLang(v),
     daily: () => daily,

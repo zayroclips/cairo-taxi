@@ -189,7 +189,12 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     try { if (opts && opts.canStart && !opts.canStart()) { if (hud && hud.toast) hud.toast('خلّص اللي في إيدك الأول', 2600, 'warn'); return; } } catch (e) {}
     dispose();
     if (resEl) resEl.style.display = 'none';
-    st = { id, kind: c.kind, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed) };
+    /* b398: عدّاد الخدوش بقى من **نفس مصدر نظام التصادم** (hitLog بـcounted:true) مش من
+       هبوط السرعة. قبل كده كان ٣ أرقام لنفس المحاولة: الشاشة بتعرض الضرر (٩)،
+       الميدالية بتعدّ هبوطات (١-٢)، وhitLog بيعدّ تصادمات (٥). */
+    let hitBase = 0;
+    try { hitBase = (opts && opts.hitCount) ? opts.hitCount() : 0; } catch (e) { hitBase = 0; }
+    st = { id, kind: c.kind, idx: 0, elapsed: 0, score: 0, damage: 0, lastSpeed: Math.abs(taxi.speed), hitBase, hits: 0 };
     lastTick = 0;
     if (c.kind === 'trial') {
       const route = routeFor(c);
@@ -394,6 +399,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
 
     if (st.kind === 'nodamage') {
       // خبطة = هبوط مفاجئ في السرعة (فرق أكتر من 7 م/ث في فريم)
+      try { st.hits = Math.max(0, ((opts && opts.hitCount) ? opts.hitCount() : hitBase) - hitBase); } catch (e) {}
       const drop = st.lastSpeed - sp;
       /* b397: «الوقوف عشان تركب الراكب» كان بيتحسب خبطة! أي هبوط سرعة > ٧ م/ث = خدش،
          وده بيحصل طبيعي وانت بتوقف للراكب — فالتحدي كان بيفشل بعد ثواني من الركوب
@@ -404,14 +410,18 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
          وكل فريم فيه هبوط > ٧ يتعدّ خبطة جديدة. ديبونس ٦٠٠ مللي بين الخبطات. */
       const _nowMs = now();
       const sinceHit = _nowMs - (st.lastHitAt || 0);
-      if (drop > 7 && stillMoving && sinceHit > 600) { st.damage += drop; st.hits = (st.hits || 0) + 1; st.lastHitAt = _nowMs; }
+      if (drop > 7 && stillMoving && sinceHit > 600) { st.damage += drop; st.lastHitAt = _nowMs; }   // b398: الضرر لشرط الفشل بس — العدّاد من hitLog
       st.lastSpeed = sp;
       // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
-      if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' ' + t('· خدوش') + ' ' + Math.round(st.damage) + ' · ' +
+      if (hud.setJob) hud.setJob(c.icon + ' ' + (getLang() === 'en' ? t(c.name) : c.name) + ' ' + t('· خدوش') + ' ' + (st.hits || 0) + ' · ' +
         (aboard ? t('· اتحرك') + ' ' + c.target + (getLang() === 'en' ? ' m' : ' م') : (getLang() === 'en' ? 'head to your passenger' : 'روح للراكب')));
       if (aboard) st.score += sp * rawDt;   // b373: النص بيقول «لازم راكب» والعدّاد كان بيمشي من غيره
-      if (st.damage > 12) { finish(false, t('خدشت العربية')); return; }
+      /* b399: شرط الفشل كان على **ضرر هبوط السرعة** — مصدر تاني غير عدّاد الخدوش اللي
+         الميدالية بتقراه، فكانت محاولة تنتهي بفشل والعدّاد صفر. اتشال: التحدي بيخلص
+         لما توصل الهدف، والميدالية بتتحسب من عدد التصادمات المسجّلة في hitLog بس.
+         ٣+ خبطة = خلصت من غير ميدالية (قرار جرجس). */
+
       if (st.score > c.target) finish(true, t('وصلت نضيف'));
     }
   }
@@ -474,7 +484,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     medalState,
     /* b395: توزيع أفضل النتايج لكل تحدي — بيتقرا من الكونسول أو من الهوك عشان نراجع
        العتبات على بيانات حقيقية بعد أسبوع لعب. */
-    stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {} })),
+    stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {},
+      live: (st.id === c.id) ? { hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
+    /* b398: التشخيص — نفس الرقم اللي على الشاشة ونفس اللي الميدالية بتقراه. */
+    diag: () => ({ id: st.id, hits: st.hits || 0, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted' }),
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
     close() { if (box) box.hidden = true; },
