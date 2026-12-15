@@ -37,6 +37,8 @@ import { createJobs } from './jobs.js';
 import { createStory } from './story.js';
 import { createGarage } from './garage.js';
 import { createRace } from './race.js';
+import { buildTrackFromStreets } from './race/track.js';
+import { buildTrackMeshes } from './race/meshes.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';   // b342: مدخل راديو الملفات (مفيش ملفات في الـbuild)
 import { createTraffic } from './traffic.js';
@@ -52,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b411';
+const BUILD = 'b415';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -686,6 +688,19 @@ async function boot() {
       return { on: padOn, x: 500, z: 0, size: 260 };
     },
     engine, scene, streets: STREETS,
+    /* b412 (المرحلة ١): بروب الحلبة على شوارع اللعبة الحقيقية — للفحص بس. */
+    trackProbe: (seed) => (qaActive() ? buildTrackFromStreets(STREETS, seed || 1) : null),
+    trackPreview: (seed) => {
+      if (!qaActive()) return null;
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      if (window.__ct4Track) { try { window.__ct4Track.dispose(); } catch (e) {} }
+      window.__ct4Track = buildTrackMeshes(scene, tr);
+      const c = tr.pts.reduce((a, p) => ({ x: a.x + p.x / tr.pts.length, z: a.z + p.z / tr.pts.length }), { x: 0, z: 0 });
+      camMode = 6;
+      dbgLook = [c.x, 70, c.z - 45, c.x, 0, c.z];
+      return { ok: true, length: tr.length, gates: tr.gates.length, meshes: window.__ct4Track.meshes.length, center: c };
+    },
     // للفحص (?qa=1 بس): مشوار بطول m من مكان العربية. auto (الافتراضي true) بيشغّل سواقة أوتوماتيك
     // ناحية الهدف — بنفس الفيزيا، فالمتر اللي بيتحسب في العداد متر حقيقي مش تحريك.
     setTrip: (m, auto) => {

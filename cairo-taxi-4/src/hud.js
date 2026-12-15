@@ -700,9 +700,12 @@ export function createHUD(opts) {
     const f = info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية');
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
-    const r = (isEn() ? 'Quick fix · costs more' : 'تصليح سريع — أغلى') + ' · ' + money(info.repairCost);
+    /* b415: الزرار كان بيظهر بـ«٠ ج.م» جنب كلمة «أغلى» لما الضرر صغير جدًا والسعر
+       بيتقرّب لصفر. النص والظهور بقوا من نفس الرقم المقرّب. */
+    const rc = Math.max(0, Math.round(info.repairCost || 0));
+    const r = (isEn() ? 'Quick fix · costs more' : 'تصليح سريع — أغلى') + ' · ' + money(rc);
     if (r !== stRepTxt) { stRepairBtn.textContent = r; stRepTxt = r; }
-    stRepairBtn.style.display = info.repairCost > 0 ? 'inline-block' : 'none';
+    stRepairBtn.style.display = rc > 0 ? 'inline-block' : 'none';
   }
 
   return {

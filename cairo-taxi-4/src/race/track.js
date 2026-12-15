@@ -53,6 +53,20 @@ export function graphFromStreets(streets) {
   return { nodes, edges, adj, spacing };
 }
 
+/* حلبة كاملة من شوارع اللعبة: حلقة عضوية + إعادة توزيع + بوابات. */
+export function buildTrackFromStreets(streets, seed = 1) {
+  const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const t0 = now();
+  const graph = graphFromStreets(streets);
+  let loop = findLoopWalk(graph, seed);
+  if (!loop) loop = findLoop(graph, seed);
+  if (!loop) return { ok: false, why: 'no-loop', graphNodes: graph.nodes.length };
+  const pts = smoothLoop(loop);
+  const gates = placeGates(pts);
+  const ms = now() - t0;
+  return { ok: true, seed, loop, pts, gates, length: Math.round(loopLength(pts)), selfIntersects: selfIntersects(loop), graphNodes: graph.nodes.length, ms: Math.round(ms * 10) / 10 };
+}
+
 export function loopLength(pts) {
   let L = 0;
   for (let i = 0; i < pts.length; i++) L += dist(pts[i], pts[(i + 1) % pts.length]);
