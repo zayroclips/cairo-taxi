@@ -321,7 +321,14 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       st.score=values.score;
       return finishDrift(c);
     }
-    return {error:'Probe supports timed and drift challenges'};
+    if (c.kind === 'nodamage') {
+      /* b396: مسار «بدون خدش» مكانش ليه فحص — بقى يقبل عدد خبطات ومترات. */
+      if (!Number.isFinite(values?.hits) || values.hits < 0) return { error: 'Expected hits (>= 0)' };
+      st.hits = values.hits;
+      st.score = Number.isFinite(values?.meters) ? values.meters : c.target + 1;
+      return finish(true, 'وصلت نضيف');
+    }
+    return {error:'Probe supports timed, drift and nodamage challenges'};
   }
   function resetForQA(id){
     if(!CHALLENGES.some(x=>x.id===id))return {error:'Unknown challenge'};
