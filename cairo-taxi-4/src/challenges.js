@@ -109,7 +109,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
         'font:800 14.5px Cairo,system-ui;line-height:1.5;display:none;box-shadow:0 10px 30px rgba(0,0,0,.45)';
       document.body.appendChild(resEl);
     }
-    resEl.textContent = text;
+    resEl.innerHTML = text;   // b448: البادج SVG/حرف مش إيموجي
     resEl.style.background = ok ? '#0d2418' : '#2a0d0f';
     resEl.style.border = '1px solid ' + (ok ? '#2ECC71' : '#E5484D');
     resEl.style.color = ok ? '#a8f0c6' : '#ffc2c4';
@@ -266,9 +266,16 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
        بيطلع «· ميدالية دهب · +150 ج.م» وسط نص إنجليزي. */
     const medalEn = { 'دهب': 'Gold', 'فضة': 'Silver', 'برونز': 'Bronze' };
     const tail = ok ? ((medal ? (isEn() ? ' · ' + (medalEn[TIER_NAME[medal]] || 'Gold') + ' medal' : ' · ميدالية ' + TIER_NAME[medal]) : '') + (reward ? ' · +' + reward + (isEn() ? ' EGP' : ' ج.م') : '')) : '';
-    const line = (ok ? '✅ ' : '❌ ') + (getLang() === 'en' ? t(c.name) : c.name) + ' · ' + text + tail;
+    /* b448: ✅/❌ كانوا بيطلعوا مربع فاضي (الخط مش فيه الإيموجي). بقى حرف في دايرة
+       ملونة مرسومة بالـCSS — مضمون على أي خط. */
+    const badge = '<span style="display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;' +
+      (ok ? 'background:#2ECC71;color:#06141A' : 'background:#E5484D;color:#fff') +
+      ';font:900 12px system-ui;vertical-align:-3px;margin-inline-end:6px">' + (ok ? '✓' : '✕') + '</span>';
+    const nameTxt = (getLang() === 'en' ? t(c.name) : c.name);
+    const line = badge + nameTxt + ' · ' + text + tail;            // HTML للبانر
+    const lineTxt = (ok ? '✓ ' : '✕ ') + nameTxt + ' · ' + text + tail;   // نص عادي لسطر الـjob
     try { const a = opts && opts.audio && opts.audio(); if (a && a.chime) a.chime(ok ? 'win' : 'lose'); } catch (e) {}   // b381
-    if (hud.setJob) hud.setJob(line);
+    if (hud.setJob) hud.setJob(lineTxt);
     /* b378: سطر النتيجة كان بيتمسح في نفس الفريم لأن نظام المشاوير بيكتب سطر المشوار
        كل فريم — فالتوست هو اللي بيعرض النتيجة فعلاً. */
     /* b446 (مينا): النتيجة كانت بتطلع مرتين، فلما شلت التكرار خليت التوست هو الأساسي

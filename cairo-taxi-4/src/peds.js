@@ -39,7 +39,7 @@ export class Pedestrians {
       /* b446: الراس كانت سفيرة ٦×٦ = ٢٥٦ مثلث للنسخة الواحدة، و٤٠٠ نسخة في المدينة
          = ١٠٢٫٤٠٠ مثلث (١٦٪ من المشهد) لراس قطرها ٢٣ سنتي. ٣×٣ = ٦٤ مثلث، ونفس الحجم
          ونفس اللون ونفس المكان — الفرق مش باين على ١٩٥×٤٢٢. */
-      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.23, segments: 3 }, scene), skinMat),
+      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.23, segments: 4 }, scene), skinMat),
       armL: mk('pArmL', () => MeshBuilder.CreateBox('al', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
       armR: mk('pArmR', () => MeshBuilder.CreateBox('ar', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
       legL: mk('pLegL', () => MeshBuilder.CreateBox('ll', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat),
@@ -124,6 +124,19 @@ export class Pedestrians {
       this.peds[i].visible = on;
       for (const k in this.inst) this.inst[k][i].setEnabled(on);
     }
+  }
+
+  /* b448 QA: مواقع المشاة الظاهرين — عشان نقدر نوقف الكاميرا جنب واحد ونقارن الراس */
+  positionsForQA() {
+    const out = [];
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      if (!p.visible) continue;
+      const pos = p.loop.at(p.t);
+      out.push({ x: Math.round(pos.x * 10) / 10, z: Math.round(pos.z * 10) / 10, scale: +(p.scale || 1).toFixed(2) });
+      if (out.length >= 20) break;
+    }
+    return out;
   }
 
   update(dt, time, viewer) {
