@@ -115,18 +115,14 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
   /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
   function playerTotal() {
     if (!CIRCUIT || !CUM.len || !gates.length) return 0;
-    /* b352: التقدم من عدد البوابات اللي عدّيتها بس. قبل كده كان أي عبور لخط البداية
-       بيزوّد لفّة كاملة — تعدّي الخط وترجع وتعدّي تاني = +٧٢٠م على الجدول الحي. */
-    /* b354: نعومة — جزء البوابة + المسافة اللي عدّيتها جوه القطعة (بحد أقصى طول القطعة)،
-       فالشيب بيتحرك معاك بدل ما يقفز ٩٠م كل بوابة. */
-    const segLen = CUM.len / gates.length;
-    const g = gates[idx];
-    let inSeg = 0;
-    if (g) {
-      const p = taxi.root.position;
-      inSeg = Math.max(0, Math.min(segLen, ((p.x - g.x) * -g.dx + (p.z - g.z) * -g.dz)));
-    }
-    return (myLap - 1) * CUM.len + idx * segLen + inSeg;
+    const gate = gates[idx];
+    const from = idx > 0 ? gates[idx - 1].lapDistance : 0;
+    const to = gate.lapDistance;
+    const p = taxi.root.position;
+    const remaining = (gate.x - p.x) * gate.dx + (gate.z - p.z) * gate.dz;
+    // Estimate distance traveled within the current gate segment, not distance remaining.
+    const progress = Math.max(from, Math.min(to, to - remaining));
+    return (myLap - 1) * CUM.len + progress;
   }
 
   function buildAI(n) {
@@ -282,7 +278,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
         mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false; gateMesh.__ct4OwnMat = true;
         meshes.push(gateMesh);
       }
-      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW });
+      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
     }
     buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
