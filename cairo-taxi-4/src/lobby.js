@@ -17,7 +17,11 @@ export function createLobby(opts = {}) {
     opened = false;
     if (waitTimer) { clearInterval(waitTimer); waitTimer = 0; }
   }
+  let lastPick = 0;
   function pick(mode) {
+    const now = Date.now();
+    if (now - lastPick < 400) return;   /* b455: ضغطتين سريعتين مايشغّلوش الوضع مرتين */
+    lastPick = now;
     close();
     if (opts.onMode) opts.onMode(mode);
   }
@@ -26,17 +30,27 @@ export function createLobby(opts = {}) {
     if (!opts.onScreen) return;
     if (box) box.hidden = true;
     opts.onScreen(name);
-    if (waitTimer) clearInterval(waitTimer);
-    let t = 0;
-    waitTimer = setInterval(() => {
-      t++;
-      const still = opts.screenOpen ? !!opts.screenOpen() : false;
-      if (!still || t > 400) {
-        clearInterval(waitTimer);
-        waitTimer = 0;
-        if (box && opened) box.hidden = false;
-      }
-    }, 150);
+    if (waitTimer) { try { clearInterval(waitTimer); } catch (e) {} try { waitTimer.disconnect && waitTimer.disconnect(); } catch (e) {} waitTimer = 0; }
+    /* b455: مراقبة #screen بدل polling كل ١٥٠ms — اللوبي يرجع في نفس الفريم */
+    const scr = document.getElementById('screen');
+    const back = () => { if (box && opened) box.hidden = false; };
+    const stillOpen = () => (opts.screenOpen ? !!opts.screenOpen() : false);
+    if (scr && typeof MutationObserver !== 'undefined') {
+      const obs = new MutationObserver(() => {
+        if (!stillOpen()) { obs.disconnect(); waitTimer = 0; back(); }
+      });
+      obs.observe(scr, { attributes: true, attributeFilter: ['hidden'] });
+      waitTimer = obs;
+      setTimeout(() => {   /* حماية ٤٠٠ms لو الشاشة ما اتقفلتش */
+        if (waitTimer === obs && !stillOpen()) { obs.disconnect(); waitTimer = 0; back(); }
+      }, 400);
+    } else {
+      let t = 0;
+      waitTimer = setInterval(() => {
+        t++;
+        if (!stillOpen() || t > 400) { clearInterval(waitTimer); waitTimer = 0; back(); }
+      }, 150);
+    }
   }
 
   if (box) {

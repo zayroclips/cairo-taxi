@@ -404,8 +404,8 @@ export function createMinimap(opts) {
         reserved.push([sx,sz,r+3*dpr]);
         g.fillStyle = '#39d98a';
         g.beginPath();
-        if (g.roundRect) g.roundRect(sx - r, sz - r, r * 2, r * 2, r * 0.42);
-        else g.rect(sx - r, sz - r, r * 2, r * 2);
+        /* b456: دايرة زي باقي الأيقونات — كانت مربّع بزوايا مدوّرة */
+        g.arc(sx, sz, r, 0, Math.PI * 2);
         g.fill();
         g.fillStyle = '#04140c';
         g.font = '900 ' + Math.round(r * 1.5) + 'px system-ui,Tahoma';
