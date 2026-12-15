@@ -25,7 +25,7 @@ import * as RAPIER from '@dimforge/rapier3d';
 import { initRapierWasm } from './rapier-wasm.js';
 
 import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
-import { buildCity, SQUARE } from './city.js';
+import { buildCity, SQUARE, updateCityLOD } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b452';
+const BUILD = 'b453';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2162,7 +2162,7 @@ function loop() {
     if (lv.y > -2.5) taxi.body.setLinvel({ x: lv.x, y: -2.5, z: lv.z }, true);
   }
   { const _ts = performance.now(); taxi.syncVisual(); sysAdd('sync', performance.now() - _ts); }
-  { const _tl = performance.now(); lodTick(dt); sysAdd('lod', performance.now() - _tl); }
+  { const _tl = performance.now(); lodTick(dt); try { updateCityLOD(taxi.root.position.x, taxi.root.position.z); } catch (e) {} sysAdd('lod', performance.now() - _tl); }
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
     // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —

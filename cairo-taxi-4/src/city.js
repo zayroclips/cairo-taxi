@@ -205,6 +205,39 @@ function addInst(map, id, mtx, col) {
   o.list.push(mtx);
   if (col) { if (!o.cols) o.cols = []; o.cols.push(col); }
 }
+/* b453: LOD بالمسافة. المشكلة: كل مجموعة نسخها في بَفر واحد (thin instances) ومفيش
+   setEnabled لنسخة واحدة. الحل: نعيد بناء البَفر بالنسخ اللي جوه المدى بس — وبنعمل
+   ده لما اللاعب يتحرك ٢٠ متر، مش كل فريم، فالتكلفة ~٠٫٣ مللي كل شوية ورفع واحد للـGPU
+   كل ٢٠ متر. مفيش نسخ جديدة ومفيش هندسة جديدة: اللي قريب زي ما هو بالحرف. */
+const LOD_GROUPS = [];
+const LOD_DIST = { acUnit: 80, tlPostU: 90, lampPostU: 95, roofDishes: 110, palmFronds: 130, barrier_steel: 150, barrier_stripe: 150, trM: 150, trafficDetail: 160 };
+let lodPX = 1e9, lodPZ = 1e9;
+export function updateCityLOD(px, pz) {
+  if (!LOD_GROUPS.length) return null;
+  const mvx = px - lodPX, mvz = pz - lodPZ;
+  if (mvx * mvx + mvz * mvz < 400) return null;   // أقل من ٢٠ متر = مش محتاج إعادة بناء
+  lodPX = px; lodPZ = pz;
+  let kept = 0, total = 0;
+  for (const g of LOD_GROUPS) {
+    let k = 0;
+    const list = g.list, buf = g.buf, n = list.length;
+    for (let i = 0; i < n; i++) {
+      const m = list[i], a = m.m;
+      const dx = a[12] - px, dz = a[14] - pz;
+      if (dx * dx + dz * dz > g.d2) continue;
+      m.copyToArray(buf, k * 16);
+      k++;
+    }
+    total += n; kept += k;
+    if (k !== g.on) {
+      g.on = k;
+      g.mesh.thinInstanceSetBuffer('matrix', buf.subarray(0, k * 16), 16, false);
+      g.mesh.thinInstanceRefreshBoundingInfo();
+    }
+  }
+  return { kept, total };
+}
+
 function flushInst(map, meshes) {
   for (const [id, o] of map) {
     const mesh = meshes.get(id);
@@ -212,6 +245,13 @@ function flushInst(map, meshes) {
     const buf = new Float32Array(o.list.length * 16);
     for (let i = 0; i < o.list.length; i++) o.list[i].copyToArray(buf, i * 16);
     mesh.thinInstanceSetBuffer('matrix', buf, 16, true);
+    /* b453: تسجيل المجموعة لـLOD بالمسافة — نفس النسخ ونفس الأماكن، بس اللي بعيد
+       بيتشال من بَفر الرسم. المجموعات اللي ليها لون لكل نسخة بتتساب (اللون لازم
+       يتحرك مع المصفوفة). */
+    const nm = mesh.name || '';
+    let ld = 0;
+    for (const k in LOD_DIST) { if (nm.indexOf(k) === 0) { ld = LOD_DIST[k]; break; } }
+    if (ld && !o.cols) LOD_GROUPS.push({ mesh, list: o.list, buf, d2: ld * ld, n: o.list.length, on: -1 });
     // لون لكل نسخة: نفس الـdraw call، صفر ميشات زيادة — بس كل عمارة بدرجة
     // مختلفة بدل ما الشكل الواحد يتكرر بنفس اللون في الشارع
     if (o.cols && o.cols.length === o.list.length) {
