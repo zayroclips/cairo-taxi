@@ -4,7 +4,10 @@
    فالشوارع بترجع زي ما كانت أول ما اللاعب يخرج من السباق. */
 export function buildBarriers(world, RAPIER, track, opts = {}) {
   if (!world || !RAPIER || !track || !track.pts || track.pts.length < 8) return { count: 0, dispose() {} };
-  const CHUNK = opts.chunk || 12;          // طول القطعة بالمتر
+  /* b436 (المالك/الأداء): ٣٣٠ كولَيدر على ٣٣٠ جسم = حمل زيادة على السباق. القطعة بقت
+     أطول (٢٤ م) وكل الحواجز على جسم ثابت واحد — نفس حدود الحلبة بالظبط، نص عدد
+     الكولَيدرات، وجسم واحد بدل ١٦٥. */
+  const CHUNK = opts.chunk || 24;          // طول القطعة بالمتر
   const THICK = opts.thick || 0.5;         // السمك — الخطة بتطلب ≥ ٠٫٥ م
   const HEIGHT = opts.height || 1.2;
   const PAD = opts.pad ?? 0.6;
@@ -26,6 +29,8 @@ export function buildBarriers(world, RAPIER, track, opts = {}) {
   };
 
   const L = track.len;
+  const rootBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  bodies.push(rootBody);
   for (let d = 0; d < L; d += CHUNK) {
     const len = Math.min(CHUNK, L - d);
     if (len < 1) continue;
@@ -42,10 +47,8 @@ export function buildBarriers(world, RAPIER, track, opts = {}) {
     for (const side of [1, -1]) {
       const off = (a.w || defW) / 2 + PAD;
       const cx = mx + nx * off * side, cz = mz + nz * off * side;
-      const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, HEIGHT / 2, cz));
-      const cd = RAPIER.ColliderDesc.cuboid(THICK / 2, HEIGHT / 2, halfLen).setRotation(rot);
-      colliders.push(world.createCollider(cd, rb));
-      bodies.push(rb);
+      const cd = RAPIER.ColliderDesc.cuboid(THICK / 2, HEIGHT / 2, halfLen).setTranslation(cx, HEIGHT / 2, cz).setRotation(rot);
+      colliders.push(world.createCollider(cd, rootBody));
     }
   }
 

@@ -659,13 +659,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck' }
       : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت' };
     const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
-    /* b434: في الفشل مفيش مركز يتقال — اللاعب ما خلّصش، فالمركز اللي بيتحسب من
-       الترتيب اللحظي بيطلع «١ من ٤» وهو واقف. السطر التاني بيبقى الزمن بس. */
-    if (big) big.innerHTML = heading + '<br>' + (dnf
-      ? iso(digits(secs.toFixed(1))) + (isEn() ? ' s' : ' ث')
-      : (isEn()
-        ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
-        : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث')));
+    /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
+       اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
+    if (big) big.innerHTML = heading + '<br>' + (isEn()
+      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
+      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث'));
     if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
     if (timeEl) timeEl.textContent = fmtTime(secs);
     if (arrowEl) arrowEl.style.display = 'none';
