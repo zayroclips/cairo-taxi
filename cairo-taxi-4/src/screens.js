@@ -55,18 +55,21 @@ export function createScreens(opts) {
 
   // زراير اللعب اللي بقت جوّه قايمة الوقفة (كانت على الشريط العلوي وبقت صغيرة أوي على الموبايل)
   function playRows() {
+    /* b441: الليبلز كانت عربي متجمّد وبتترجم بالـDOM بعد الرسم. أي ليبل متجمّع
+       («سباق» + «· attempt 1/3») ماكانش بيطابق مفتاح في القاموس فيفضل عربي في
+       الوضع الإنجليزي. القاعدة دلوقتي: كل جزء يتترجم قبل ما يتجمّع. */
     const out = [];
-    if (opts.onGarage) out.push(['garage', 'الجراج']);
-    if (opts.onChallenges) out.push(['chals', 'التحديات']);
+    if (opts.onGarage) out.push(['garage', t('الجراج')]);
+    if (opts.onChallenges) out.push(['chals', t('التحديات')]);
     // «التحديات» بقت تفتح شاشة التحدي اليومي، فالـ٦ تحديات الزمنية محتاجة مدخلها الخاص
-    if (opts.onTrials) out.push(['trials', 'تحديات الزمن']);
+    if (opts.onTrials) out.push(['trials', t('تحديات الزمن')]);
     if (opts.challengeActive?.()) out.push(['cancelChallenge', getLang() === 'en' ? 'Cancel challenge' : 'إلغاء التحدي']);
-    if (opts.onRace) out.push(['race', 'سباق' + (opts.raceAttempts ? (opts.raceAttempts() || '') : '')]);   // b422: محاولة ١/٣
-    if (opts.onStory) out.push(['story', 'القصة']);
+    if (opts.onRace) out.push(['race', t('سباق') + (opts.raceAttempts ? (opts.raceAttempts() || '') : '')]);   // b422: محاولة ١/٣
+    if (opts.onStory) out.push(['story', t('القصة')]);
     const s = aud();
-    if (opts.onMute) out.push(['mute', s && s.mute ? 'الصوت: مقفول' : 'الصوت: شغال']);
-    if (opts.onRadio) out.push(['radio', s && s.radioOn ? 'الراديو: شغال' : 'الراديو: مقفول']);
-    if (opts.onStation) out.push(['station', 'محطة راديو تالية']);
+    if (opts.onMute) out.push(['mute', s && s.mute ? t('الصوت: مقفول') : t('الصوت: شغال')]);
+    if (opts.onRadio) out.push(['radio', s && s.radioOn ? t('الراديو: شغال') : t('الراديو: مقفول')]);
+    if (opts.onStation) out.push(['station', t('محطة راديو تالية')]);
     return out;
   }
 
