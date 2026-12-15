@@ -395,8 +395,16 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (st.kind === 'nodamage') {
       // خبطة = هبوط مفاجئ في السرعة (فرق أكتر من 7 م/ث في فريم)
       const drop = st.lastSpeed - sp;
-      /* b395: عدّاد خبطات — الميداليات بقت ٠/١/٢ خبطة (قرار جرجس). */
-      if (drop > 7) { st.damage += drop; st.hits = (st.hits || 0) + 1; }
+      /* b397: «الوقوف عشان تركب الراكب» كان بيتحسب خبطة! أي هبوط سرعة > ٧ م/ث = خدش،
+         وده بيحصل طبيعي وانت بتوقف للراكب — فالتحدي كان بيفشل بعد ثواني من الركوب
+         (مينا: «شريط التحدي اختفى بعد ٥ ثواني»). الخدش الحقيقي = هبوط مفاجئ والعربية
+         لسه ماشية (أكتر من ٣ م/ث بعد الهبوط). الوقوف الكامل مش خدش. */
+      const stillMoving = sp > 3;
+      /* b397: الخبطة الواحدة كانت بتتحسب ٩ مرات — الفيزيك بيرتد على كذا فريم بعد الاصطدام،
+         وكل فريم فيه هبوط > ٧ يتعدّ خبطة جديدة. ديبونس ٦٠٠ مللي بين الخبطات. */
+      const _nowMs = now();
+      const sinceHit = _nowMs - (st.lastHitAt || 0);
+      if (drop > 7 && stillMoving && sinceHit > 600) { st.damage += drop; st.hits = (st.hits || 0) + 1; st.lastHitAt = _nowMs; }
       st.lastSpeed = sp;
       // العدّاد مش بيتقدم غير والزبون راكب — من غير زبون مفيش مسافة بتتحسب، فالنص بيقولها
       const aboard = !!(jobs && jobs.state && jobs.state().state === 'drop');
