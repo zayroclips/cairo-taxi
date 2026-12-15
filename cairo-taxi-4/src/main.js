@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b435';
+const BUILD = 'b436';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -553,6 +553,7 @@ async function boot() {
     }
     sync();
   })();
+  installErrorBar();   // b436: من أول تشغيل — أي خطأ بعد كده بيبان على الشاشة
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
@@ -1754,6 +1755,61 @@ function renderFrame() {
   perf.max = Math.max(perf.draws, perf.max);
 }
 let _bootMarked = false;
+/* b436 (جرجس): صندوق خطأ ظاهر على الشاشة — أي استثناء أو promise مرفوض بعد التحميل
+   بيبان بار أحمر صغير ثابت (أول ١٢٠ حرف + أول سطر من الستاك) فوق خلفية معتمة.
+   لو الشاشة وقفت على تليفون اللاعب، سكرين شوت واحد بيبقى فيه السبب بدل التخمين.
+   مفيش خطأ = مفيش بار. */
+function installErrorBar() {
+  let bar = null;
+  const show = (kind, msg, stack) => {
+    try {
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'errBar';
+        bar.style.cssText = 'position:fixed;left:6px;right:6px;top:calc(6px + env(safe-area-inset-top));z-index:99999;' +
+          'pointer-events:none;font:700 10px ui-monospace,monospace;color:#ffdede;background:rgba(110,10,10,.94);' +
+          'border:1px solid #ff6a6a;border-radius:8px;padding:6px 8px;white-space:pre-wrap;direction:ltr;text-align:left;line-height:1.35';
+        document.body.appendChild(bar);
+      }
+      const line = kind + ': ' + String(msg == null ? '' : msg).slice(0, 120) + '\n' +
+        String(stack || '').split('\n')[0].slice(0, 120);
+      bar.textContent = bar.textContent ? (bar.textContent + '\n---\n' + line).slice(-900) : line;
+    } catch (e) {}
+  };
+  try {
+    addEventListener('error', (e) => {
+      const err = e && e.error;
+      show('ERR', (e && e.message) || (err && err.message), (err && err.stack) || ((e && e.filename) || '') + ':' + ((e && e.lineno) || ''));
+    });
+    addEventListener('unhandledrejection', (e) => {
+      const r = e && e.reason;
+      show('REJ', (r && r.message) || r, (r && r.stack) || '');
+    });
+  } catch (e) {}
+}
+
+/* b436 (جرجس): عدّاد fps ظاهر دايمًا — رقم واحد ١٠px في الركن. أي بلاغ عن بطء أو
+   «العربية مش بتتحرك» يبقى معاه رقم من تليفون اللاعب، مش تخمين من عندنا. */
+let fpsChip = null, fpsAcc = 0, fpsFrames = 0;
+function fpsChipTick(dtMs) {
+  try {
+    if (!fpsChip) {
+      fpsChip = document.createElement('div');
+      fpsChip.id = 'fpsChip';
+      fpsChip.style.cssText = 'position:fixed;top:calc(46px + env(safe-area-inset-top));right:8px;z-index:30;' +
+        'pointer-events:none;font:700 10px ui-monospace,monospace;color:#9fe8ff;background:rgba(6,11,18,.55);' +
+        'border:1px solid rgba(120,190,255,.25);border-radius:6px;padding:1px 5px;direction:ltr;line-height:1.4';
+      document.body.appendChild(fpsChip);
+    }
+    fpsAcc += dtMs; fpsFrames++;
+    if (fpsAcc >= 500) {
+      const fps = fpsFrames * 1000 / fpsAcc;
+      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps';
+      fpsAcc = 0; fpsFrames = 0;
+    }
+  } catch (e) {}
+}
+
 function loop() {
   const _t0 = performance.now();
   if (!_bootMarked) { _bootMarked = true; try { if (window.__ct4) window.__ct4.bootMs = Math.round(performance.now()); } catch (e) {} }
@@ -1763,6 +1819,7 @@ function loop() {
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   perfRefreshTick(engine.getDeltaTime());
+  fpsChipTick(engine.getDeltaTime());   // b436: العدّاد الظاهر
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
