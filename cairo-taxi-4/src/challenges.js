@@ -98,6 +98,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
   }
   function hideHud() { if (arrowEl) arrowEl.style.display = 'none'; if (distEl) distEl.style.display = 'none'; }
   let resEl = null, resTimer = 0;
+  let lastResult = null;   // b401: نتيجة آخر تحدي خلص فعلًا — مصدر `outcome` في التشخيص
   function showResultBanner(text, ok) {
     if (!resEl) {
       resEl = document.createElement('div');
@@ -267,6 +268,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     /* b379: التوست بيتقطع بأي تحذير أو بيتخفي لو كارت مشوار مفتوح. بانل نتيجة ثابت
        فوق الكل هو الضمان الوحيد إن اللاعب يشوف نتيجته. */
     try { showResultBanner(line, ok); } catch (e) {}
+    lastResult = { id: c.id, ok: !!ok, medal: medal || null, at: performance.now() };
     st.id = null; st.kind = null;
     dispose();
     // paidNow = الفلوس اتحركت في النداء ده؛ alreadyPaid = التحدي ده اتقبض قبل كده
@@ -490,11 +492,16 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {},
       live: (st.id === c.id) ? { hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
     /* b398: التشخيص — نفس الرقم اللي على الشاشة ونفس اللي الميدالية بتقراه. */
+    /* b401: `outcome` بقى بيتحسب من **نفس بوابة القبض** — يعني بس بعد ما التحدي يخلص فعلًا
+       (نجاح أو فشل). المحاولة الملغية (ونش/مشوار اتلغى) بترجع null، مش 'gold'.
+       والنتيجة المتوقعة لو خلّصت دلوقتي بقت في `wouldBe` عشان ما تتلخبطش بالنتيجة الفعلية. */
     diag: () => {
       const c = CHALLENGES.find((x) => x.id === st.id);
       const hits = st.hits || 0;
-      const outcome = !c ? null : (c.kind === 'nodamage' ? (hits >= 3 ? 'failed' : hits === 0 ? 'gold' : hits === 1 ? 'silver' : 'bronze') : null);
-      return { id: st.id, hits, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted', outcome };
+      const wouldBe = (c && c.kind === 'nodamage') ? (hits >= 3 ? 'failed' : hits === 0 ? 'gold' : hits === 1 ? 'silver' : 'bronze') : null;
+      const fresh = lastResult && (performance.now() - lastResult.at) < 8000;
+      const outcome = fresh ? (lastResult.ok ? (lastResult.medal || null) : 'failed') : null;
+      return { id: st.id, hits, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted', outcome, wouldBe, lastResult: lastResult ? { id: lastResult.id, ok: lastResult.ok, medal: lastResult.medal, msAgo: Math.round(performance.now() - lastResult.at) } : null };
     },
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
