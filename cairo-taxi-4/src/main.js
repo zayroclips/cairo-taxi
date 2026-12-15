@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b402';
+const BUILD = 'b404';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -460,6 +460,8 @@ async function boot() {
     onGarage: () => (screens && screens.close(), meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())),
     onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
     onTrials: () => (screens && screens.close(), chals && chals.open()),
+    challengeActive: () => !!chals?.active(),
+    onCancelChallenge: () => { if (chals?.stop()) hud?.toast(isEn() ? 'Challenge cancelled' : 'التحدي اتلغى', 2200, 'info'); },
     onRace: () => startRace(2),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),

@@ -60,6 +60,7 @@ export function createScreens(opts) {
     if (opts.onChallenges) out.push(['chals', 'التحديات']);
     // «التحديات» بقت تفتح شاشة التحدي اليومي، فالـ٦ تحديات الزمنية محتاجة مدخلها الخاص
     if (opts.onTrials) out.push(['trials', 'تحديات الزمن']);
+    if (opts.challengeActive?.()) out.push(['cancelChallenge', getLang() === 'en' ? 'Cancel challenge' : 'إلغاء التحدي']);
     if (opts.onRace) out.push(['race', 'سباق']);
     if (opts.onStory) out.push(['story', 'القصة']);
     const s = aud();
@@ -170,6 +171,7 @@ export function createScreens(opts) {
       if (act === 'garage') { close(); if (opts.onGarage) opts.onGarage(); return; }
       if (act === 'chals') { close(); if (opts.onChallenges) opts.onChallenges(); return; }
       if (act === 'trials') { close(); if (opts.onTrials) opts.onTrials(); return; }
+      if (act === 'cancelChallenge') { opts.onCancelChallenge?.(); close(); return; }
       if (act === 'race') { close(); if (opts.onRace) opts.onRace(); return; }
       if (act === 'story') { close(); if (opts.onStory) opts.onStory(); return; }
       const ctlBtn = e.target.closest ? e.target.closest('[data-ctl]') : null;
