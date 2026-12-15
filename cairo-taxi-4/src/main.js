@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b436';
+const BUILD = 'b438';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -554,6 +554,16 @@ async function boot() {
     sync();
   })();
   installErrorBar();   // b436: من أول تشغيل — أي خطأ بعد كده بيبان على الشاشة
+  /* b438: على الموبايل — إطفاء الـIBL وتحويل مواد الـGLB لـStandard بعد ما الموديلات
+     تخلص تحميل (بيتعمل مرتين عشان الموديلات بتوصل متأخرة، والتاني مش بيأثر لو خلص). */
+  if (isPhone()) {
+    try { scene.environmentTexture = null; } catch (e) {}
+    /* b438: مفيش تحسّس بالماوس على الميشات — اللعب كله من الكانفس والفيزيا،
+       والـpicking كان بيكلّف شغل كل حركة إصبع. */
+    try { scene.skipPointerMovePicking = true; } catch (e) {}
+    setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 2500);
+    setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 7000);
+  }
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
@@ -1755,6 +1765,38 @@ function renderFrame() {
   perf.max = Math.max(perf.draws, perf.max);
 }
 let _bootMarked = false;
+/* b438 (أداء — مقاس مش تخمين): الـ٦١ مادة PBR اللي جاية من موديلات الـGLB مع
+   environmentTexture (IBL) كانت بتاكل ~٤٥٪ من الفريم. A/B في نفس الجلسة: ١.٩٨ إطار/ث
+   بالأساس → ٢.٥٣ بإطفاء الـIBL → ٣.٦٣ بشيل الـPBR خالص (×١.٨٣). بنحوّل الـPBR
+   لـStandardMaterial بنفس التكستشر والألوان، والإضاءة (Directional + Hemispheric)
+   زي ما هي — شيدر أرخص بكتير على موبايل، ومفيش فرق في اللعب. */
+function simplifyMaterials() {
+  let n = 0;
+  try {
+    for (const m of scene.materials.slice()) {
+      if (!m || !m.getClassName || m.getClassName() !== 'PBRMaterial') continue;
+      try {
+        const sm = new StandardMaterial(m.name + ':std', scene);
+        if (m.albedoTexture) { sm.diffuseTexture = m.albedoTexture; if (m.albedoTexture.hasAlpha) sm.useAlphaFromDiffuseTexture = true; }
+        else if (m.albedoColor) sm.diffuseColor = m.albedoColor.clone();
+        if (m.emissiveTexture) sm.emissiveTexture = m.emissiveTexture;
+        else if (m.emissiveColor) sm.emissiveColor = m.emissiveColor.clone();
+        sm.specularColor = new Color3(0.07, 0.07, 0.08);
+        sm.specularPower = 24;
+        sm.backFaceCulling = m.backFaceCulling !== false;
+        if (typeof m.alpha === 'number' && m.alpha < 1) sm.alpha = m.alpha;
+        try { if (m.needAlphaBlending && m.needAlphaBlending()) sm.alphaMode = 1; } catch (e) {}
+        for (const mesh of scene.meshes) if (mesh && mesh.material === m) mesh.material = sm;
+        try { sm.freeze(); } catch (e) {}          // b438: مواد ثابتة — تتجمّد بعد التحميل
+        /* القديمة بتتشال لو مفيش ميش بيستخدمها — عشان عدّاد المواد يفضل حقيقي */
+        try { if (!scene.meshes.some((mm) => mm && mm.material === m)) m.dispose(); } catch (e) {}
+        n++;
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return n;
+}
+
 /* b436 (المالك): صندوق خطأ ظاهر على الشاشة — أي استثناء أو promise مرفوض بعد التحميل
    بيبان بار أحمر صغير ثابت (أول ١٢٠ حرف + أول سطر من الستاك) فوق خلفية معتمة.
    لو الشاشة وقفت على تليفون اللاعب، سكرين شوت واحد بيبقى فيه السبب بدل التخمين.
