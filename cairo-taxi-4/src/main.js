@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b457';
+const BUILD = 'b458';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -181,21 +181,6 @@ async function boot() {
     await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
   } catch (e) { console.warn('font', e); }
 
-  await stage(0.12, 'تجهيز حركة العربية…');
-  try { await initRapierWasm(undefined, 5000); }
-  catch (firstError) {
-    console.warn('Rapier first attempt failed', firstError);
-    window.ct4BootPhase?.('wasm', { retry:true });
-    progress(0.12, isEn() ? 'Retrying the physics engine…' : 'بنحاول نشغّل محرك الفيزياء تاني…');
-    try { await initRapierWasm(); }
-    catch (error) {
-      throw Object.assign(new Error('Rapier failed after two attempts', { cause: error }), {
-        bootMessage: isEn() ? 'The physics engine did not load. Check your connection and try again.' : 'محرك الفيزياء ما اتحمّلش. اتأكد من النت وجرّب تاني.'
-      });
-    }
-  }
-
-  window.ct4BootPhase?.('wasm-ready');
   await stage(0.22, 'رسم شوارع المدينة…');
   // b303: stencil مش مستخدم في اللعبة — بنوفّر الـbuffer (كان true).
   // الـantialias: مقفول على الموبايل افتراضيًا، و?ct4aa=1/0 بتفتحه/تقفله قسرًا
@@ -283,6 +268,22 @@ async function boot() {
   }
 
   await stage(0.42, 'بناء وسط البلد وميدان التحرير…');
+  /* b458: الفيزياء بتتحمّل بعد ما المدينة والمشهد اتبنوا — مش قبلهم.
+     على نت بطيء الملف (1.44MB) كان بينافس الباندل على نفس الأنبوب،
+     فالاتنين كانوا بيتقاسمروا العرض. دلوقتي بينزل بعد ما الباندل خلص. */
+  try { await initRapierWasm(undefined, 20000); }
+  catch (firstError) {
+    console.warn('Rapier first attempt failed', firstError);
+    window.ct4BootPhase?.('wasm', { retry:true });
+    progress(0.42, isEn() ? 'Retrying the physics engine…' : 'بنحاول نشغّل محرك الفيزياء تاني…');
+    try { await initRapierWasm(); }
+    catch (error) {
+      throw Object.assign(new Error('Rapier failed after two attempts', { cause: error }), {
+        bootMessage: isEn() ? 'The physics engine did not load. Check your connection and try again.' : 'محرك الفيزياء ما اتحمّلش. اتأكد من النت وجرّب تاني.'
+      });
+    }
+  }
+  window.ct4BootPhase?.('wasm-ready');
   world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
   const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
