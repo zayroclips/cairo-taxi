@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b445';
+const BUILD = 'b446';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1032,12 +1032,14 @@ async function boot() {
         const tri = (m.getTotalIndices() / 3) * inst;
         if (!(tri >= 1)) continue;
         const key = (m.name || 'mesh').split(/[_\-.]/)[0].slice(0, 14);
-        const r = g[key] || (g[key] = { group: key, tri: 0, meshes: 0 });
+        const r = g[key] || (g[key] = { group: key, tri: 0, meshes: 0, base: 0, inst: 0 });
         r.tri += tri; r.meshes++;
+        r.base += m.getTotalIndices() / 3;                 // مثلثات الشكل الواحد
+        r.inst += inst > 1 ? inst : 1;                     // عدد النسخ
       }
       const arr = Object.keys(g).map((k) => g[k]).sort((a, b) => b.tri - a.tri);
       let total = 0; for (const r of arr) total += r.tri;
-      return { total: Math.round(total), groups: arr.slice(0, 12).map((r) => ({ group: r.group, tri: Math.round(r.tri), meshes: r.meshes })) };
+      return { total: Math.round(total), groups: arr.slice(0, 14).map((r) => ({ group: r.group, tri: Math.round(r.tri), meshes: r.meshes, base: Math.round(r.base), inst: r.inst })) };
     },   // b444 QA: لإنهاء تحدي زمني/دريفت وفحص كارت النتيجة (مقفول برّه ?qa=1)
     paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
@@ -1929,7 +1931,7 @@ function fpsChipTick(dtMs) {
       fpsChip.style.cssText = 'position:fixed;top:calc(46px + env(safe-area-inset-top));right:8px;z-index:30;' +
         'pointer-events:none;font:700 9px ui-monospace,monospace;color:#9fe8ff;background:rgba(6,11,18,.55);' +
         'border:1px solid rgba(120,190,255,.25);border-radius:6px;padding:1px 5px;direction:ltr;line-height:1.35;' +
-        'max-width:120px;white-space:pre-line;text-align:right;';
+        'max-width:132px;white-space:pre-line;text-align:right;';
       document.body.appendChild(fpsChip);
     }
     fpsAcc += dtMs; fpsFrames++;
@@ -1946,7 +1948,8 @@ function fpsChipTick(dtMs) {
         const arr = [];
         for (const k in SYS) arr.push([k, SYS[k].ema]);
         arr.sort((a, b) => b[1] - a[1]);
-        slow = '\n' + arr.slice(0, 3).map((x) => x[0].slice(0, 5) + ' ' + x[1].toFixed(1)).join(' · ');
+        const SHORT = { render: 'rdr', physics: 'phys', phys: 'phys', traffic: 'traf', weather: 'wx', peds: 'peds', jobs: 'jobs', sync: 'sync', hud: 'hud', map: 'map', eco: 'eco', audio: 'aud', race: 'race', chals: 'chal', rescue: 'resc', turbo: 'trb', garage: 'gar' };
+        slow = '\n' + arr.slice(0, 3).map((x) => (SHORT[x[0]] || x[0].slice(0, 4)) + ' ' + x[1].toFixed(1)).join(' · ');
       } catch (e) {}
       fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +

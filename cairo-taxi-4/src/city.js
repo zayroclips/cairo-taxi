@@ -1114,7 +1114,10 @@ export function buildCity(scene, q, opts = {}) {
   const corParts=[];
   rail(corParts,2.8,0.07,0.07,0,1.02,0);
   rail(corParts,2.8,0.06,0.06,0,0.40,0);
-  for(let o=-1.33;o<=1.34;o+=0.32)rail(corParts,0.035,0.72,0.045,o,0.67,0);
+  /* b446: كان ٩ قوايم رأسية (٠٫٣٢م بينها) = ١٣٢ مثلث للوحدة × ٣٢٨ وحدة = ٤٣٫٢٩٦ مثلث
+     على درابزين الكورنيش. ٥ قوايم بنفس التوزيع المتماثل = ٨٤ مثلث، ونفس الارتفاع
+     ونفس السُمك ونفس المادة — اللي بيتغيّر عدد الأسياخ الرأسية بس. */
+  for(const o of [-1.33,-0.665,0,0.665,1.33])rail(corParts,0.035,0.72,0.045,o,0.67,0);
   const corRail=Mesh.MergeMeshes(corParts,true,true,undefined,false,false), cr=new Map();
   corRail.name='cornicheRail';corRail.material=mat('cornicheIron',scene,null,{color:'#29333e',metallic:0.5});corRail.parent=root;
   for(let z=-459;z<=459;z+=2.8)addInst(cr,'cornicheRail',Matrix.Compose(new Vector3(1,1,1),Quaternion.RotationYawPitchRoll(Math.PI/2,0,0),new Vector3(NILE_X+0.25,0,z)));

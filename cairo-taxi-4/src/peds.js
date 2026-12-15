@@ -36,7 +36,10 @@ export class Pedestrians {
     };
     this.master = {
       torso: mk('pTor', () => MeshBuilder.CreateBox('t', { width: 0.4, height: 0.62, depth: 0.23 }, scene), clothMat),
-      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.23, segments: 6 }, scene), skinMat),
+      /* b446: الراس كانت سفيرة ٦×٦ = ٢٥٦ مثلث للنسخة الواحدة، و٤٠٠ نسخة في المدينة
+         = ١٠٢٫٤٠٠ مثلث (١٦٪ من المشهد) لراس قطرها ٢٣ سنتي. ٣×٣ = ٦٤ مثلث، ونفس الحجم
+         ونفس اللون ونفس المكان — الفرق مش باين على ١٩٥×٤٢٢. */
+      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.23, segments: 3 }, scene), skinMat),
       armL: mk('pArmL', () => MeshBuilder.CreateBox('al', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
       armR: mk('pArmR', () => MeshBuilder.CreateBox('ar', { width: 0.1, height: 0.56, depth: 0.11 }, scene), clothMat),
       legL: mk('pLegL', () => MeshBuilder.CreateBox('ll', { width: 0.13, height: 0.82, depth: 0.15 }, scene), clothMat),
