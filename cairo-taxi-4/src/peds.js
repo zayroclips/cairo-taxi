@@ -182,7 +182,9 @@ export class Pedestrians {
       p.t += p.speed * dt;
       if (p.t > p.loop.len) p.t -= p.loop.len;
       const pos = p.loop.at(p.t);
-      const near = !viewer || (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 <= 145 ** 2;
+      /* b459: ١٤٥م كان بعيد أوي — راس المشاة ٢٣ سنتي، يعني مش باينة بعد ٧٠م أصلاً.
+       المدى ده كان بيخلي لحد ٤٠٠ ماشي × ~٢٠٠ مثلث يتنفذوا كل فريم. */
+      const near = !viewer || (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 <= 70 ** 2;
       if (near !== p.visible) {
         p.visible = near;
         for (const k in this.inst) this.inst[k][i].setEnabled(near);
