@@ -1,7 +1,7 @@
 // واجهة عربية RTL + مستويات الجودة + قياس الأداء
 import { PRESETS, isPhone } from './quality.js';
 import { now } from './clock.js';   // b383: مؤقّت المشوار على ساعة اللعبة
-import { isEn, money, t as tr, tLine, translateTree } from './i18n.js';
+import { isEn, money, num, t as tr, tLine, translateTree } from './i18n.js';
 import { streetAt } from './city.js';
 import { cgMidgame } from './cg-bridge.js';
 
@@ -642,7 +642,7 @@ export function createHUD(opts) {
   try {
     const qs0 = new URLSearchParams(__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' ? location.search : '');
     if (qs0.has('card')) {
-      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: 'لجنة 2 · خبطة 1' }), 900);
+      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة ٢ · خبطة ١' }), 900);
     }
     if (qs0.has('cardshare')) {
       setTimeout(() => {
@@ -720,7 +720,7 @@ export function createHUD(opts) {
       // لكن اللي بيتعرض في الكارت لازم يتبع لغة اللعبة
       const label = (k) => (isEn() ? ({ 'خبطة': 'Bump', 'مخالفة': 'Violation', 'لجنة': 'Checkpoint' }[k] || k) : k);
       const parts = [];
-      for (const k in tripKinds) parts.push(label(k) + ' ' + tripKinds[k]);
+      for (const k in tripKinds) parts.push(label(k) + ' ' + num(tripKinds[k], 'menu'));
       return parts.join(' · ');
     },
     setQuality(k) { setActive(qButtons, k); },
@@ -857,6 +857,10 @@ export function createHUD(opts) {
     },
     // تحذير متكرر بفترة تهدئة: بيتكرر لو الحالة لسه موجودة، مش مرة واحدة في العمر زي التلميح
     warn(key, txt, cdMs, type, onTap) {
+      // b407: توست مش هيتعرض (شاشة البداية أو كارت النتيجة فوقه) مايستهلكش التهدئة —
+      // كان تحذير البنزين بيضيع خالص لو اللاعب فتح اللعبة والتانك تحت ٢٢٪.
+      const introEl = document.getElementById('intro');
+      if (cardEl || (introEl && !introEl.hidden)) return false;
       const now = performance.now();
       if (warnAt[key] && now - warnAt[key] < (cdMs || 10000)) return false;
       warnAt[key] = now;

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b406" lang="ar" dir="rtl">
+<html data-build="b407" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -283,12 +283,17 @@ html[lang="en"] .ltitle-en{display:block;}
 .gu .max{flex:0 0 auto;font-size:10.5px;color:#7f97ad;}
 .gclose{flex:0 0 auto;width:100%;border:0;border-top:1px solid rgba(120,190,255,.18);background:rgba(255,255,255,.06);color:#dbeaff;font-family:'Cairo',sans-serif;font-size:13px;padding:12px;}
 #race{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;text-align:center;}
-#race[hidden]{display:none;}
+#race[hidden], #race .race-actions[hidden]{display:none;}
+#race .race-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:92vw;pointer-events:auto;}
+#race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
+#race [data-race=retry]{background:#277ed1;}
+#race .race-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing #cash{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
 /* b348: نص النتيجة كان ٦٢px وبيلف على ٣ سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
 #race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:10px 18px;
   background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.38);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
+#race .rnum{font-size:clamp(54px,20vw,96px);line-height:1;padding:4px 26px;letter-spacing:0;}
 #race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;padding:8px 14px;
   background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.24);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
@@ -766,7 +771,7 @@ body.mapbig #ct4toast{display:none !important;}
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
 <div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
-<div id="race" hidden><div class="rbig"></div><div class="rsub"></div></div>
+<div id="race" hidden><div class="rbig"></div><div class="rsub"></div><div class="race-actions" hidden><button type="button" data-race="retry"></button><button type="button" data-race="leave"></button></div></div>
 <div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
 <div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">اضغط للمتابعة</div></div></div>
 <div id="err"></div>
@@ -877,7 +882,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b406';
+  var B = 'b407';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -918,7 +923,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2890068, qa: 2986895 };
+    var bundleSizes = { normal: 2890976, qa: 2987883 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

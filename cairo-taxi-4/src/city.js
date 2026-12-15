@@ -406,6 +406,7 @@ export function buildCity(scene, q, opts = {}) {
   lineMat.diffuseColor = new Color3(0.93, 0.93, 0.9); lineMat.emissiveColor = new Color3(0.22, 0.22, 0.2);
   lineMat.specularColor = new Color3(0, 0, 0);
   lineMat.backFaceCulling = false;
+  lineMat.zOffset = -2;
   const glassMat = new StandardMaterial('glassFront', scene);
   glassMat.diffuseTexture = streetShopWindows(scene);
   glassMat.emissiveTexture = glassMat.diffuseTexture;
@@ -545,6 +546,8 @@ export function buildCity(scene, q, opts = {}) {
     postU.freezeWorldMatrix(); headU.freezeWorldMatrix(); lensNSU.freezeWorldMatrix(); lensEWU.freezeWorldMatrix();
     trafficLights = { ns: lensNSMat, ew: lensEWMat };
   }
+  // Keep overlapping lane marks and crosswalks a few mm apart at intersections.
+  for (const dash of dashes) dash.y += (dash.y > 0.05 ? 0.010 : 0.005);
   const marks = floorMesh('marks', dashes, lineMat, scene, root);
   marks.receiveShadows = false;
 

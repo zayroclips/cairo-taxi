@@ -1659,6 +1659,14 @@
    ]
   },
   {
+   "key": "s0711",
+   "ar": "تحدي يومي",
+   "en": "Daily Challenge",
+   "where": [
+    "public/index.html"
+   ]
+  },
+  {
    "key": "s0207",
    "ar": "جراج",
    "en": "Garage",
@@ -2069,7 +2077,7 @@
   },
   {
    "key": "s0257",
-   "ar": "لجنة 2 · خبطة 1",
+   "ar": "لجنة ٢ · خبطة ١",
    "en": "Checkpoints 2 · Dents 1",
    "where": [
     "src/hud.js"
@@ -2471,7 +2479,7 @@
   },
   {
    "key": "s0306",
-   "ar": "وقّف جنب أي راكب على الأسفلت، هيركب تلقائي",
+   "ar": "وقّف جنب أي راكب على الأسفلت، هيركب لوحده",
    "en": "Pull up next to any passenger on the street and they get in",
    "where": [
     "src/jobs.js"
@@ -2727,7 +2735,7 @@
   },
   {
    "key": "s0338",
-   "ar": "قرّب من الزبون ·",
+   "ar": "قرّب من الراكب ·",
    "en": "Get closer to the passenger ·",
    "where": [
     "src/jobs.js"
@@ -2751,7 +2759,7 @@
   },
   {
    "key": "s0341",
-   "ar": "هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي",
+   "ar": "هدي لأقل من ٢٠ كم/س، الراكب هيركب لوحده",
    "en": "Slow below 20 km/h and your passenger gets in",
    "where": [
     "src/jobs.js"
@@ -2767,7 +2775,7 @@
   },
   {
    "key": "s0343",
-   "ar": "قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب",
+   "ar": "وقّف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب",
    "en": "Stop inside the ring (under 20 km/h) to pick up the passenger",
    "where": [
     "src/jobs.js"
@@ -2775,7 +2783,7 @@
   },
   {
    "key": "s0344",
-   "ar": "قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب",
+   "ar": "وقّف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب",
    "en": "Stop inside the ring — under 20 km/h — to pick up the passenger",
    "where": [
     "src/jobs.js"
@@ -2944,16 +2952,16 @@
   },
   {
    "key": "s0365",
-   "ar": "تشغيل محرك الفيزياء Rapier…",
-   "en": "Starting Rapier physics…",
+   "ar": "تجهيز حركة العربية…",
+   "en": "Getting the car ready…",
    "where": [
     "src/main.js"
    ]
   },
   {
    "key": "s0366",
-   "ar": "بناء محرك العرض Babylon.js…",
-   "en": "Building the Babylon.js renderer…",
+   "ar": "رسم شوارع المدينة…",
+   "en": "Drawing the city streets…",
    "where": [
     "src/main.js"
    ]
@@ -3209,8 +3217,8 @@
   },
   {
    "key": "s0398",
-   "ar": "jobs.waiting مش موجودة",
-   "en": "jobs.waiting is missing",
+   "ar": "تعذّر قراءة قائمة الركاب",
+   "en": "Could not read the passenger list",
    "where": [
     "src/qa.js"
    ]
@@ -3281,7 +3289,7 @@
   },
   {
    "key": "s0407",
-   "ar": "الاختبار ما وصلش لمرحلة التشغيل خلال 40 ثانية",
+   "ar": "الاختبار ما وصلش لمرحلة التشغيل خلال ٤٠ ثانية",
    "en": "The test didn't reach running state within 40 seconds",
    "where": [
     "src/qa.js"
@@ -4221,7 +4229,7 @@
   },
   {
    "key": "s0524",
-   "ar": "الميكروباص مشي من المعادي. امسك خطه وفضل وراه لحد ما المكتب يحدد مكانه. متسيبهوش يغيب.",
+   "ar": "الميكروباص مشي من المعادي. امسك خطه وافضل وراه لحد ما المكتب يحدد مكانه. متسيبهوش يغيب.",
    "en": "The microbus left Maadi. Pick up its trail and stay on it until the office pins the location. Don't let it disappear.",
    "where": [
     "src/story-data.js"
@@ -5640,7 +5648,7 @@
   },
   {
    "key": "s0709",
-   "ar": "خد بالك، سواقه بيلعب بالفرامل. لو دخل شارع ضيق، دخل وراه ومتقليش على العربية.",
+   "ar": "خد بالك، سواقه بيلعب بالفرامل. لو دخل شارع ضيق، دخل وراه ومتقلقش على العربية.",
    "en": "Careful, he plays with the brakes. If he turns into a narrow street, follow him in and do not baby the car.",
    "where": [
     "src/story-data.js"

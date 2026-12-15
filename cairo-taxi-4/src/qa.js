@@ -354,7 +354,7 @@ export function initQA(ctx, opts) {
   // والنقطة جوّه حدود المدينة وشرق النيل، والموديل اتحمّل.
   qa.pickupTest = () => {
     const W = (ctx.jobs && ctx.jobs.waiting) ? ctx.jobs.waiting() : null;
-    if (!W) return { fail: 'jobs.waiting مش موجودة' };
+    if (!W) return { fail: 'تعذّر قراءة قائمة الركاب' };
     if (!W.length) return { fail: 'مفيش ركاب مستنيين', count: 0 };
     const S = ctx.streets || [];
     const out = [];
@@ -2660,7 +2660,7 @@ export function initQA(ctx, opts) {
       setTimeout(() => {
         const el = document.getElementById('qaout');
         if (el && el.textContent.indexOf('"status":"starting"') >= 0) {
-          qaOut({ status: 'timeout', fail: 'الاختبار ما وصلش لمرحلة التشغيل خلال 40 ثانية', build: (window.__ct4 && window.__ct4.build) || null, errs: qa.errs() });
+          qaOut({ status: 'timeout', fail: 'الاختبار ما وصلش لمرحلة التشغيل خلال ٤٠ ثانية', build: (window.__ct4 && window.__ct4.build) || null, errs: qa.errs() });
         }
       }, 40000);
       let tries = 0;

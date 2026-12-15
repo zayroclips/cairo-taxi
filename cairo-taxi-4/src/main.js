@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b406';
+const BUILD = 'b407';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -150,7 +150,7 @@ let shakeT = 0, rollCur = 0;   // b335: إحساس السرعة — اهتزاز
 const CAMFX_ON = (() => { try { return new URLSearchParams(location.search).get('ct4fx') !== '0'; } catch (e) { return true; } })();
 const CAMFX_CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 const CAMFX_AMP = { road: 0.016, plaza: 0.024, sidewalk: 0.035, curb: 0.05 };   // متر
-const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 0.05, CAMFX_ROLL_SIGN = -1;       // rad لكل م/ث²
+const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 1.7 * Math.PI / 180, CAMFX_ROLL_SIGN = -1;       // rad لكل م/ث²
 const camFxState = { amp: 0, roll: 0, surface: 'road', fov: 0 };
 function camFxSurface(x, z) {
   if (SQUARE && x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1) return 'plaza';
@@ -163,8 +163,8 @@ function camFxSurface(x, z) {
   }
   return 'road';
 }
-const _rollDir = new Vector3(), _rollUp = new Vector3(), _rollSide = new Vector3();
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
+let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let physAcc = 0, perchedT = 0;
 const FIXED = 1 / 60;
@@ -176,7 +176,7 @@ async function boot() {
     await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
   } catch (e) { console.warn('font', e); }
 
-  await stage(0.12, 'تشغيل محرك الفيزياء Rapier…');
+  await stage(0.12, 'تجهيز حركة العربية…');
   try { await initRapierWasm(undefined, 5000); }
   catch (firstError) {
     console.warn('Rapier first attempt failed', firstError);
@@ -191,7 +191,7 @@ async function boot() {
   }
 
   window.ct4BootPhase?.('wasm-ready');
-  await stage(0.22, 'بناء محرك العرض Babylon.js…');
+  await stage(0.22, 'رسم شوارع المدينة…');
   // b303: stencil مش مستخدم في اللعبة — بنوفّر الـbuffer (كان true).
   // الـantialias: مقفول على الموبايل افتراضيًا، و?ct4aa=1/0 بتفتحه/تقفله قسرًا
   // عشان مينا تعمل A/B على موبايل حقيقي وتقرر بالأرقام مش بالرأي.
@@ -240,7 +240,8 @@ async function boot() {
   /* b304: الـFOV في Babylon رأسي. على ٣٩٠×٨٤٤ الرأسي كان 0.86 rad = ٢٢° أفقي بس — كاميرا ضيقة
      جدًا وإحساس إن العربية مزنوقة. 1.22 rad = ≈٣٦° أفقي على الرأسي، و0.9 على الأفقي
      (نفس الرقم على الأفقي كان هيبقى ≈٩٠°). */
-  cam.minZ = 0.6; cam.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 2.4;
+  cam.minZ = 0.5; cam.maxZ = 250;
+  cam.updateUpVectorFromRotation = true;
   cam.fov = fovForViewport(engine);
   cam.inertia = 0; cam.speed = 0;
   scene.activeCamera = cam;
@@ -408,7 +409,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic);
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace });
   chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
@@ -1684,6 +1685,8 @@ function loop() {
   } catch (e) {}
   if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
+  const racePhase = race?.state();
+  const raceLocked = racePhase === 'count' || racePhase === 'done';
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
@@ -1691,10 +1694,11 @@ function loop() {
   while (physAcc >= FIXED && steps < 15) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
-    taxi.update(FIXED, inp);
+    const driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
+    taxi.update(FIXED, driving);
     const v0 = taxi.body.linvel();
     world.step();
-    taxi.postStep(FIXED, inp, v0);
+    taxi.postStep(FIXED, driving, v0);
     if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
@@ -1788,7 +1792,7 @@ function loop() {
   }
   if (rescue) upd('rescue', () => rescue.update(dt, inp));
   if (turbo) {
-    upd('turbo', () => turbo.update(dt, inp));
+    upd('turbo', () => turbo.update(dt, raceLocked ? { ...inp, turbo: false } : inp));
     // دفعة التربو: صوت عند البداية + وهج على الشاشة طول الدفعة
     const ts = turbo.state();
     if (ts.active !== turboWas) {
@@ -1813,14 +1817,16 @@ function loop() {
   if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
   upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null));
-  /* b304: التربو يفتح الـFOV ٨° (0.14 rad) ويرجع بنعومة — إحساس سرعة مش سرعة زيادة */
-  {
-    let fovWant = fovForViewport(engine);
-    try { if (turbo && turbo.state && turbo.state().active) fovWant += 0.14; } catch (e) {}
-    /* b335: الـFOV بيفتح مع السرعة نفسها (مش التربو بس) */
-    const sfFov = Math.min(1, Math.abs(taxi.speed || 0) / 26);
-    fovWant += 0.085 * sfFov * sfFov;
-    if (cam) cam.fov += (fovWant - cam.fov) * Math.min(1, dt * 6);
+  if (cam) {
+    const base = fovForViewport(engine);
+    const enabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;
+    const speed = Math.abs(taxi.speed || 0);
+    const u = Math.max(0, Math.min(1, (speed - 5) / (26 - 5)));
+    const portrait = engine.getRenderHeight() > engine.getRenderWidth();
+    const boost = enabled && turbo?.state().active ? 0.14 : 0;
+    const extra = enabled ? Math.min(portrait ? 0.20 : 0.16, u * u * (portrait ? 0.09 : 0.06) + boost) : 0;
+    const step = 0.15 * dt;
+    cam.fov += Math.max(-step, Math.min(step, base + extra - cam.fov));
   }
   updateCamera(dt);
   renderFrame();
@@ -1828,7 +1834,10 @@ function loop() {
   hud.update(dt, taxi, engine);
   if (eco) {
     const es = eco.state();
-    if (es.fuel < 22) hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000);
+    /* b407: كانت بتتكرر كل ١٢ ثانية طول ما التانك تحت ٢٢٪ — اللاعب شافها مرتين ورا بعض.
+       بقت مرة واحدة لكل نوبة نقص، وبتترجع بعد التفويلة بس. */
+    if (es.fuel > 25) fuelWarnShown = false;
+    else if (es.fuel < 22 && !fuelWarnShown && hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000)) fuelWarnShown = true;
     // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
     // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
     if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
@@ -2027,16 +2036,16 @@ function updateCamera(dt) {
   }
   _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.exp(-12 * dt));
-  cam.setTarget(camLook);
   /* b335: إحساس السرعة — اهتزاز خفيف بيزيد مع السرعة، وميل في المنعطفات.
      كود بحت: مفيش أصول ولا ملفات، والتكلفة حسبة رياضية على الفريم. */
   const sfN = Math.min(1, Math.abs(taxi.speed || 0) / 26);
   shakeT += dt;
   /* patch: الاهتزاز بيتفاوت بالسطح (طريق/ميدان/رصيف/كيرب) وبياخد رجّة الكيرب من rescue */
-  const surf = camFxSurface(taxi.root.position.x, taxi.root.position.z);
+  const fxEnabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;
+  const surf = fxEnabled ? camFxSurface(p.x, p.z) : 'road';
   let amp = CAMFX_AMP[surf] * (surf === 'road' ? sfN * sfN : Math.min(1, Math.abs(taxi.speed || 0) / 8));
   amp = Math.max(amp, Math.min(0.05, rescue ? rescue.kerbShake() : 0));
-  if (!CAMFX_ON || CAMFX_CALM) amp = 0;
+  if (!fxEnabled) amp = 0;
   if (amp > 1e-4) {
     cam.position.x += Math.sin(shakeT * 41.3) * amp;
     cam.position.y += Math.sin(shakeT * 57.7 + 1.7) * amp * 0.6;
@@ -2046,28 +2055,14 @@ function updateCamera(dt) {
      فالعربية مش بتميل وهي بتزحلق من غير ما تلف. */
   let yawRate = 0;
   if (Math.abs(taxi.speed || 0) > 1) { try { yawRate = taxi.body.angvel().y; } catch (e) { yawRate = 0; } }
-  const rollWant = (!CAMFX_ON || CAMFX_CALM) ? 0 : Math.max(-CAMFX_ROLL_MAX, Math.min(CAMFX_ROLL_MAX,
+  const rollWant = !fxEnabled ? 0 : Math.max(-CAMFX_ROLL_MAX, Math.min(CAMFX_ROLL_MAX,
     CAMFX_ROLL_SIGN * (taxi.speed || 0) * yawRate * CAMFX_ROLL_K));
-  rollCur += (rollWant - rollCur) * Math.min(1, dt * 7);
+  rollCur = fxEnabled ? rollCur + (rollWant - rollCur) * Math.min(1, dt * 7) : 0;
   camFxState.amp = amp; camFxState.roll = rollCur; camFxState.surface = surf; camFxState.fov = cam ? cam.fov : 0;
-  if (Math.abs(rollCur) > 1e-4) {
-    _rollDir.copyFrom(camLook).subtractInPlace(cam.position);
-    const len = _rollDir.length();
-    if (len > 1e-3) {
-      _rollDir.scaleInPlace(1 / len);
-      _rollUp.set(0, 1, 0);
-      const dot = _rollUp.dot(_rollDir);
-      _rollUp.subtractInPlace(_rollDir.scale(dot));
-      if (_rollUp.lengthSquared() > 1e-6) {
-        _rollUp.normalize();
-        Vector3.CrossToRef(_rollDir, _rollUp, _rollSide);
-        const cc = Math.cos(rollCur), ss = Math.sin(rollCur);
-        cam.upVector.set(_rollUp.x * cc + _rollSide.x * ss, _rollUp.y * cc + _rollSide.y * ss, _rollUp.z * cc + _rollSide.z * ss);
-      }
-    }
-  } else {
-    cam.upVector.set(0, 1, 0);
-  }
+  // Babylon 7.54 TargetCamera.setTarget resets z. Apply the bounded roll after it;
+  // updateUpVectorFromRotation then derives the view's up vector from that rotation.
+  cam.setTarget(camLook);
+  cam.rotation.z = rollCur;
 }
 
 boot().catch(fail);

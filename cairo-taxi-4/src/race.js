@@ -11,10 +11,21 @@ import { isEn } from './i18n.js';
 
 const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
 
-export function createRace(scene, taxi, hud, jobs, traffic) {
+export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   const box = document.getElementById('race');
   const big = box && box.querySelector('.rbig');
   const sub = box && box.querySelector('.rsub');
+  const actions = box && box.querySelector('.race-actions');
+  const retry = actions?.querySelector('[data-race=retry]');
+  const leave = actions?.querySelector('[data-race=leave]');
+  retry?.addEventListener('click', () => { if (state === 'done') opts.replay?.(laps); });
+  leave?.addEventListener('click', () => { if (state === 'done') stop(); });
+  function countdownText() {
+    if (big) { big.textContent = String(Math.max(1, Math.ceil(cd))); big.classList.add('rnum'); }
+    if (sub) sub.textContent = isEn()
+      ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
+      : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`;
+  }
   let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = readBest();
 
   function readBest() { try { const saved=localStorage.getItem(saveKey(BEST_KEY)); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
@@ -311,9 +322,10 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
       const s0 = CIRCUIT.pts[startIdx];
       const lineW = (s0.roadW || 20) * 0.92;
       finishMesh = MeshBuilder.CreateBox('raceFinishLine', { width: lineW, height: 0.05, depth: 2.0 }, scene);
-      finishMesh.position.set(s0.x, 0.03, s0.z);
+      finishMesh.position.set(s0.x, 0.04, s0.z);
       finishMesh.rotation.y = Math.atan2(s0.dx, s0.dz);
       finishMat = new StandardMaterial('raceFinishMat', scene);
+      finishMat.zOffset = -2;
       finishMat.diffuseColor = new Color3(1, 1, 1);
       finishMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
       try {
@@ -383,13 +395,15 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
        الأولى، فالقيمة الصح صفر من أول لحظة. */
     arrowDeg = 0;
     if (arrowEl) { arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(0deg)'; arrowEl.title = ''; }
+    if (actions) actions.hidden = true;
+    countdownText();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
     try { document.body.classList.add('racing'); } catch (e) {}
-    if (hud.setJob) hud.setJob(isEn() ? ('Race · closed circuit · ' + (laps === 1 ? '1 lap' : laps + ' laps') + ' · 8 gates') : ('سباق · حلبة مقفولة · ' + (laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات') + ' · ' + digits(8) + ' بوابات'));
-    /* b384 (صوفيا): مفيش أي سطر في اللعبة بيقول إن البوابات بالترتيب — اللاعب يعدّي
-       البوابة الغلط ويستنى. السطر ده بيظهر مع بداية السباق. */
-    try { if (hud.toast) hud.toast(isEn() ? '8 gates in order — no skipping ahead' : '٨ بوابات بالترتيب — متعديش بوابة قبل اللي قبلها', 5000, 'info'); } catch (e) {}
+    /* b407: سطر المشوار كان بيكرر نفس كلام صندوق العد التنازلي تحته بالظبط — بيتشال
+       والعد التنازلي هو اللي بيقول القواعد. */
+    if (hud.setJob) hud.setJob('');
+
   }
 
   function stop() {
@@ -397,6 +411,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     state = 'idle'; dispose();
     try { document.body.classList.remove('racing'); } catch (e) {}
     if (box) box.hidden = true;
+    if (actions) actions.hidden = true;
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
   }
 
@@ -423,9 +438,15 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     const myPlace = finishOrder.indexOf('me') + 1;
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
-    if (big) big.innerHTML = isEn()
-      ? ('P' + myPlace + ' / ' + totalRacers + '<br>' + secs.toFixed(1) + ' s')
-      : ('المركز ' + digits(myPlace) + ' / ' + digits(totalRacers) + '<br>' + digits(secs.toFixed(1)) + ' ث');
+    if (big) big.classList.remove('rnum');
+    const won = myPlace === 1;
+    const heading = isEn() ? (won ? 'You won' : 'You lost') : (won ? 'كسبت السباق' : 'خسرت السباق');
+    if (big) big.innerHTML = heading + '<br>' + (isEn()
+      ? ('P' + myPlace + ' / ' + totalRacers + ' · ' + secs.toFixed(1) + ' s')
+      : ('المركز ' + digits(myPlace) + ' / ' + digits(totalRacers) + ' · ' + digits(secs.toFixed(1)) + ' ث'));
+    if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
+    if (timeEl) timeEl.textContent = fmtTime(secs);
+    if (arrowEl) arrowEl.style.display = 'none';
     if (sub) {
       /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
       const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
@@ -442,14 +463,12 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
-    if (hud.setJob) hud.setJob(isEn() ? ('Race done · ' + fmtTime(secs) + ' · +' + prize + ' EGP') : ('سباق خلص · ' + fmtTime(secs) + ' · +' + prize + ' ج.م'));   // b374: الـHUD لاتيني بالكامل
-    /* b380: ٧ ثواني كانت بتختفي قبل ما اللاعب يقرا الأرقام. بقت ١٤ ثانية + أي لمسة
-       على الشاشة تقفلها فورًا. */
-    finishTimer=setTimeout(stop, 14000);
-    if (box && !box.__ct4Tap) {
-      box.__ct4Tap = true;
-      box.addEventListener('click', () => { if (state === 'done') stop(); });
-    }
+    /* b407: كان سطر الـHUD بيفضل ظاهر تحت كارت النتيجة وبيدخل تحت الأزرار. الكارت
+       بيقول الوقت والجايزة، فالسطر بيتشال لحد ما اللاعب يخرج من النتيجة. */
+    if (hud.setJob) hud.setJob('');
+    if (retry) retry.textContent = isEn() ? 'Race again' : 'العب تاني';
+    if (leave) leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة';
+    if (actions) actions.hidden = false;
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
 
@@ -469,11 +488,7 @@ export function createRace(scene, taxi, hud, jobs, traffic) {
     }
     if (state === 'count') {
       cd -= dt;
-      const n = Math.max(1, Math.ceil(cd));
-      if (big) big.textContent = cd > 0 ? String(n) : (isEn() ? 'Go!' : 'يلا!');
-      /* b346: العنوان الفرعي في العد التنازلي كان بيكرر نفس سطر المشوار اللي تحت العربية —
-         بقى فاضي، والعدّاد الكبير لوحده هو اللي بيبان. */
-      if (sub) sub.textContent = '';
+      countdownText();
       if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; }
       return;
     }

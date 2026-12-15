@@ -1,5 +1,5 @@
 import { saveKey } from './qa-mode.js';
-import { isEn, money as fmtMoney, t as tr, tLine } from './i18n.js';
+import { isEn, money as fmtMoney, num, t as tr, tLine } from './i18n.js';
 import { humanActor } from './character-asset.js';
 // باص المهام: أنواع (مشوار / بعدّاد وقت / توصيل / وقفات / مطاردة) + عداد أجرة + بقشيش + محفظة
 // التصميم منقول من 3.1.0 (modules/missions.js) ومكتوب من جديد على محرك 4.0
@@ -388,7 +388,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     walkAway=null; paxModel.hide(); ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
-    say(tr('وقّف جنب أي راكب على الأسفلت، هيركب تلقائي'));
+    say(tr('وقّف جنب أي راكب على الأسفلت، هيركب لوحده'));
     showWaiting();
   }
 
@@ -698,11 +698,11 @@ export function createJobs(scene, taxi, hud) {
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
         if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+Math.round(nd)+tr(' م · وقّف جوّه الدايرة')));
-        else say(tr('وقّف جنب أي راكب على الأسفلت، هيركب تلقائي'));
+        else say(tr('وقّف جنب أي راكب على الأسفلت، هيركب لوحده'));
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say(tr('قرّب ناحية الأسفلت عشان الراكب يركب'));
-      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدي لأقل من ٢٠ كم/س، الراكب هيركب تلقائي'));
+      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدي لأقل من ٢٠ كم/س، الراكب هيركب لوحده'));
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
@@ -748,8 +748,8 @@ export function createJobs(scene, taxi, hud) {
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;
-          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : tr('قف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب'), 3200, 'warn');
-          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : tr('قف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب'));
+          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : tr('وقّف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب'), 3200, 'warn');
+          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : tr('وقّف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب'));
         }
       } else {
         J.ringHint = false;
@@ -1011,7 +1011,7 @@ export function createJobs(scene, taxi, hud) {
       paxModel.show();
       markAt(J.pick, false);
       const clamped = sd < m - 1;
-      return { requested: m, straight: Math.round(sd), clamped, why: clamped ? 'الشارع/حدود الخريطة أقصر من المسافة المطلوبة' : null,
+      return { requested: m, straight: Math.round(sd), clamped, why: clamped ? (isEn() ? 'Available trip is shorter than requested — asked ' + m + ' m, got ' + Math.round(sd) + ' m' : 'المشوار المتاح أقصر من المسافة المطلوبة — المطلوب ' + num(m) + ' م، المتاح ' + num(Math.round(sd)) + ' م') : null,
         street: st ? st.id : null, drop: [Math.round(drop.x), Math.round(drop.z)], place: J.legs[0].place };
     },
     // للفحص (?qa=1 بس): عيّنات من مولّد نقاط المشاوير الحقيقي — النقطة النهائية بعد الفلترة
