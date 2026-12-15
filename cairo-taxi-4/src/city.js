@@ -210,7 +210,7 @@ function addInst(map, id, mtx, col) {
    ده لما اللاعب يتحرك ٢٠ متر، مش كل فريم، فالتكلفة ~٠٫٣ مللي كل شوية ورفع واحد للـGPU
    كل ٢٠ متر. مفيش نسخ جديدة ومفيش هندسة جديدة: اللي قريب زي ما هو بالحرف. */
 const LOD_GROUPS = [];
-const LOD_DIST = { acUnit: 80, tlPostU: 90, lampPostU: 95, roofDishes: 110, palmFronds: 130, barrier_steel: 150, barrier_stripe: 150, trM: 150, trafficDetail: 160 };
+const LOD_DIST = { acUnit: 70, tlPostU: 80, lampPostU: 85, roofDishes: 70, palmFronds: 70, barrier_steel: 70, barrier_stripe: 70, trM: 90, trafficDetail: 100, cornicheRail: 70 };
 let lodPX = 1e9, lodPZ = 1e9;
 export function updateCityLOD(px, pz) {
   if (!LOD_GROUPS.length) return null;
