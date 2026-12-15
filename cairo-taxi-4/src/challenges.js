@@ -117,6 +117,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
   function showResultBanner(text, ok) {
     const el = ensureResEl();
     if (!el) return;
+    el.style.display = 'block';   // b450: start() بيحط display:none — لازم البانر يرجّع نفسه
     el.innerHTML = text;
     el.style.background = ok ? '#0d2418' : '#2a0d0f';
     el.style.border = '1px solid ' + (ok ? '#2ECC71' : '#E5484D');
@@ -202,7 +203,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
        اللي شغال. التحدي بيمشي في المدينة الفاضية بس. */
     try { if (opts && opts.canStart && !opts.canStart()) { if (hud && hud.toast) hud.toast('خلّص اللي في إيدك الأول', 2600, 'warn'); return; } } catch (e) {}
     dispose();
-    if (resEl) resEl.style.display = 'none';
+    if (resEl) { clearTimeout(resTimer); resEl.style.opacity = '0'; resEl.style.display = 'none'; }
     /* b398: عدّاد الخدوش بقى من **نفس مصدر نظام التصادم** (hitLog بـcounted:true) مش من
        هبوط السرعة. قبل كده كان ٣ أرقام لنفس المحاولة: الشاشة بتعرض الضرر (٩)،
        الميدالية بتعدّ هبوطات (١-٢)، وhitLog بيعدّ تصادمات (٥). */
