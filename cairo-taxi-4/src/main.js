@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b444';
+const BUILD = 'b445';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1014,7 +1014,31 @@ async function boot() {
     chalStats: () => { try { const s = chals && chals.stats ? chals.stats() : []; try { console.log('[ct4chal] ' + JSON.stringify(s)); } catch (e) {} return s; } catch (e) { return []; } },
     setLang: (v) => setLang(v),
     daily: () => daily,
-    chalsObj: () => (qaActive() ? chals : null),   // b444 QA: لإنهاء تحدي زمني/دريفت وفحص كارت النتيجة (مقفول برّه ?qa=1)
+    chalsObj: () => (qaActive() ? chals : null),
+    /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
+    perfSystems: () => {
+      const out = [];
+      for (const k in SYS) out.push({ name: k, ema: +SYS[k].ema.toFixed(2), last: +SYS[k].last.toFixed(2), max: +SYS[k].max.toFixed(1) });
+      out.sort((a, b) => b.ema - a.ema);
+      return out;
+    },
+    hitches: () => HITCHES.slice(-12),
+    heapMb: () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null),
+    triBreakdown: () => {
+      const g = Object.create(null);
+      for (const m of scene.meshes) {
+        if (!m.isEnabled || !m.isEnabled() || !m.getTotalIndices) continue;
+        const inst = (m.instances && m.instances.length) || (m.thinInstanceCount || 0) || 1;
+        const tri = (m.getTotalIndices() / 3) * inst;
+        if (!(tri >= 1)) continue;
+        const key = (m.name || 'mesh').split(/[_\-.]/)[0].slice(0, 14);
+        const r = g[key] || (g[key] = { group: key, tri: 0, meshes: 0 });
+        r.tri += tri; r.meshes++;
+      }
+      const arr = Object.keys(g).map((k) => g[k]).sort((a, b) => b.tri - a.tri);
+      let total = 0; for (const r of arr) total += r.tri;
+      return { total: Math.round(total), groups: arr.slice(0, 12).map((r) => ({ group: r.group, tri: Math.round(r.tri), meshes: r.meshes })) };
+    },   // b444 QA: لإنهاء تحدي زمني/دريفت وفحص كارت النتيجة (مقفول برّه ?qa=1)
     paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
     lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
     hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
@@ -1468,7 +1492,26 @@ try {
 } catch (e) {}
 let padOn = false, padMesh = null;
 // تشخيص (QA فقط): أي update بيرمي، اسمه يتطبع قبل ما الإيرور يطلع — على مستوى الموديول عشان كل المستدعين يشوفوه
-const upd = (n, f) => { if (!__CT4_QA_BUILD__) return f(); try { return f(); } catch (e) { try { console.error('[UPDATE_FAIL] ' + n + ' :: ' + (e && e.message)); } catch (_) {} throw e; } };
+/* b445: قياس كل نظام على حدة. performance.now() مرتين لكل نظام (~١٢ نظام = ~٣ ميكروثانية
+   في الفريم) مقابل إننا نعرف مين اللي بياكل الوقت على تليفون حقيقي.
+   الأرقام دي بتظهر في الشريط التشخيصي وبتتقري بـ__ct4.perfSystems(). */
+const SYS = Object.create(null);
+let sysFrameTop = '', sysFrameTopMs = 0;          // أكبر نظام في الفريم الحالي
+const HITCHES = [];                                // فريمات > 80ms: مين كان السبب
+let _heapPrev = 0;                                 // b445: حجم الـheap في الفريم اللي فات (كشف GC)
+function sysAdd(name, ms) {
+  let r = SYS[name];
+  if (!r) r = SYS[name] = { ema: ms, max: 0, last: 0 };
+  r.last = ms;
+  r.ema = r.ema ? r.ema * 0.88 + ms * 0.12 : ms;
+  if (ms > r.max) r.max = ms;
+  if (ms > sysFrameTopMs) { sysFrameTopMs = ms; sysFrameTop = name; }
+}
+const upd = (n, f) => {
+  const t0 = performance.now();
+  if (!__CT4_QA_BUILD__) { try { return f(); } finally { sysAdd(n, performance.now() - t0); } }
+  try { return f(); } catch (e) { try { console.error('[UPDATE_FAIL] ' + n + ' :: ' + (e && e.message)); } catch (_) {} throw e; } finally { sysAdd(n, performance.now() - t0); }
+};
 let qaSkipRender = false;
 let guideAcc = 0;
 let physicsTime = 0, groundColliderHandle;
@@ -1897,9 +1940,17 @@ function fpsChipTick(dtMs) {
       const dr = glFrames ? Math.round(glDraw / glFrames) : 0;
       const tr = glFrames ? Math.round(glTri / glFrames) : 0;
       /* b441: تلات سطور قصيرة بعرض ~١١٨ بكسل بدل سطر واحد ٣١٣ بكسل */
+      /* b445: أبطأ ٣ أنظمة في السطر الرابع — من غير الرقم ده أي تحسين أداء تخمين */
+      let slow = '';
+      try {
+        const arr = [];
+        for (const k in SYS) arr.push([k, SYS[k].ema]);
+        arr.sort((a, b) => b[1] - a[1]);
+        slow = '\n' + arr.slice(0, 3).map((x) => x[0].slice(0, 5) + ' ' + x[1].toFixed(1)).join(' · ');
+      } catch (e) {}
       fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
-        's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr);
+        's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
       fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
       /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
       if (fps > 0 && fps < 25 && performance.now() > 3000) {
@@ -1912,6 +1963,7 @@ function fpsChipTick(dtMs) {
 
 function loop() {
   const _t0 = performance.now();
+  sysFrameTop = ''; sysFrameTopMs = 0;
   if (!_bootMarked) { _bootMarked = true; try { if (window.__ct4) window.__ct4.bootMs = Math.round(performance.now()); } catch (e) {} }
   modalTick();
   // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
@@ -1960,6 +2012,7 @@ function loop() {
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
+  const _tp = performance.now();
   let steps = 0, driftMeters = 0;
   while (physAcc >= FIXED && steps < 15) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
@@ -2035,6 +2088,7 @@ function loop() {
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
   if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
+  sysAdd('phys', performance.now() - _tp);
   // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
   // بعد ١٫٥ ث من الوقوف فعليًا — مش أثناء نزولها من وضع السبون (ده كان بيغيّر التسارع)
   if (Math.abs(taxi.speed) < 1.0 && taxi.root.position.y > 0.55) perchedT += dt; else perchedT = 0;
@@ -2042,7 +2096,7 @@ function loop() {
     const lv = taxi.body.linvel();
     if (lv.y > -2.5) taxi.body.setLinvel({ x: lv.x, y: -2.5, z: lv.z }, true);
   }
-  taxi.syncVisual();
+  { const _ts = performance.now(); taxi.syncVisual(); sysAdd('sync', performance.now() - _ts); }
   // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
   {
     // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
@@ -2100,10 +2154,9 @@ function loop() {
     const step = 0.15 * dt;
     cam.fov += Math.max(-step, Math.min(step, base + extra - cam.fov));
   }
-  updateCamera(dt);
-  renderFrame();
+  { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
-  hud.update(dt, taxi, engine);
+  { const _th = performance.now(); hud.update(dt, taxi, engine); sysAdd('hud', performance.now() - _th); }
   if (eco) {
     const es = eco.state();
     /* b407: كانت بتتكرر كل ١٢ ثانية طول ما التانك تحت ٢٢٪ — اللاعب شافها مرتين ورا بعض.
@@ -2116,6 +2169,23 @@ function loop() {
   }
   tuneRenderScale(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);
+  /* b445: أي فريم > 80ms بيتسجل مع النظام اللي واخد أكبر وقت فيه — النطّات كانت
+     بتحصل من غير ما نعرف مين السبب. */
+  try {
+    const fm = performance.now() - _t0;
+    let heap = 0, dMb = 0;
+    try {
+      if (performance.memory) {
+        heap = performance.memory.usedJSHeapSize;
+        dMb = _heapPrev ? (heap - _heapPrev) / 1048576 : 0;
+        _heapPrev = heap;
+      }
+    } catch (e) {}
+    if (fm > 80) {
+      HITCHES.push({ ms: Math.round(fm), top: sysFrameTop || '?', topMs: Math.round(sysFrameTopMs * 10) / 10, heapMb: Math.round(heap / 1048576), dMb: Math.round(dMb * 10) / 10 });
+      if (HITCHES.length > 60) HITCHES.shift();
+    }
+  } catch (e) {}
 }
 
 const _tmpTarget = new Vector3();

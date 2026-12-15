@@ -467,13 +467,13 @@ export function createHUD(opts) {
     txt = tLine(txt);   // شبكة أمان: أي نص ديناميكي بيتترجم قبل العرض
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
     const intro = document.getElementById('intro');
-    if (cardEl || (intro && !intro.hidden)) return;
+    if (cardEl || (intro && !intro.hidden)) return false;   // b445: بنقول للمتصل إن التوست مظهرش
     /* b408: كارت نتيجة السباق فوق الكل — التوست كان بيترسم فوق زرار «العب تاني»
        و«ارجع للسواقة» ويغطي نصهم (مينا). أي توست وقت النتيجة بيتشال. */
     const raceEl = document.getElementById('race');
     if (raceEl && !raceEl.hidden) {
       const acts = raceEl.querySelector('.race-actions');
-      if (acts && !acts.hidden) return;
+      if (acts && !acts.hidden) return false;
     }
     const now = performance.now();
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
@@ -483,7 +483,7 @@ export function createHUD(opts) {
       // لما مصدرين مختلفين (الاقتصاد والـHUD) بيقولوا نفس الكلام
       // b309: كان بيرجع قبل toastUp(true) — فلو الكلاس اتشال بتايمر توست قديم،
       // التوست بيفضل ظاهر والكلاس مش راجع، وأي قاعدة مبنية عليه (تلميح ▲) تفضل مكسورة
-      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; toastUp(true); return; }
+      if (s.until > now && s.el.textContent === txt) { s.until = now + ms; toastUp(true); return true; }
     }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {
@@ -505,7 +505,7 @@ export function createHUD(opts) {
       // سطر التعليق (الحافة/التعليق) لازم يوصل حتى لو فيه توست خبطة: بياخد الخانة
       // التانية بدل ما يتشال، لأن لحظة الخبطة هي بالظبط لحظة ما اللاعب بيتعلق.
       if (group === 'kerb') slot = TOASTS[0].pri >= TOASTS[1].pri ? 1 : 0;
-      else if (pri < TOASTS[slot].pri) return;
+      else if (pri < TOASTS[slot].pri) return false;
     } else if (busy(TOASTS[0])) slot = 1;
     const s = TOASTS[slot];
     s.group=group;
@@ -518,6 +518,9 @@ export function createHUD(opts) {
     s.el.style.cssText = toastPos(slot) + toastLook() +
       'z-index:9999;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
+      /* b445: نص طويل (زي نتيجة تحدي: «الاسم · الزمن · ميدالية · مبلغ») كان بيتقصّر
+         بـ«…». بقى بيلف سطرين بدل ما يتقطع. */
+      (txt.length > 44 ? 'white-space:normal;overflow:visible;text-overflow:clip;' : '') +
       (TSTYLE[type] || 'background:rgba(8,16,24,.92);border:1px solid rgba(120,190,255,.28);color:#eaf2ff');
     s.el.style.opacity = '1';
     s.until = now + (ms || 3600);
@@ -525,6 +528,7 @@ export function createHUD(opts) {
     clearTimeout(s.timer);
     s.timer = setTimeout(() => { s.el.style.opacity = '0'; s.until = 0; s.pri = -1; toastUp(anyToast()); }, ms || 3600);
     toastUp(true);
+    return true;
   }
   const setActive = (obj, key) => { for (const k in obj) obj[k].classList.toggle('act', k === key); };
   let lastKmh = -1;
@@ -889,7 +893,7 @@ export function createHUD(opts) {
       try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
       showToast(txt, ms, undefined, group); return true;
     },
-    toast(txt,ms,type,group){showToast(txt,ms,type,group);},
+    toast(txt,ms,type,group){return showToast(txt,ms,type,group);},   // b445: بيرجّع هل ظهر فعلًا
     hideToastGroup(group){
       for(const s of TOASTS)if(s.group===group&&s.until){
         clearTimeout(s.timer);s.until=0;s.pri=-1;s.el.style.opacity='0';
