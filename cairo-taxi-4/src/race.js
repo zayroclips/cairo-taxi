@@ -413,6 +413,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (box) box.hidden = true;
     if (actions) actions.hidden = true;
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
+    /* b408: توست الاستعادة كان بيفضل ظاهر شوية بعد «ارجع للسواقة» — بيتشال مع الخروج. */
+    try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
   }
 
   function finish(secs=elapsed) {

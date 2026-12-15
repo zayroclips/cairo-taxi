@@ -10,7 +10,10 @@ import { createStations } from './stations.js';
 import { createVendors } from './vendors.js';
 
 const CFG = {
-  fuel: { idle: 0.03, perSpeed: 0.12, price: 1.2 },
+  /* b408: القياس الحقيقي: ٠٫٣٪ في الدقيقة واقف و٠٫٩٪ وأنا ماشي — تانك بيكفّي ساعتين،
+     فالمحطة والتحذير مالهمش لازمة في جلسة عادية. الرقم اتضاعف ٥ مرات:
+     تانك ≈ ٤٥ دقيقة سواقة، والتحذير بيظهر في جلسة طويلة. */
+  fuel: { idle: 0.15, perSpeed: 0.6, price: 1.2 },
   repairFare: 0.5,   // b371: refuelRate/repairRate كانوا معرّفين ومش مستخدمين
   towPct: 0.25, towRefill: 25,   // فوق سقف تحذير البنزين (٢٠) بـ٥ نقط، فالتحذير مايطلعش في نفس لحظة الونش   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
   violFine: 60, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,

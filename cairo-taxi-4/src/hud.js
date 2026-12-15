@@ -463,6 +463,13 @@ export function createHUD(opts) {
     // كارت نتيجة المشوار فوق كل حاجة: توست فوقه بيبقى نصوص متراكبة على بعض
     const intro = document.getElementById('intro');
     if (cardEl || (intro && !intro.hidden)) return;
+    /* b408: كارت نتيجة السباق فوق الكل — التوست كان بيترسم فوق زرار «العب تاني»
+       و«ارجع للسواقة» ويغطي نصهم (مينا). أي توست وقت النتيجة بيتشال. */
+    const raceEl = document.getElementById('race');
+    if (raceEl && !raceEl.hidden) {
+      const acts = raceEl.querySelector('.race-actions');
+      if (acts && !acts.hidden) return;
+    }
     const now = performance.now();
     // نفس النص ظاهر خلاص؟ بنمدد وقته بدل ما نضيف توست تاني — الضغط المتكرر
     // على «شارك» كان بيطلع توستين متطابقين فوق بعض

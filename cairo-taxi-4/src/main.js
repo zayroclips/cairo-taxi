@@ -52,7 +52,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b407';
+const BUILD = 'b408';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2008,8 +2008,12 @@ function updateCamera(dt) {
   // والطريق قدامها يبان (كانت 8.4/3.5 والعربية كانت بتغطي تلت الشاشة)
   /* b304: ٨م ورا و٤م فوق بدل 11.8/5.0 — مع الـFOV الجديد ده اللي بيخلّي العربية في التلت
      السفلي من غير ما تبقى بعيدة. التنعيم أسّي: 1-exp(-k·dt) بـk=8 للمكان وk=12 للتصويب. */
-  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
-  const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35;
+  /* b408: في اللفات الحادة كانت الكاميرا قريبة جدًا وبتقص العربية (مينا). بنبعد
+     وبنعلي شوية مع معدل الدوران — أقل من متر ونص، وبيرجع لطبيعته في الخط المستقيم. */
+  const turnYaw = Math.abs(taxi.speed || 0) > 1 ? Math.abs(taxi.body.angvel().y) : 0;
+  const turnK = Math.min(1, turnYaw * 0.9);
+  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8 + turnK * 1.4;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
+  const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35 + turnK * 0.35;
   const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back));
   const lerp = 1 - Math.exp(-8 * dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
