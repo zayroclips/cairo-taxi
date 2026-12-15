@@ -111,6 +111,9 @@ export function createHUD(opts) {
   };
   const cashEl = document.getElementById('cash');
   const fuelBar = document.getElementById('fuelbar');
+  const fuelLbl = fuelBar ? fuelBar.parentNode.querySelector('b') : null;
+  const turbLbl = (() => { const b = document.getElementById('turbbar'); return b ? b.parentNode.querySelector('b') : null; })();
+  let fuelTxt = '', turbTxt = '';
   const dmgBar = document.getElementById('dmgbar');
   const turbBar = document.getElementById('turbbar');
   // سطر الإرشاد ناحية الهدف (لف يمين في شارع …)
@@ -860,8 +863,12 @@ export function createHUD(opts) {
     },
     setEco(o) {
       if (fuelBar) {
-        fuelBar.style.width = Math.max(0, Math.min(100, o.fuel)) + '%';
-        fuelBar.parentNode.classList.toggle('low', o.fuel < 20);
+        const fv = Math.max(0, Math.min(100, o.fuel));
+        fuelBar.style.width = fv + '%';
+        fuelBar.parentNode.classList.toggle('low', fv < 20);
+        /* b430: رقم النسبة جنب الاسم — العمود لوحده مش بيقول حاجة */
+        /* b430: النسبة معزولة بـLRI/PDI — من غير كده «100%» بتتقري «%100» في العربي */
+        if (fuelLbl) { const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069'; if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; } }
       }
       if (dmgBar) {
         dmgBar.style.width = Math.max(0, Math.min(100, o.dmg * 100)) + '%';
@@ -891,7 +898,10 @@ export function createHUD(opts) {
     setTurbo(meter, active) {
       if (!turbBar) return;
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);
-      if (w !== turboW) { turbBar.style.width = w + '%'; turboW = w; }
+      if (w !== turboW) {
+        turbBar.style.width = w + '%'; turboW = w;
+        if (turbLbl) { const nx = (isEn() ? 'Nitro ' : 'نيترو ') + '\u2066' + w + '%\u2069'; if (nx !== turbTxt) { turbTxt = nx; turbLbl.textContent = nx; } }
+      }
       const box = turbBar.parentNode;
       if (box && box.classList.contains('on') !== !!active) box.classList.toggle('on', !!active);
     },

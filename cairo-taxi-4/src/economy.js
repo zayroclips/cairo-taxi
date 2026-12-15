@@ -16,7 +16,9 @@ const CFG = {
   /* b411: المنحنى اتظبط على قياسين: تانك ≈ ٤٣ دقيقة عند ٣٠ كم/س و≈ ٢٢ دقيقة عند أقصى
      سرعة. الحد الثابت هو اللي بيرفع الاستهلاك، وميل السرعة رجع قريب من أصله لأن 0.6
      كان بيخنق عند ١٠٠+ كم/س (مينا قاست ٩–١١٪ في الدقيقة). */
-  fuel: { idle: 0.17, perSpeed: 0.13, price: 1.2 },
+  /* b430 (جرجس): كان 0.17 ثابت + سرعة بس — يعني العربية بتاكل بنزين وهي واقفة، ومفيش
+     أي علاقة بين الاستهلاك والدعس. بقى: بندرة صغيرة + دعس + سرعة. */
+  fuel: { idle: 0.01, perThrottle: 0.05, perSpeed: 0.04, price: 1.2 },
   repairFare: 0.5,   // b371: refuelRate/repairRate كانوا معرّفين ومش مستخدمين
   towPct: 0.25, towRefill: 25,   // فوق سقف تحذير البنزين (٢٠) بـ٥ نقط، فالتحذير مايطلعش في نفس لحظة الونش   // غرامة الونش ربع أجرة المشوار (كانت ٦٠% = عقوبة أقسى من التصليح)
   violFine: 60, radarWarn: 65, radarHit: 13, radarSpeed: 16.7,
@@ -306,7 +308,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     return info;
   }
 
-  function update(dt) {
+  function update(dt, inp) {
     /* b393: التربو بيرفع السرعة، وبعد ما يخلص اللاعب لسه طاير — فالتلامس بعده بثانية كان
        بياخد ضرر كامل. نافذة سماح ١.٥ ث بعد آخر تربو. */
     try { if (taxi && taxi.boost && taxi.boost > 1.01) boostGraceUntil = performance.now() + 1500; } catch (e) {}
@@ -316,8 +318,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const v = Math.abs(taxi.speed);
     const p = taxi.root.position;
 
-    // الوقود
-    E.fuel -= (CFG.fuel.idle + (v / 36) * CFG.fuel.perSpeed) * dt;
+    /* الوقود (b430): بندرة ٠٫٠١/ث + الدعس ٠٫٠٥/ث + السرعة ٠٫٠٤ عند ٣٦ م/ث.
+       يعني كروز ~٢٠ م/ث بدعس كامل ≈ ٠٫٠٨/ث → مشوار ٣ دقايق ≈ ١٥٪. والعربية الواقفة
+       من غير دعس ≈ ٠٫٠١/ث (ساعتين و٤٥ دقيقة للتفويلة). */
+    const thr = inp ? Math.max(0, Math.min(1, inp.throttle || 0)) : 0;
+    E.fuel -= (CFG.fuel.idle + thr * CFG.fuel.perThrottle + (v / 36) * CFG.fuel.perSpeed) * dt;
     if (E.fuel > 25) { fuelWarned[20] = false; fuelWarned[10] = false; }  // بعد التفويلة يرجع يحذّر تاني
     for (const th of [20, 10]) {
       if (E.fuel <= th && E.fuel > 0 && !fuelWarned[th]) {

@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b429';
+const BUILD = 'b430';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1924,7 +1924,7 @@ function loop() {
   if (jobs) upd('jobs', () => jobs.update(dt));
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
-  if (eco) upd('eco', () => eco.update(dt));
+  if (eco) upd('eco', () => eco.update(dt, inp));
   if (garage) upd('garage', () => garage.update());
   if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(dt, inp)); }
   if (audio) upd('audio', () => audio.update(taxi, inp));
