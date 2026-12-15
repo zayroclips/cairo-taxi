@@ -13,11 +13,10 @@ import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+/* b440 (أداء/حجم): الظلال والجلو اتشالوا — على الموبايل الـpreset بيقفلهم أصلاً
+   (shadow:0, glow:false) فالملفين كانوا بيتحمّلوا ومش بيشتغلوا. ١١٤ كيلو خام أوفر. */
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
-import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
-import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
-import '@babylonjs/core/Layers/effectLayerSceneComponent';
+
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
 import { makeWeather } from './weather.js';
@@ -54,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b439';
+const BUILD = 'b440';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -279,10 +278,7 @@ async function boot() {
 
   // المستويات اللي مفيهاش ظلال (متوسط) مكانش لازم تدفع خرائط ظل من الأول
   if (q.shadow > 0) {
-    shadowGen = FXP.has('noshadow') ? null : new ShadowGenerator(q.shadow, sun);
-    shadowGen.usePercentageCloserFiltering = true;
-    shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    shadowGen = null;   // b440: مفيش ظلال في أي preset (الملف اتشال من الباندل)
     markShadowPass();
   }
 
@@ -1131,13 +1127,7 @@ function applyTime(k) {
 
 // طبقة الـglow بتضيف تمريرة رسم كاملة؛ المستويات اللي فيها glow: false مش بتدفعها
 function ensureGlow() {
-  if (q.glow && !glowLayer) {
-    glowLayer = new GlowLayer('glow', scene, { blurKernelSize: 32 });
-    glowLayer.intensity = TOD[timeKey].glow;
-    if (city) for (const m of city.glowMeshes) glowLayer.addIncludedOnlyMesh(m);
-  } else if (!q.glow && glowLayer) {
-    glowLayer.dispose(); glowLayer = null;
-  }
+  glowLayer = null;   // b440: الجلو اتشال من الباندل (preset الموبايل كان بيقفله)
 }
 
 // نقاط بداية للمراجعة بالعين: ?spot=shops | sign | square | street
@@ -1195,15 +1185,8 @@ function setQuality(k) {
   if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
   if (peds) peds.setCount(q.peds);
   if (QA_REQUESTED && new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
-  if (shadowGen) shadowGen.dispose();
-  if (q.shadow > 0) {
-    shadowGen = new ShadowGenerator(q.shadow, sun);
-    shadowGen.usePercentageCloserFiltering = true;
-    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
-    markShadowPass();
-    for (const m of taxi.meshes) shadowGen.addShadowCaster(m);
-    // Match boot: do not add all city geometry to the shadow pass.
-  }
+  /* b440: مفيش ظلال — الملف اتشال من الباندل */
+  if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; }
   setupPipeline();
   ensureGlow();
   if (hud) hud.setQuality(k);
