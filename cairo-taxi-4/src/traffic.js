@@ -1,0 +1,473 @@
+import { createTrafficAssets } from './traffic-assets.js';
+// المرور: عربيات ماشية على محاور الشوارع بجسم كينماتيكي بيتصادم مع التاكسي.
+//
+// كل موديل بيتبني مرة واحدة (traffic-models.js) وبعدها بيتكرر بالـinstancing:
+// عربيات المرور كلها بتترسم في ٨ دراو كولس (٥ موديلات: ٣ منهم بميش بودي + ميش
+// تفاصيل، و٢ بلونهم المصري الثابت على ميش واحد) مهما كان عدد العربيات.
+// لون العربية بيتغير من instanceColor مش من نسخة جديدة من الموديل.
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './vehicle/traffic-models.js';
+import { STREETS, GRID } from './city.js';
+import { blobShadowMaterial } from './tex.js';
+
+// توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
+const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، مش واقف جنبه
+const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','hatch','lada','bus','micro','taxi','deliverybike','hatch','fiat','lada','taxired','truck'];
+
+export function createTraffic(scene, world, RAPIER, taxi, count) {
+  const compact = count <= 48;
+  const detail = createTrafficAssets(scene,compact);
+  const near = (() => { try { return __CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' && new URLSearchParams(location.search).has('trnear'); } catch (e) { return false; } })();
+
+  // مادة واحدة لكل عربيات المرور: اللون بييجي من الڤيرتكس (التفاصيل) ومن
+  // instanceColor (البودي)، فالمادة نفسها مش بتتغير ومفيش نسخ.
+  const carMat = new StandardMaterial('trCarMat', scene);
+  carMat.diffuseColor = new Color3(1, 1, 1);
+  carMat.specularColor = new Color3(0.26, 0.26, 0.30);
+  carMat.specularPower = 56;
+  // من غير culling: العربية جسم مقفول فمفيش وش جوّه بيتشاف، والقشرة بتفضل
+  // مرسومة من أي زاوية (الإزاز والجنوط كمان)
+  carMat.backFaceCulling = false;
+
+  function makeMesh(name, buf) {
+    const m = new Mesh(name, scene);
+    const vd = new VertexData();
+    vd.positions = buf.positions;
+    vd.indices = buf.indices;
+    vd.colors = buf.colors;
+    vd.normals = buf.normals;
+    vd.applyToMesh(m, false);
+    m.material = carMat;
+    m.isPickable = false;
+    m.hasVertexAlpha = false;
+    // الميش الأصلي مخفي: كل العربيات instances منه
+    m.isVisible = false;
+    m.alwaysSelectAsActiveMesh = true;
+    return m;
+  }
+
+  // ١) الموديلات مرة واحدة
+  const models = {};
+  const modelList = TRAFFIC_BUILDERS.map((build) => {
+    const geo = modelGeometry(build);
+    const id = geo.spec.id;
+    const m = { id, spec: geo.spec, paint: null, trim: null };
+    if (geo.paint) {
+      m.paint = makeMesh('trM_' + id + '_paint', geo.paint);
+      m.paint.registerInstancedBuffer('color', 4);
+    }
+    m.trim = makeMesh('trM_' + id + '_trim', geo.trim);
+    models[id] = m;
+    return m;
+  });
+
+  const riderMesh=makeMesh('deliveryRiderTemplate',modelGeometry(deliveryRider).trim);
+
+  // b334: ظل ملامس تحت كل عربية مرور/واقفة — ميش واحد + instances
+  const blobMat = blobShadowMaterial(scene, 'carBlob', 0.6);
+  const blobMaster = new Mesh('carBlobMaster', scene);
+  const bvd = new VertexData();
+  bvd.positions = [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1];
+  bvd.indices = [0, 1, 2, 0, 2, 3];
+  bvd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  bvd.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+  bvd.applyToMesh(blobMaster, false);
+  blobMaster.material = blobMat;
+  blobMaster.isVisible = false;
+  blobMaster.isPickable = false;
+  blobMaster.alwaysSelectAsActiveMesh = true;
+
+  // ٢) أسطول: كل عربية instance، ولون البودي من instanceColor
+  const cars = [];
+  // عدّاد لون لكل موديل: (i*3+1)%6 على بالِت ٦ ألوان بيدي لونين بس (١ و٤)
+  // فكل الفياتات كانت رمادي/بيج والكحلي والنبيتي مبيطلعوش خالص
+  const palN = {};
+  for (let i = 0; i < count; i++) {
+    const id = PATTERN[i % PATTERN.length];
+    const m = models[id];
+    const root = (m.paint || m.trim).createInstance('trafficCar' + i);
+    root.isPickable = false;
+    root.rotationQuaternion = null;
+    let trimNode = null;
+    if (m.paint) {
+      trimNode = m.trim.createInstance('trafficCar' + i + '_t');
+      trimNode.isPickable = false;
+      trimNode.rotationQuaternion = null;
+      const pal = PAINT_COLORS[id] || ['#e9e7e0'];
+      palN[id] = (palN[id] || 0) + 1;
+      root.instancedBuffers.color = Color3.FromHexString(pal[(palN[id] - 1) % pal.length]);
+    }
+    const rider=id==='deliverybike'?riderMesh.createInstance('deliveryRider'+i):null;
+    if(rider){rider.isPickable=false;rider.rotationQuaternion=null;}
+    const blob = blobMaster.createInstance('carBlob' + i);
+    blob.isPickable = false; blob.rotationQuaternion = null;
+    blob.scaling.set(m.spec.collider.hx * 1.35, 1, m.spec.collider.hz * 1.12);
+    cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0, blob });
+  }
+
+  // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
+  const crossStreets = STREETS.filter((s) => s.axis === 'x');
+  const mainStreets = STREETS.filter((s) => s.axis === 'z');
+
+  function laneOffset(s, dir) {
+    // العربية بتمشي على يمينها: على شارع محور z، الاتجاه +z يمينه -x
+    return s.axis === 'z' ? -dir * (s.w / 4) : dir * (s.w / 4);
+  }
+
+  function routes(c, candidates) {
+    const filtered=candidates.filter(s=>c.model==='bus'||c.model==='micro'?s.major:c.model==='tuk'?!s.major:true);
+    return filtered.length?filtered:(c.model==='bus'||c.model==='micro'?STREETS.filter(s=>s.major):c.model==='tuk'?STREETS.filter(s=>!s.major):candidates);
+  }
+  function setupCar(c, i) {
+    const p0 = taxi.root.position;
+    // b314: أول ٨ عربيات بتترسب حوالين اللاعب على الشوارع القريبة منه على طول —
+    // قبل كده كانت بتتقسم على الـ٢٢ شارع، فأقرب عربية كانت على ١٦٠ متر والشارع
+    // بيبان فاضي من أول ثانية اللعب.
+    const pool=routes(c,STREETS), s=(i < 8 ? (streetsNear(p0)[i % 4] || pool[i % pool.length]) : pool[i % pool.length]);
+    const dir = i % 2 ? 1 : -1;
+    c.s = s;
+    c.axis = s.axis;
+    c.dir = dir;
+    c.lane = laneOffset(s, dir);
+    c.base = 7.4 + (i % 5) * 1.35;
+    c.speed = c.base;
+    const span = tRange(s);
+    c.t = span.from + ((i * 0.137 + 0.1) % 1) * (span.to - span.from);
+    c.hy = c.spec.collider.hy;
+    const base = s.axis === 'z' ? p0.z : p0.x;
+    if (near) c.t = Math.max(s.from, Math.min(s.to, base + (i - count / 2) * 7));
+    else if (i < 8) c.t = Math.max(s.from, Math.min(s.to, base + (i - 3.5) * 22));
+    const pos = worldPos(c);
+    c.node.position.set(pos.x, 0, pos.z);
+    if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+    const ry = heading(c);
+    c.node.rotation.y = ry;
+    if (c.trimNode) c.trimNode.rotation.y = ry;
+    if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = ry; c.rider.setEnabled(true); }
+    c.rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, c.hy, pos.z).setRotation({x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)}));
+    const col = c.spec.collider;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(col.hx, col.hy, col.hz).setFriction(0.6), c.rb);
+  }
+
+  function heading(c) {
+    if (c.axis === 'z') return c.dir > 0 ? 0 : Math.PI;
+    return c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+  }
+
+  function worldPos(c) {
+    return c.axis === 'z' ? { x: c.s.c + c.lane, z: c.t } : { x: c.t, z: c.s.c + c.lane };
+  }
+
+  // توزيع مرجّح: أغلب العربيات على الشوارع القريبة من اللاعب (٢ عمودي + ٢ أفقي
+  // حواليه) بنطاق 30-150 م قدامه، والباقي موزّع على الـ22 شارع بكثافة أقل.
+  // العدد الكلي ثابت — الترجيح في المكان بس.
+  function streetsNear(p) {
+    const ns = STREETS.filter((s) => s.axis === 'z').sort((a, b) => Math.abs(a.c - p.x) - Math.abs(b.c - p.x)).slice(0, 2);
+    const ew = STREETS.filter((s) => s.axis === 'x').sort((a, b) => Math.abs(a.c - p.z) - Math.abs(b.c - p.z)).slice(0, 2);
+    return ns.concat(ew);
+  }
+
+  function relocate(c) {
+    const p = taxi.root.position;
+    const pool = routes(c,Math.random() < 0.50 ? streetsNear(p) : STREETS);
+    const s = pool[(Math.random() * pool.length) | 0];
+    c.s = s; c.axis = s.axis;
+    c.dir = Math.random() < 0.5 ? 1 : -1;
+    c.lane = laneOffset(s, c.dir);
+    const rng = tRange(s);
+    const along = s.axis === 'z' ? p.z : p.x;
+    const across = Math.abs((s.axis === 'z' ? p.x : p.z) - s.c);
+    // إعادة الترسب بعيدة عن اللاعب: قبل كده كانت بتحط عربية على ٦٠-٧٠ م منه
+    // (قفزة ١٠٠-١٠٠٠ م في إطار واحد وبتظهر قدامه) — دلوقتي ١٣٠ م على الأقل.
+    // b314: النطاق بقى ٤٥–١٤٠ م **ورا الكاميرا أو على جنبها** بدل ١٣٠ م+ في أي
+    // اتجاه. قبل كده العربية كانت بتتنقل بعيد عشان ما تظهرش قدام اللاعب، والنتيجة
+    // إن الشارع حواليه كان فاضي. الشرط الجديد: قريبة، بس مش في مجال النظر.
+    const cam0 = scene.activeCamera;
+    let fx = null;
+    try { const r0 = cam0.getForwardRay(1); fx = r0 ? r0.direction : null; } catch (e) { fx = null; }
+    let t = 0;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const off = across < 45
+        ? (45 + Math.random() * 95) * (Math.random() < 0.5 ? 1 : -1)
+        : (Math.random() - 0.5) * (rng.to - rng.from);
+      t = Math.max(rng.from, Math.min(rng.to, along + off));
+      const q = s.axis === 'z' ? { x: s.c + c.lane, z: t } : { x: t, z: s.c + c.lane };
+      const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 40 || d > 145) continue;
+      if (fx && (dx * fx.x + dz * fx.z) / d > 0.2) continue;   // قدام اللاعب = ممنوع
+      break;
+    }
+    // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
+    // النقطة بالظبط (فجوة ٠ متر) والفرق بينهم مابيتصلّحش لوحدهم
+    const need = c.spec.collider.hz * 2 + 2.2;
+    for (let k = 0; k < 12; k++) {
+      let clash = false;
+      for (const o of cars) {
+        if (o === c || o.s !== s || o.dir !== c.dir) continue;
+        if (Math.abs(o.t - t) < need) { clash = true; break; }
+      }
+      if (!clash) break;
+      t += (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * need;
+    }
+    c.t = Math.max(rng.from, Math.min(rng.to, t));
+    const pos = worldPos(c);
+    c.node.position.set(pos.x, 0, pos.z);
+    if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+    const ry = heading(c);
+    c.node.rotation.y = ry;
+    if (c.trimNode) c.trimNode.rotation.y = ry;
+    if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = ry; c.rider.setEnabled(true); }
+    if (c.rb) {
+      const p3={x:pos.x,y:c.hy,z:pos.z},rot={x:0,y:Math.sin(ry/2),z:0,w:Math.cos(ry/2)};
+      c.rb.setTranslation(p3,true);c.rb.setRotation(rot,true);
+      c.rb.setNextKinematicTranslation(p3);c.rb.setNextKinematicRotation(rot);
+    }
+    return c.t;
+  }
+
+  // ضفة النيل = غرب أقصى شارع طول. شوارع العرض بتتقص عليها، وإلا العربية
+  // بتمشي آخر ٨ متر على المية (حد الشارع -٤٧٠ والنهر بيبدأ من -٤٦٢).
+  const NILE_BANK = Math.min(...STREETS.filter((x) => x.axis === 'z').map((x) => x.c - x.w / 2));
+  const T_RANGE = new Map(STREETS.map((x) => [x.id, x.axis === 'x'
+    ? { from: Math.max(x.from, NILE_BANK + 2.5), to: x.to - 9 } : { from: x.from + 9, to: x.to - 9 }]));
+  const tRange = (x) => T_RANGE.get(x.id);
+
+  for (let i = 0; i < count; i++) setupCar(cars[i], i);
+
+  // b329: عربيات واقفة على الكيرب — آخر عربيات الأسطول بتتقفل مكانها على حرف
+  // الرصيف في الشوارع القريبة من اللاعب، بسرعة صفر ومش بتتحرك ولا بتتنقل.
+  const PARKED_COUNT = 12;
+  const parkedCars = [];
+  {
+    const p0 = taxi.root.position;
+    const near4 = streetsNear(p0);
+    for (let k = 0; k < PARKED_COUNT; k++) {
+      const c = cars[count - 1 - k];
+      if (!c) break;
+      const s0 = near4[k % near4.length];
+      c.parked = true; c.s = s0; c.axis = s0.axis; c.dir = k % 2 ? 1 : -1;
+      const edge = s0.w / 2 - 1.55;           // على الكيرب، مش في الحارة
+      c.lane = s0.axis === 'z' ? -c.dir * edge : c.dir * edge;
+      const rng = tRange(s0);
+      const along = s0.axis === 'z' ? p0.z : p0.x;
+      let t = Math.max(rng.from, Math.min(rng.to, along + (k - PARKED_COUNT / 2) * 9.5));
+      for (let g = 0; g < 10; g++) {
+        let clash = false;
+        for (const o of parkedCars) { if (o.s === s0 && Math.abs(o.t - t) < 7.6) { clash = true; break; } }
+        if (!clash) break;
+        t += 7.8;
+      }
+      c.t = Math.max(rng.from, Math.min(rng.to, t));
+      c.base = 0; c.speed = 0;
+      const pos = worldPos(c), ry = heading(c);
+      c.node.position.set(pos.x, 0, pos.z); c.node.rotation.y = ry;
+      if (c.trimNode) { c.trimNode.position.set(pos.x, 0, pos.z); c.trimNode.rotation.y = ry; }
+      if (c.rider) c.rider.setEnabled(false);
+      if (c.rb) {
+        const p3 = { x: pos.x, y: c.hy, z: pos.z }, rot = { x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) };
+        c.rb.setTranslation(p3, true); c.rb.setNextKinematicTranslation(p3);
+        c.rb.setRotation(rot, true); c.rb.setNextKinematicRotation(rot);
+      }
+      parkedCars.push(c);
+    }
+  }
+
+  // ٤) سواقة: مسافة أمان عن اللي قدامه، أولوية للشوارع الرئيسية عند التقاطعات،
+  //    ووقوف ورا التاكسي لو واقف في حارته (بدل ما يخبطه ويقلبه)
+  // أقصى سرعة العربية لسه تقدر تقف منها قبل مسافة معيّنة (فرملة a)
+  function vFor(room, a) {
+    return room <= 0 ? 0 : Math.sqrt(2 * a * room);
+  }
+
+  function targetSpeed(c) {
+    let target = c.base;
+    // اللي قدامه في نفس الحارة. القاعدة القديمة (gap-7)*1.1 كانت بتسمح
+    // لعربية بسرعة ٢٥ كم/س تدخل في اللي قدامها وهو واقف (مابتحسبش مسافة
+    // الفرملة) — بان في الطابور اللي بيقف ورا التاكسي: فجوة ٣٫٢ م بين عربيتين
+    for (const o of cars) {
+      if (o === c || o.parked || o.s !== c.s || o.dir !== c.dir) continue;
+      const gap = (o.t - c.t) * c.dir;
+      if (gap > 0 && gap < 26) target = Math.min(target, vFor(gap - Math.max(6.5,c.spec.collider.hz+o.spec.collider.hz+2.2), 7.5));
+    }
+    // التاكسي لو واقف/ماشي في الحارة
+    const p = taxi.root.position;
+    if (c.axis === 'z' && Math.abs(p.x - (c.s.c + c.lane)) < 2.4) {
+      const d = (p.z - c.t) * c.dir;
+      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
+    } else if (c.axis === 'x' && Math.abs(p.z - (c.s.c + c.lane)) < 2.4) {
+      const d = (p.x - c.t) * c.dir;
+      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
+    }
+    // التقاطعات: الشوارع الفرعية (محور x) بتدي أولوية للرئيسية (محور z)
+    if (c.axis === 'x') {
+      for (const zs of mainStreets) {
+        const d = (zs.c - c.t) * c.dir;
+        if (d > 0 && d < 13) {
+          let busy = false;
+          for (const o of cars) {
+            if (o === c || o.s !== zs) continue;
+            if (Math.abs(o.t - c.s.c) < 9) { busy = true; break; }
+          }
+          if (busy) target = Math.min(target, vFor(d - 5, 4.2));
+        }
+      }
+    }
+    return target;
+  }
+
+  let first = true;
+
+  // إشارات المرور: دورة ١٤ ثانية (٧ شمال-جنوب و٧ شرق-غرب)، والعربيات بتحترمها
+  let matNS = null, matEW = null;
+  const CYCLE = 14, HALF = 7;
+  let signalNow = 0;
+  const LENS_GREEN = new Color3(0.2, 1, 0.3), LENS_RED = new Color3(1, 0.2, 0.15);
+  function lightPhase(now) {
+    if (!matNS) { matNS = scene.getMaterialByName('tlLensNS'); matEW = scene.getMaterialByName('tlLensEW'); }
+    const p = (now / 1000) % CYCLE;
+    const nsGreen = p < HALF;
+    // عدسة الشارع اللي عليه الدور أخضر والتاني أحمر. قبل كده كان الشرقي بيفضل
+    // أحمر والعربيات بتعدّاه، والطولاني بيفضل مطفي وهو اللي ماشي
+    if (matNS) matNS.emissiveColor = nsGreen ? LENS_GREEN : LENS_RED;
+    if (matEW) matEW.emissiveColor = nsGreen ? LENS_RED : LENS_GREEN;
+    return nsGreen;
+  }
+  // أقرب تقاطع قدام العربية وهي على الأحمر: تقف قبله
+  function redAhead(c, nsGreen) {
+    const green = c.s.axis === 'z' ? nsGreen : !nsGreen;
+    if (green) return false;
+    // خط الوقوف عند حد الشارع نفسه (نص العرض + الرصيف) مش رقم ثابت: ١٠٫٥ م
+    // كانت بتخلي العربية تقف جوّه التقاطع على شوارع ٢٤ م، وكمان كانت بتتأخر
+    // عن الفرملة فبتتزحلق لحد نص التقاطع
+    const stopAt = c.s.w / 2 + Math.max(3.5,c.spec.collider.hz + 1.0);
+    const brake = (c.speed * c.speed) / 15 + 1.5; // فرملة ٧٫٥ م/ث²
+    let bd = 1e9;
+    for (let k = 0; k < GRID.n; k++) {
+      const ip = GRID.g0 + k * GRID.sp;
+      const d = (ip - c.t) * c.dir;
+      if (d > 0 && d < bd) bd = d;
+    }
+    if (bd < stopAt) return false; // دخل التقاطع خلاص — يخرج بدل ما يقف في نصه
+    return bd < stopAt + brake;
+  }
+
+  // فاصل صلب بين العربيات في نفس الحارة: الفرملة لوحدها مش ضمان — لو الإطار
+  // طويل (اللعبة بتسمح بـ٠٫٢٥ ث على الأجهزة البطيئة) أو حارة بقت زحمة بعد
+  // ترسب، عربية ممكن تدخل جوّه اللي قدامها. الباص ده بيرجّعها لآخر نقطة آمنة
+  const laneBuckets = new Map();
+  for (const s of STREETS) for (const d of [-1, 1]) laneBuckets.set(s.id + ':' + d, []);
+  function separate() {
+    for (const a of laneBuckets.values()) a.length = 0;
+    for (const c of cars) if (!c.parked) laneBuckets.get(c.s.id + ':' + c.dir).push(c);
+    for (const a of laneBuckets.values()) {
+      if (a.length < 2) continue;
+      a.sort((x, y) => (y.t - x.t) * y.dir); // من قدام لورا
+      for (let i = 1; i < a.length; i++) {
+        const front = a[i - 1], back = a[i];
+        const need = front.spec.collider.hz + back.spec.collider.hz + 0.5;
+        if ((front.t - back.t) * back.dir < need) {
+          back.t = front.t - back.dir * need;
+          back.speed = 0;
+        }
+      }
+    }
+  }
+
+  /* b426 (خطة ٨٫٦): المرور بيتوقف ويتخبى خلال السباق — عربيات الشارع كانت بتقطع
+     خط السباق وبتلخبط العدّاد. بيرجع زي ما كان أول ما اللاعب يخرج. */
+  let paused = false;
+  function pauseAll() {
+    if (paused) return;
+    paused = true;
+    for (const c of cars) { try { c.node.setEnabled(false); } catch (e) {} if (c.rider) { try { c.rider.setEnabled(false); } catch (e) {} } if (c.blob) { try { c.blob.setEnabled(false); } catch (e) {} } if (c.rb) { try { c.rb.setEnabled(false); } catch (e) {} } }
+  }
+  function resumeAll() {
+    if (!paused) return;
+    paused = false;
+    for (const c of cars) { try { c.node.setEnabled(true); } catch (e) {} if (c.rb) { try { c.rb.setEnabled(true); } catch (e) {} } }
+  }
+  function update(dt) {
+    if (paused) return;
+    signalNow += dt;
+    const nsGreen = lightPhase(signalNow * 1000);
+    if (first) {
+      first = false;
+      for (const c of cars) if (!c.parked) relocate(c);
+    }
+    for (const c of cars) {
+      if (c.parked) continue;
+      const target = redAhead(c, nsGreen) ? 0 : targetSpeed(c);
+      // تسارع هادي وفرملة أقوى شوية
+      const rate = target > c.speed ? 3.4 : 7.5;
+      c.speed += Math.max(-rate * dt, Math.min(rate * dt, target - c.speed));
+      if (c.speed < 0) c.speed = 0;
+      c.t += c.speed * c.dir * dt;
+      const rng = tRange(c.s);
+      if (c.t > rng.to || c.t < rng.from) {
+        c.t = relocate(c);
+        c.speed = c.base * 0.6;
+      }
+    }
+    separate();
+    const viewpoint=taxi.root.position;
+    for (const c of cars) {
+      const pos = worldPos(c);
+      // b314: نصف قطر الإظهار اتقصّ من ١٥٠ لـ١١٠ م — التوزيع الجديد بيحط ٨–١٢ عربية
+      // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
+      const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2;
+      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
+      c.node.position.set(pos.x, 0, pos.z);
+      if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
+      if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }
+      if (c.blob) { c.blob.position.set(pos.x, 0.032, pos.z); c.blob.rotation.y = c.node.rotation.y; c.blob.setEnabled(visible); }
+      if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
+    }
+    detail.update(cars,viewpoint,dt);
+  }
+
+  return {
+    update,
+    pauseAll, resumeAll,
+    paused: () => paused,
+    detailCount: detail.detailCount,
+    detailUpdate: detail.update,
+    lightState: () => {
+      const p = signalNow % CYCLE, nsGreen=p<HALF;
+      const ns=nsGreen?'green':'red', ew=nsGreen?'red':'green', remainingSeconds=+( (nsGreen?HALF:CYCLE)-p ).toFixed(3);
+      const intersections=[];
+      for(let i=0;i<GRID.n;i++) for(let j=0;j<GRID.n;j++) intersections.push({x:GRID.g0+i*GRID.sp,z:GRID.g0+j*GRID.sp,ns,ew,greenDirection:nsGreen?'NS':'EW',remainingSeconds});
+      return { cycleSeconds:CYCLE, phaseSeconds:HALF, intersections };
+    },
+    count: cars.length,
+    parkedCount: parkedCars.length,
+    parkedProbe: () => parkedCars.map((c) => ({ model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), on: !!(c.node.isEnabled && c.node.isEnabled()) })),
+    cars,
+    models: modelList.map((m) => m.id),
+    /* b348: ميش الموديل نفسه — السباق بيعمل منه instances لعربيات الخصوم بنفس تكلفة المرور */
+    modelMesh: (id) => models[id] || null,
+    // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)
+    meshCount: modelList.reduce((a, m) => a + (m.paint ? 2 : 1), 0),
+    // فحص اتجاه: كل عربية بترجع اتجاه الميش واتجاه الحركة وحاصل الضرب بينهم
+    modelProbe: () => detail.modelProbe(),
+    probe: () => cars.map((c) => {
+      const moving = c.speed > 0.05;
+      const vx = c.axis === 'x' ? c.dir : 0, vz = c.axis === 'z' ? c.dir : 0;
+      const yaw = c.node.rotation.y;
+      const nfx = Math.sin(yaw), nfz = Math.cos(yaw);
+      const dm = detail.detailFor(c);
+      const on = !!(dm && dm.isEnabled());
+      const dyaw = on ? dm.rotation.y : null;
+      return {
+        model: c.model, axis: c.axis, dir: c.dir, moving, speed: +c.speed.toFixed(2),
+        nodeForward: [+nfx.toFixed(3), +nfz.toFixed(3)], velocity: [vx, vz],
+        nodeDot: +(nfx * vx + nfz * vz).toFixed(3),
+        detailForward: on ? [+Math.sin(dyaw).toFixed(3), +Math.cos(dyaw).toFixed(3)] : null,
+        detailDot: on ? +(Math.sin(dyaw) * vx + Math.cos(dyaw) * vz).toFixed(3) : null
+      };
+    }),
+    debug: () => cars.slice(0, 4).map((c) => c.model + ':' + c.node.position.x.toFixed(0) + ',' + c.node.position.z.toFixed(0) + ':' + c.speed.toFixed(1)).join(' | ')
+  };
+}

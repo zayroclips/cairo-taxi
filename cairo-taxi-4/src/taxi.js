@@ -1,0 +1,401 @@
+// تاكسي القاهرة: هيكل بصري + فيزياء Rapier raycast (4 عجلات مستقلة + تعليق)
+import * as RAPIER from '@dimforge/rapier3d';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { mountTaxi } from './vehicle/taxi-mount.js';
+
+const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial, Color3, DynamicTexture, Texture, Quaternion };
+
+const WHEEL_R = 0.31, WHEEL_W = 0.22;
+const WHEEL_X = 0.73, WHEEL_Z = 1.34;   // b330: ٠٫٧٦ كانت بتطل العجل بره البودي، ٠٫٧٠ كانت بتخبيه من قدام — ٠٫٧٣ بين الاتنين
+const ABSOLUTE_MAX_SPEED = 200 / 3.6;
+const REVERSE_CAP = 100 / 3.6;   // 100 كم/س للخلف (كان 50)
+
+export class Taxi {
+  constructor(scene, world, quality, start = { x: -8, z: 70, yaw: Math.PI }) {
+    this.scene = scene; this.world = world;
+    this.spawn = { x: start.x, z: start.z, yaw: start.yaw };
+    this.speed = 0; this.steerAngle = 0; this.engineRPM = 0;
+    this.wheelRot = [0, 0, 0, 0];
+
+    // ---------- الجسم البصري ----------
+    const root = new TransformNode('taxiRoot', scene);
+    this.root = root;
+    const paint = new PBRMaterial('taxiPaint', scene);
+    paint.albedoColor = Color3.FromHexString('#f2f2ee');
+    paint.metallic = 0.55; paint.roughness = 0.28;
+    paint.environmentIntensity = 1.1;
+    paint.clearCoat.isEnabled = true; paint.clearCoat.intensity = 0.7; paint.clearCoat.roughness = 0.12;
+    const dark = new PBRMaterial('taxiDark', scene);
+    dark.albedoColor = Color3.FromHexString('#15181c');
+    dark.metallic = 0.3; dark.roughness = 0.55;
+    const glass = new PBRMaterial('taxiGlass', scene);
+    glass.albedoColor = new Color3(0.08, 0.12, 0.16);
+    glass.metallic = 0.35; glass.roughness = 0.08; glass.alpha = 1;
+    glass.environmentIntensity = 1.7; glass.clearCoat.isEnabled = true; glass.clearCoat.intensity = 1; glass.clearCoat.roughness = 0.03;
+    const chrome = new PBRMaterial('taxiChrome', scene);
+    chrome.albedoColor = new Color3(0.85, 0.87, 0.9); chrome.metallic = 1; chrome.roughness = 0.18;
+    const rubber = new PBRMaterial('taxiRubber', scene);
+    rubber.albedoColor = Color3.FromHexString('#1a1a1c'); rubber.metallic = 0; rubber.roughness = 0.95;
+
+    // ---------- موديل التاكسي المصري الجاهز ----------
+    const headMat = new StandardMaterial('headMat', scene);
+    headMat.diffuseColor = new Color3(1, 0.97, 0.9); headMat.emissiveColor = new Color3(1, 0.95, 0.82);
+    const tailMat = new StandardMaterial('tailMat', scene);
+    tailMat.diffuseColor = new Color3(0.7, 0.05, 0.05); tailMat.emissiveColor = new Color3(0.85, 0.06, 0.06);
+    this.taxi = mountTaxi(BABYLON, scene, root, {
+      plate: '٧٣٤٥',
+      materials: { body: paint, glass, trim: dark, chrome, tyre: rubber, lamp: headMat, tail: tailMat }
+    });
+    this.meshes = this.taxi.meshes;
+    this.headMat = headMat; this.tailMat = tailMat; this.paintMat = paint;
+    this.wheels = this.taxi.wheels.map((node) => ({ node }));
+
+    // ---------- الفيزياء ----------
+    const yawQ = Quaternion.RotationAxis(new Vector3(0, 1, 0), start.yaw || 0);
+    const bodyDesc = RAPIER.RigidBodyDesc.dynamic()
+      .setTranslation(start.x, 1.1, start.z)
+      .setRotation({ x: yawQ.x, y: yawQ.y, z: yawQ.z, w: yawQ.w })
+      .setLinearDamping(0.12).setAngularDamping(0.55)
+      .setCcdEnabled(true).setCanSleep(false);
+    this.body = world.createRigidBody(bodyDesc);
+    // مركز الثقل أوطى: كان 0.16 فوق مركز الجسم فالعربية كانت بتميل وتتقلب في اللف
+    const colDesc = RAPIER.ColliderDesc.cuboid(0.86, 0.42, 2.08)
+      .setMass(1250).setFriction(0.55).setRestitution(0.0)
+      .setTranslation(0, -0.26, 0);
+    this.collider = world.createCollider(colDesc, this.body);
+
+    this.vc = world.createVehicleController(this.body);
+    const pts = [[-WHEEL_X, WHEEL_Z], [WHEEL_X, WHEEL_Z], [-WHEEL_X, -WHEEL_Z], [WHEEL_X, -WHEEL_Z]];
+    for (const [x, z] of pts) {
+      this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(-1, 0, 0), 0.34, WHEEL_R);
+    }
+    // ضبط التعليق (قابل للتجربة من الـURL: ?susp=front,rear,travel,comp,relax)
+    const _sp = __CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' && new URLSearchParams(location.search).get('susp');
+    const _c = _sp ? _sp.split(',').map(Number) : [];
+    const _n = (i, d) => (isFinite(_c[i]) ? _c[i] : d);
+    const SUS = { f: _n(0, 120), r: _n(1, 90), trav: _n(2, 0.25), comp: _n(3, 2.8), relax: _n(4, 3.2), maxF: _n(5, 7000) };
+    for (let i = 0; i < 4; i++) {
+      // تعليق متوازن: maxF كان 26000 لكل عجلة = 26 كيلو نيوتن على المحور الخلفي
+      // لوحده، وده اللي كان بيرفع مقدمة العربية ~34° في التسارع وبيخلي العجل الأمامي
+      // يفقد التماسك. 7000 بيخلي العربية تفضل مستوية (الميل 2-3°) وبتجيب سرعة أعلى.
+      this.vc.setWheelSuspensionStiffness(i, i < 2 ? SUS.f : SUS.r);
+      this.vc.setWheelSuspensionCompression(i, SUS.comp);
+      this.vc.setWheelSuspensionRelaxation(i, SUS.relax);
+      this.vc.setWheelMaxSuspensionTravel(i, SUS.trav);
+      this.vc.setWheelMaxSuspensionForce(i, SUS.maxF);
+      this.vc.setWheelFrictionSlip(i, 2.4);
+      this.vc.setWheelSideFrictionStiffness(i, 1.5);
+    }
+    this.reverseSuspensionSpec=SUS;
+    this.reverseSuspensionBlend=-1;
+    // سقف واقعي للتاكسي جوه المدينة: 100 كم/س (قرار إدارة). التربو بيوصل 110 بالكتير.
+    this.baseMaxSpeed = 100 / 3.6;
+    this.maxSpeed = this.baseMaxSpeed;
+    this.tuning = { power: 1, grip: 1, speed: 1 };
+    this.tmpV = new Vector3();
+    this.prevSpeed = 0; this.dive = 0;
+    this.handTime = 0; this.driftActive = false; this.driftAngle = 0; this.driftSigned = 0; this.driftSpeed = 0; this.driftLockout = 0;
+  }
+
+  // قياس بس — من غير أي تعديل على الفيزيا. بيسجّل الـyaw بعد خطوة الفيزيا
+  // عشان نقدر نقارن اللي بنكتبه في update() باللي الكونترولر بيعمله جوه world.step().
+  // (القصّ على السقف مش هنا: ده شغل مرحلة إحساس اللعب، ومحتاج قياس حاسم الأول.)
+  postStep(dt, inp, before) {
+    this.yawRawAfterStep = this.body.angvel().y;
+    this.yawAfterStep = this.yawRawAfterStep;
+    const v = this.body.linvel(), q = this.body.rotation();
+    const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+    const norm = Math.hypot(fx, fz) || 1;
+    const forward = (v.x * fx + v.z * fz) / norm;
+    const side = (v.x * fz - v.z * fx) / norm;
+    this.driftSigned = Math.atan2(side, Math.abs(forward));
+    this.driftAngle = Math.abs(this.driftSigned);
+    this.driftLockout = Math.max(0, this.driftLockout - dt);
+    if (Math.hypot(v.x - before.x, v.z - before.z) >= 1.6) this.driftLockout = 0.30;
+    let grounded = 0;
+    for (let i = 0; i < 4; i++) if (this.vc.wheelIsInContact(i)) grounded++;
+    const was = this.driftActive;
+    this.driftSpeed = Math.hypot(v.x, v.z);
+    this.driftActive = grounded >= 2 && this.driftLockout === 0 && forward > 3 && this.driftSpeed >= (was ? 5.2 : 6.2) &&
+      this.driftAngle < 1.20 && this.driftAngle >= (was ? 0.09 : 0.15) &&
+      (inp.handbrake || (was && this.driftAngle >= 0.14));
+
+  }
+
+  update(dt, inp) {
+    const vc = this.vc;
+    // السرعة من سرعة الجسم نفسها مسقطة على وش العربية (موجب = لقدام)
+    const lv = this.body.linvel();
+    const rq = this.body.rotation();
+    const fx0 = 2 * (rq.x * rq.z + rq.w * rq.y);
+    const fz0 = 1 - 2 * (rq.x * rq.x + rq.y * rq.y);
+    const speed = lv.x * fx0 + lv.z * fz0;
+    this.speed = speed;
+    {
+      const acc = (speed - (this.prevSpeed || 0)) / Math.max(1e-3, dt);
+      this.prevSpeed = speed;
+      const want = Math.max(0, Math.min(0.105, -acc * 0.0125));
+      this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
+    }
+    // التربو بيرفع السقف نفسه شوية (مش بس القوة) — وإلا كان بيوصل لنفس السرعة بس أسرع
+    const maxS = Math.min(ABSOLUTE_MAX_SPEED, this.maxSpeed * (this.boostCeil || 1));
+    const forward = Math.max(0, Math.min(1, speed / maxS));
+    // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
+    // فالعربية كانت تفضل تسرّع لحد 409 كم/س.
+    // الاحتكاك بيقاوم لحد السقف نفسه، فالقوة لازم تفضل موجودة لغاية 150 بالظبط.
+    // (١) كانت بتختفي في آخر 10% فالعربية كانت بتقف عند 138. (٢) وفي آخر 2% وقفت عند 147.
+    // دلوقتي القوة بتفضل شغالة والحاكم هو اللي بيثبّتها على 150.
+    const fade = speed >= maxS ? 0 : Math.max(0, 1 - forward * 0.60);
+    const baseF = 8200 * fade * this.tuning.power;
+    // التربو بيزود القوة على طول المنحنى — مش بس عند السرعات العالية
+    let engine = baseF * (this.boost || 1);
+    // فرك الدركسيون: على الآخر العربية لازم تخسر سرعة مش تكسبها.
+    // بنقلل قوة الموتور وبنضيف مقاومة دوران بتزيد مع زاوية الدركسيون والسرعة.
+    // السحب على زاوية الدركسيون اللي السواق بيدخلها (مش على steerAngle اللي بيقل مع السرعة)
+    const movingHand = inp.handbrake && speed >= 3 && (Math.abs(inp.steer) > 0.15 || this.driftActive);
+    this.handTime = movingHand ? this.handTime + dt : 0;
+    const lockIn = Math.min(1, Math.abs(inp.steer || 0));
+    const lockFrac = lockIn;
+    if (lockIn > 0.3 && Math.abs(speed) > 4 && !movingHand && !this.driftActive) {
+      // السحب بيتدرج مع مربع الزاوية: نص الدركسيون تقريبًا من غير خسارة،
+      // وعلى الآخر خسارة محسوسة بس مش قفل السرعة على رقم ثابت.
+      const k = (lockFrac - 0.3) / 0.7;
+      // سرعة هدف للسحب: على الآخر ~45 كم/س، ونص الدركسيون ~73.
+      // فوقها بنسحب بزيادة كل ما تعدّيها، وتحتها الموتور بيبقى مكتوم فمش بيسرّع بسرعة.
+      const targetV = (110 - 65 * k) / 3.6;
+      const over = Math.abs(speed) - targetV;
+      if (over > 0) {
+        const scrub = Math.min(6.0, over * 1.5) * (speed<0?-1:1);
+        const imp = scrub * 1250 * dt;
+        this.body.applyImpulse({ x: -fx0 * imp, y: 0, z: -fz0 * imp }, true);
+      } else {
+        engine *= 0.35;
+      }
+    }
+    let throttle = inp.handbrake && !movingHand ? 0 : inp.throttle, brake = inp.brake;
+    if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
+    const reverseBraking=throttle>0&&speed<-.5;
+    const reverseAssist=speed<-1&&!(inp.handbrake);
+    if(reverseBraking){
+      this.revHold=0;
+      for(let i=0;i<4;i++){
+        vc.setWheelEngineForce(i,0);
+        vc.setWheelBrake(i,(i<2?95:72)*throttle);
+      }
+    } else if (throttle > 0) {
+      vc.setWheelEngineForce(2, engine); vc.setWheelEngineForce(3, engine);
+      vc.setWheelEngineForce(0, 0); vc.setWheelEngineForce(1, 0);
+      vc.setWheelBrake(0, 0); vc.setWheelBrake(1, 0); vc.setWheelBrake(2, 0); vc.setWheelBrake(3, 0);
+    } else if (brake > 0) {
+      const back = -speed;                    // م/ث، موجب لما بترجع
+      if (speed > 0.5) {
+        // (١) لسه بتتحرك لقدام: فرملة خفيفة في الأول وبتزيد — مفيش أي دفع عكسي
+        // قبل ما السرعة تبقى صفر. الدفع العكسي وهو ماشي هو اللي كان بيقلبها.
+        // f بتزيد مع السرعة: عند ١٢٥ كم/س (34.7 م/ث) الفرملة بتبقى أقوى ٢٥٪ مش نفس قوة ٤٠ كم/س
+        const f = Math.min(1.25, speed / 7);
+        // فرامل كانت 2.6 g (8.3 م من 75) — جرجرناها لحوالي 1 g
+        // فرامل أقوى بشكل واضح (المالك: من ٦٥ لصفر في أقل من ١.٥ ث) — كانت ~١g
+        // عزم الفرامل مضبوط مع BRAKE_GRIP عشان الوقفة من 100 تبقى ~1.9 ث (كانت 2.6)
+        vc.setWheelBrake(0, 39 + 46 * f); vc.setWheelBrake(1, 39 + 46 * f);
+        vc.setWheelBrake(2, 114 + 167 * f); vc.setWheelBrake(3, 114 + 167 * f);
+        vc.setWheelEngineForce(2, 0); vc.setWheelEngineForce(3, 0);
+        this.revHold = 0;
+      } else if (back < 0.35 && (this.revHold || 0) < 0.22) {
+        // (٢) واقفة: أول 0.4 ث فرامل خفيفة على العجل الأربعة بس — زي ما المالك طلب
+        // («فرامل خفيف ثم الرجوع»). مفيش أي عزم عكسي في الفترة دي.
+        for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, 260); }
+        this.revHold = (this.revHold || 0) + dt;
+      } else {
+        // Reverse thrust is applied at the center of mass and ramps in after the stop hold.
+        for (let i = 0; i < 4; i++) { vc.setWheelBrake(i, 0); vc.setWheelEngineForce(i, 0); }
+        this.revHold = (this.revHold || 0) + dt;
+        // b325: الوقفة الخفيفة قبل الرجوع اتقصّرت 0.4→0.22 والرامب 0.45→0.28 — العربية كانت
+        // بتاخد 0.85 ث قبل ما تبدأ تخرج من زنقة، واللاعب مش مستني (مينا: الريفرس القصير مش بيفكّها)
+        const t = (this.revHold || 0) - 0.22;
+        const ramp = Math.max(0,Math.min(1,t/0.28));
+        // رجوع أسرع: كان 4.7 ومعدل تسارع بطيء — بقى 8.0
+        const accel = Math.min(8.0*ramp, Math.max(0, REVERSE_CAP-back)*11+0.3*Math.max(0,back))*Math.min(1.10,this.tuning.power);
+        const horizontal=Math.hypot(fx0,fz0);
+        const imp=accel*this.body.mass()*dt/Math.max(.8,horizontal);
+        if(imp>0&&!inp.handbrake) this.body.applyImpulse({x:-fx0*imp,y:0,z:-fz0*imp},true);
+      }
+    } else {
+      // فرامل انتظار: بتمسك العربية واقفة مكانها بدل ما تزحف لوحدها
+      // فرامل انتظار أقوى: 130 كانت بتسيب العربية تزحف ورا لوحدها على ميل بسيط
+      const hold = Math.abs(speed) < 2.5 ? 700 : 8;
+      for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
+    }
+    const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
+    const BRAKE_GRIP = 1.28;
+    const slipF = (braking ? 1.45 * BRAKE_GRIP : 4.1) * this.tuning.grip;
+    const slipR = (braking ? 1.05 * BRAKE_GRIP : 3.1) * this.tuning.grip;
+    vc.setWheelFrictionSlip(0, slipF); vc.setWheelFrictionSlip(1, slipF);
+    for (let i = 2; i < 4; i++) {
+      vc.setWheelFrictionSlip(i, slipR);
+      vc.setWheelSideFrictionStiffness(i, 1.5);
+    }
+    if (inp.handbrake) {
+      const slow = Math.abs(speed) < 3;
+      const kick = movingHand && this.handTime <= 0.20;
+      const rearBrake = slow ? 1500 : movingHand ? (kick ? 56 : 8) : 300;
+      for (let i = 2; i < 4; i++) {
+        vc.setWheelBrake(i, rearBrake);
+        vc.setWheelFrictionSlip(i, movingHand ? (kick ? 0.68 : 0.95) : 0.8);
+        if (movingHand) vc.setWheelSideFrictionStiffness(i, kick ? 0.18 : 0.38);
+      }
+      if (slow) {
+        for (let i = 0; i < 4; i++) vc.setWheelEngineForce(i, 0);
+        vc.setWheelBrake(0, 600); vc.setWheelBrake(1, 600);
+      }
+    }
+    const yawAssist = movingHand || this.driftActive ? 0.28 : 1;
+    // توجيه حساس للسرعة
+    // توجيه حساس للسرعة: يفضل قوي على السرعات العالية (ضعف تدريجي بسيط مش انهيار)
+    const spd = Math.abs(this.speed || 0);   // م/ث
+    const maxSteer = Math.min(0.62, Math.max(0.14, 0.62 / (1 + spd * 0.045)));
+    // الرجوع: سقف تسارع جانبي + سقف مطلق لمعدل اللف.
+    // السقف الجانبي لوحده بيتحوّل لحلقة تغذية راجعة في الرجوع: اللفة بتاكل سرعة،
+    // والسرعة الأقل بتسمح بلفة أسرع، فالعربية بتلف حوالين نفسها وتقف. السقف
+    // المطلق 45°/ث بيقطع الحلقة دي. الاتجاه لقدام زي ما هو بالحرف.
+    const REV_YAW_MAX = 45 * Math.PI / 180;   // راد/ث
+    const revOmegaCap = reverseAssist ? Math.min(Math.min(16.0, 3.0 + spd * 0.45) / Math.max(0.5, spd), REV_YAW_MAX) : 0;
+    const reverseSteer=reverseAssist?Math.min(maxSteer,Math.atan(2.3*revOmegaCap/Math.max(1,spd))):maxSteer;
+    const target = inp.steer * reverseSteer * (movingHand ? 0.62 : 1);
+    // b304: العجل يوصل للزاوية في ≈١١٠ms (dt*9) ويرجع للوسط أسرع ≈٨٣ms (dt*12)
+    const returning = Math.abs(target) < Math.abs(this.steerAngle);
+    this.steerAngle += (target - this.steerAngle) * Math.min(1, dt * (returning ? 12 : 9));
+    vc.setWheelSteering(0, this.steerAngle); vc.setWheelSteering(1, this.steerAngle);
+
+    const suspBlend=reverseAssist?Math.min(1,Math.max(0,(spd-2)/8)):0;
+    if(Math.abs(suspBlend-this.reverseSuspensionBlend)>.025||suspBlend===0&&this.reverseSuspensionBlend!==0){
+      const S=this.reverseSuspensionSpec;
+      for(let i=0;i<4;i++){
+        vc.setWheelSuspensionRestLength(i,.34+.09*suspBlend);
+        vc.setWheelMaxSuspensionTravel(i,S.trav+.07*suspBlend);
+        vc.setWheelSuspensionStiffness(i,(i<2?S.f:S.r)*(1-.53*suspBlend));
+        vc.setWheelSuspensionCompression(i,S.comp+2.2*suspBlend);
+        vc.setWheelSuspensionRelaxation(i,S.relax+2.0*suspBlend);
+      }
+      this.reverseSuspensionBlend=suspBlend;
+    }
+    vc.updateVehicle(dt);
+    // تصحيح لفّة بعد خطوة الفيزيا: الإطار بيسحب جزء من اللف اللي المساعد بيحدده،
+    // فنصف القطر بيطلع أوسع من الهندسة. بنعيد تطبيق هدف اللف بعد الخطوة.
+    if (Math.abs(spd) > 1 && !this.airborne) {
+      const L2 = 2.30;
+      const want = (spd * Math.tan(this.steerAngle)) / L2 * Math.sign(speed || 1);
+      const cap2 = Math.min(Math.abs(want), (reverseAssist ? revOmegaCap : 25.3 / Math.abs(spd))) * Math.sign(want || 1);
+      const cur2 = this.body.angvel();
+      const k2 = Math.min(1, dt * 22 * yawAssist);
+      const ny2 = cur2.y + (cap2 - cur2.y) * k2;
+      this.body.setAngvel({ x: cur2.x, y: ny2, z: cur2.z }, true);
+      this.yawCapTarget = cap2;
+    }
+    // حاكم السرعة: لو عدّى السقف بأي طريقة (منحدر/تربو/دفعة) بنسحبه لتحت السقف
+    {
+      const sp2 = this.body.linvel();
+      const sNow = sp2.x * fx0 + sp2.z * fz0;
+      const capS = maxS;   // السقف المطلق بيتطبّق بعد دفعة النيترو
+      if (sNow < -REVERSE_CAP) {
+        const ex = (-REVERSE_CAP - sNow)/Math.max(.8,fx0*fx0+fz0*fz0);
+        this.body.setLinvel({x:sp2.x+fx0*ex,y:sp2.y,z:sp2.z+fz0*ex},true);
+      } else if (sNow > capS) {
+        const ex = sNow - capS;
+        this.body.setLinvel({ x: sp2.x - fx0 * ex, y: sp2.y, z: sp2.z - fz0 * ex }, true);
+      }
+    }
+    // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
+    // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
+    // عشان مفيش تقليب ولا انزلاق غريب.
+    if (Math.abs(spd) > 1 && !this.airborne) {
+      const L = 2.30;
+      const omegaWant = (spd * Math.tan(this.steerAngle)) / L * Math.sign(speed || 1);
+      const aLatMax = reverseAssist?Math.min(16.0,3.0+spd*0.45):25.3;   // ~2 g لقدام: لازم عشان نصف القطر 6/12/22 م
+      const omegaCap = Math.min(Math.abs(omegaWant), reverseAssist ? revOmegaCap : aLatMax / Math.abs(spd)) * Math.sign(omegaWant || 1);
+      const cur = this.body.angvel();
+      const k = Math.min(1, dt * 40 * yawAssist);
+      // Rear lock lets the chassis rotate ahead of its velocity. Ramp out below drift speed.
+      const slipError = -Math.sign(inp.steer) * 0.27 - (this.driftSigned || 0);
+      const assistRear = movingHand ? -Math.max(-2.5, Math.min(2.5, slipError * 9)) * Math.min(1, Math.max(0, (spd - 4.5) / 3.5)) : 0;
+      const ny = movingHand ? cur.y + (omegaCap * 0.62 + assistRear - cur.y) * Math.min(1, dt * 14) : cur.y + (omegaCap - cur.y) * k;
+
+      this.body.setAngvel({ x: cur.x, y: ny, z: cur.z }, true);
+    }
+    // Reverse-only roll / pitch damping keeps the suspension planted without forcing the body level on a curb.
+    if(reverseAssist){
+      const w=this.body.angvel(),blend=Math.min(1,Math.max(0,(spd-2)/8));
+      const keep=Math.exp(-dt*8*blend);
+      this.body.setAngvel({x:w.x*keep,y:w.y,z:w.z*keep},true);
+    }
+    // زاوية دوران العجلة البصرية
+    for (let i = 0; i < 4; i++) this.wheelRot[i] = vc.wheelRotation(i) || 0;
+  }
+
+  setTuning(t) {
+    const n = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+    this.tuning.power = n(t && t.power, 1);
+    this.tuning.grip = n(t && t.grip, 1);
+    this.tuning.speed = n(t && t.speed, 1);
+    // التطويرات بترفع السقف لحد ١٣١.٥ كم/س (موتور ليفل ٩ = ×1.315 فوق الستوك ١٠٠).
+    // قبل كده كان السقف مقفول على ١٠٠، فشراء ليفل موتور كان بيزوّد السحب بس
+    // و capKmh بيفضل ١٠٠ — يعني التطوير مش بيغيّر حاجة في السرعة القصوى.
+    this.maxSpeed = Math.min(this.baseMaxSpeed * this.tuning.speed, ABSOLUTE_MAX_SPEED);
+  }
+
+  setPaint(hex) {
+    if (this.paintMat && hex) this.paintMat.albedoColor = Color3.FromHexString(hex);
+  }
+
+  syncVisual() {
+    const p = this.body.translation(), q = this.body.rotation();
+    const rootY = p.y - 0.58;
+    this.root.position.set(p.x, rootY, p.z);
+    const quat = new Quaternion(q.x, q.y, q.z, q.w);
+    // ميل بسيط لقدام وقت الفرملة (غطسة) — بصري بس، مش بيأثر على الفيزيا
+    if (this.dive > 0.0005) {
+      const pitch = Quaternion.RotationAxis(new Vector3(1, 0, 0), this.dive);
+      this.root.rotationQuaternion = quat.multiply(pitch);
+    } else {
+      this.root.rotationQuaternion = quat;
+    }
+    const inv = Quaternion.Inverse(quat);
+    const downW = new Vector3(0, -1, 0).rotateByQuaternionToRef(quat, new Vector3());
+    const locals = [], steer = [], spin = [];
+    for (let i = 0; i < 4; i++) {
+      const hp = this.vc.wheelHardPoint(i);
+      const len = this.vc.wheelSuspensionLength(i) ?? 0.3;
+      let wx = hp.x + downW.x * len, wy = hp.y + downW.y * len, wz = hp.z + downW.z * len;
+      if (this.vc.wheelIsInContact(i)) {
+        const cp = this.vc.wheelContactPoint(i);
+        if (cp) { wx = cp.x; wy = cp.y + WHEEL_R; wz = cp.z; }
+      }
+      const local = new Vector3(wx - p.x, wy - rootY, wz - p.z).rotateByQuaternionToRef(inv, new Vector3());
+      locals.push(local); steer.push(this.vc.wheelSteering(i) || 0); spin.push(this.wheelRot[i] || 0);
+    }
+    if (this.taxi && this.taxi.setWheelLocals) this.taxi.setWheelLocals(locals, steer, spin);
+    this.tailMat.emissiveColor = new Color3(0.9, 0.05, 0.05).scale(this.speed > 0.5 ? 1 : 0.45);
+  }
+
+  reset() {
+    const sp = this.spawn || { x: -8, z: 70, yaw: Math.PI };
+    const q = Quaternion.RotationAxis(new Vector3(0, 1, 0), sp.yaw);
+    this.body.setTranslation({ x: sp.x, y: 1.2, z: sp.z }, true);
+    this.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+    this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    // العجلات بتفضل بتلف من السرعة القديمة لو منعناهاش
+    if (this.wheelRot) for (let i = 0; i < this.wheelRot.length; i++) this.wheelRot[i] = 0;
+    this.speed = 0;
+    this.handTime = 0; this.driftActive = false; this.driftAngle = 0; this.driftSigned = 0; this.driftSpeed = 0; this.driftLockout = 0;
+    if (this.syncVisual) this.syncVisual();
+  }
+}

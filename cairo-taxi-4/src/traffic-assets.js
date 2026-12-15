@@ -1,0 +1,107 @@
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { modelUrl } from './character-asset.js';
+
+// إزاحة دوران موديل الـglTF بالنسبة لاتجاه الحركة. كانت Math.PI فالعربيات
+// القريبة كانت ماشية بقفاها (المالك لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
+const RIDER_Y=0.52;   // نفس ارتفاع الراكب في traffic.js
+const DETAIL_YAW_OFFSET = 0;
+const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
+export function createTrafficAssets(scene,compact){
+  const requests=new Map(), states=new Map(), redBases=new WeakMap();
+  let until=0;
+  function load(slug){
+    if(!requests.has(slug)) requests.set(slug,LoadAssetContainerAsync(modelUrl(slug+'-lod.glb'),scene).then(c=>{
+      const mesh=c.meshes.find(m=>m.getTotalVertices()>0);
+      if(!mesh)return null;
+      // Clone into the scene: the template stays hidden but its instances render.
+      const base=mesh.clone('trafficGLB:'+slug,null,true);base.parent=null;base.rotationQuaternion=null;base.rotation.set(0,0,0);base.position.set(0,0,0);base.scaling.set(1,1,1);
+      base.computeWorldMatrix(true);const bounds=base.getBoundingInfo().boundingBox;
+      const min=bounds.minimum.clone(), max=bounds.maximum.clone();
+      base.isVisible=false;base.isPickable=false;
+
+      // شكل هندسي محايد: أعلى نقطة في كل طرف من المحور Z المحلي (الطرف الأقل
+      // ارتفاعًا هو الكبوت/المقدمة في أغلب العربيات) — بيدي QA دليل من الميش
+      // نفسه مش من مصفوفة الدوران
+      let hMinZ = 0, hMaxZ = 0, zLo = Infinity, zHi = -Infinity;
+      try {
+        const pos = base.getVerticesData('position');
+        if (pos && pos.length) {
+          let lo = Infinity, hi = -Infinity;
+          for (let i = 0; i < pos.length; i += 3) { const z = pos[i + 2]; if (z < lo) lo = z; if (z > hi) hi = z; }
+          zLo = lo; zHi = hi;
+          const band = (hi - lo) * 0.18;
+          for (let i = 0; i < pos.length; i += 3) {
+            const z = pos[i + 2], y = pos[i + 1];
+            if (z <= lo + band && y > hMinZ) hMinZ = y;
+            if (z >= hi - band && y > hMaxZ) hMaxZ = y;
+          }
+        }
+      } catch (e) {}
+      return {base,min,max,zLo,zHi,heightLowZ:+hMinZ.toFixed(2),heightHighZ:+hMaxZ.toFixed(2)};
+    }).catch(e=>{console.warn('Traffic asset did not load:',slug,e.message);return null;}));
+    return requests.get(slug);
+  }
+  function attach(car){
+    const slug=TYPES[car.model];if(!slug||states.has(car))return;
+    const r={mesh:null};states.set(car,r);
+    load(slug).then(g=>{
+      if(!g)return;
+      let template=g.base;
+      if(car.model==='taxired'){
+        if(!redBases.has(template)){
+          const red=template.clone('trafficGLB:redTaxi',null,true);
+          red.isVisible=false;red.material=template.material.clone('redTaxiPaint');
+          red.material.albedoColor=Color3.FromHexString('#be574e');redBases.set(template,red);
+        }
+        template=redBases.get(template);
+      }
+      const node=template.createInstance('trafficDetail:'+car.model+':'+car.node.name);node.rotationQuaternion=null;node.isPickable=false;node.isVisible=true;node.visibility=1;
+      const min=g.min,max=g.max,s=car.spec;
+      r.geo={slug,zLo:g.zLo,zHi:g.zHi,heightLowZ:g.heightLowZ,heightHighZ:g.heightHighZ,
+        length:+(max.z-min.z).toFixed(2),width:+(max.x-min.x).toFixed(2),height:+(max.y-min.y).toFixed(2)};
+      node.scaling.set(s.width/(max.x-min.x),Math.min(s.height,3.2)/(max.y-min.y),s.length/(max.z-min.z));
+      r.baseY=0.018-min.y*node.scaling.y;
+      node.setEnabled(false);r.mesh=node;
+    });
+  }
+  function update(cars,p,dt){
+    until-=dt;
+    if(until<=0){
+      until=.3;
+      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?115:220)**2).sort((a,b)=>a.d-b.d).slice(0,compact?4:10).map(o=>o.c);
+      const wanted=new Set(nearest);
+      for(const c of nearest)attach(c);
+      for(const [c,s] of states)s.wanted=wanted.has(c);
+    }
+    for(const [c,s] of states){
+      if(!s.mesh)continue;
+      const on=s.wanted&&c.visible;
+      s.mesh.setEnabled(on);
+      c.node.isVisible=!on;if(c.trimNode)c.trimNode.isVisible=!on;
+      // الراكب لازم يقعد على ارتفاع السرج في الحالتين: العربية المدمجة (y=0) والموديل القريب (اللي بيتحرك لـbaseY)
+      if(c.rider){c.rider.setEnabled(on);if(on){c.rider.position.set(c.node.position.x,RIDER_Y,c.node.position.z);c.rider.rotation.y=c.node.rotation.y;}}
+      if(on){s.mesh.position.set(c.node.position.x,s.baseY,c.node.position.z);
+        // اتجاه الموديل الجاهز (glTF) هو نفس اتجاه حركة العربية: الطريق كله
+        // بيحسب الاتجاه من heading()، وأي إزاحة للموديل بتتحط هنا في مكان واحد بس
+        s.mesh.rotation.y=c.node.rotation.y+DETAIL_YAW_OFFSET;}
+    }
+  }
+  return {update,detailCount:()=>Array.from(states.values()).filter(s=>s.mesh?.isEnabled()).length,
+    detailFor:(c)=>states.get(c)?.mesh||null,
+    // فحص مستوى الموديل: مفيش عقد مسمّاة جوه الـglTF، فبنسجّل هندسة الميش
+    // وإزاحة الدوران المطبقة عشان QA يحكم على الاتجاه من الاتنين مع بعض
+    modelProbe:()=>{
+      const out=new Map();
+      for(const [c,r] of states){
+        if(!r.geo||out.has(r.geo.slug))continue;
+        const travel=c.axis==='x'?[c.dir,0]:[0,c.dir];
+        const yaw=c.node.rotation.y+DETAIL_YAW_OFFSET;
+        out.set(r.geo.slug,{...r.geo,yawOffsetDeg:Math.round(DETAIL_YAW_OFFSET*180/Math.PI),
+          modelPlusZ:[+Math.sin(yaw).toFixed(3),+Math.cos(yaw).toFixed(3)],
+          travel,plusZDot:+(Math.sin(yaw)*travel[0]+Math.cos(yaw)*travel[1]).toFixed(3),
+          lowerEnd:(r.geo.heightLowZ<r.geo.heightHighZ?'-Z':'+Z')});
+      }
+      return Array.from(out.values());
+    }};
+}

@@ -1,0 +1,2264 @@
+import { palmCameraIndex } from './camera-palms.js';
+// CAIRO TAXI 4.0 — النموذج التقني: المحرك والكاميرا والمشهد
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Ray } from '@babylonjs/core/Culling/ray';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
+import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
+import '@babylonjs/core/Layers/effectLayerSceneComponent';
+import '@babylonjs/core/Rendering/depthRendererSceneComponent';
+import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
+import { makeWeather } from './weather.js';
+
+import * as RAPIER from '@dimforge/rapier3d';
+import { initRapierWasm } from './rapier-wasm.js';
+
+import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
+import { buildCity, SQUARE } from './city.js';
+import { Taxi } from './taxi.js';
+import { Pedestrians, makeLoop } from './peds.js';
+import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
+import { startI18n, isEn, t, setLang } from './i18n.js';
+import { skyTex, blobShadowMaterial } from './tex.js';
+import { createHUD } from './hud.js';
+import { createJobs } from './jobs.js';
+import { createStory } from './story.js';
+import { createGarage } from './garage.js';
+import { createRace } from './race.js';
+import { buildTrackFromStreets, projectOnTrack } from './race/track.js';
+import { buildTrackMeshes } from './race/meshes.js';
+import { createAudio } from './audio.js';
+import { createRadio } from './radio.js';   // b342: مدخل راديو الملفات (مفيش ملفات في الـbuild)
+import { createTraffic } from './traffic.js';
+import { STREETS, AREA } from './city.js';
+import { createChallenges } from './challenges.js';
+import { createScreens } from './screens.js';
+import { initCg, cgLoadingStop, cgGameplayStart, cgGameplayStop } from './cg-bridge.js';
+import { setPaused as clockSetPaused } from './clock.js';
+import { installSaveBridge, migrateLocalToCloud } from './save.js';   // b389: الحفظ على SDK.data
+import { createLobby } from './lobby.js';
+import { createEconomy } from './economy.js';
+import { initQA } from './qa.js';
+import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
+
+// رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
+const BUILD = 'b434';
+import { createRescue } from './rescue.js';
+import { createTurbo } from './turbo.js';
+import { createMinimap } from './minimap.js';
+import { startThumbs } from './showroom.js';
+import { createMeta } from './meta.js';
+import { createChallenges as createDaily } from './daily.js';
+
+const canvas = document.getElementById('game');
+const bootEl = document.getElementById('boot');
+const barEl = document.getElementById('bar');
+const bmsgEl = document.getElementById('bmsg');
+const errEl = document.getElementById('err');
+const colliderNames = new Map();
+const boundaryWalls = [];
+const perf = { draws: 0, max: 0, triangles: 0, sdraws: 0, striangles: 0, inShadow: false };
+/* b335: عشان perf() تفرّق بين المشهد الأساسي وخريطة الضل، بنعلّم الفريم وقت ما
+   خريطة الضل بتترسم — الـRTT بيولّع قبل/بعد الرسم بتاعه. */
+function markShadowPass() {
+  try {
+    const sm = shadowGen && shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
+    if (!sm) return;
+    if (sm.onBeforeRenderObservable) sm.onBeforeRenderObservable.add(() => { perf.inShadow = true; });
+    if (sm.onAfterRenderObservable) sm.onAfterRenderObservable.add(() => { perf.inShadow = false; });
+  } catch (e) {}
+}
+
+let lastErrToast = 0;
+function fail(e) {
+  console.error(e);
+  /* اللعبة خلصت تحميل = اللاعب شايف المدينة. أي خطأ بعد كده مينفعش يرجّعه لشاشة التحميل
+     ولا يعرضله stack (blob: و TypeError) — ده اللي كان بيحصل لما زرار التفويلة كراش. */
+  const inBoot = !!(bootEl && bootEl.style.display !== 'none');
+  if (!inBoot) {
+    const now = Date.now();
+    if (now - lastErrToast > 5000) {
+      lastErrToast = now;
+      try {
+        if (hud && hud.toast) hud.toast(isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة', 3500, 'warn');
+      } catch (x) {}
+    }
+    return;
+  }
+  const message = e && e.bootMessage;
+  if (!message) {
+    errEl.style.display = 'block';
+    errEl.textContent = 'ERROR: ' + (e && e.stack ? e.stack : e);
+  }
+  // شاشة التحميل لازم تفضل فيها طريقة للخروج: زرار إعادة التحميل
+  try { if (window.ct4BootFail) window.ct4BootFail(message); } catch (x) {}
+}
+addEventListener('error', (ev) => fail(ev.error || ev.message));
+addEventListener('unhandledrejection', (ev) => fail(ev.reason));
+// شريط التحميل بالنسبة المئوية: الرقم ظاهر جنب اسم المرحلة، مش بس شريط بيتحرك
+const progress = (p, msg) => {
+  // The download bar measured bytes. Rendering phases are shown by name, not a guessed percent.
+  if (p >= 1) barEl.style.width = '100%';
+  if (msg) bmsgEl.textContent = msg;
+};
+// التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
+const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
+async function stage(p, msg) { window.ct4BootPhase?.(p === 0.12 ? 'wasm' : 'initializing', { progress:p, message:t(msg) }); progress(p, t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
+const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
+
+const TOD = {
+  morning: { sun: '#ffefd0', sunI: 3.3, sky: { top: '#3170b6', mid: '#aecadb', bot: '#e6d7bb', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#d6cdb8', fogD: 0.0011, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
+  noon: { sun: '#ffedc4', sunI: 4.0, sky: { top: '#3170b8', mid: '#b3c6d4', bot: '#f0dcb4', sun: '#fff4d8', sunU: 0.5, sunV: 0.12 }, fog: '#dcc9a6', fogD: 0.0014, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
+  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#cd7c4c', bot: '#f4b470', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#cf9463', fogD: 0.00165, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
+  dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
+  night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
+};
+
+let engine, scene, taxi, peds, city, hud, jobs, story, garage, race, audio, radio, traffic, chals, screens, eco, rescue, turbo, map, lobby, meta, shadowGen, pipeline, glowLayer, sun, ambLight, skyDome, envTex, cam;
+let daily, dailyAcc = 0, driftAcc = 0;
+let driftHud = null;
+function showDrift(active) {
+  if (!driftHud) return;
+  const label = active ? (isEn() ? "Drifting" : "زحلقة") : "";
+  if (driftHud.textContent !== label) driftHud.textContent = label;
+  driftHud.hidden = !active;
+}
+// مساعدة الاقتراب: مفتاح واحد بيتقرأ في الحلقة وبيتظبط من __ct4.assistOn
+let assistOff = false;
+let qualityKey = loadQuality();
+let q = PRESETS[qualityKey];
+let timeKey = 'morning';
+let weather = null;
+let world;
+let camPos = new Vector3(-8, 4.6, 74);
+let camLook = new Vector3(-10, 1.5, 62);
+let camMode = 0;
+let shakeT = 0, rollCur = 0;   // b335: إحساس السرعة — اهتزاز وميل
+
+/* patch b347 — باقة إحساس السرعة: تفاوت الاهتزاز بالسطح، ميل من معدل الدوران الحقيقي،
+   مفتاح A/B للمقارنة (?ct4fx=0)، واحترام prefers-reduced-motion. كود كاميرا بحت. */
+const CAMFX_ON = (() => { try { return new URLSearchParams(location.search).get('ct4fx') !== '0'; } catch (e) { return true; } })();
+const CAMFX_CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+const CAMFX_AMP = { road: 0.016, plaza: 0.024, sidewalk: 0.035, curb: 0.05 };   // متر
+const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 1.7 * Math.PI / 180, CAMFX_ROLL_SIGN = -1;       // rad لكل م/ث²
+const camFxState = { amp: 0, roll: 0, surface: 'road', fov: 0 };
+function camFxSurface(x, z) {
+  if (SQUARE && x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1) return 'plaza';
+  const blocks = (city && city.BLOCKS) || [];
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!b || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+    const edge = Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z);
+    return edge < 0.26 ? 'curb' : edge < 4 ? 'sidewalk' : 'road';
+  }
+  return 'road';
+}
+let camOverride = null;   // b314: كاميرا QA (camMode 7)
+let fuelWarnShown = false;
+const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
+let physAcc = 0, perchedT = 0;
+let menuFrame = 0;
+/* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
+let _menuDiv = 0;
+function menuDiv() { if (!_menuDiv) { let n = 2; try { const v = QP.get('ct4menu'); if (v !== null) { const k = Math.round(Number(v)); if (isFinite(k) && k >= 1) n = k; } } catch (e) {} _menuDiv = n; } return _menuDiv; }
+const FIXED = 1 / 60;
+
+async function boot() {
+  await stage(0.05, 'تحميل الخطوط…');
+  try {
+    // الخطوط مش شرط للعب: لو التحميل اتعلّق منكملش نستنى (كان ممكن يقف على «جاري التحميل» للأبد)
+    await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
+  } catch (e) { console.warn('font', e); }
+
+  await stage(0.12, 'تجهيز حركة العربية…');
+  try { await initRapierWasm(undefined, 5000); }
+  catch (firstError) {
+    console.warn('Rapier first attempt failed', firstError);
+    window.ct4BootPhase?.('wasm', { retry:true });
+    progress(0.12, isEn() ? 'Retrying the physics engine…' : 'بنحاول نشغّل محرك الفيزياء تاني…');
+    try { await initRapierWasm(); }
+    catch (error) {
+      throw Object.assign(new Error('Rapier failed after two attempts', { cause: error }), {
+        bootMessage: isEn() ? 'The physics engine did not load. Check your connection and try again.' : 'محرك الفيزياء ما اتحمّلش. اتأكد من النت وجرّب تاني.'
+      });
+    }
+  }
+
+  window.ct4BootPhase?.('wasm-ready');
+  await stage(0.22, 'رسم شوارع المدينة…');
+  // b303: stencil مش مستخدم في اللعبة — بنوفّر الـbuffer (كان true).
+  // الـantialias: مقفول على الموبايل افتراضيًا، و?ct4aa=1/0 بتفتحه/تقفله قسرًا
+  // عشان مينا تعمل A/B على موبايل حقيقي وتقرر بالأرقام مش بالرأي.
+  const aaParam = QP.get('ct4aa');
+  AA_ON = aaParam === null ? (q.key !== 'mobile') : (aaParam === '1');
+  engine = new Engine(canvas, true, { stencil: false, antialias: AA_ON, powerPreference: 'high-performance' }, true);
+  // b304: على الموبايل الدقة بقت محسوبة من قياس (renderScale)، مش رقم ثابت
+  if (q.key === 'mobile') applyRenderScale(engine, initialRenderScale()); else engine.setHardwareScalingLevel(q.scaling);
+  scene = new Scene(engine);
+  scene.clearColor = new Color4(0.55, 0.65, 0.78, 1);
+  scene.fogMode = Scene.FOGMODE_EXP2;
+  // b329: ستارة ضباب على حد العالم — الأرضية البنية كانت بتبان لحد الأفق لما اللاعب يوصل الحد.
+  try {
+    const hazeMat = new StandardMaterial('edgeHaze', scene);
+    hazeMat.disableLighting = true;
+    hazeMat.emissiveColor = new Color3(0.84, 0.80, 0.71);
+    hazeMat.alpha = 0.96;
+    // تدرّج شفافية راسي: كثيف تحت وبيختفي فوق — عشان الستارة متغطيش السما
+    try {
+      const grad = new DynamicTexture('edgeHazeGrad', { width: 4, height: 128 }, scene, false);
+      const gx = grad.getContext();
+      const lg = gx.createLinearGradient(0, 0, 0, 128);
+      lg.addColorStop(0, 'rgba(255,255,255,0)');
+      lg.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+      lg.addColorStop(1, 'rgba(255,255,255,1)');
+      gx.fillStyle = lg; gx.fillRect(0, 0, 4, 128);
+      grad.update(false);
+      grad.hasAlpha = true;
+      hazeMat.opacityTexture = grad;
+    } catch (e) {}
+    hazeMat.backFaceCulling = false;
+    hazeMat.fogEnabled = false;
+    const haze = MeshBuilder.CreateCylinder('edgeHaze', { height: 110, diameter: 980, tessellation: 40, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    haze.material = hazeMat;
+    haze.position.y = 40;
+    haze.isPickable = false;
+    haze.applyFog = false;
+    scene.edgeHaze = haze;
+  } catch (e) {}
+
+  scene.ambientColor = new Color3(0.40, 0.37, 0.32);
+  scene.skipPointerMovePicking = true;
+  scene.autoClearDepthAndStencil = true;
+
+  cam = new TargetCamera('cam', camPos, scene);
+  /* b304: الـFOV في Babylon رأسي. على ٣٩٠×٨٤٤ الرأسي كان 0.86 rad = ٢٢° أفقي بس — كاميرا ضيقة
+     جدًا وإحساس إن العربية مزنوقة. 1.22 rad = ≈٣٦° أفقي على الرأسي، و0.9 على الأفقي
+     (نفس الرقم على الأفقي كان هيبقى ≈٩٠°). */
+  cam.minZ = 0.5; cam.maxZ = 250;
+  cam.updateUpVectorFromRotation = true;
+  cam.fov = fovForViewport(engine);
+  if (FEEL) { try { cam.fovMode = 1; } catch (e) {} }   // b429: الزاوية بتتقري أفقية
+  cam.inertia = 0; cam.speed = 0;
+  scene.activeCamera = cam;
+
+  await stage(0.3, 'تحميل بيئة الإضاءة…');
+  try {
+    // اسم الملف اللي build.mjs بيشحنه فعلاً — كان 'env.b1.env' فالماب عمره ما اتحمّل (404 كل مرة)
+    envTex = CubeTexture.CreateFromPrefilteredData('environmentSpecular.env', scene);
+    scene.environmentTexture = envTex;
+  } catch (e) { console.warn('env', e); }
+
+  skyDome = MeshBuilder.CreateSphere('sky', { diameter: 1400, segments: 20, sideOrientation: Mesh.BACKSIDE }, scene);
+  const skyMat = new StandardMaterial('skyMat', scene);
+  skyMat.disableLighting = true; skyMat.emissiveColor = new Color3(1, 1, 1);
+  skyMat.backFaceCulling = false;
+  skyMat.fogEnabled = false;
+  skyMat.fogEnabled = false;
+  skyDome.material = skyMat; skyDome.isPickable = false; skyDome.infiniteDistance = true;
+
+  sun = new DirectionalLight('sun', TOD[timeKey].sunDir.clone(), scene);
+  sun.intensity = TOD[timeKey].sunI;
+  sun.diffuse = Color3.FromHexString(TOD[timeKey].sun);
+  sun.shadowMinZ = 1; sun.shadowMaxZ = 220;
+  ambLight = new HemisphericLight('amb', new Vector3(0, 1, 0), scene);
+  // b-real1: الهوا القاهري دافي — السما أقل زرقة والانعكاس من الرمل والحيطان البيج
+  ambLight.diffuse = new Color3(0.83, 0.80, 0.86);
+  ambLight.groundColor = new Color3(0.42, 0.33, 0.22);
+
+  // المستويات اللي مفيهاش ظلال (متوسط) مكانش لازم تدفع خرائط ظل من الأول
+  if (q.shadow > 0) {
+    shadowGen = FXP.has('noshadow') ? null : new ShadowGenerator(q.shadow, sun);
+    shadowGen.usePercentageCloserFiltering = true;
+    shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
+    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    markShadowPass();
+  }
+
+  await stage(0.42, 'بناء وسط البلد وميدان التحرير…');
+  world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const gBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
+  const groundCol = world.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setFriction(0.9), gBody);
+  groundColliderHandle = groundCol.handle;
+  colliderNames.set(groundCol.handle, 'ground');
+
+  city = buildCity(scene, q, {});
+  palmCamera=palmCameraIndex(city.palms);
+  await stage(0.58, 'تجهيز الشوارع والحواجز…');
+  // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
+  // (طلب المالك: «خليني أقدر أمشي على الرصيف عادي»). قبل كده كان البلوك كله جسم صلب
+  // فالعربية كانت بتتوقف على حرف الأسفلت.
+  for (const b of city.BLOCKS) {
+    // الميدان والمتحف والمجمع مش بلوكات سكنية: الميدان لازم يبقى مفتوح للعربية
+    // (كان بيقف على حيطة مش ظاهرة عند حرفه)، والمتحف/المجمع لهم كولايدرز خاصة بيهم.
+    if (b.skip) continue;
+    const SW = 4;   // عرض الرصيف — لازم يطابق SW في city.js
+    const x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
+    const w = x1 - x0, d = z1 - z0;
+    if (w < 2 || d < 2) continue;
+    // b323: ارتفاع الحاجز ٣م بدل ١٨م — ٣م كفاية توقف أي عربية، و١٨م كان بيخلّي
+    // أشعة الكاميرا والاستعلامات تشوف حيطة مش موجودة فوق السطح.
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 1.5, (z0 + z1) / 2));
+    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2), rb).handle, 'city block');
+  }
+  const addBoxCollider = (cx, cy, cz, hw, hh, hd, name, rot) => {
+    const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
+    let cd = RAPIER.ColliderDesc.cuboid(hw, hh, hd);
+    if (rot) cd = cd.setRotation(rot);   // بلاطة مايلة (منحدر) بدل حرف رأسي
+    colliderNames.set(world.createCollider(cd, rb).handle, name);
+  };
+  // Physical perimeter is independent of the visual reset, including after very fast impacts.
+  for (const [x,z,hx,hz] of [[467.5,0,0.7,500],[-469,0,0.7,500],[0,467.5,510,0.7],[0,-467.5,510,0.7]]) {
+    const rb=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,3,z));
+    const c=world.createCollider(RAPIER.ColliderDesc.cuboid(hx,3,hz),rb);
+    colliderNames.set(c.handle,'map perimeter'); boundaryWalls.push(c);
+  }
+  // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
+  for (const c of (city.colliders || [])) {
+    let rot = null;
+    if (c.rx) { const a = c.rx / 2; rot = { x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) }; }
+    else if (c.rz) { const a = c.rz / 2; rot = { x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }; }
+    addBoxCollider(c.x, c.y, c.z, c.hw, c.hh, c.hd, c.name || 'city obstacle', rot);
+  }
+
+  await stage(0.7, 'التاكسي والمشاة…');
+  taxi = new Taxi(scene, world, q, spawnPose());
+  /* b429: تسارع أعلى ورا الفلاج — قوة الموتور بتتضرب في tuning.power (٨٢٠٠ × fade × power). */
+  if (FEEL) { try { taxi.tuning.power = 1.25; } catch (e) {} }
+  snapCamera();
+  applySpotCam();
+  for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
+  /* b335: ظل ملامس تحت التاكسي. في b334 الكود ده كان غلط جوّه autoPilot (اللي بيشتغل
+     في ?qa=1 بس) فالتاكسي مكانش ليه ظل في اللعب الحقيقي. */
+  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 4.6, height: 2.6 }, scene);
+  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.62);
+  taxiBlobMesh.isPickable = false;
+  taxiBlobMesh.alwaysSelectAsActiveMesh = true;
+  taxiBlobMesh.renderingGroupId = 0;
+  taxiBlobMesh.onBeforeRenderObservable.add(() => {
+    const tp = taxi.root.position;
+    const tq = taxi.root.rotationQuaternion;
+    taxiBlobMesh.position.set(tp.x, 0.035, tp.z);
+    taxiBlobMesh.rotation.y = tq
+      ? Math.atan2(2 * (tq.w * tq.y + tq.x * tq.z), 1 - 2 * (tq.y * tq.y + tq.z * tq.z))
+      : (taxi.root.rotation ? taxi.root.rotation.y : 0);
+  });
+  // مباني المدينة مش بترمي ظل: الظل بيتبني كل فريم لكل الـcasters وده كان بيقتل الـFPS
+  // على الشاشات الكبيرة. ظل العربية والمرور والمشاة كفاية على مستوى الشارع.
+  // if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+
+  // مسارات المشاة من مولّد المدينة (الشبكة الجديدة) — أي مدينة تدي مساراتها
+  const loops = (city.loops && city.loops.length)
+    ? city.loops.map((l) => makeLoop(l[0], l[1], l[2], l[3]))
+    : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
+  // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
+  // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
+  traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 48 : 112));
+  for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
+  peds = new Pedestrians(scene, 400, loops);
+  peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
+  await stage(0.8, 'تجهيز الإضاءة والجو…');
+
+  setupPipeline();
+  ensureGlow();
+
+  applyTime(timeKey, true);
+
+  initInput({ onKey: (k) => {
+    if (window.__ct4) window.__ct4.lastKey = k;
+    if (k === 'cam') camMode = (camMode + 1) % 3;
+    // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
+    if (k === 'reset') {
+      if (rescue) rescue.rescue('manual'); else { taxi.reset(); snapCamera(); }
+    }
+    if (k === 'horn') doHorn();
+    if (k === 'mute') toggleMute();
+    if (k === 'radio') toggleRadioKey();
+    if (k === 'station') nextStationKey();
+    if (k === 'map' && map) openBigMap();
+    // Esc بيقفل الطبقة اللي فوق بس — مفيش طبقة مفتوحة يبقى يفتح الوقفة
+    if (k === 'pause') {
+      const top = openModals()[0];
+      if (top && top.n === 'screen') { screens.esc(); return; }
+      if (top) { top.close(); return; }
+      if (screens) screens.esc();
+    }
+  } });
+  driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
+  driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
+  document.body.appendChild(driftHud);
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(2), raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
+  // Babylon passes instance counts to these same two draw calls.
+  for (const name of ['drawElementsType', 'drawArraysType']) {
+    const draw = engine[name].bind(engine);
+    engine[name] = function (mode, start, count, instances) {
+      // b335: رقمين منفصلين — pass المشهد الأساسي وpass خريطة الضل
+      if (perf.inShadow) {
+        perf.sdraws++;
+        if (mode === 0) perf.striangles += (count / 3) * (instances || 1);
+      } else {
+        perf.draws++;
+        if (mode === 0) perf.triangles += (count / 3) * (instances || 1);
+      }
+      return draw(mode, start, count, instances);
+    };
+  }
+  hud.setQuality(qualityKey); hud.setTime(timeKey);
+  jobs = createJobs(scene, taxi, hud);
+  story = createStory(scene, taxi, hud, jobs);
+  garage = createGarage(taxi, jobs, hud);
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور
+  chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
+  // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
+  if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
+  audio = createAudio();
+  /* b342: راديو الملفات. مفيش أي تحميل هنا — `load()` بيتنادى بعد أول فريم (شوف تحت). */
+  radio = createRadio({ bus: () => (audio ? audio.bus() : null) });
+  if (jobs && jobs.setAudio) jobs.setAudio(audio);
+  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
+    islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
+  turbo = createTurbo({ taxi, hud });
+  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
+  daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
+  // على الشاشات الضيقة الخريطة الكبيرة تغطّي البانل فبيقفل؛ على الواسعة بيفضلوا جانب لجانب
+  const mapNarrow = () => (window.innerWidth || 0) < 600;
+  /* b354: على الميني-ماب، هدف السباق (البوابة الجاية) بياخد مكان هدف المشوار —
+     الميني-ماب بياخد هدفه من jobs.goal()، فبنمرّر نسخة بتغيّر goal وقت السباق بس. */
+  const mapJobs = Object.assign({}, jobs, {
+    goal: () => {
+      try { if (race && race.state() !== 'idle' && race.nextGate) { const g = race.nextGate(); if (g) return g; } } catch (e) {}
+      return jobs && jobs.goal ? jobs.goal() : null;
+    }
+  });
+  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, onOpen: (isBig) => {
+    try {
+      const narrow = !!(isBig && mapNarrow());
+      if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
+      if (narrow && hud && hud.closePax) hud.closePax();
+      if (isBig && hud && hud.hideToastGroup) { try { hud.hideToastGroup('drive-tip'); } catch (e) {} }
+    } catch (e) {}
+  } });
+  screens = createScreens({
+    onLangChange: () => {
+      try { hud.refreshLang(); } catch (e) {}
+      try { daily.refresh(); } catch (e) {}
+      try { if (chals && chals.open && !document.getElementById('chals').hidden) chals.open(); } catch (e) {}
+    },
+    audio,
+    controlsScheme: () => getControlsScheme(),
+    onControlsScheme: (v) => setControlsScheme(v),
+    qualities: Object.keys(PRESETS).map((k) => ({ k, label: PRESETS[k].label })),
+    quality: () => qualityKey, onQuality: (k) => setQuality(k),
+    time: () => timeKey, onTime: (k) => applyTime(k),
+    build: () => BUILD,
+    // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
+    onReset: () => {
+      if (rescue) rescue.rescue('manual'); else taxi.reset();
+      if (jobs) jobs.start();
+    },
+    onRescue: () => { if (rescue) rescue.rescue('manual'); },
+    onMute: () => toggleMute(),
+    onRadio: () => toggleRadioKey(),
+    onStation: () => nextStationKey(),
+    onGarage: () => (screens && screens.close(), meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())),
+    onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
+    onTrials: () => (screens && screens.close(), chals && chals.open()),
+    challengeActive: () => !!chals?.active(),
+    onCancelChallenge: () => { if (chals?.stop()) hud?.toast(isEn() ? 'Challenge cancelled' : 'التحدي اتلغى', 2200, 'info'); },
+    onRace: () => startRace(2),
+    raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''),
+    onStory: startStoryMode,
+    isBlocked: () => anyOverlay(),
+    onLobby: () => goLobby(),
+    onPauseChange: (isOpen) => {
+      setZoomable(zoomMenuOpen(), true);   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
+      // CrazyGames: الشاشات/الوقفة = توقف عن اللعب، والقفل = رجوع للعب
+      if (isOpen) cgGameplayStop(); else cgGameplayStart();
+    }
+  });
+  // اللوبي الخارجي: اختيار الوضع قبل اللعب، والرجوع ليه من جوه اللعب (من الوقفة أو لوحة التحكم)
+  await stage(0.94, 'تجهيز القائمة…');
+  lobby = createLobby({
+    onScreen: (n) => { if (screens) screens.open(n); },
+    screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
+    onMode: (m) => {
+      if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
+      // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
+      else if (m === 'race') { setTimeout(() => startRace(2), 180); }
+      else if (m === 'chals') { if (meta) meta.open('challenges'); }
+      else if (m === 'daily') { if (meta) meta.open('daily'); }
+      else if (m === 'garage') { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
+      else if (m === 'workshop') { if (meta) meta.open('workshop'); }
+      else if (m === 'story') startStoryMode();
+      else if (m === 'map') openBigMap();
+      // 'play' = اقفل اللوبي وكمّل من مكانك
+    }
+  });
+  /* b379: النداء كان بـ{once:true} — يعني مرة واحدة في عمر الصفحة. أي وقفة من النظام
+     (خروج من التطبيق/مكالمة/قفل شاشة) كانت بتسيب اللعبة صامتة للأبد. */
+  const wakeAudio = () => { if (!audio) return; try { audio.start(); audio.resume && audio.resume(); } catch (e) {} };
+  const bh = document.getElementById('bhorn');
+  if (bh) bh.onclick = () => doHorn();
+  addEventListener('pointerdown', wakeAudio);
+  addEventListener('keydown', wakeAudio);
+
+  /* b379: مفيش فحص واحد لصحة التخزين — على وضع التصفح الخاص أو متصفح فيسبوك/إنستجرام
+     اللاعب بيلعب ساعة وكل حاجة بتضيع في صمت. */
+  try {
+    const probeK = 'ct4.probe', probeV = String(Date.now());
+    localStorage.setItem(probeK, probeV);
+    const okSave = localStorage.getItem(probeK) === probeV;
+    localStorage.removeItem(probeK);
+    if (!okSave && hud && hud.toast) hud.toast(isEn() ? 'Your browser is blocking saves — progress will not be kept' : 'المتصفح بيمنع الحفظ — تقدّمك مش هيتحفظ', 12000, 'danger');
+  } catch (e) {
+    if (hud && hud.toast) hud.toast(isEn() ? 'Your browser is blocking saves — progress will not be kept' : 'المتصفح بيمنع الحفظ — تقدّمك مش هيتحفظ', 12000, 'danger');
+  }
+  weather = makeWeather({ tod: TOD, apply: applyWeather, scene, camera: () => scene.activeCamera, count: q.key === 'mobile' ? 420 : 1300, road: () => (city && city.roadMat) });
+  let wxHudAcc = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = engine.getDeltaTime() / 1000;
+    if (!isPaused()) upd('weather', () => weather.update(dt));   // b371: الطقس كان بيتحرك واللعبة واقفة
+    wxHudAcc += dt;
+    if (wxHudAcc > 0.5) { wxHudAcc = 0; if (hud) hud.setWeather(weather.state()); }
+  });
+  // الزوم لازم يتحدّث في نفس اللحظة اللي الشاشة بتفتح/تقفل فيها، مش الفريم اللي بعده —
+  // أي حد بيقرا الميتا فورًا بعد فتح شاشة كان بيشوف حالة السواقة (مقفول) قبل التحديث.
+  (function wireZoomObserver() {
+    const ids = ['lobby', 'intro', 'panel', 'screen', 'chals', 'garage', 'dlg', 'race'];
+    // كل انتقال شاشة بيثبّت حالة السواقة، مش بس التغيير.
+    // وكمان: قايمة البداية (اللوبي/شاشة أول تشغيل) بتغطي الشاشة، فالـHUD كله يختفي تحتها.
+    const sync = () => {
+      setZoomable(zoomMenuOpen(), true);
+      let menu = false;
+      for (const id of ['intro', 'lobby']) { const el = document.getElementById(id); if (el && !el.hidden) menu = true; }
+      document.body.classList.toggle('inmenu', menu);
+    };
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && window.MutationObserver) {
+        try { new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) {}
+      }
+    }
+    sync();
+  })();
+  engine.runRenderLoop(loop);
+  /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
+     مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
+  try {
+    const kick = () => { try { radio.load(); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 3000 }); else setTimeout(kick, 2000);
+  } catch (e) {}
+  /* b353: المشاة الواقعيين — برّه أول فريم، وعدد محدود (سكيند = تكلفة CPU) */
+  try {
+    const pk = () => { try { peds.setActorCount(10); } catch (e) {} };
+    if (window.requestIdleCallback) requestIdleCallback(pk, { timeout: 4000 }); else setTimeout(pk, 2500);
+  } catch (e) {}
+  // CrazyGames SDK: لو مش موجود (موقعنا) كل حاجة no-op — اللعبة بتكمل عادي
+  initCg({
+    muteAudio: () => { try { if (audio) audio.setMute(true); } catch (e) {} },
+    unmuteAudio: () => { try { if (audio) audio.setMute(false); } catch (e) {} },
+    pauseGame: () => { qaPaused = true; },
+    resumeGame: () => { qaPaused = false; }
+  }).then((ok) => {
+    /* b389: بعد ما الـSDK يبقى جاهز — نلف الحفظ ونرفع أي حفظ محلي قديم مرة واحدة. */
+    try { installSaveBridge(); if (ok) migrateLocalToCloud(); } catch (e) {}
+    if (ok) { cgLoadingStop(); cgGameplayStart(); }
+    /* b379: فشل SDK المنصة كان بيتبلع — اللعبة تشتغل من غير إعلانات ولا gameplayStart
+       ولا حفظ سحابي ومحدش يعرف. */
+    else { try { console.warn('[ct4] CrazyGames SDK not available — ads/gameplayStart/cloud save are off'); } catch (e) {} }
+  }).catch((e) => { try { console.warn('[ct4] initCg failed: ' + (e && e.message ? e.message : e)); } catch (e2) {} });
+  addEventListener('resize', () => { engine.resize(); if (cam) { cam.fov = fovForViewport(engine); if (FEEL) { try { cam.fovMode = 1; } catch (e) {} } } });
+  // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
+  if (__CT4_QA_BUILD__ && QA_REQUESTED) {
+    initQA({
+      engine, scene, city, taxi, jobs, eco, hud, loop, input, rescue, turbo, map, audio, peds, traffic, trafficMod: traffic, streets: STREETS, area: AREA,
+      garage, chals, story, race, screens,
+      setQuality: (k) => setQuality(k),
+      isPaused: isPaused,
+      setPaused: (v) => { qaPaused = !!v; },
+      perf,
+      setSkipRender: (v) => { qaSkipRender = !!v; },
+      isSkipRender: () => qaSkipRender
+    }, {test:true});
+  }
+  // الزباين بيتولّدوا هنا، بعد ما المدينة اتبنت وقبل ما اللاعب يدخل — مش بعد الدخول
+  try { if (jobs.warm) jobs.warm(); } catch (e) { try { console.warn('warm failed', e && e.message); } catch (e2) {} }
+  startI18n();
+  // صفحة الديف بس: رقم البناء ظاهر على شاشة البداية — عشان محدش يقيس بناء قديم من كاش
+  try {
+    if (/\/dev\.html$/.test(location.pathname)) {
+      const card = document.querySelector('#intro .icard');
+      if (card && !document.getElementById('buildTag')) {
+        const tag = document.createElement('div');
+        tag.id = 'buildTag';
+        tag.textContent = 'DEV · ' + BUILD;
+        tag.style.cssText = 'position:absolute;top:10px;right:10px;font:800 11px system-ui,Tahoma;color:#ffd166;background:rgba(40,30,0,.6);border:1px solid rgba(255,209,102,.45);border-radius:999px;padding:3px 9px;z-index:2';
+        card.style.position = 'relative';
+        card.appendChild(tag);
+      }
+    }
+  } catch (e) {}
+  // The HTML owns the button from first paint; the engine takes over translation once loaded.
+  document.addEventListener('ct4:lang', () => {
+    window.ct4PaintIntroLanguage?.();
+    // الـHUD بيتحدّث من حلقة اللعب، والحلقة واقفة طول ما القايمة مفتوحة — فتبديل اللغة
+    // من Settings كان يسيب اللافتة واسم الشارع والعداد بلغة قديمة لحد إعادة التشغيل.
+    try { hud && hud.refreshLang && hud.refreshLang(); } catch (e) {}
+    try { jobs && jobs.update && jobs.update(0); } catch (e) {}
+  });
+  window.ct4PaintIntroLanguage?.();
+  window.ct4BootPhase?.('ready');
+  progress(1, t('جاهز'));
+  if(lobby&&!QA_REQUESTED)lobby.open();
+  /* b305: «ابدأ» في شاشة الشرح لازم تدخّل المدينة على طول — كانت بتخفي الشرح بس
+     وترجع اللاعب للقائمة الرئيسية (مينا شافتها ٣ مرات على بروفايل نضيف).
+     زرار الشرح موجود قبل الباندل، فبيسيب علم على window واللوبي بينفذه أول ما يجهز. */
+  window.__ct4StartCity = () => { try { if (lobby) lobby.close(); } catch (e) {} };
+  if (window.__ct4IntroGo) { window.__ct4IntroGo = false; window.__ct4StartCity(); }
+
+  /* b307: في وضع الإيماءات اللاعب مش عارف إن الشاشة بتسوق — التلميح نفسه بيقولها.
+     (كان في تلميح تاني بيظهر في نفس اللحظة وبيتكتب فوقه، فبقى تلميح واحد صح.) */
+  const driveTip = () => {
+    const padTip = isEn() ? 'Tap ◀ ▶ to steer · «Handbrake» to drift' : 'دوس ◀ ▶ للدريكسيون · «فرامل يد» للدريفت';
+    const gesTip = isEn() ? 'Press and drag to drive · «Handbrake» to drift' : 'دوس واسحب على الشاشة للسواقة · «فرامل يد» للدريفت';
+    const touchTip = getControlsScheme() === 'gestures' ? gesTip : padTip;
+    hud.hint('drive', isPhone() ? touchTip : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
+  };
+  const intro = document.getElementById('intro');
+  if (intro && !intro.hidden) document.getElementById('istart')?.addEventListener('click', driveTip, { once: true });
+  else driveTip();
+  // قياس حقيقي بالثانية الحقيقية (مش وقت المحاكاة): 0→100 كم/س على الحلقة الفعلية
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('acclive')) {
+    const N = Number(new URLSearchParams(location.search).get('acclive')) || 100;
+    setTimeout(() => {
+      const t0 = performance.now(); let done = false; let n = 0; let lastT = t0;
+      const tick = () => {
+        n++;
+        const kmh = Math.abs(taxi.speed) * 3.6;
+        const nowT = performance.now();
+        if (!done && kmh >= N) {
+          done = true;
+          const wall = (nowT - t0) / 1000;
+          document.title = 'ACC ' + N + 'kmh ' + wall.toFixed(2) + 's frames ' + n + ' avgdt ' + Math.round((nowT - t0) / n);
+          return;
+        }
+        if (!done && nowT - t0 < 90000) requestAnimationFrame(tick);
+      };
+      const g = setInterval(() => { try { input.keys.up = true; } catch (e) {} }, 60);
+      setTimeout(() => clearInterval(g), 95000);
+      tick();
+    }, 2500);
+  }
+  // اختبار سالب: حدث ضياع كونتكست وهمي — المفروض الشاشة متظهرش لأن isContextLost=false
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('lostfake')) {
+    setTimeout(() => { try { dispatchEvent(new Event('webglcontextlost')); } catch (e) {} }, 2200);
+  }
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('hint')) setTimeout(() => hud.toast('تلميح تجريبي — ده شكل التلميح في اللعب', 60000), 900);
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('warntest')) { setTimeout(() => hud.toast('تحذير تجريبي — البنزين بيقل، قرّب من محطة', 60000, 'warn'), 900); setTimeout(() => hud.toast('مخالفة لجنة! -150 ج.م', 60000, 'danger'), 1400); }
+  // رقم البيلد في عنوان التاب: أسرع طريقة يعرف بيها المختبر إنه على البناء الصح
+  // رقم البيلد في العنوان على مسار الفحص بس؛ اللاعب بيشوف اسم اللعبة
+  // رقم البيلد مكانه ?qa=1 أو شريط الديباج — اللاعب مش المفروض يشوفه في عنوان التاب
+  try { document.title = isEn() ? 'Cairo Taxi' : 'تاكسي القاهرة 4.0'; } catch (e) {}
+  setTimeout(() => { bootEl.style.opacity = '0'; setTimeout(() => { bootEl.style.display = 'none'; }, 600); }, 250);
+  const vehicles = [taxi];
+  // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
+  // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
+  window.__ct4=Object.freeze({build:BUILD});
+  if (__CT4_QA_BUILD__ && QA_REQUESTED) {
+  try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
+  window.__ct4 = {
+    build: BUILD,
+    pad: (on) => {
+      if (!qaActive()) return null;
+      padOn = on !== false;
+      for (const c of boundaryWalls) c.setEnabled(!padOn);
+      if (padOn && !padMesh) {
+        padMesh = MeshBuilder.CreateGround('qaPad', { width: 260, height: 260 }, scene);
+        const pm = new StandardMaterial('qaPadMat', scene);
+        pm.diffuseColor = new Color3(0.24, 0.26, 0.28);
+        pm.specularColor = new Color3(0, 0, 0);
+        padMesh.material = pm; padMesh.isPickable = false;
+        padMesh.position.set(500, 0.012, 0);
+      }
+      if (padMesh) padMesh.setEnabled(padOn);
+      return { on: padOn, x: 500, z: 0, size: 260 };
+    },
+    engine, scene, streets: STREETS,
+    /* b412 (المرحلة ١): بروب الحلبة على شوارع اللعبة الحقيقية — للفحص بس. */
+    trackProbe: (seed) => (qaActive() ? buildTrackFromStreets(STREETS, seed || 1) : null),
+    /* b420: تجهيز سواقة آلية على الحلبة الجديدة (بدون تيلي بورت) — للفحص بس. */
+    trackDrive: (seed, on) => {
+      if (!qaActive()) return null;
+      if (on === false) { window.__trackDrive = null; return null; }
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      const pts = tr.pts;
+      const start = pts[0];
+      const yaw = Math.atan2(pts[1].x - start.x, pts[1].z - start.z) * 180 / Math.PI;
+      window.__ct4.launchAt(start.x, start.z, yaw, 18);   // b423: سرعة ابتدائية ١٨ م/ث — اللفة تخلص جوه نافذة الاختبار
+      window.__trackDrive = { pts, best: 0, offTrack: 0, samples: 0, len: tr.length };
+      return { ok: true, length: tr.length, gates: tr.gates.length, start: { x: start.x, z: start.z } };
+    },
+    /* b423 (طلب مينا/المالك): قياس اللفة بخطوة ثابتة ١/٦٠ من غير رندر — اللفة الواحدة
+       بتاخد ثواني بدل دقيقتين، فالستة سيدات يتقاسوا في أمر واحد. الفيزياء نفسها،
+       نفس taxi.update/world.step/postStep اللي في اللوب، بس من غير رسم. */
+    simLap: (seed, seconds) => {
+      if (!qaActive()) return null;
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      const pts = tr.pts;
+      const start = pts[0];
+      const yaw = Math.atan2(pts[1].x - start.x, pts[1].z - start.z) * 180 / Math.PI;
+      window.__ct4.launchAt(start.x, start.z, yaw, 18);
+      const T = { pts, dist: 0, laps: 0, offTrack: 0, samples: 0, len: tr.length, lateral: 0, exitAt: null, wp: 0 };
+      window.__trackDrive = T;
+      const total = Math.round((seconds || 150) / FIXED);
+      let maxLat = 0, lastX = null, lastZ = null;
+      const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      for (let i = 0; i < total; i++) {
+        const inp = readInput();
+        trackFollow(inp, FIXED);
+        taxi.update(FIXED, inp);
+        const v0 = taxi.body.linvel();
+        world.step();
+        taxi.postStep(FIXED, inp, v0);
+        taxi.syncVisual();
+        const p = taxi.root.position;
+        const spdNow = Math.abs(taxi.speed || 0);
+        if (lastX !== null) T.dist += Math.hypot(p.x - lastX, p.z - lastZ);
+        lastX = p.x; lastZ = p.z;
+        if (i % 6 === 0) {
+          const pr = projectOnTrack(pts, p);
+          T.samples++;
+          T.lateral = +Math.abs(pr.lateral).toFixed(2);
+          if (T.lateral > maxLat) maxLat = T.lateral;
+          if (T.lateral > 9) { T.offTrack++; if (!T.exitAt && T.dist > 30) T.exitAt = { wp: T.wp, x: Math.round(p.x), z: Math.round(p.z), lat: T.lateral, dist: Math.round(T.dist) }; }
+        }
+        T.laps = Math.floor(T.dist / T.len);
+        /* b425: رن طويل (٥ دقايق) مش بيقف عند أول لفة — بيقيس التباطؤ والتعليق. */
+        const stopLaps = seconds >= 250 ? 99 : 1;
+        if (spdNow < 1 && T.dist > 30) { T.slowSecs = (T.slowSecs || 0) + FIXED; if (T.slowSecs > 6 && !T.stuckAt) T.stuckAt = { x: Math.round(p.x), z: Math.round(p.z), dist: Math.round(T.dist), at: +(i * FIXED).toFixed(0) }; } else { T.slowSecs = 0; }
+        if (T.laps >= stopLaps) break;
+        if (T.exitAt) break;
+      }
+      window.__trackDrive = null;
+      const ms = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      return { ok: true, seed: seed || 1, length: tr.length, dist: Math.round(T.dist), laps: T.laps, simSecs: +(total * FIXED).toFixed(0), offFrac: +(T.offTrack / Math.max(1, T.samples)).toFixed(3), maxLat, exitAt: T.exitAt, stuckAt: T.stuckAt || null, ms };
+    },
+    trackPreview: (seed) => {
+      if (!qaActive()) return null;
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      if (window.__ct4Track) { try { window.__ct4Track.dispose(); } catch (e) {} }
+      window.__ct4Track = buildTrackMeshes(scene, tr);
+      const c = tr.pts.reduce((a, p) => ({ x: a.x + p.x / tr.pts.length, z: a.z + p.z / tr.pts.length }), { x: 0, z: 0 });
+      camMode = 6;
+      dbgLook = [c.x, 70, c.z - 45, c.x, 0, c.z];
+      return { ok: true, length: tr.length, gates: tr.gates.length, meshes: window.__ct4Track.meshes.length, center: c };
+    },
+    // للفحص (?qa=1 بس): مشوار بطول m من مكان العربية. auto (الافتراضي true) بيشغّل سواقة أوتوماتيك
+    // ناحية الهدف — بنفس الفيزيا، فالمتر اللي بيتحسب في العداد متر حقيقي مش تحريك.
+    setTrip: (m, auto) => {
+      if (!qaActive() || !jobs || !jobs.setTrip) return null;
+      const t = jobs.setTrip(m);
+      autoOn = auto !== false;
+      return t ? Object.assign({}, t, { auto: autoOn }) : null;
+    },
+    autoDrive: (on) => { if (!qaActive()) return null; autoOn = on !== false; return autoOn; },
+    sampleSpots: (n) => ((qaActive() && jobs && jobs.sampleSpots) ? jobs.sampleSpots(n) : null),
+    trafficLights: () => qaActive() ? traffic.lightState() : null,
+    waiting: () => qaActive() ? jobs.waiting() : null,
+    qaLaunch: (kmh) => {
+      if (!qaActive()) return null;
+      const h=window.__ct4.vehicle.heading(),v=kmh/3.6;
+      taxi.body.setLinvel({x:Math.sin(h)*v,y:0,z:Math.cos(h)*v},true);
+      return kmh;
+    },
+    hitLog: () => qaActive() ? eco.hitLog() : null,
+    impactLog: () => qaActive() ? eco.impactLog() : null,
+    deadStops: () => deadStops.slice(),
+    launchAt: (x, z, headingDeg, kmh) => {
+      if (!qaActive()) return null;
+      const h = Number(headingDeg) * Math.PI / 180, v = Number(kmh) / 3.6;
+      taxi.body.setTranslation({ x: Number(x), y: 0.9, z: Number(z) }, true);
+      taxi.body.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
+      taxi.body.setLinvel({ x: Math.sin(h) * v, y: 0, z: Math.cos(h) * v }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      return { x: Number(x), z: Number(z), headingDeg: Number(headingDeg), kmh: Number(kmh) };
+    },
+    setDamage: (n) => { if (!qaActive() || !eco || !eco.qaSet) return null; eco.qaSet({ dmg: Number(n) }); return eco.state().dmg; },
+    clearHits: () => { if (qaActive() && eco && eco.clearHits) eco.clearHits(); return true; },
+    palms: (x,z,r=35) => qaActive() ? city.palms.filter(p=>Math.hypot(p.x-x,p.z-z)<=r) : null,
+    cameraState: () => qaActive() ? ({mode:camMode,pos:cam.position.asArray(),speed:taxi.speed,insidePalms:palmCamera.at(cam.position).map(o=>({id:o.id,part:o.part})),constrained:cameraPalmId}) : null,
+    collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
+    physNear: (x, z, r) => {
+      const out = [];
+      r = r || 8;
+      world.forEachCollider ? world.forEachCollider((c) => {
+        const t = c.translation();
+        const h = c.halfExtents();
+        if (Math.abs(t.x - x) <= r + (h ? h.x : 0) && Math.abs(t.z - z) <= r + (h ? h.z : 0)) out.push({ name: colliderNames.get(c.handle) || 'taxi', handle: c.handle, x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10, shape: c.shape && c.shape.type, half: c.shape && c.shape.halfExtents ? [c.shape.halfExtents.x, c.shape.halfExtents.y, c.shape.halfExtents.z] : null });
+      }) : null;
+      return out.slice(0, 40);
+    },
+    onPad: () => padOn,
+    /* b339: عرض سطر المشوار على المستوى الأعلى — اختبار مؤقت السطر من غير سواقة */
+    setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); const e = document.querySelector('#job .ar'); return e ? e.textContent : null; },
+    /* b341: أدوات قياس الكاب — بتثبت إن الكتابة على `maxFPS` بتغيّر معدل الرندر فعلاً،
+       وإن `undefined` بيرجّعه من غير كاب (مش بيوقّف الرندر زي 0). */
+    cap: (n) => { if (!qaActive()) return null; setFpsCap(n); return { maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), capFps: PERF.capFps || 0, renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
+    /* b342: راديو الملفات — قراءة الحالة وتشغيل تراك بالرقم (مفيش ملفات في الـbuild لحد دلوقتي) */
+    raceObj: () => race,   // b347 QA: قراءة الترتيب وتحريك خصم على المسار
+    race: () => (race && race.infoForQA ? race.infoForQA() : null),
+    pedsActors: (n) => (peds && peds.setActorCount ? peds.setActorCount(n) : null),   // b353 A/B للمشاة الواقعيين
+    pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    radio: () => (radio ? radio.state() : null),
+    radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
+    radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
+    radioMute: (b) => (radio ? radio.setMuted(b) : null),
+    radioSeek: (s) => (radio ? radio.seek(s) : null),
+    /* b342 QA: عزل الراديو الإجرائي والمحرك عشان أي peak مقاس يبقى منسوب لملف التراك بس */
+    audioOff: () => { if (!audio) return null; audio.setRadioOn(false); audio.setVolume('engine', 0); audio.setVolume('wind', 0); return audio.probe(); },
+    radioOn: (b) => (radio ? radio.setEnabled(!!b) : null),
+    refresh: (hz) => { if (!qaActive()) return null; PERF.refresh = Math.round(hz) || 0; applyFpsCap(); return { refresh: PERF.refresh, maxFPS: engine && engine.maxFPS === undefined ? null : (engine ? engine.maxFPS : null), renderScale: renderScale, tuneDone: TUNE.done, floorHit: TUNE.floorHit }; },
+    // الجراج القديم اتشال (b228): العنصر اللي فاضل مخفي ومفيهوش محتوى،
+    // فأي حد بينادي عليه بيشوف صفحة بيضا. بنوجّه للمعرض الجديد.
+    // b321: الجراج بيفتح على الورشة لو العربية متضررة (مكان زرار التصليح)
+    garageOpen: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage ? garage.open() : null)),
+    vehicle: {
+      pos: () => { const p = taxi.body.translation(); return [p.x, p.y, p.z]; },
+      speed: () => {
+        const v = taxi.body.linvel();
+        const r = taxi.body.rotation();
+        const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
+        return (v.x * Math.sin(yaw) + v.z * Math.cos(yaw)) * 3.6; // forward = positive (+Z في محور العربية)
+      },
+      maxKmh: () => +(taxi.maxSpeed * 3.6).toFixed(1),
+      // ?qa=1 بس: ضبط التعديلات مباشرة عشان قياس السرعة القصوى والفرملة على أي سقف
+      setTuning: (t) => { if (!qaActive()) return null; taxi.setTuning(t || {}); return { maxKmh: +(taxi.maxSpeed * 3.6).toFixed(1), tuning: taxi.tuning }; },
+      heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
+      velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
+      wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
+      reset: () => taxi.reset(),
+      resetToStart: () => {
+        // «رجوع للبداية» = نقطة الانطلاق فعلًا + مشوار جديد.
+        // lastValid بتاعة الـrescue بس (العربية علقت جوه بلوك).
+        taxi.reset();
+        snapCamera();
+        if (jobs) jobs.start();
+      },
+    camMode: () => camMode,
+    // b314: تحكم كامل في كاميرا المراجعة + تحطيط العربية في إحداثي (QA بس)
+    cam: (az = 35, dist = 7, h = 2.2) => {
+      if (!qaActive()) return null;
+      camOverride = { az: Number(az) || 0, dist: Math.max(2, Number(dist) || 7), h: Number(h) || 2.2 };
+      camMode = 7;
+      return camOverride;
+    },
+    camReset: () => { if (!qaActive()) return null; camOverride = null; camMode = 0; return true; },
+    /* b338: عرض سطر المشوار في الـQA — عشان اختبار المؤقت يبقى حتمي من غير سواقة */
+    setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); return hud && hud.jobText ? hud.jobText() : null; },
+    /* b358: توست حقيقي من نفس مسار showToast — للقياس بس (?qa=1) */
+    toast: (t, ms, type) => { if (!qaActive()) return null; try { hud.toast(String(t || 'قيس'), ms || 4000, type || 'warn'); return true; } catch (e) { return null; } },
+    place: (x, z) => {
+      if (!qaActive()) return null;
+      const px2 = Number(x), pz2 = Number(z);
+      if (!isFinite(px2) || !isFinite(pz2)) return null;
+      taxi.body.setTranslation({ x: px2, y: 0.85, z: pz2 }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      try { taxi.root.position.set(px2, taxi.root.position.y, pz2); } catch (e) {}
+      try { camPos.set(px2, camPos.y, pz2); } catch (e) {}
+      return { x: px2, z: pz2 };
+    },
+    },
+    stats: () => ({ cars: vehicles.length, parked: vehicles.length - 1, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
+    quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
+    perf: () => ({
+      dc: perf.draws, triangles: Math.round(perf.triangles),
+      dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
+      dcTotal: perf.draws + perf.sdraws, trianglesTotal: Math.round(perf.triangles + perf.striangles),
+      max: perf.max, active: scene.getActiveMeshes().length
+    }),
+    eco: () => eco.state(),
+    // ?qa=1 بس: نفس مسار زرار التفويلة/الإصلاح في المحطة بالحرف — لاختبار الدخان من الكونسول
+    ecoRefuel: () => (qaActive() && eco && eco.refuel ? eco.refuel() : null),
+    ecoRepair: () => (qaActive() && eco && eco.repair ? eco.repair() : null),
+    rescue: () => (rescue ? rescue.rescue('manual') : null),
+    rescueInfo: () => (rescue ? { count: rescue.count(), last: rescue.last(), stuck: rescue.stuckFor() } : null),
+    turbo: () => (turbo ? turbo.state() : null),
+    map: () => (map ? { big: map.isBig(), guide: map.guidance(), view: map.view ? map.view() : null } : null),
+    toggleMap: (v) => (map ? map.toggle(v) : null),
+    audio: () => (audio ? audio.state() : null),
+    audioProbe: () => (audio ? audio.probe() : null),
+    drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
+    input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]), g: { gas: input.gas || 0, brake: input.gbrake || 0, hand: input.ghand || 0, turbo: input.gturbo || 0, drag: input.drag || 0 }, ctl: getControlsScheme() }),
+    camMode: () => camMode,
+    // b314: نفس الهوكس دي متاحة من فوق كمان (كانت جوه vehicle) — QA بس
+    cam: (az, dist, h) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.cam) ? window.__ct4.vehicle.cam(az, dist, h) : null,
+    camReset: () => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.camReset) ? window.__ct4.vehicle.camReset() : null,
+    place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
+    goal: () => (jobs && jobs.goal ? jobs.goal() : null),
+    stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
+    choosePax: (id) => qaActive() && jobs && jobs.choose ? jobs.choose(id) : false,
+    pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
+    jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
+    tripState: () => (jobs && jobs.state ? jobs.state() : null),
+    // ?qa=1 بس: تغيير المحفظة الحقيقية (مش شاشة الكاش) عشان يتجرّب الشراء فعليًا
+    // ?qa=1 بس: قطع الغيار (العملة التانية) عشان اختبار التطويرات يبقى ممكن
+    setGems: (n) => {
+      if (!qaActive()) return null;
+      try { const g = Math.max(0, Math.round(Number(n) || 0)); localStorage.setItem('ct4.gems.v1', JSON.stringify(g)); if (meta && meta.open) meta.open('workshop'); return g; } catch (e) { return null; }
+    },
+    setMoney: (n) => {
+      if (!qaActive() || !jobs || !jobs.addMoney || !jobs.money) return null;
+      const want = Math.max(0, Math.round(Number(n) || 0));
+      jobs.addMoney(want - jobs.money());
+      return jobs.money();
+    },
+    // تشخيص QA بس: حالة المشوار + عدّاد الحلقة + عدّاد الانتظار (مش موجود في نسخة اللعب)
+    jobInfo: () => (__CT4_QA_BUILD__ && jobs && jobs.state ? { state: jobs.state().state, wait: jobs.wait(), upd: jobs.upd() } : null),
+    // للفحص: تجربة إنقاذ فورية — بترجّع هل لقى مكان يرجّع العربية له
+    // قاعدة: كل عنصر تفاعلي لازم نداء يثبت إن الضغط عليه بيغيّر حالة مقروءة.
+    // وchanged:false لوحدها مش دليل — لازم disabled + why، وإلا "زرار مكسور" و"زرار معطل صح" بيبقوا نفس المخرج.
+    tapProbe: () => {
+      const out = [];
+      const chk = (name, sel, state, reason) => {
+        const el = document.querySelector(sel);
+        if (!el) { out.push({ name, found: false, verdict: 'missing' }); return; }
+        const disabled = !!el.disabled || el.getAttribute('aria-disabled') === 'true';
+        const before = state(); el.click(); const after = state();
+        const changed = JSON.stringify(before) !== JSON.stringify(after);
+        const why = reason ? reason(disabled, changed) : (changed ? 'state_changed' : (disabled ? 'disabled_by_design' : 'no_change'));
+        out.push({ name, found: true, disabled, before, after, changed, why, verdict: (!changed && !disabled) ? 'suspect' : 'ok' });
+      };
+      // اللي جوه شاشة (الورشة) بيتقاس الأول — لأن اللي براها بينقلك لشاشة تانية
+      chk('repair', '[data-workshop-repair]',
+        () => { const b = document.querySelector('[data-workshop-repair]'); return b ? (b.disabled + ':' + b.textContent.trim().slice(0, 12)) : null; },
+        (dis, ch) => dis ? 'insufficient_funds' : (ch ? 'repaired' : 'enabled_but_no_change'));
+      // حالة partbuy الحقيقية = القطع + نص التوست، مش نص الزرار (الزرار مش بيتغير، الرسالة هي اللي بتظهر)
+      chk('partbuy', '[data-buy-part]',
+        () => { let g = 0; try { g = (meta && meta.state ? (meta.state().gems || 0) : 0); } catch (e) {} const t = document.querySelector('body > .m-toast'); return g + ':' + (t ? t.textContent.trim().slice(0, 24) : ''); },
+        (dis, ch) => dis ? 'price_above_balance' : (ch ? 'toast_or_gems_changed' : 'enabled_but_nothing_happened'));
+      chk('paxToggle', '#paxToggle',
+        () => !!(hud && hud.paxOpen && hud.paxOpen()),
+        (dis, ch) => ch ? 'toggled' : 'no_candidates_or_locked');
+      chk('job', '#job',
+        () => !!(document.getElementById('job') && document.getElementById('job').classList.contains('open')),
+        (dis, ch) => ch ? 'expanded' : 'no_job_text');
+      chk('dailyChip', '#dailyChip',
+        () => (meta && meta.name ? meta.name() : null),
+        (dis, ch) => ch ? 'opened_screen' : 'screen_did_not_open');
+      // missing مش عيب: العنصر ببساطة مش على الشاشة الحالية. العيب هو changed:false مع disabled:false.
+      const suspects = out.filter((x) => x.verdict === 'suspect');
+      return { all: out, suspects: suspects.map((x) => x.name), ok: suspects.length === 0 };
+    },
+    // للفحص: اقفل الإنقاذ التلقائي عشان المطلق يتقاس لوحده
+    rescueAuto: (on) => { if (!rescue || !rescue.setNoAuto) return null; rescue.setNoAuto(on === false); return true; },
+    rescueDebug: () => (rescue && rescue.debug ? rescue.debug() : null),
+    rescueTry: () => { if (!rescue || !rescue.tryNow) return null; const before = rescue.info ? rescue.info().count : null; const r = rescue.tryNow(); return { fired: r !== null, last: r, countBefore: before, countAfter: rescue.info ? rescue.info().count : null }; },
+    kerb: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
+    // الاسم الصح: ده مش حساس رصيف — ده «بنزين مضغوط والعربية مش بتتحرك» (wheelspin).
+    wheelspin: () => (rescue && rescue.kerbFor ? { secs: rescue.kerbFor(), shake: Math.round(rescue.kerbShake() * 1000) / 1000, toasts: rescue.kerbToasts ? rescue.kerbToasts() : 0 } : null),
+    assistOn: (on) => { assistOff = (on === false); return !assistOff; },
+    stallReset: () => (jobs && jobs.stallReset ? jobs.stallReset() : null),
+    hud: () => hud,
+    meta: () => meta,
+    /* b395: توزيع أفضل نتايج التحديات — للكونسول والفحص، عشان العتبات تتراجع على بيانات حقيقية. */
+    chalStart: (id) => { try { chals.start(id); return true; } catch (e) { return false; } },
+    chalFinish: (id, vals) => { try { return chals.finishForQA(id, vals); } catch (e) { return { error: String(e && e.message) }; } },
+    chalDiag: () => { try { return chals.diag(); } catch (e) { return null; } },
+    chalStats: () => { try { const s = chals && chals.stats ? chals.stats() : []; try { console.log('[ct4chal] ' + JSON.stringify(s)); } catch (e) {} return s; } catch (e) { return []; } },
+    setLang: (v) => setLang(v),
+    daily: () => daily,
+    paint: () => (taxi && taxi.paintMat ? taxi.paintMat.albedoColor.toHexString() : null),
+    lobby: () => ({ open: !!(lobby && lobby.isOpen()), panel: !!(hud && hud.panelOpen && hud.panelOpen()) }),
+    hudPanelOpen: () => !!(hud && hud.panelOpen && hud.panelOpen()),
+    openModals: () => modalList().filter((l) => l.on()).map((l) => l.n),
+    // للفحص فقط: وقفة من غير أي قايمة (زي حالة الجهاز اللي بيسيب اللعبة paused)
+    setPaused: (v) => { if (qaActive()) qaPaused = !!v; },
+    lobbyOpen: () => { if (lobby) lobby.open(); },
+    lobbyClose: () => { if (lobby) lobby.close(); },
+    nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
+    horn: () => doHorn(),
+    say: (t) => (audio ? audio.say(t) : null),
+    crash: (p) => (audio ? audio.crash(p) : null),
+    weather: () => (weather ? weather.state() : null),
+    setWeather: (k) => weather && weather.setWx(k),
+    setHour: (h) => weather && weather.setHour(h),
+    liveClock: (on) => weather && weather.setLive(on)
+  };  window.__ct4traffic = traffic;
+
+  if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
+  if (new URLSearchParams(location.search).has('map')) setTimeout(() => openBigMap(), 700);
+  if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
+  if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
+  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(2), 900);   // b348: لفّتين
+  if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
+  const tq = new URLSearchParams(location.search).get('time');
+  if (tq && TOD[tq]) setTimeout(() => applyTime(tq), 500);
+  const pz = new URLSearchParams(location.search).get('pause');
+  if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
+  if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
+  const dbg = new URLSearchParams(location.search).get('cam');
+  if (dbg === 'orbit') camMode = 2;
+  if (dbg === 'side') { camMode = 3; }
+  if (dbg === 'top') { camMode = 4; }
+  if (dbg === 'at') {
+    const sp = new URLSearchParams(location.search);
+    DBG.x = parseFloat(sp.get('x') || '0'); DBG.y = parseFloat(sp.get('y') || '1.6');
+    DBG.z = parseFloat(sp.get('z') || '0'); DBG.yaw = parseFloat(sp.get('yaw') || '0');
+    camMode = 5;
+  }
+  }
+}
+
+
+function applyWeather(p, W) {
+  if (p.regenSky && skyDome) {
+    const st = skyTex(scene, { ...p.sky, haze: p.skyMidHaze || 0 });
+    const mm = skyDome.material;
+    if (mm.emissiveTexture) mm.emissiveTexture.dispose();
+    mm.emissiveTexture = st;
+  }
+  if (sun) { sun.direction = new Vector3(p.dir[0], p.dir[1], p.dir[2]); sun.intensity = p.sunI; sun.diffuse = Color3.FromHexString(p.sun); }
+  if (scene) { scene.fogColor = Color3.FromHexString(p.fog); scene.fogDensity = p.fogD; }
+  if (ambLight) ambLight.intensity = p.amb;
+  if (pipeline && pipeline.imageProcessing) pipeline.imageProcessing.exposure = p.exposure;
+  if (glowLayer) glowLayer.intensity = p.glow;
+  if (envTex) scene.environmentIntensity = p.envI;
+  if (city) for (const mm of city.signMats) mm.emissiveColor = new Color3(p.sign, p.sign, p.sign);
+  if (taxi) taxi.tuning.grip = W.grip;
+}
+
+const TOD_HOURS = { morning: 7.5, noon: 13, sunset: 17.6, dusk: 19.3, night: 22.5 };
+
+// مفاتيح لتحديد سبب بطء الرسم: ?nobloom=1 ?nofxaa=1 ?novignette=1 ?notonemap=1
+const FXP = (() => { try { return new URLSearchParams(QA_REQUESTED?location.search:''); } catch (e) { return { has: () => false }; } })();
+function setupPipeline() {
+  if (pipeline) { pipeline.dispose(); pipeline = null; }
+  if(q.key==='mobile'){
+    const image=scene.imageProcessingConfiguration;
+    image.applyByPostProcess=false;image.toneMappingEnabled=!FXP.has('notonemap');
+    image.toneMappingType=1;image.exposure=TOD[timeKey].exposure;image.contrast=1.1;image.vignetteEnabled=false;
+    return;
+  }
+  pipeline = new DefaultRenderingPipeline('pipe', q.fxaa, scene, [scene.activeCamera]);
+  pipeline.fxaaEnabled = !!q.fxaa && !FXP.has('nofxaa');
+  pipeline.bloomEnabled = !!q.bloom && !FXP.has('nobloom');
+  pipeline.bloomThreshold = 0.75;
+  pipeline.bloomWeight = 0.32;
+  pipeline.bloomKernel = 32;
+  pipeline.imageProcessingEnabled = true;
+  pipeline.imageProcessing.toneMappingEnabled = !FXP.has('notonemap');
+  pipeline.imageProcessing.toneMappingType = 1;
+  pipeline.imageProcessing.exposure = TOD[timeKey].exposure;
+  pipeline.imageProcessing.contrast = 1.1;
+  pipeline.imageProcessing.vignetteEnabled = q.key !== 'mobile' && !FXP.has('novignette');
+  pipeline.imageProcessing.vignetteWeight = 2.0;
+}
+
+function applyTime(k) {
+  timeKey = k;
+  const t = TOD[k];
+  if (skyDome) {
+    const st = skyTex(scene, t.sky);
+    const m = skyDome.material;
+    if (m.emissiveTexture) m.emissiveTexture.dispose();
+    m.emissiveTexture = st;
+  }
+  if (sun) { sun.direction = t.sunDir.clone(); sun.intensity = t.sunI; sun.diffuse = Color3.FromHexString(t.sun); }
+  if (scene) { scene.fogColor = Color3.FromHexString(t.fog); scene.fogDensity = t.fogD; }
+  if (ambLight) ambLight.intensity = t.amb;
+  if (scene)scene.imageProcessingConfiguration.exposure=t.exposure;
+  if (glowLayer) glowLayer.intensity = t.glow;
+  if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : k === 'dusk' ? 0.45 : 0.9;
+  if (city) {
+    // اللافتات بتضيء نفسها (emissive)، فسطعها بيتظبط من emissiveColor
+    const s = k === 'night' ? 1.0 : k === 'dusk' ? 0.95 : k === 'sunset' ? 0.92 : k === 'noon' ? 0.72 : 0.82;
+    for (const m of city.signMats) m.emissiveColor = new Color3(s, s, s);
+  }
+  if (hud) hud.setTime(k);
+  if (weather && TOD_HOURS[k] !== undefined) weather.setHour(TOD_HOURS[k]);
+}
+
+// طبقة الـglow بتضيف تمريرة رسم كاملة؛ المستويات اللي فيها glow: false مش بتدفعها
+function ensureGlow() {
+  if (q.glow && !glowLayer) {
+    glowLayer = new GlowLayer('glow', scene, { blurKernelSize: 32 });
+    glowLayer.intensity = TOD[timeKey].glow;
+    if (city) for (const m of city.glowMeshes) glowLayer.addIncludedOnlyMesh(m);
+  } else if (!q.glow && glowLayer) {
+    glowLayer.dispose(); glowLayer = null;
+  }
+}
+
+// نقاط بداية للمراجعة بالعين: ?spot=shops | sign | square | street
+const SPOTS = {
+  // البداية عند الرصيف مش في نص الحارة: الوقوف في الحارة كان بيعمل طابور ورا التاكسي
+  street: { x: -10, z: 62, yaw: Math.PI },
+  shops:  { x: -6, z: 30, yaw: 1.5708,         // قدام صف محلات شارع التحرير
+            cam: { x: -15, y: 3.4, z: 24, yaw: 0.62 } },
+  sign:   { x: -6, z: 30, yaw: 1.5708,         // قدام لافتة محل قريبة
+            cam: { x: -17, y: 2.9, z: 30, yaw: 1.5708 } },
+  square: { x: 60, z: 90, yaw: -1.5708,        // جوّه ميدان التحرير
+            cam: { x: 72, y: 3.2, z: 90, yaw: -1.5708 } }
+};
+// ?at=x,z — تنقل العربية لنقطة محددة (للمراجعة بالعين والفحص)
+function atPoint() {
+  if(!QA_REQUESTED)return null;
+  try {
+    const v = new URLSearchParams(location.search).get('at');
+    if (!v) return null;
+    const p = v.split(',').map(Number);
+    if (p.length < 2 || !isFinite(p[0]) || !isFinite(p[1])) return null;
+    return { x: p[0], z: p[1] };
+  } catch (e) { return null; }
+}
+
+function spotKey() {
+  if(!QA_REQUESTED)return '';
+  try { return new URLSearchParams(location.search).get('spot') || ''; } catch (e) { return ''; }
+}
+function spawnPose() {
+  const atp = atPoint();
+  if (atp) return { x: atp.x, z: atp.z, yaw: Math.PI };
+  const k = spotKey();
+  return (k && SPOTS[k]) ? SPOTS[k] : SPOTS.street;
+}
+let dbgLook = null;
+function applySpotCam() {
+  if(!QA_REQUESTED)return;
+  const lk = new URLSearchParams(location.search).get('look');
+  if (lk) {
+    const n = lk.split(',').map(Number);
+    if (n.length === 6 && n.every((v) => isFinite(v))) { dbgLook = n; camMode = 6; return; }
+  }
+  const atp = atPoint();
+  const sp = atp || SPOTS[spotKey()];
+  if (!sp || !sp.cam) return;
+  DBG.x = sp.cam.x; DBG.y = sp.cam.y; DBG.z = sp.cam.z; DBG.yaw = sp.cam.yaw;
+  camMode = 5;
+}
+
+function setQuality(k) {
+  qualityKey = k; q = PRESETS[k]; saveQuality(k);
+  // b304: على الموبايل الدقة بقت محسوبة من قياس (renderScale)، مش رقم ثابت
+  if (q.key === 'mobile') applyRenderScale(engine, initialRenderScale()); else engine.setHardwareScalingLevel(q.scaling);
+  if (scene.activeCamera) scene.activeCamera.maxZ = q.key === 'mobile' ? 260 : q.drawDist * 3.2;
+  if (peds) peds.setCount(q.peds);
+  if (QA_REQUESTED && new URLSearchParams(location.search).has('nopeds')) peds.setCount(0);
+  if (shadowGen) shadowGen.dispose();
+  if (q.shadow > 0) {
+    shadowGen = new ShadowGenerator(q.shadow, sun);
+    shadowGen.usePercentageCloserFiltering = true;
+    shadowGen.bias = 0.002; shadowGen.normalBias = 0.02; shadowGen.darkness = 0.35;
+    markShadowPass();
+    for (const m of taxi.meshes) shadowGen.addShadowCaster(m);
+    // Match boot: do not add all city geometry to the shadow pass.
+  }
+  setupPipeline();
+  ensureGlow();
+  if (hud) hud.setQuality(k);
+}
+
+function startStoryMode(){
+  if(!story)return;
+  if(race&&race.state()!=='idle')race.stop();
+  story.startNext();
+}
+let qaPaused = false;
+/* b362: التاب المخفي مش كان بيوقف اللعبة. rAF بيتخنق لثانية في الفريم، فسقف الـdt
+   (٠.٢٥ث للمحاكاة) بيخلي العربية تتحرك ربع السرعة، بينما عدّاد السباق بياخد سقفه
+   هو (١.٠ث) ويمشي بالوقت الحقيقي — يعني اللاعب برّه اللعبة والعدّاد شغال والنتيجة
+   والجايزة بتتأثر. بقى الخروج من التاب = وقفة كاملة زي أي مودال. */
+let docHidden = false;
+// الزوم باللمس مسموح في الشاشات (اللوبي/الإعدادات/التحكم/عن اللعبة) ومقفول جوّه السواقة،
+// لأن زوم الصفحة بيبعّد الـHUD عن الكانفس واللاعب مش هيعرف يسوق.
+let zoomAllowed = null;
+const ZOOM_META = {
+  on: 'width=device-width,initial-scale=1,maximum-scale=3,viewport-fit=cover',        // القوائم: تكبير لحد 3× وبس
+  off: 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover'
+};
+// كتابة الميتا مش كفاية لما الصفحة متزوّمة فعلًا: الزوم الحالي بيفضل شغال ومفيش
+// إعادة تقييم للفيو بورت. فبنستبدل عنصر الميتا نفسه (ده اللي بيجبر إعادة التقييم)
+// وبنقرأ layout بعدها، وبنشوف visualViewport.scale رجع 1 فعلًا ولا لأ.
+function applyViewportMeta(content) {
+  const head = document.head || document.documentElement;
+  const m = document.createElement('meta');
+  m.setAttribute('name', 'viewport');
+  m.setAttribute('content', content);
+  const old = document.querySelector('meta[name="viewport"]');
+  if (old && old.parentNode) old.parentNode.replaceChild(m, old); else head.appendChild(m);
+  void document.documentElement.offsetWidth;   // فرض layout عشان التغيير يتطبق
+  return m;
+}
+function zoomDomOk(on) {
+  const m = document.querySelector('meta[name="viewport"]');
+  return !!m && m.getAttribute('content') === (on ? ZOOM_META.on : ZOOM_META.off)
+    && document.body.classList.contains('zoomok') === on
+    && document.documentElement.style.touchAction === (on ? 'pinch-zoom' : 'none');
+}
+// الزوم لازم يرجع 1 مع دخول السواقة، مهما كانت الشاشة اللي قبلها كانت متزوّمة.
+// بنقيس على visualViewport مش على نص الميتا، وبنجرّب تاني لو ما رجعش.
+let zoomRetry = 0;
+function assertZoomLocked() {
+  const vv = window.visualViewport;
+  if (!vv || !(vv.scale > 1.01) || zoomRetry >= 4) return;
+  zoomRetry++;
+  setTimeout(() => {
+    const v2 = window.visualViewport;
+    if (!v2 || !(v2.scale > 1.01)) { zoomRetry = 0; return; }
+    applyViewportMeta(ZOOM_META.off);
+    const old = document.querySelector('meta[name="viewport"]');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    applyViewportMeta(ZOOM_META.off);
+    void document.body.offsetHeight;
+    assertZoomLocked();
+  }, 70);
+}
+/* b428 (مراجعة كلود ٥:١٥): كل فتح/قفل قائمة كان بيعمل layout إجباري — استبدال
+   <meta viewport> + قراءة offsetWidth + كتابة touch-action على كل زرار في الصفحة،
+   في نفس فريم بداية الحركة. بقى: استايل واحد بيتعمل مرة، والميتا بتتعدّل مش بتتبدّل،
+   ومفيش أي لمس للأزرار. */
+let zoomStyleDone = false;
+function ensureZoomStyle() {
+  if (zoomStyleDone) return; zoomStyleDone = true;
+  const st = document.createElement('style');
+  st.textContent = 'body.zoomok button,body.zoomok .k,body.zoomok [data-mode]{touch-action:manipulation!important}'
+    + 'body:not(.zoomok) button,body:not(.zoomok) .k,body:not(.zoomok) [data-mode]{touch-action:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+}
+function setZoomable(on, force) {
+  if (!force && zoomAllowed === on && zoomDomOk(on)) return;
+  zoomAllowed = on;
+  try {
+    ensureZoomStyle();
+    const want = on ? ZOOM_META.on : ZOOM_META.off;
+    const vv = window.visualViewport, zoomed = !!(vv && vv.scale > 1.01);
+    const cur = document.querySelector('meta[name="viewport"]');
+    if (zoomed || !cur) applyViewportMeta(want);
+    else if (cur.getAttribute('content') !== want) cur.setAttribute('content', want);
+    document.body.classList.toggle('zoomok', on);
+    const ta = on ? 'pinch-zoom' : 'none';
+    for (const el of [document.documentElement, document.body, document.getElementById('game')]) {
+      if (el && el.style.touchAction !== ta) el.style.touchAction = ta;
+    }
+    if (!on) assertZoomLocked();
+  } catch (e) {}
+}
+function isPaused() { return docHidden || qaPaused || modalList().some((l) => l.pauses !== false && l.on()); }
+/* b369: بدء سباق وسط مشوار كان بيعمل teleport للعربية ٢٠٠+ متر ويجمّد العدّاد،
+   فاللاعب يرجع يلاقي نفسه بعيد عن نقطة النزول. السباق مش بيبدأ غير في الفاضي. */
+
+/* b375: «الرئيسية» في نص سباق كانت بتفتح اللوبي على طول من غير تحذير والعدّاد بيكمل ورا.
+   بقى فيه تأكيد صريح، واللعبة بتوقف وهو مفتوح، والاختيار «اخرج» بيلغي السباق فورًا. */
+let raceExitEl = null;
+function hideRaceExit() { if (raceExitEl) { raceExitEl.hidden = true; raceExitEl.style.display = 'none'; } }
+function showRaceExit() {
+  if (!raceExitEl) {
+    const el = document.createElement('div');
+    el.id = 'raceExit';
+    el.hidden = true;
+    el.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.72);padding:20px;';
+    el.innerHTML = '<div style="max-width:340px;width:100%;background:#101820;border:1px solid #24405a;border-radius:16px;padding:18px 16px;text-align:center;color:#e8f2fb;font-family:inherit">'
+      + '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + (isEn() ? 'You are mid-race. Quit and lose this attempt?' : 'انت في نص سباق — هتخرج وتخسر المحاولة؟') + '</p>'
+      + '<div style="display:flex;gap:10px">'
+      + '<button data-act="yes" style="flex:1;padding:12px;border-radius:12px;border:1px solid #7a2f2f;background:#2a1518;color:#ffb4b4;font:inherit;font-size:14px">' + (isEn() ? 'Quit' : 'اخرج') + '</button>'
+      + '<button data-act="no" style="flex:1;padding:12px;border-radius:12px;border:1px solid #1f6b46;background:#0f2a1e;color:#9cf0c4;font:inherit;font-size:14px">' + (isEn() ? 'Keep racing' : 'كمّل السباق') + '</button></div></div>';
+    el.addEventListener('click', (ev) => {
+      const b = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+      if (!b) return;
+      const act = b.getAttribute('data-act');
+      hideRaceExit();
+      if (act === 'yes') { try { if (race) race.stop(); } catch (e) {} if (lobby) lobby.open(); }
+    });
+    document.body.appendChild(el);
+    raceExitEl = el;
+  }
+  raceExitEl.hidden = false; raceExitEl.style.display = 'flex';
+}
+function goLobby() {
+  try { if (race && race.state && race.state() !== 'idle') { showRaceExit(); return; } } catch (e) {}
+  if (lobby) lobby.open();
+}
+function startRace(laps) {
+  /* b375: الضغط على «سباق» وانت في سباق كان بيعيد التشغيل من الأول (العدّاد يرجع ٠:٠٠).
+     بقى إلغاء صريح — ضغطة تانية تخرج من السباق. */
+  try {
+    const rst = race && race.state ? race.state() : 'idle';
+    /* b382: بعد شاشة النتيجة (done) الضغط على «سباق» كان بيعتبره إلغاء — فاللاعب لازم
+       يعمل ريفريش عشان يسابق تاني. دلوقتي done = سباق جديد نضيف، والإلغاء للجاري بس. */
+    if (rst === 'count' || rst === 'run') {
+      race.stop();
+      try { hud.toast(isEn() ? 'Race cancelled' : 'السباق اتلغى', 2200, 'info'); } catch (e) {}
+      return false;
+    }
+    if (rst === 'done') race.stop();
+  } catch (e) {}
+  try {
+    const st = jobs && jobs.state ? jobs.state().state : 'idle';
+    if (chals && chals.active && chals.active()) { try { chals.stop(); } catch (e) {} }   // b374: السباق بيلغي التحدي بدل ما يتنافسوا على نفس الشارع
+    if (st !== 'idle') {
+      try { hud.toast(isEn() ? 'Finish the current trip first — the race is on the circuit' : 'خلّص المشوار الأول — السباق على الحلبة', 3000, 'warn'); } catch (e) {}
+      return false;
+    }
+  } catch (e) {}
+  if (race) race.start(laps || 2);
+  return true;
+}
+try {
+  document.addEventListener('visibilitychange', () => {
+    docHidden = !!document.hidden;
+    /* رجوع التاب: المرجع بتاع عدّاد السباق لازم يتصفّر قبل أول فريم، وإلا الفرق
+       بينه وبين الفريم اللي فات يبقى مدة الغياب كلها والسقف بيقصّه على ثانية. */
+    if (!docHidden && race && race.syncClock) { try { race.syncClock(); } catch (e) {} }
+    /* b379: عدّاد التحدي كان بياخد +١ ثانية كل رجوع من الخلفية لأنه ماكانش بيتصفّر هنا. */
+    try { clockSetPaused(docHidden || isPaused()); } catch (e) {}   // b383: نفس الساعة قبل أول فريم بعد الرجوع
+    if (!docHidden && chals && chals.syncClock) { try { chals.syncClock(); } catch (e) {} }
+    if (!docHidden && audio && audio.resume) { try { audio.resume(); } catch (e) {} }   // b379: الصوت بعد أي وقفة
+  });
+} catch (e) {}
+// الزوم مسموح على أي شاشة قوائم: أي مودال مفتوح (حتى اللي مابيوقفش اللعبة زي شاشة السباق)
+// أو لوحة الإعدادات. الخريطة الكبيرة مستثناة لأن عندها pinch خاص بيها للخريطة نفسها.
+function zoomMenuOpen() {
+  // الخريطة الكبيرة عندها pinch خاص بيها للخريطة نفسها — صفحة الزوم بتعارضه
+  if (map && map.isBig && map.isBig()) return false;
+  if (isPaused()) return true;
+  const skip = { map: 1 };
+  if (modalList().some((l) => l.on() && !skip[l.n])) return true;
+  return !!(hud && hud.panelOpen && hud.panelOpen());
+}
+// سواقة أوتوماتيك للفحص بس (?qa=1): بتستخدم نفس مدخلات اللاعب والفيزيا نفسها.
+let autoOn = false;
+function qaActive(){return QA_REQUESTED;}
+function autoPilot(inp) {
+  // خلص المشوار؟ السواقة الأوتوماتيك بتقف لوحدها — مش هتلعب بدل اللاعب بعد الكارت
+  const jst = jobs && jobs.state ? jobs.state().state : null;
+  if (jst !== 'pickup' && jst !== 'drop') { autoOn = false; inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
+  const g = jobs && jobs.goal ? jobs.goal() : null;
+  if (!g) { inp.throttle = 0; inp.brake = 1; inp.steer = 0; return; }
+  const p = taxi.root.position;
+  const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz);
+  const q = taxi.root.rotationQuaternion;
+  const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
+  const e = ((Math.atan2(dx, dz) - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  const ae = Math.abs(e);
+  inp.steer = Math.max(-1, Math.min(1, e * 1.6));
+  const spd = Math.abs(taxi.speed || 0);
+  // سرعة الاقتراب من الفرملة: بتقف على بعد ~٢ م من الهدف مش ١٥ م
+  let target = Math.min(9, Math.sqrt(2 * 2.6 * Math.max(0, d - 2)));
+  // الهدف ورا العربية أو جنبها بزاوية كبيرة: بنلف بسرعة صغيرة بدل ما نحرق السرعة
+  // بالدركسيون على الآخر ونقف مكاننا (كان بيحصل على ٤ إطارات/ث)
+  if (ae > 1.2) target = Math.min(target, ae > 2.0 ? 2.2 : 3.2);
+  inp.throttle = spd < target - 0.4 ? 1 : 0;
+  inp.brake = (spd > target + 0.8 || (d < 4 && ae < 0.9 && spd > 1.0)) ? 1 : 0;
+  inp.handbrake = false; inp.turbo = false;
+}
+// لو الـWebGL context ضاع: رسالة عربية وزرار إعادة تحميل بدل شاشة فاضية وأخطاء خام
+try {
+  const cv0 = document.querySelector('canvas');
+  // فلاجات الفحص بتتشال من اللينك بعد ما تخدم غرضها — الريلود ميرجّعش وضع الاختبار
+  const QA_FLAGS = ['losttest', 'qa', 'qatest', 'dctest', 'shopdetail', 'pedprobe', 'kerbprobe', 'stationprobe',
+    'destguard', 'fares', 'faretest', 'triprun', 'missionbounds', 'resetmission', 'pedshot', 'fpsprobe', 'shot',
+    'stackprobe', 'escprobe', 'pocketprobe', 'rescueprobe', 'resetprobe', 'latetest', 'near', 'pickat',
+    'blocksat', 'camprobe', 'radiusat', 'radiushold', 'scrubtest', 'turntrace', 'turnroll', 'dumpsign',
+    'signaudit', 'topspeed', 'gastrace', 'braketrace', 'revtrace', 'revstab', 'revlunge', 'gradetable',
+    'diveprobe', 'boardtest', 'cleanstoptest', 'steertest', 'reversetest', 'speedtest', 'turbotest',
+    'rescuetest', 'streettest', 'pickuptest', 'audiotest', 'boundstest', 'stationtest', 'fliptest',
+    'dcbreak', 'padtest', 'streetlookup', 'findmesh', 'collidertest', 'freefueltest', 'handbraketest',
+    'garagetest', 'pedtest', 'braketest', 'acclive', 'pavement', 'slowkerb', 'slowflip', 'kerbflip', 'destlog', 'towprobe', 'islandprobe', 'fineprobe', 'triplife', 'lostfake', 'place', 'at'];
+  const cleanHref = () => {
+    try {
+      const u = new URL(location.href); let ch = false;
+      for (const k of QA_FLAGS) if (u.searchParams.has(k)) { u.searchParams.delete(k); ch = true; }
+      return ch ? u.pathname + (u.search || '') + (u.hash || '') : null;
+    } catch (e) { return null; }
+  };
+  if(__CT4_QA_BUILD__&&QA_REQUESTED)window.__ct4clean = () => {
+    const h = cleanHref();
+    if (h) { try { history.replaceState(null, '', h); } catch (e) {} }
+    try { document.documentElement.dataset.ct4url = location.search; } catch (e) {}
+  };
+  // الكونتكست بيتأكد الأول: شاشة الفريمات البطيئة مش ضياع كونتكست
+  const ctxLostNow = () => {
+    try {
+      const gl = (engine && engine._gl) || (cv0 && (cv0.getContext('webgl2') || cv0.getContext('webgl')));
+      if (gl && typeof gl.isContextLost === 'function') return gl.isContextLost();
+    } catch (e) {}
+    return false;
+  };
+  const showLost = () => {
+    if (document.getElementById('ct4lost')) return;
+    if (!ctxLostNow()) return;
+    const d = document.createElement('div');
+    d.id = 'ct4lost';
+    d.style.cssText = 'position:fixed;inset:0;z-index:200;background:#06141a;color:#eaf2f5;display:flex;' +
+      'flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;' +
+      'font-family:system-ui,Tahoma,sans-serif;direction:rtl;padding:24px';
+    d.style.direction = isEn() ? 'ltr' : 'rtl';
+    d.innerHTML = (isEn()
+      ? '<div style="font-size:20px;font-weight:800">Rendering stopped</div>' +
+        '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">This happens when the browser loses the graphics context (too many tabs or low memory). Press the button to get back to your trip.</div>' +
+        '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">Reload</button>'
+      : '<div style="font-size:20px;font-weight:800">الرسم في المتصفح وقف</div>' +
+        '<div style="font-size:15px;color:#9DB2BA;max-width:320px;line-height:1.6">ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.</div>' +
+        '<button id="ct4lostBtn" style="background:#FFC800;color:#10202a;border:0;border-radius:14px;padding:13px 26px;font:800 16px system-ui,Tahoma">إعادة تحميل</button>');
+    document.body.appendChild(d);
+    // لو الكونتكست رجع (Babylon بيرجّعه لوحده) الشاشة بتتشال — ضياع مؤقت مش موت اللعبة
+    let n = 0;
+    const w = setInterval(() => { n++; if (!ctxLostNow()) { clearInterval(w); const e = document.getElementById('ct4lost'); if (e) e.remove(); } else if (n > 60) clearInterval(w); }, 500);
+    const b = d.querySelector('#ct4lostBtn');
+    if (b) b.addEventListener('click', () => location.reload());   // الفلاجات بتفضل زي ما هي
+  };
+  if (cv0) cv0.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (ctxLostNow()) showLost();
+    else setTimeout(() => { if (ctxLostNow()) showLost(); }, 900);   // مش ضياع حقيقي: منعرضش
+  });
+  // اختبار: ?losttest=1 بيفقد الـcontext صناعيًا عشان نتأكد إن الرسالة بتظهر
+  try {
+    if (QA_REQUESTED && new URLSearchParams(location.search).has('losttest')) {
+      setTimeout(() => {
+        try {
+          const gl = cv0 && (cv0.getContext('webgl2') || cv0.getContext('webgl'));
+          const ext = gl && gl.getExtension('WEBGL_lose_context');
+          if (ext) ext.loseContext();
+        } catch (e) {}
+      }, 1500);
+    }
+  } catch (e) {}
+  addEventListener('webglcontextrestored', () => { const e = document.getElementById('ct4lost'); if (e) e.remove(); }, true);
+  if (cv0) cv0.addEventListener('webglcontextrestored', () => { const e = document.getElementById('ct4lost'); if (e) e.remove(); });
+  addEventListener('webglcontextlost', (e) => {
+    if (e && e.target && cv0 && e.target !== cv0) return;   // كانفاس تاني مش كانفاس اللعبة
+    setTimeout(() => { if (ctxLostNow()) showLost(); }, 900);
+  }, true);
+} catch (e) {}
+let padOn = false, padMesh = null;
+// تشخيص (QA فقط): أي update بيرمي، اسمه يتطبع قبل ما الإيرور يطلع — على مستوى الموديول عشان كل المستدعين يشوفوه
+const upd = (n, f) => { if (!__CT4_QA_BUILD__) return f(); try { return f(); } catch (e) { try { console.error('[UPDATE_FAIL] ' + n + ' :: ' + (e && e.message)); } catch (_) {} throw e; } };
+let qaSkipRender = false;
+let guideAcc = 0;
+let physicsTime = 0, groundColliderHandle;
+// b322: سجل التوقفات الميتة (هبوط > ٣٠ كم/س في خطوة واحدة)
+const deadStops = [];
+// أسطح مش عوائق: أي تلامس معاها ميطلعش ضرر (b320)
+const HARMLESS_CONTACT = /ground|kerb|curb|sidewalk|pavement|road|plaza (island|ramp|apron)|marking|paint stripe/i;
+let turboWas = false;
+function doHorn() {
+  if (!audio) return;
+  audio.horn();
+  try {
+    const p = taxi.root.position;
+    if (peds && peds.near && peds.near(p.x, p.z, 16) > 0) audio.babble('shout');
+  } catch (e) {}
+}
+// الصوت/الراديو من الكيبورد: بنحدّث زرار الـHUD معاهم عشان الشاشة متكدبش على اللاعب
+function toggleMute() {
+  if (!audio) return false;
+  const s0 = audio.state();
+  audio.setMute(!s0.mute);
+  if (hud && hud.setMuted) hud.setMuted(!s0.mute);
+  return !s0.mute;
+}
+/* b342: لو ملف الإعداد فيه تراكات، الراديو بيبقى ملفات (والإجرائي بيتقفل)؛
+   غير كده كل حاجة زي ما كانت بالحرف. */
+function fileRadioOn() { try { return !!(radio && radio.list().length); } catch (e) { return false; } }
+function toggleRadioKey() {
+  if (!audio) return false;
+  if (fileRadioOn()) {
+    const st = radio.state();
+    const on = radio.setEnabled(!st.on);
+    if (on) audio.setRadioOn(false);          // مفيش مصدرين شغالين مع بعض
+    if (hud && hud.setRadio) hud.setRadio(on ? (radio.state().title || '') : '', !!on);
+    return !!on;
+  }
+  const on = audio.toggleRadio();
+  if (hud && hud.setRadio) hud.setRadio(audio.state().stationName, !!on);
+  return !!on;
+}
+function nextStationKey() {
+  if (!audio) return '';
+  if (fileRadioOn()) {
+    const n = radio.next();
+    if (hud && hud.setRadio) hud.setRadio(n || radio.state().title || '', true);
+    return n;
+  }
+  const n = audio.nextStation();
+  if (hud && hud.setRadio) hud.setRadio(n || audio.state().stationName, true);
+  return n;
+}
+// فيه لوحة مفتوحة فوق اللعب؟ (جراج/تحديات/كارت نتيجة) — Esc ميفتحش الوقفة فوقها
+// ---------- ستاك الشاشات ----------
+// شاشة واحدة بس في المرة: أي طبقة بتفتح بتقفل اللي قبلها، وEsc بيقفل اللي فوق بس،
+// واللعبة بتتوقف طول ما فيه أي طبقة مفتوحة.
+function openBigMap() {
+  // القفل بقى responsive جوّه onOpen بتاع الخريطة: ضيق = يقفل، واسع = جانب لجانب
+  if (map) map.toggle(true);
+}
+/* b428: elShown بتتنادى ~٢٥ مرة في الفريم — getElementById كل مرة. بقى كاش بسيط. */
+const _elCache = {};
+const elShown = (id) => { let el = _elCache[id]; if (!el || !el.isConnected) el = _elCache[id] = document.getElementById(id); return !!(el && !el.hidden); };
+function modalList() {
+  return [
+    { n: 'lobby', on: () => elShown('lobby'), close: () => lobby && lobby.close() },
+    { n: 'card', on: () => !!(hud && hud.cardOpen && hud.cardOpen()), close: () => hud && hud.closeCard && hud.closeCard() },
+    { n: 'map', on: () => !!(map && map.isBig && map.isBig()), close: () => map && map.toggle(false) },
+    { n: 'garage', on: () => elShown('garage'), close: () => garage && garage.close() },
+    { n: 'chals', on: () => elShown('chals'), close: () => chals && chals.close() },
+    { n: 'raceExit', on: () => !!(raceExitEl && !raceExitEl.hidden), close: () => hideRaceExit() },
+    { n: 'race', on: () => elShown('race'), close: () => race && race.stop(), pauses: false },
+    { n: 'story', on: () => elShown('dlg'), close: () => story && story.close && story.close() },
+    // شاشات الميتا (جراج/ورشة/معرض/تحديات/تحدي اليوم) وبانل الزباين كانوا بره السجل،
+    // فـEsc مكانش بيقفلهم وكان اللاعب يتوه لو زرار الرجوع طلع بره الشاشة.
+    { n: 'meta', on: () => !!(document.querySelector('.meta-root.on')), close: () => meta && meta.close && meta.close() },
+    // بانل الزباين لوحة جانبية مش مودال: ميقفش اللعبة (كان بيوقفها من غير أي لافتة)
+    { n: 'pax', on: () => !!(hud && hud.paxOpen && hud.paxOpen()), close: () => hud && hud.closePax && hud.closePax(), pauses: true, hist: false },
+    { n: 'screen', on: () => !!(screens && screens.isOpen && screens.isOpen()), close: () => screens && screens.close(), back: () => !!(screens && screens.back && screens.back()) }
+  ];
+}
+let modalTop = null;
+// المفتوحة دلوقتي — بترتيب: اللي فوق الأول
+// أي قايمة/بانل مفتوح = خطوة في الـhistory، وزرار رجوع المتصفح يقفلها بدل ما يسيب اللعبة
+let ct4MenuWasOpen = false;
+// كل طبقة مفتوحة = خطوة سجل خاصة بيها، وزرار رجوع المتصفح بيقفل طبقة واحدة بس.
+// المفتاح بيشمل الشاشة الداخلية (settings/controls/about، ورشة/معرض/تحديات) عشان
+// التنقل جوّه نفس الطبقة يبقى خطوة كمان.
+let ct4MenuStack = [], ct4PopGuard = 0, ct4BasePushed = false;
+function layerKey(l) {
+  if (l.n === 'screen') return 'screen:' + ((screens && screens.name && screens.name()) || '');
+  if (l.n === 'meta') return 'meta:' + ((meta && meta.name && meta.name()) || '');
+  return l.n;
+}
+function ct4PushBase() {
+  if (ct4BasePushed) return;
+  try { history.pushState({ ct4base: 1 }, ''); ct4BasePushed = true; } catch (e) {}
+}
+function syncMenuHistory() {
+  ct4PushBase();
+  const on = openModals();
+  const keys = on.filter((l) => l.hist !== false).map(layerKey);
+  // أول ما أي طبقة تفتح (انتقال من مقفول لمفتوح): نفك كل زرار مضغوط —
+  // مفيش زرار يفضل في حالة ضغط من غير إصبع عليه. كل فتحة، مش أول مرة بس.
+  if (on.length && !ct4MenuWasOpen) { try { globalThis.ct4ReleaseInputs && globalThis.ct4ReleaseInputs(); } catch (e) {} }
+  ct4MenuWasOpen = on.length > 0;
+  // طبقات اتقفلت من غير زرار الرجوع (× / Esc / زرار جوّه الشاشة): نشيل خطوتها من السجل
+  for (let i = ct4MenuStack.length - 1; i >= 0; i--) {
+    if (keys.indexOf(ct4MenuStack[i]) < 0) {
+      // بنشيل الطبقة من الستاك بس. مفيش history.back() هنا: الرجوع غير متزامن،
+      // وخلطه مع pushState في نفس الفريم بيلخبط الترتيب (وكان بيطلّع اللاعب من اللعبة).
+      // سايبين الخطوة في السجل — ضغطة رجوع زيادة بتاكلها ومفيش حاجة ظاهرة بتحصل.
+      ct4MenuStack.splice(i, 1);
+    }
+  }
+  // كل طبقة جديدة (جراج/ورشة/معرض/تحديات/تايم تريلز/كارت/خريطة…) = خطوة
+  for (const k of keys) {
+    if (ct4MenuStack.indexOf(k) < 0) {
+      ct4MenuStack.push(k);
+      try { history.pushState({ ct4menu: k }, ''); } catch (e) {}
+    }
+  }
+}
+try {
+  window.addEventListener('popstate', () => {
+    // ده back إحنا اللي طالبينه عشان ننضّف خطوة طبقة اتقفلت — مش رجوع اللاعب
+    if (ct4PopGuard > 0) { ct4PopGuard--; return; }
+    const on = openModals();
+    if (!on.length) { try { history.pushState({ ct4base: 1 }, ''); } catch (e) {} return; }   // مفيش طبقة: الرجوع مش بيطلّع من اللعبة
+    const top = on[0];
+    const k = layerKey(top);
+    const i = ct4MenuStack.lastIndexOf(k);
+    if (i >= 0) ct4MenuStack.splice(i, 1);        // الخطوة دي اتاكلت بالرجوع ده
+    try { if (top.back && top.back()) return; } catch (e) {}
+    try { top.close(); } catch (e) {}
+  });
+} catch (e) {}
+
+function openModals() {
+  const on = modalList().filter((l) => l.on());
+  if (modalTop) on.sort((a, b) => (a.n === modalTop ? -1 : b.n === modalTop ? 1 : 0));
+  return on;
+}
+function modalTick() {
+  try { syncMenuHistory(); } catch (e) {}
+  // بانل الزباين لوحة جانبية مش طبقة: لو دخل مسابقة «طبقة واحدة» بيقفل السباق على الموبايل
+  const on = modalList().filter((l) => l.on() && l.n !== 'pax');
+  if (on.length > 1) {
+    // آخر واحدة ظهرت هي اللي تفضل، والباقي يتقفل
+    const keep = on.find((l) => l.n !== modalTop) || on[on.length - 1];
+    for (const l of on) if (l !== keep) { try { l.close(); } catch (e) {} }
+    modalTop = keep.n;
+  } else {
+    modalTop = on.length ? on[0].n : null;
+  }
+}
+function anyOverlay() {
+  for (const id of ['garage', 'chals', 'ct4card']) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) return true;
+  }
+  return false;
+}
+/* ---------- b303: أدوات قياس + كاب الفريمات ----------
+   أدوات للفريق، مش ميزات للاعب. كلها اختيارية ومفيش أي أثر على اللعب من غيرها:
+     ?ct4log=1        → يسجل ٣٦٠٠ فريم وبعدين يطبع p50/p95/p99 + عدد الـdraws في الكونسول لوحده
+     window.__ct4perf.start() / .report()  → نفس الحاجة يدويًا من الكونسول
+     ?ct4cap=N        → يثبت الكاب على N فريم (0 = من غير كاب) — للقياس الخام
+     ?ct4aa=1 / =0    → antialias قسرًا مفتوح/مقفول (A/B على موبايل حقيقي)
+   ملاحظة للقياس: مع الكاب شغال، dt_ms بيبقى ≈ طول الكاب (٤٥ → ٢٢.٢ms). الرقم اللي يهم
+   في الحالة دي هو cpu_ms. عايز أقصى fps خام؟ ?ct4cap=0. */
+const QP = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+/* b429 (طلب المالك/مينا): إحساس بديل ورا فلاج للمقارنة بس — الافتراضي زي ما هو بالحرف.
+   ?ct4feel=1 = توسيع أفقي في البورتريه + تسارع أعلى. */
+const FEEL = QP.get('ct4feel') === '1';
+let AA_ON = false;
+const PERF = { on: false, dt: [], cpu: [], draws: [], cap: 3600, refresh: 0, _r: [] };
+function perfPct(arr, p) {
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((a, b) => a - b);
+  return s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
+}
+function perfStart() {
+  PERF.dt.length = 0; PERF.cpu.length = 0; PERF.draws.length = 0; PERF.on = true;
+  console.log('[ct4perf] recording ' + PERF.cap + ' frames…');
+  return true;
+}
+function perfReport() {
+  const r = {
+    build: BUILD, frames: PERF.dt.length, refresh_hz: PERF.refresh,
+    maxFPS: engine ? (engine.maxFPS === undefined ? null : engine.maxFPS) : null, capFps: PERF.capFps || 0,
+    aa: AA_ON, dpr: window.devicePixelRatio || 1,
+    scaling: engine ? engine.getHardwareScalingLevel() : null, renderScale, scaleFloorHit: TUNE.floorHit,
+    render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null,
+    dt_ms: { p50: +perfPct(PERF.dt, 0.5).toFixed(1), p95: +perfPct(PERF.dt, 0.95).toFixed(1), p99: +perfPct(PERF.dt, 0.99).toFixed(1), max: +Math.max(0, ...PERF.dt).toFixed(1) },
+    cpu_ms: { p50: +perfPct(PERF.cpu, 0.5).toFixed(1), p95: +perfPct(PERF.cpu, 0.95).toFixed(1), p99: +perfPct(PERF.cpu, 0.99).toFixed(1) },
+    draws: { p50: perfPct(PERF.draws, 0.5), p95: perfPct(PERF.draws, 0.95), max: Math.max(0, ...PERF.draws) }
+  };
+  try { console.log('[ct4perf] ' + JSON.stringify(r)); } catch (e) {}
+  return r;
+}
+function perfSample(dtMs, cpuMs) {
+  if (!PERF.on) return;
+  PERF.dt.push(dtMs); PERF.cpu.push(cpuMs); PERF.draws.push(perf.draws);
+  if (PERF.dt.length >= PERF.cap) { PERF.on = false; perfReport(); }
+}
+/* b341: الكاب كان مكتوب `engine.maxFps` — والاسم الصح في Babylon هو `maxFPS`.
+   `maxFps` كان بيتحط كخاصية جديدة على الأوبجكت ومحدش بيقراها، يعني **الكاب كان مش شغال
+   خالص**: على شاشة ١٢٠Hz اللعبة كانت بترندر ١٢٠ إطار/ث = ضعف الشغل والحرارة.
+   وكمان `maxFPS = 0` بيوقف الرندر تمامًا (بيحط _minFrameTime = MAX_VALUE)، فإلغاء الكاب
+   لازم يكون `undefined` — الـgetter بيعتبر undefined = «من غير كاب». */
+function setFpsCap(n) {
+  if (!engine) return;
+  const v = (typeof n === 'number' && isFinite(n) && n > 0) ? Math.round(n) : undefined;
+  try { engine.maxFPS = v; } catch (e) {}
+  PERF.capFps = v === undefined ? 0 : v;
+}
+function applyFpsCap() {
+  if (!engine) return;
+  const raw = QP.get('ct4cap');
+  if (raw !== null) { const n = Math.round(Number(raw)); setFpsCap(isFinite(n) && n > 0 ? n : undefined); return; }
+  // نسبة ٢:١ بين الشاشة والكاب = إيقاع منتظم: ٩٠→٤٥ و١٢٠→٦٠. تحت ٨٥Hz مفيش كاب.
+  // كاب ٩٠→٦٠ (نسبة ١.٥:١) بيدّي إيقاع غير منتظم — ممنوع.
+  setFpsCap(PERF.refresh >= 85 ? Math.round(PERF.refresh / 2) : undefined);
+}
+function perfRefreshTick(dtMs) {
+  if (PERF.refresh || PERF._tries >= 12) return;
+  PERF._r.push(dtMs);
+  if (PERF._r.length >= 60) {
+    const med = perfPct(PERF._r, 0.5);
+    PERF._r.length = 0;
+    PERF._tries = (PERF._tries || 0) + 1;
+    // فريمات التحميل الثقيلة مش مقياس لمعدل الشاشة — بنعيد المحاولة (بحد أقصى ١٢)
+    if (med > 30) return;
+    PERF.refresh = med > 0 ? Math.round(1000 / med) : 0;
+    applyFpsCap();
+  }
+}
+try {
+  window.__ct4perf = { start: perfStart, report: perfReport, state: () => ({ ...PERF, on: PERF.on }), camfx: () => ({ ...camFxState, on: CAMFX_ON, calm: CAMFX_CALM }) };
+  if (QP.get('ct4log') === '1') setTimeout(() => { try { perfStart(); } catch (e) {} }, 15000);
+} catch (e) {}
+
+// b304: زاوية الرؤية حسب اتجاه الشاشة — رأسي واسع (1.22) وأفقي أضيق (0.9)
+function fovForViewport(eng) {
+  try {
+    const w = eng.getRenderWidth(), h = eng.getRenderHeight();
+    if (FEEL && h > w) return 0.70;   // b429: ٤٠° **أفقي** (fovMode=1) بدل ~٣٦° — توسيع على الجنبين
+    return h > w ? 1.22 : 0.9;
+  } catch (e) { return 0.9; }
+}
+
+/* ---------- b304: دقة الرندر ----------
+   كان على الموبايل `max(q.scaling, DPR)` = ٢ على تليفون DPR=2، وBabylon بيقسم على الـscaling،
+   فالكادر كان بيترندر بنص دقة CSS (195×422 على شاشة 390×844) — ده اللي بيهزّ/يطمّس كل حاجة.
+   دلوقتي بنحسب `renderScale` (نسبة الرندر لكثافة CSS): ١.٠ = دقة CSS كاملة، والأرضية ٠.٧٥.
+   بتتقاس مرة عند اللعب بالـlogger وتتخزن، والجلسة الجاية تبدأ منها. `?ct4scale=N` تثبّتها. */
+const SCALE_KEY = 'ct4.scale.v1';
+let renderScale = 1;
+const TUNE = { frames: [], steps: 0, done: false, floorHit: false };
+function applyRenderScale(eng, r) {
+  renderScale = Math.max(0.75, Math.min(1.5, r));
+  try { eng.setHardwareScalingLevel(Math.max(0.4, 1 / renderScale)); } catch (e) {}
+  return renderScale;
+}
+function initialRenderScale() {
+  const forced = QP.get('ct4scale');
+  if (forced !== null) { const n = parseFloat(forced); if (isFinite(n) && n > 0) return Math.max(0.75, Math.min(1.5, n)); }
+  try { const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (isFinite(s) && s > 0) return Math.max(0.75, Math.min(1.5, s)); } catch (e) {}
+  return 1.0;
+}
+function saveRenderScale() { try { localStorage.setItem(SCALE_KEY, String(Math.round(renderScale * 1000) / 1000)); } catch (e) {} }
+function tuneRenderScale(dtMs) {
+  if (TUNE.done || QP.get('ct4scale') !== null) return;
+  if (!engine || !q || q.key !== 'mobile') return;
+  try { if (elShown('lobby')) return; } catch (e) { return; }
+  TUNE.frames.push(dtMs);
+  if (TUNE.frames.length < 45) return;
+  const p95 = perfPct(TUNE.frames, 0.95);
+  TUNE.frames.length = 0;
+  TUNE.steps++;
+  /* b341: الحد ٢٢ms كان ثابت، وكاب ٤٥ (فريم كل ٢٢.٢ms) بيعدّيه على طول — فالمقياس كان
+     بينزل بالدقة للأرضية من غير أي سبب حقيقي. الحد دلوقتي بياخد الكاب في حسابه. */
+  const capFps = (engine && engine.maxFPS) ? engine.maxFPS : 0;
+  const targetMs = capFps > 0 ? 1000 / capFps : 16.7;
+  const hiMs = Math.max(22, targetMs * 1.25);
+  let next = renderScale;
+  if (p95 > hiMs && renderScale > 0.75) next = Math.max(0.75, renderScale - 0.125);
+  else if (p95 < 13 && renderScale < 1.5) next = Math.min(1.5, renderScale + 0.125);
+  if (next !== renderScale) { applyRenderScale(engine, next); saveRenderScale(); }
+  if (next <= 0.75 && p95 > hiMs) TUNE.floorHit = true;
+  const settled = p95 <= hiMs && p95 >= 13;
+  if (settled || TUNE.steps >= 4 || (next === 0.75 && p95 > hiMs)) {
+    TUNE.done = true;
+    try { console.log('[ct4perf] renderScale=' + renderScale + ' p95=' + p95.toFixed(1) + 'ms' + (TUNE.floorHit ? ' (FLOOR 0.75 reached)' : '')); } catch (e) {}
+  }
+}
+
+function renderFrame() {
+  if (qaSkipRender) return;
+  perf.draws = perf.triangles = perf.sdraws = perf.striangles = 0;
+  scene.render();
+  perf.max = Math.max(perf.draws, perf.max);
+}
+let _bootMarked = false;
+function loop() {
+  const _t0 = performance.now();
+  if (!_bootMarked) { _bootMarked = true; try { if (window.__ct4) window.__ct4.bootMs = Math.round(performance.now()); } catch (e) {} }
+  modalTick();
+  // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
+  // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).
+  // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
+  const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
+  perfRefreshTick(engine.getDeltaTime());
+  // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
+  setZoomable(zoomMenuOpen());
+  /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
+     واللاعب بره). اللوبي مش مصدر وقفة، فالسباق بيقف هنا صراحةً — والأفضل: يتلغي خالص. */
+  try { if (race && race.state && race.state() !== 'idle' && elShown('lobby')) race.stop(); } catch (e) {}
+  const pausedNow = isPaused();
+  /* b383: الساعة الموحّدة — لازم تتزامن في الحلقة (لو التاب اتبيّض الحلقة بتقف فمعالج
+     visibilitychange لوحده مش كفاية) وفي المعالج كمان. */
+  try { clockSetPaused(pausedNow || docHidden); } catch (e) {}
+  // اللافتة مش في اللوبي ولا ورا أي قايمة — مكانها وقت اللعب بس
+  // الشيب بيظهر لما اللعبة واقفة ومفيش قايمة/كارت/لوبي قدام اللاعب.
+  // (الشرط القديم كان بيمنع الظهور خالص لأن كل مصادر الوقفة مودالات.)
+  const chipOn = pausedNow && !elShown('lobby') && !elShown('chals') && !elShown('garage') && !elShown('race')   // b385: الشيب كان بيغطي صفوف التحديات
+    && !(screens && screens.isOpen && screens.isOpen())
+    && !document.querySelector('.meta-root.on')
+    && !(hud && hud.cardOpen && hud.cardOpen());
+  if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
+  /* b390: شيب الفلوس في الهود (لاتيني بقاعدة المالك) كان بيبان مع بيل الفلوس في شاشة
+     الميتا (عربي) على نفس الشاشة — رقمين لنفس الحاجة. الشيب بيختفي ورا أي قايمة. */
+  try {
+    const cashEl = document.getElementById('cash');
+    if (cashEl) {
+      const menuUp = !!(document.querySelector('.meta-root.on') || elShown('chals') || elShown('garage') || elShown('lobby'));
+      const want = menuUp ? 'hidden' : 'visible';
+      if (cashEl.style.visibility !== want) cashEl.style.visibility = want;
+    }
+  } catch (e) {}
+  /* b428: واللعبة واقفة ورا القوائم كان المشهد بيترسم ٦٠ مرة/ث بـ~٢٩٠ ألف مثلث —
+     الـGPU كله مشغول والنص بيتلخبط. بقى فريم كل MENU_DIV. ?ct4menu=1 يرجّعه زي الأول. */
+  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } if ((menuFrame++ % menuDiv()) === 0) renderFrame(); return; }
+  menuFrame = 0;
+  const inp = readInput();
+  /* b420 (المرحلة ١): سواقة آلية على الحلبة — مقود حقيقي على المسار، مش تيلي بورت. */
+  if (__CT4_QA_BUILD__ && window.__trackDrive) trackFollow(inp, dt);
+  const racePhase = race?.state();
+  const raceLocked = racePhase === 'count' || racePhase === 'done';
+  if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
+  if (traffic) upd('traffic', () => traffic.update(dt));
+  physAcc += dt;
+  let steps = 0, driftMeters = 0;
+  while (physAcc >= FIXED && steps < 15) {
+    if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
+    if (autoOn && qaActive()) autoPilot(inp);
+    let driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
+    /* ٨٫١: «بدأت بدري» = أول ٠٫٦ ث بعد GO تسارع ×٠٫٦ */
+    if (race && race.inputScale) { const sc = race.inputScale(); if (sc !== 1) driving = { ...driving, throttle: (driving.throttle || 0) * sc }; }
+    taxi.update(FIXED, driving);
+    const v0 = taxi.body.linvel();
+    world.step();
+    taxi.postStep(FIXED, driving, v0);
+    if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
+    physicsTime += FIXED;
+    if (autoOn && qaActive()) taxi.syncVisual();
+    // b322: لوجر التوقف الميت — أي هبوط سرعة > ٣٠ كم/س في خطوة واحدة بيتسجّل
+    // بالموضع وأسماء كل الكوليدرات الملموسة والسرعة قبل/بعد والزمن.
+    {
+      const v1ds = taxi.body.linvel();
+      const sp0 = Math.hypot(v0.x, v0.z), sp1 = Math.hypot(v1ds.x, v1ds.z);
+      if (sp0 - sp1 > 8.33) {
+        const tp = taxi.body.translation();
+        const touched = [];
+        try {
+          world.contactPairsWith(taxi.collider, (other) => {
+            const t = other.translation();
+            touched.push({ name: colliderNames.get(other.handle) || 'unlabelled', x: Math.round(t.x * 10) / 10, y: Math.round(t.y * 100) / 100, z: Math.round(t.z * 10) / 10 });
+          });
+        } catch (e) {}
+        const rec = {
+          t: +physicsTime.toFixed(2),
+          fromKmh: +(sp0 * 3.6).toFixed(1), toKmh: +(sp1 * 3.6).toFixed(1),
+          x: +tp.x.toFixed(2), z: +tp.z.toFixed(2),
+          heading: +((Math.atan2(v0.x, v0.z) * 180) / Math.PI).toFixed(0),
+          touched,
+        };
+        deadStops.push(rec);
+        if (deadStops.length > 40) deadStops.shift();
+        try { console.warn('[DEADSTOP]', JSON.stringify(rec)); } catch (e) {}
+      }
+    }
+    if (eco) {
+      const v1 = taxi.body.linvel();
+      // Contact impulse, not frame-to-frame speed loss (braking and governors aren't crashes).
+      if (Math.hypot(v1.x - v0.x, v1.z - v0.z) >= 2) {
+        let best = null;
+        world.contactPairsWith(taxi.collider, (other) => {
+          if (other.handle === groundColliderHandle) return;
+          // b320: الأرض/الكيرب/الرصيف/منحدرات الميدان مش عوائق — أي تلامس معاها
+          // صفر ضرر. قبل كده أي contact بيتبني عليه خبطة، فالضرر كان بيزيد
+          // بالسواقة العادية من غير أي خبطة حقيقية.
+          const nm = colliderNames.get(other.handle) || '';
+          if (HARMLESS_CONTACT.test(nm)) return;
+          let impulse = 0;
+          let ny = 0;
+          world.contactPair(taxi.collider, other, (m) => {
+            const normal = m.normal();
+            for (let i = 0; i < m.numContacts(); i++) impulse += Math.abs(m.contactImpulse(i)) * Math.hypot(normal.x, normal.z);
+            ny = normal.y;
+          });
+          // تلامس رأسي = نزلة/مطب، مش خبطة في حيطة
+          if (Math.abs(ny) > 0.55) return;
+          if (!best || impulse > best.impulse) best = { impulse, other, ny };
+        });
+        if (best) {
+          const dv = best.impulse / taxi.body.mass();
+          if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+          // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
+          try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
+        }
+      }
+    }
+    physAcc -= FIXED; steps++;
+  }
+  // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
+  if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
+  // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
+  // بعد ١٫٥ ث من الوقوف فعليًا — مش أثناء نزولها من وضع السبون (ده كان بيغيّر التسارع)
+  if (Math.abs(taxi.speed) < 1.0 && taxi.root.position.y > 0.55) perchedT += dt; else perchedT = 0;
+  if (perchedT > 1.5) {
+    const lv = taxi.body.linvel();
+    if (lv.y > -2.5) taxi.body.setLinvel({ x: lv.x, y: -2.5, z: lv.z }, true);
+  }
+  taxi.syncVisual();
+  // حدود المدينة: مفيش خروج على الفراغ — بترجّع العربية جوّه مع تنبيه
+  {
+    // حدود العالم مربوطة بحدود المدينة نفسها (AREA) مش بأرقام ثابتة —
+    // الأرقام القديمة (196/166) كانت أصغر من شبكة الشوارع (±470) فكانت
+    // بتقفل العربية قبل ما توصل لشوارع زي كورنيش النيل والجمهورية.
+    // حدود العالم = حدود الأسفلت المبني. الشوارع الأخيرة على ±450 وعرضها 24م → الأسفلت لـ±462،
+    // فالحاجز على ±458 بيسيب اللاعب على آخر شارع وميمنعش الفراغ اللي كان بيوصل له عند ±470.
+    const LIM = 458;
+    const BX = Math.min(AREA.x1 - 0.5, LIM), BX0 = Math.max(AREA.x0 + 0.5, -LIM), BZ = Math.min(AREA.z1 - 0.5, LIM), BZ0 = Math.max(AREA.z0 + 0.5, -LIM);
+    const pp = taxi.root.position;
+    if (!padOn && (pp.x > BX || pp.x < BX0 || pp.z > BZ || pp.z < BZ0)) {
+      const cx = Math.max(BX0, Math.min(BX, pp.x));
+      const cz = Math.max(BZ0, Math.min(BZ, pp.z));
+      taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.syncVisual();
+      hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 6000, 'warn');
+    }
+  }
+  if (rescue) upd('rescue', () => rescue.update(dt, inp));
+  if (turbo) {
+    upd('turbo', () => turbo.update(dt, raceLocked ? { ...inp, turbo: false } : inp));
+    // دفعة التربو: صوت عند البداية + وهج على الشاشة طول الدفعة
+    const ts = turbo.state();
+    if (ts.active !== turboWas) {
+      turboWas = ts.active;
+      if (ts.active && audio && audio.boost) audio.boost();
+      try { document.body.classList.toggle('turboboost', ts.active); } catch (e) {}
+    }
+  }
+  if (map) {
+    upd('map', () => map.update(dt));
+    // سطر التعليمات الطاير فوق الأسفلت اتشال: مكانه شاشة البداية وزرار «؟».
+    // أي حد بياخد سكرين شوت في أول ٥ ثواني كان بيشوف صندوق فوق العربية.
+    guideAcc = 0;
+  }
+  if (jobs) upd('jobs', () => jobs.update(dt));
+  if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
+  if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
+  if (eco) upd('eco', () => eco.update(dt, inp));
+  if (garage) upd('garage', () => garage.update());
+  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(dt, inp)); }
+  if (audio) upd('audio', () => audio.update(taxi, inp));
+  if (chals) upd('chals', () => chals.update(dt, driftMeters));
+  showDrift(taxi.driftActive);
+  upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null));
+  if (cam) {
+    const base = fovForViewport(engine);
+    const enabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;
+    const speed = Math.abs(taxi.speed || 0);
+    const u = Math.max(0, Math.min(1, (speed - 5) / (26 - 5)));
+    const portrait = engine.getRenderHeight() > engine.getRenderWidth();
+    const boost = enabled && turbo?.state().active ? 0.14 : 0;
+    const extra = enabled ? Math.min(portrait ? 0.20 : 0.16, u * u * (portrait ? 0.09 : 0.06) + boost) : 0;
+    const step = 0.15 * dt;
+    cam.fov += Math.max(-step, Math.min(step, base + extra - cam.fov));
+  }
+  updateCamera(dt);
+  renderFrame();
+  autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  hud.update(dt, taxi, engine);
+  if (eco) {
+    const es = eco.state();
+    /* b407: كانت بتتكرر كل ١٢ ثانية طول ما التانك تحت ٢٢٪ — اللاعب شافها مرتين ورا بعض.
+       بقت مرة واحدة لكل نوبة نقص، وبتترجع بعد التفويلة بس. */
+    if (es.fuel > 25) fuelWarnShown = false;
+    else if (es.fuel < 22 && !fuelWarnShown && hud.warn('fuel', isEn() ? 'Fuel is low — pull up to a fuel station' : 'البنزين بيقل — قرّب من محطة بنزين', 12000)) fuelWarnShown = true;
+    // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
+    // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
+    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
+  }
+  tuneRenderScale(engine.getDeltaTime());
+  perfSample(engine.getDeltaTime(), performance.now() - _t0);
+}
+
+const _tmpTarget = new Vector3();
+let cameraProbe, palmCamera, cameraPalmId=null;
+function cameraWorldHit(origin,v){
+  return world.castShape(origin,{x:0,y:0,z:0,w:1},v,cameraProbe,0,1,true,RAPIER.QueryFilterFlags.ONLY_FIXED,undefined,taxi.collider,taxi.body,c=>c.handle!==groundColliderHandle)?.time_of_impact??1;
+}
+/* b307: الكاميرا كانت بتدخل جوّه الواجهات. كوليدر الفيزيا للبلوك أضيق من شكل الواجهة،
+   فـclearCameraPosition (raycast على كوليدرات الفيزيا) كان بيسيب الكاميرا جوّه الحيط.
+   هنا بنقصّ المسافة عند أول مستطيل بلوك (بهامش ٠.٣م) على الخط من العربية للكاميرا. */
+function clipCameraToBlocks(p, desired) {
+  const blocks = (city && city.BLOCKS) || [];
+  if (!blocks.length) return desired;
+  const dx = desired.x - p.x, dz = desired.z - p.z;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) return desired;
+  const M = 0.3;
+  let tMin = 1;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (!b) continue;
+    const x0 = b.x0 - M, x1 = b.x1 + M, z0 = b.z0 - M, z1 = b.z1 + M;
+    let t0 = 0, t1 = 1;
+    if (Math.abs(dx) < 1e-6) { if (p.x < x0 || p.x > x1) continue; }
+    else {
+      let ta = (x0 - p.x) / dx, tb = (x1 - p.x) / dx;
+      if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    }
+    if (Math.abs(dz) < 1e-6) { if (p.z < z0 || p.z > z1) continue; }
+    else {
+      let ta = (z0 - p.z) / dz, tb = (z1 - p.z) / dz;
+      if (ta > tb) { const s = ta; ta = tb; tb = s; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    }
+    if (t0 <= t1 && t0 > 0 && t0 < tMin) tMin = t0;
+  }
+  if (tMin < 1) {
+    const k = Math.max(0, tMin - 0.02);
+    return new Vector3(p.x + dx * k, desired.y, p.z + dz * k);
+  }
+  return desired;
+}
+
+function clearCameraPosition(p, desired) {
+  if (!world || !taxi) return desired;
+  cameraProbe ||= new RAPIER.Ball(0.34);
+  const origin=new Vector3(p.x,p.y+1.3,p.z);
+  let palm=palmCamera?.cast(origin,desired);
+  // If the car parks directly by a trunk, start the camera on the desired side
+  // rather than placing its center inside the trunk at a zero-length cast.
+  if(palm?.t===0){
+    const o=palm.o,d=Math.hypot(desired.x-o.x,desired.z-o.z);
+    if(d>.01){
+      const r=o.radius+.60;
+      const shifted=new Vector3(o.x+(desired.x-o.x)*r/d,origin.y,o.z+(desired.z-o.z)*r/d);
+      if(!palmCamera.at(shifted).length&&cameraWorldHit(origin,shifted.subtract(origin))>=.999)origin.copyFrom(shifted);
+      palm=palmCamera.cast(origin,desired);
+    }
+  }
+  const v=desired.subtract(origin), fixed=cameraWorldHit(origin,v);
+  const t=Math.min(fixed,palm?.t??1);
+  cameraPalmId=palm&&palm.t<=fixed?palm.o.id:null;
+  if(t>=1&&!palmCamera?.at(desired).length)return desired;
+  const f=Math.max(0,t-.23/Math.max(.23,v.length()));
+  const result=origin.add(v.scale(f));
+  /* مفيش كاميرا جوّه العربية: لو الحيط قرّبها أوي (العربية مزنوقة على الرصيف) بنرفعها
+     فوق العربية بدل ما تتدفن في السقف. ساعتها اللاعب محتاج يشوف اللي حواليه أكتر من أي وقت. */
+  /* عربيات المرور كمان: الميكروباص الواقف جنب العربية كان بيلبس الكاميرا جوّه سقفه.
+     بنختبر الكاميرا في الصندوق المدار لكل عربية مرور، ولو جوّاه بنطلعها فوق سقفها. */
+  {
+    let lift = 0;
+    const cars = (traffic && traffic.cars) || [];
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i], n = c && c.node;
+      if (!n || !n.isEnabled || !n.isEnabled()) continue;
+      const sp = c.spec || {};
+      const halfL = (sp.length || 4.6) / 2 + 0.45, halfW = (sp.width || 2.0) / 2 + 0.45;
+      const top = n.position.y + (sp.height || 2.1);
+      if (result.y > top + 0.35 || result.y < n.position.y - 0.6) continue;
+      const dx = result.x - n.position.x, dz = result.z - n.position.z;
+      const yaw = n.rotation ? n.rotation.y : 0;
+      const cs = Math.cos(-yaw), sn = Math.sin(-yaw);
+      const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+      if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL) lift = Math.max(lift, top + 1.1);
+    }
+    if (lift > 0) result.y = lift;
+  }
+  if (Math.hypot(result.x - p.x, result.z - p.z) < 3.2) {
+    const up = new Vector3(origin.x, origin.y + 4.4, origin.z);
+    if (cameraWorldHit(origin, up.subtract(origin)) >= .999 && !palmCamera?.at(up).length) return up;
+  }
+  if(!palmCamera?.at(result).length)return result;
+  const y=Math.max(...palmCamera.at(result).map(o=>o.top))+.61;
+  const raised=new Vector3(result.x,y,result.z);
+  if(!palmCamera.at(raised).length&&cameraWorldHit(result,raised.subtract(result))>=.999)return raised;
+  return result;
+}
+
+/* متابعة مسار الحلبة: نقطة قدّام العربية بـ١٤ م على المسار، والمقود يلف ناحيتها. */
+function trackFollow(inp) {
+  const T = window.__trackDrive;
+  if (!T || !T.pts || !T.pts.length) return;
+  const pts = T.pts, N = pts.length, p = taxi.root.position;
+  let wp = T.wp || 0;
+  for (let k = 0; k < 8; k++) {
+    const d = Math.hypot(pts[wp].x - p.x, pts[wp].z - p.z);
+    if (d > 7) break;
+    wp = (wp + 1) % N;
+  }
+  T.wp = wp;
+  const ahead = pts[(wp + 2) % N];
+  const want = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+  let yaw = 0;
+  try {
+    const r = taxi.body.rotation();
+    yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
+  } catch (e) { yaw = 0; }
+  let err = want - yaw;
+  while (err > Math.PI) err -= Math.PI * 2;
+  while (err < -Math.PI) err += Math.PI * 2;
+
+  let cornerDist = Infinity, cornerAngle = 0;
+  for (let k = 1; k < 16; k++) {
+    const i = (wp + k) % N, j = (i + 1) % N, m = (j + 1) % N;
+    const a1 = Math.atan2(pts[j].x - pts[i].x, pts[j].z - pts[i].z);
+    const a2 = Math.atan2(pts[m].x - pts[j].x, pts[m].z - pts[j].z);
+    let d = Math.abs(a2 - a1);
+    if (d > Math.PI) d = Math.PI * 2 - d;
+    if (d > 0.35) { cornerAngle = d; cornerDist = Math.hypot(pts[j].x - p.x, pts[j].z - p.z); break; }
+  }
+  const BRAKE = 6.0;
+  const vSafe = cornerAngle > 1.2 ? 5.5 : cornerAngle > 0.6 ? 7.5 : 12.0;
+  let vTarget = 34;
+  if (cornerDist < 70) {
+    const allowed = Math.sqrt(vSafe * vSafe + 2 * BRAKE * Math.max(0, cornerDist - 4));
+    vTarget = Math.min(vTarget, allowed);
+  }
+  const spdNow = Math.abs(taxi.speed || 0);
+  T.vTarget = Math.round(vTarget * 10) / 10;
+  T.corner = cornerDist === Infinity ? null : { d: Math.round(cornerDist), deg: Math.round(cornerAngle * 180 / Math.PI) };
+
+  T.stuckT = (spdNow < 2 && (T.dist || 0) > 20) ? (T.stuckT || 0) + 1 / 60 : 0;
+  if (T.stuckT > 1.5) { T.revT = 1.4; T.stuckT = 0; }
+  if (T.revT > 0) {
+    T.revT -= 1 / 60;
+    inp.throttle = spdNow <= 0.5 ? 1 : 0;
+    inp.brake = spdNow > 0.5 ? 1 : 0;
+    inp.steer = -Math.sign(err) * 0.8;
+    inp.handbrake = false;
+    return;
+  }
+  inp.handbrake = false;
+  inp.steer = Math.max(-1, Math.min(1, err * 1.6));
+  if (spdNow > vTarget + 0.4) { inp.throttle = 0; inp.brake = 1; }
+  else { inp.brake = 0; inp.throttle = spdNow < vTarget - 1 ? 1 : 0.35; }
+
+  let bd = Infinity;
+  for (let k = -4; k <= 30; k++) {
+    const i = (wp + k + N) % N;
+    const d = (pts[i].x - p.x) ** 2 + (pts[i].z - p.z) ** 2;
+    if (d < bd) bd = d;
+  }
+  const lat = Math.sqrt(bd);
+  T.lateral = Math.round(lat * 10) / 10;
+  T.samples = (T.samples || 0) + 1;
+  if (lat > 8) {
+    T.offTrack = (T.offTrack || 0) + 1;
+    if (!T.exitAt && (T.dist || 0) > 30) T.exitAt = { wp, x: Math.round(p.x), z: Math.round(p.z), lat: T.lateral, dist: Math.round(T.dist || 0), kmh: Math.round(spdNow * 3.6), deg: Math.round(Math.abs(err) * 180 / Math.PI) };
+  }
+  const dx = p.x - (T.lx == null ? p.x : T.lx), dz = p.z - (T.lz == null ? p.z : T.lz);
+  T.dist = (T.dist || 0) + Math.hypot(dx, dz);
+  T.lx = p.x; T.lz = p.z;
+  T.laps = Math.floor(T.dist / T.len);
+}
+
+function snapCamera() {
+  const p = taxi.root.position;
+  const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
+  const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
+  camPos = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * 8.0, p.y + 4.0, p.z - fwd.z * 8.0));
+  camPos = clearCameraPosition(p,camPos);
+  cam.position.copyFrom(camPos);
+  camLook = new Vector3(p.x + fwd.x * 7.0, p.y + 0.55, p.z + fwd.z * 7.0);
+  // رجّة خفيفة لما البنزين مضغوط والعربية مسدودة على حافة — إحساس مش فيزيا
+  /* patch: بدل Math.random — موجات ثابتة. العشوائي كل فريم بيقرأ كأنه تقطيع. */
+  const ks = (CAMFX_ON && !CAMFX_CALM && rescue) ? rescue.kerbShake() : 0;
+  if (ks > 0) {
+    shakeT += 0.016;
+    camLook.x += Math.sin(shakeT * 37.1) * ks;
+    camLook.y += Math.sin(shakeT * 53.7 + 1.1) * ks * 0.5;
+    camLook.z += Math.cos(shakeT * 43.3 + 2.3) * ks;
+  }
+  cam.setTarget(camLook);
+}
+
+function updateCamera(dt) {
+  const p = taxi.root.position;
+  if (camMode !== 0) cam.upVector.set(0, 1, 0);   // b335: كاميرات الـQA مش بتاخد ميل
+  // b314: كاميرا QA ثابتة حوالين العربية — الزاوية/المسافة/الارتفاع بأيدينا عشان
+  // نقدر نصوّر العربية من ٣/٤ قدام من غير ما نسوق. للـQA بس (?qa=1).
+  if (camMode === 7 && camOverride) {
+    const a = camOverride.az * Math.PI / 180;
+    const d = camOverride.dist, h = camOverride.h;
+    cam.position.copyFrom(clearCameraPosition(p, new Vector3(p.x + Math.sin(a) * d, p.y + h, p.z + Math.cos(a) * d)));
+    cam.setTarget(new Vector3(p.x, p.y + 0.72, p.z));
+    camPos.copyFrom(cam.position); return;
+  }
+  const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
+  const fwd = new Vector3(0, 0, 1).rotateByQuaternionToRef(qrot, new Vector3());
+  const speedF = Math.min(1, Math.abs(taxi.speed) / 26);
+  if (camMode === 3) {
+    cam.position.copyFrom(clearCameraPosition(p,new Vector3(p.x+11,p.y+4.2,p.z+9)));
+    cam.setTarget(new Vector3(p.x, p.y + 0.9, p.z));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 4) {
+    cam.position.set(p.x + 0.1, p.y + 34, p.z + 26);
+    cam.setTarget(new Vector3(p.x, p.y, p.z - 4));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 6 && dbgLook) {
+    cam.position.set(dbgLook[0], dbgLook[1], dbgLook[2]);
+    cam.setTarget(new Vector3(dbgLook[3], dbgLook[4], dbgLook[5]));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 5) {
+    cam.position.set(DBG.x, DBG.y, DBG.z);
+    cam.setTarget(new Vector3(DBG.x + Math.sin(DBG.yaw) * 12, DBG.y, DBG.z + Math.cos(DBG.yaw) * 12));
+    camPos.copyFrom(cam.position); return;
+  }
+  if (camMode === 2) {
+    const a = performance.now() / 6000;
+    const r = 12;
+    cam.position.copyFrom(clearCameraPosition(p,new Vector3(p.x+Math.cos(a)*r,p.y+5.5,p.z+Math.sin(a)*r)));
+    cam.setTarget(new Vector3(p.x, p.y + 1.0, p.z));
+    camPos.copyFrom(cam.position);
+    return;
+  }
+  // كاميرا المطاردة: أبعد وأعلى شوية عشان العربية تاخد الربع السفلي بس
+  // والطريق قدامها يبان (كانت 8.4/3.5 والعربية كانت بتغطي تلت الشاشة)
+  /* b304: ٨م ورا و٤م فوق بدل 11.8/5.0 — مع الـFOV الجديد ده اللي بيخلّي العربية في التلت
+     السفلي من غير ما تبقى بعيدة. التنعيم أسّي: 1-exp(-k·dt) بـk=8 للمكان وk=12 للتصويب. */
+  /* b408: في اللفات الحادة كانت الكاميرا قريبة جدًا وبتقص العربية (مينا). بنبعد
+     وبنعلي شوية مع معدل الدوران — أقل من متر ونص، وبيرجع لطبيعته في الخط المستقيم. */
+  const turnYaw = Math.abs(taxi.speed || 0) > 1 ? Math.abs(taxi.body.angvel().y) : 0;
+  const turnK = Math.min(1, turnYaw * 0.9);
+  const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8 + turnK * 1.4;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
+  const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35 + turnK * 0.35;
+  const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back));
+  const lerp = 1 - Math.exp(-8 * dt);
+  camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
+  cam.position.copyFrom(camPos);
+  /* الكاميرا لما تتسحب لبره (حيطة/رصيف) بتبقى قريبة وعالية، ووقتها الهدف اللي
+     قدامها لازم يبعد — وإلا سقف العربية هو اللي يملأ الشاشة واللاعب مش شايف شارع.
+     الهدف العادي (11.8 م ورا) زي ما هو بالحرف. */
+  const camDist = Vector3.Distance(p,camPos);
+  const camHigh = Math.max(0, camPos.y - p.y);
+  const horiz = Math.hypot(camPos.x - p.x, camPos.z - p.z);
+  /* نقطة التصويب بتتغير بشكل متصل مع مسافة الكاميرا، مفيش قفزة عند رقم:
+     قريبة جدًا (الكاميرا فوق العربية) نصوّب ٢.٥م عشان العربية تفضل في الكادر،
+     وكل ما نبعد نصوّب أبعد لحد ٦.٥م عشان السقف ما يملاش الشاشة. */
+  const tAim = Math.min(1, horiz / 8);
+  const nearAim = 2.5 + 4.0 * (tAim * tAim * (3 - 2 * tAim));      // smoothstep
+  const normalAim = Math.min(7, Math.max(0, camDist - 4) * 0.8);
+  const lookAhead = Math.max(normalAim, nearAim);
+  /* وبنرفعها شوية كمان كل ما تقرب، عشان تشوف فوق سقف العربية بدل ما تبص عليه */
+  /* b304: الحد ده كان مظبوط على مسافة 11.8؛ بعد ما بقت 8 كان بيلقط في كل لقطة ويرفع الكاميرا
+     لـ5+ على طول. بقى 6.5 عشان يشتغل بس لما حيطة/رصيف يقرّبوا الكاميرا فعلاً. */
+  if (camDist < 6.5) {
+    const lift = Math.min(4.0, (6.5 - camDist) * 0.55);
+    if (camPos.y < p.y + 4.0 + lift) { camPos.y = p.y + 4.0 + lift; cam.position.copyFrom(camPos); }
+  }
+  _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
+  camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.exp(-12 * dt));
+  /* b335: إحساس السرعة — اهتزاز خفيف بيزيد مع السرعة، وميل في المنعطفات.
+     كود بحت: مفيش أصول ولا ملفات، والتكلفة حسبة رياضية على الفريم. */
+  const sfN = Math.min(1, Math.abs(taxi.speed || 0) / 26);
+  shakeT += dt;
+  /* patch: الاهتزاز بيتفاوت بالسطح (طريق/ميدان/رصيف/كيرب) وبياخد رجّة الكيرب من rescue */
+  const fxEnabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;
+  const surf = fxEnabled ? camFxSurface(p.x, p.z) : 'road';
+  let amp = CAMFX_AMP[surf] * (surf === 'road' ? sfN * sfN : Math.min(1, Math.abs(taxi.speed || 0) / 8));
+  amp = Math.max(amp, Math.min(0.05, rescue ? rescue.kerbShake() : 0));
+  if (!fxEnabled) amp = 0;
+  if (amp > 1e-4) {
+    cam.position.x += Math.sin(shakeT * 41.3) * amp;
+    cam.position.y += Math.sin(shakeT * 57.7 + 1.7) * amp * 0.6;
+    cam.position.z += Math.cos(shakeT * 47.9 + 3.1) * amp;
+  }
+  /* patch: الميل من معدل الدوران الحقيقي (yaw rate × سرعة = تسارع جانبي) مش من زاوية الدركسيون،
+     فالعربية مش بتميل وهي بتزحلق من غير ما تلف. */
+  let yawRate = 0;
+  if (Math.abs(taxi.speed || 0) > 1) { try { yawRate = taxi.body.angvel().y; } catch (e) { yawRate = 0; } }
+  const rollWant = !fxEnabled ? 0 : Math.max(-CAMFX_ROLL_MAX, Math.min(CAMFX_ROLL_MAX,
+    CAMFX_ROLL_SIGN * (taxi.speed || 0) * yawRate * CAMFX_ROLL_K));
+  rollCur = fxEnabled ? rollCur + (rollWant - rollCur) * Math.min(1, dt * 7) : 0;
+  camFxState.amp = amp; camFxState.roll = rollCur; camFxState.surface = surf; camFxState.fov = cam ? cam.fov : 0;
+  // Babylon 7.54 TargetCamera.setTarget resets z. Apply the bounded roll after it;
+  // updateUpVectorFromRotation then derives the view's up vector from that rotation.
+  cam.setTarget(camLook);
+  cam.rotation.z = rollCur;
+}
+
+boot().catch(fail);

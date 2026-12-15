@@ -1,0 +1,815 @@
+import { saveKey } from './qa-mode.js';
+import { now } from './clock.js';
+// السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';   // b376: خط البداية شطرنج   // b349: دمج أجزاء البوابة في ميش واحد
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { STREETS } from './city.js';
+import { RACE_CFG } from './race/constants.js';
+import { buildTrackFromStreets } from './race/track.js';
+import { buildBarriers } from './race/barriers.js';
+import { commitReward } from './race/rewards.js';
+import { isEn } from './i18n.js';
+
+const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
+
+export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
+  const box = document.getElementById('race');
+  const big = box && box.querySelector('.rbig');
+  const sub = box && box.querySelector('.rsub');
+  const actions = box && box.querySelector('.race-actions');
+  const retry = actions?.querySelector('[data-race=retry]');
+  const leave = actions?.querySelector('[data-race=leave]');
+  retry?.addEventListener('click', () => { if (state === 'done') opts.replay?.(laps); });
+  leave?.addEventListener('click', () => { if (state === 'done') stop(); });
+  function ensureLamps() {
+    if (lampEls.length || !box) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'raceLamps';
+    wrap.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:14px;z-index:39;pointer-events:none';
+    for (let i = 0; i < 3; i++) {
+      const d = document.createElement('div');
+      d.style.cssText = 'width:28px;height:28px;border-radius:50%;background:#3A3F48;box-shadow:0 2px 8px rgba(0,0,0,.45);transition:background .12s';
+      wrap.appendChild(d); lampEls.push(d);
+    }
+    document.body.appendChild(wrap);
+  }
+  function lamps(stage) {           // stage: 0..3 = عدد اللي نوّر، 4 = كله أخضر، -1 = مخفي
+    ensureLamps();
+    const wrap = document.getElementById('raceLamps');
+    if (!wrap) return;
+    wrap.style.display = stage < 0 ? 'none' : 'flex';
+    for (let i = 0; i < lampEls.length; i++) {
+      lampEls[i].style.background = stage >= 4 ? '#2ECC71' : (i < stage ? '#E5484D' : '#3A3F48');
+    }
+  }
+  function countdownText() {
+    const left = cd - GO_CD;                    // الوقت الباقي قبل GO
+    if (left > 0) {
+      const n = Math.max(1, Math.ceil(left));
+      if (big) { big.textContent = String(n); big.classList.add('rnum'); }
+      lamps(4 - Math.min(3, n));
+    } else if (cd > 0) {
+      if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
+      lamps(4);
+    }
+    if (sub) sub.textContent = isEn()
+      ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
+      : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`;
+  }
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false;
+  /* b426 (خطة ٨٫١/٨٫٢): العد التنازلي ٤٫٢ ث وGO عند ٣٫٠، بداية صاروخ/بداية بدري،
+     وأسباب الفشل (timeout / تخلّف / استنفاد الرجوع). */
+  const CNT = RACE_CFG.count;
+  const GO_AT = CNT.go;                        // ٣٫٠ ث → لحظة GO
+  const TOTAL_CD = CNT.total;                  // ٤٫٢ ث حالة count كاملة
+  const GO_CD = TOTAL_CD - GO_AT;              // قيمة cd عند GO (١٫٢)
+  let tPress = -1, heldSince = -1, perfectStart = false, bogLeft = 0, lampEls = [], lastTickNum = 0, goShownAt = 0;
+
+  /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
+  function trackKey() {
+    const p0 = CIRCUIT && CIRCUIT.pts && CIRCUIT.pts[0];
+    return BEST_KEY + '.' + (CUM.len ? Math.round(CUM.len) : 0) + '.' + (p0 ? Math.round(p0.x) + 'x' + Math.round(p0.z) : '0');
+  }
+  function readBest() {
+    try { const saved = localStorage.getItem(saveKey(trackKey())); if (saved === null) return null; const n = Number(saved); return Number.isFinite(n) && n >= 0 ? n : null; } catch (e) { return null; }
+  }
+  function writeBest(v) { try { localStorage.setItem(saveKey(trackKey()), String(v)); } catch (e) {} }
+  function ensureBest() { if (!bestLoaded) { best = readBest(); bestLoaded = true; } return best; }
+  /* b387: حد السباقات اليومي — أول ٣ سباقات بجايزة كاملة، وبعدهم ٣٠٪. السباق كان بيكسب
+     ~٤٠× المشوار، فده كان بيقتل حلقة الزبون → الأجرة → التطوير. */
+  const DAY_KEY = 'race.day';
+  /* b388: الساعة بتاعة الجهاز مش مرجع موثوق — اللاعب يغيّر تاريخ الموبايل وياخد ٣ سباقات
+     كاملة كل مرة. القاعدة: بنصفّر العدّاد لما اليوم يتغيّر للأمام بس. لو الساعة رجعت لورا
+     (ts أحدث من دلوقتي بأكتر من دقيقة) بنحافظ على العدّاد زي ما هو. */
+  /* b388: العدّاد اليومي بقى **نافذة متحركة ٦ ساعات** بدل «تاريخ اليوم». تاريخ اليوم كان
+     بيتصفّر بتغيير ساعة الجهاز؛ والنافذة كمان بتحسب أي طابع زمني في المستقبل (ساعة رجعت
+     لورا) على إنه «حصل حالًا»، فالرجوع لورا مابيفتحش السباق. */
+  const WINDOW_MS = RACE_CFG.rewards.cap.windowMs, FULL_RACES = RACE_CFG.rewards.cap.starts, KEEP_STAMPS = 12;
+  /* b421 (خطة كلود ٩٫٥): تعزية الفشل — عدد البوابات × ٣ بحد أقصى ٢١، في أول محاولتين
+     فشل خلال نافذة ٦ ساعات، وبدون ميداليات. */
+  const FAIL_KEY = 'race.fails';
+  function readDay() { try { const o = JSON.parse(localStorage.getItem(saveKey(DAY_KEY)) || '{}'); return Array.isArray(o.ts) ? o.ts : []; } catch (e) { return []; } }
+  function racesToday() {
+    const now = Date.now();
+    return readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS).length;
+  }
+  function readFails() { try { const o = JSON.parse(localStorage.getItem(saveKey(FAIL_KEY)) || '{}'); return Array.isArray(o.ts) ? o.ts : []; } catch (e) { return []; } }
+  /* b421: طوابع النوافذ بـDate.now مش بساعة اللعبة — ساعة اللعبة بتبدأ من صفر مع كل
+     تحميل صفحة، فالنافذة كانت بتتصفّر مع كل refresh. */
+  function failsInWindow() { const n = Date.now(); return readFails().filter((t) => typeof t === 'number' && (n - t) < WINDOW_MS).length; }
+  function bumpFails() {
+    const n = Date.now();
+    const keep = readFails().filter((t) => typeof t === 'number' && (n - t) < WINDOW_MS * 4).concat([n]).slice(-KEEP_STAMPS);
+    try { localStorage.setItem(saveKey(FAIL_KEY), JSON.stringify({ ts: keep })); } catch (e) {}
+  }
+  function consolationPrize(gates) {
+    const c = RACE_CFG.rewards;
+    if (failsInWindow() >= c.consolationPaidPerWindow) return 0;
+    return Math.min(c.consolationMax, Math.max(0, gates) * c.consolationPerGate);
+  }
+
+  function bumpRaces() {
+    const now = Date.now();
+    const keep = readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS * 4).concat([now]).slice(-KEEP_STAMPS);
+    try { localStorage.setItem(saveKey(DAY_KEY), JSON.stringify({ ts: keep })); } catch (e) {}
+  }
+
+  /* b345: حلبة مقفولة — مسار واحد ثابت حوالين بلوك ٢×٢ في شبكة الشوارع،
+     بدل ٤ بوابات عشوائية على شوارع مفتوحة. نقطة البداية/النهاية بتتحط عند أقرب
+     نقطة على المسار للعربية، فاللاعب مش محتاج يتنقل قبل ما يبدأ. */
+  /* b421 (خطة كلود ٣٫١): الحلبة بقت من مولّد المسارات — حلقة عضوية على شبكة الشوارع
+     الحقيقية بدل مستطيل بلوكين. عرض الطريق لكل نقطة بياخده من الشارع اللي النقطة عليه،
+     فالبوابات بتتقاس على عرض الأسفلت الصح. المستطيل القديم فضل كخطة بديلة لو المولّد فشل. */
+  function rectCircuit() {
+    const ns = STREETS.filter((s) => s.axis === 'z').sort((a, b) => a.c - b.c);
+    const ew = STREETS.filter((s) => s.axis === 'x').sort((a, b) => a.c - b.c);
+    if (ns.length < 6 || ew.length < 6) return null;
+    const i0 = 2, i1 = 4, j0 = 2, j1 = 4;            // بلوكين × بلوكين (١٨٠م × ١٨٠م)، بعيد عن ميدان التحرير
+    const x0 = ns[i0].c, x1 = ns[i1].c, z0 = ew[j0].c, z1 = ew[j1].c;
+    const wNS = ns[i0].w, wEW = ew[j0].w;
+    const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const pts = [];
+    const STEP = 4;
+    for (let k = 0; k < 4; k++) {
+      const a = corners[k], b = corners[(k + 1) % 4];
+      const dx = b[0] - a[0], dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz), n = Math.max(1, Math.round(len / STEP));
+      for (let t = 0; t < n; t++) {
+        const f = t / n;
+        pts.push({ x: a[0] + dx * f, z: a[1] + dz * f, dx: dx / len, dz: dz / len, roadW: (k % 2 === 0 ? wEW : wNS) });
+      }
+    }
+    return { pts, x0, x1, z0, z1, wNS, wEW };
+  }
+
+  const TRACK_SEED = RACE_CFG.track.seeds || 6;
+  function roadWidthAt(x, z) {
+    let best = RACE_CFG.track.defaultWidth, bd = Infinity;
+    for (const st of STREETS) {
+      const off = Math.abs((st.axis === 'z' ? x : z) - st.c);
+      if (off < bd) { bd = off; best = st.w || RACE_CFG.track.defaultWidth; }
+    }
+    return best;
+  }
+  const CIRCUIT = (() => {
+    let t = null;
+    try { t = buildTrackFromStreets(STREETS, TRACK_SEED); } catch (e) { t = null; }
+    if (!t || !t.ok || !t.pts || t.pts.length < 12) return rectCircuit();
+    const pts = t.pts, n = pts.length;
+    const out = pts.map((q, i) => {
+      const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+      const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+      return { x: q.x, z: q.z, dx: dx / L, dz: dz / L, roadW: roadWidthAt(q.x, q.z) };
+    });
+    return { pts: out, seed: t.seed, genLen: t.length };
+  })();
+
+  /* b347: جدول المسافة التراكمية على الحلبة — كل الترتيب مبني على المسافة الحقيقية
+     على المسار، مش على السرعة ولا على المسافة المستقيمة للعربية. */
+  const CUM = (() => {
+    if (!CIRCUIT) return { cum: [], len: 0 };
+    const cum = [0];
+    for (let i = 1; i <= CIRCUIT.pts.length; i++) {
+      const a = CIRCUIT.pts[i - 1], b = CIRCUIT.pts[i % CIRCUIT.pts.length];
+      cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.z - a.z));
+    }
+    return { cum, len: cum[cum.length - 1] };
+  })();
+
+  function nearestOnCircuit(p) {
+    if (!CIRCUIT) return 0;
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < CIRCUIT.pts.length; i++) {
+      const q = CIRCUIT.pts[i];
+      const d = (q.x - p.x) * (q.x - p.x) + (q.z - p.z) * (q.z - p.z);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
+  let gatesCrossed = 0;
+  let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
+  let finishOrder = [], elapsed = 0, lastTick = 0;
+  let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
+  let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
+  const NAMES = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
+  const finishTimes = {};
+  function recordFinish(id, t) { if (finishOrder.indexOf(id) < 0) { finishOrder.push(id); finishTimes[id] = (typeof t === 'number' ? t : elapsed); } }
+  function orderText() {
+    return finishOrder.map((id, i) => (i + 1) + '. ' + (NAMES[id] || id)).join('  ·  ');
+  }
+
+  function circuitPointAt(dist, hint) {
+    if (!CIRCUIT || !CUM.len) return { x: 0, z: 0, dx: 0, dz: 1 };
+    const n = CIRCUIT.pts.length;
+    const d = ((dist % CUM.len) + CUM.len) % CUM.len;
+    /* b370: hint = آخر قطعة وصلها الخصم — بنبدأ منها بدل ما نلف على ١٨٠ نقطة كل فريم. */
+    let i = (hint > 0 && hint < n && CUM.cum[hint] <= d) ? hint : 0;
+    while (i < n && CUM.cum[i + 1] < d) i++;
+    const a = CIRCUIT.pts[i % n], b = CIRCUIT.pts[(i + 1) % n];
+    const seg = Math.max(1e-6, CUM.cum[i + 1] - CUM.cum[i]);
+    const f = (d - CUM.cum[i]) / seg;
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz, i };
+  }
+
+  /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
+  function playerTotal() {
+    if (!CIRCUIT || !CUM.len || !gates.length) return 0;
+    const gate = gates[idx];
+    const from = idx > 0 ? gates[idx - 1].lapDistance : 0;
+    const to = gate.lapDistance;
+    const p = taxi.root.position;
+    const remaining = (gate.x - p.x) * gate.dx + (gate.z - p.z) * gate.dz;
+    // Estimate distance traveled within the current gate segment, not distance remaining.
+    const progress = Math.max(from, Math.min(to, to - remaining));
+    return (myLap - 1) * CUM.len + progress;
+  }
+
+  function buildAI(n) {
+    for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.mesh) a.mesh.dispose(); if (a.cabin) a.cabin.dispose(); }
+    ai = [];
+    /* b348: الخصوم عربيات حقيقية من ميش المرور نفسه (instance = درو كول واحد زي أي عربية مرور)،
+       مش مكعبات. تلات موديلات × تلات ألوان. */
+    /* الموديلات اللي عندها ميش بودي ملوّن (paint) بس — 'taxi' مثلاً بوديه ميش trim مفيش له لون instance */
+    const want = ['fiat', 'lada', 'hatch', 'micro'];   // عربيات ملاكي بس — التراك مش خصم سباق
+    const avail = [];
+    for (const id of want) {
+      const mm = traffic && traffic.modelMesh ? traffic.modelMesh(id) : null;
+      if (mm && mm.paint) avail.push(mm);
+    }
+    const cols = ['#c0392b', '#2f6fd0', '#e0b13a'];
+    for (let i = 0; i < n && avail.length; i++) {
+      const mm = avail[i % avail.length];
+      if (!mm || !mm.paint) continue;                       // مفيش مرور؟ مش بنحط مكعبات مكانه
+      const root = mm.paint.createInstance('raceAI' + i);
+      root.isPickable = false; root.rotationQuaternion = null;
+      if (root.instancedBuffers) root.instancedBuffers.color = Color3.FromHexString(cols[i % cols.length]);
+      let trim = null;
+      if (mm.trim) {
+        trim = mm.trim.createInstance('raceAI' + i + '_t');
+        trim.isPickable = false; trim.rotationQuaternion = null;
+      }
+      meshes.push(root); if (trim) meshes.push(trim);
+      /* b366: الخصوم كانوا بيبدأوا ١٨/٣٠/٤٢ م **ورا** خط البداية، فاللاعب مايشوفهمش أبدًا
+         (كاميرا مطاردة بدون مرايا). بقوا على الشبكة **قدّامه** — ١٢/٢٤/٣٦ م — ومسافة
+         الفوز بتاعتهم بتزيد بنفس المقدار عشان أوقاتهم تفضل زي ما هي بالظبط. */
+      const headStart = 12 + i * 12;
+      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], finished: false };
+      ai.push(rec);
+      placeAI(rec);
+    }
+  }
+
+  function placeAI(a) {
+    if (!a || !a.body) return;
+    /* b370: circuitPointAt بتلف على ~١٨٠ نقطة كل فريم لكل خصم. بنبدأ البحث من آخر قطعة
+       وصلها الخصم — التقدّم بطيء فمفيش داعي نبدأ من الصفر كل مرة. */
+    const q = circuitPointAt(CUM.cum[startIdx] + a.total, a.seg);
+    a.seg = q.i;
+    const yaw = Math.atan2(q.dx, q.dz);
+    a.body.position.x = q.x; a.body.position.z = q.z;
+    a.body.rotation.y = yaw;
+    if (a.cabin) {                 // b348: الـtrim instance منفصل — لازم يتحرك مع البودي
+      a.cabin.position.x = q.x; a.cabin.position.z = q.z; a.cabin.rotation.y = yaw;
+    }
+  }
+  function aiStep(dt) {
+    const goal = laps * CUM.len;
+    for (let i = 0; i < ai.length; i++) {
+      const a = ai[i];
+      if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
+      a.total += a.speed * dt;
+      placeAI(a);
+      if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); if (!firstRivalAt) firstRivalAt = elapsed; }
+    }
+  }
+
+  /* الترتيب: تنازلي بالمسافة الحقيقية على المسار. السرعة مش داخلة في الحساب. */
+  function standings() {
+    const rows = [{ id: 'me', total: myTotal, you: true }];
+    for (let i = 0; i < ai.length; i++) rows.push({ id: 'ai' + i, total: ai[i].total, speed: ai[i].speed });
+    rows.sort((a, b) => b.total - a.total);
+    return rows;
+  }
+
+  /* b367: أرقام عربية في واجهة عربية — الأرقام اللاتينية وسط نص عربي بتكسر الترتيب البصري. */
+  const digits = (s) => isEn() ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+  /* b423: عزل ثنائي الاتجاه — أي رقم أو وقت بيتلف بـspan اتجاهه LTR عشان مايتقلبش
+     في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
+  const iso = (s) => '<span class="nb">' + s + '</span>';
+  function fmtTime(sec) {
+    const m = Math.floor(sec / 60), s2 = sec - m * 60;
+    return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
+  }
+  function paintPos() {
+    if (!posEl) return;
+    const rows = standings();
+    const rank = rows.findIndex((r) => r.you) + 1;
+    const posTxt = rank + '/' + rows.length;
+    if (posEl.textContent !== posTxt) posEl.textContent = posTxt;   // b370: كتابة عند التغيّر بس
+    const running = state === 'run';
+    posEl.style.display = running ? 'block' : 'none';
+    if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
+    if (timeEl) timeEl.style.display = running ? 'block' : 'none';
+    if (!running) return;
+    // سهم للبوابة الجاية: زاوية بين اتجاه العربية واتجاه البوابة + المسافة بالمتر
+    const g = gates[idx];
+    if (g && taxi && taxi.root) {
+      const p = taxi.root.position;
+      const tx = g.x - p.x, tz = g.z - p.z;
+      const f = taxi.root.forward;
+      const fx = f ? f.x : 0, fz = f ? f.z : 1;
+      const cross = fz * tx - fx * tz, dot = fx * tx + fz * tz;
+      arrowDeg = Math.round(Math.atan2(cross, dot) * 180 / Math.PI);
+      if (arrowEl) {
+        arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(' + arrowDeg + 'deg)';
+        arrowEl.title = Math.round(Math.hypot(tx, tz)) + ' m';
+      }
+    }
+    if (timeEl) { const tt = fmtTime(elapsed); if (timeEl.textContent !== tt) timeEl.textContent = tt; }   // b370: ٦٠ كتابة/ث ← عند التغيّر بس
+  }
+
+  function build(n) {
+    dispose();
+    gates = [];
+    const total = CIRCUIT ? CIRCUIT.pts.length : 0;
+    /* b357: خط البداية بقى نقطة ثابتة على الحلبة (-98, -90) بدل «أقرب نقطة للعربية
+       لحظة البناء». كان بيخلي الـrestart يقفل العربية على الرصيف اللي واقفة عليه
+       (-270,-90) بدل خط البداية، والبوايت تلف معاها فيبقى اتجاه البداية غلط. */
+    startIdx = total ? nearestOnCircuit({ x: -98, z: -90 }) : 0;
+    const count = n || 8;
+    /* b354: البوابات كانت متوزعة بالتساوي على المسار، فبتبان كأنها نفق أزرق على ضلع واحد.
+       دلوقتي كل بوابة على جزء مختلف من الحلبة (أركان + منتصفات بكسور مختلفة لكل ضلع)،
+       وطول اللفّة زي ما هو — بس مفيش بوابتين على نفس خط النظر. */
+    /* البوابة الأولى مش على خط البداية (كانت بتخلي أول بوابة على بعد لفّة كاملة)،
+       والتامنة هي خط البداية/النهاية نفسه. */
+    /* b421: حواجز فيزيائية على حافتَي المسار — بتتبني مع البوابات وبتتشال في dispose(). */
+    if (opts.world && CIRCUIT && CUM.len) {
+      try {
+        barriers = buildBarriers(opts.world, opts.RAPIER, { pts: CIRCUIT.pts, cum: CUM.cum, len: CUM.len });
+      } catch (e) { barriers = null; }
+    }
+    const GATE_FRACS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
+    for (let i = 0; i < count; i++) {
+      const frac = count === GATE_FRACS.length ? GATE_FRACS[i] : (i + 1) / count;
+      const q = CIRCUIT ? circuitPointAt(CUM.cum[startIdx] + frac * CUM.len) : { x: 0, z: 0 };
+      /* b355: البوابة كانت حلقة/عمود نور. بقت **إطار على عرض الطريق**: عمودين على
+         حرف الأسفلت + عارضة فوق على ارتفاع ٥م، مدموجين في ميش واحد (درو كول واحد). */
+      const gyaw = Math.atan2(q.dx, q.dz);
+      const halfW = Math.max(4.5, (q.roadW || 20) * 0.46);
+      const px2 = q.dz, pz2 = -q.dx;              // عمودي على اتجاه المسار
+      /* b356: بوابة خط البداية/النهاية مكانتش بتتعمل خالص. العربية بتقف على نفس
+         النقطة، فالكاميرا كانت بتبقى جوه الإطار والميش الأزرق الشفاف يغطي نص الشاشة.
+         خط النهاية فاضل مرسوم أبيض على الأسفلت. وباقي البوابات اتخنّت وبقى ليها عمق. */
+      /* b366: بوابة النهاية مكانتش مرسومة خالص بعد b356، فالمخرج الوحيد كان قايمة الوقفة:
+         اللاعب يعدّي خط النهاية من حارة بعيدة، والشرط القديم (٣ م) مايحسبهاش، والعداد يفضل شغال.
+         رجعنا نرسمها بإطار أبيض + اتساع الشرط لعرض الإطار نفسه. */
+      const isFinishGate = (i === count - 1);
+      const POST = 0.55, PH = 5.6, BAR_H = 0.6;
+      let gateMesh = null, mat = null;
+      {
+        const parts = [];
+        for (const sgn of [-1, 1]) {
+          const post = MeshBuilder.CreateBox('gatePost' + i + (sgn < 0 ? 'L' : 'R'), { width: POST, height: PH, depth: POST }, scene);
+          post.position.set(q.x + px2 * halfW * sgn, PH / 2, q.z + pz2 * halfW * sgn);
+          post.rotation.y = gyaw;
+          parts.push(post);
+        }
+        const bar = MeshBuilder.CreateBox('gateBar' + i, { width: halfW * 2 + POST, height: BAR_H, depth: POST }, scene);
+        bar.position.set(q.x, PH, q.z);
+        bar.rotation.y = gyaw;
+        parts.push(bar);
+        try { gateMesh = Mesh.MergeMeshes(parts, true, true, undefined, false, false); } catch (e) { gateMesh = null; }
+        if (!gateMesh) { gateMesh = parts[0]; for (let k = 1; k < parts.length; k++) parts[k].dispose(); }
+        gateMesh.name = 'raceGate' + i;
+        mat = new StandardMaterial('raceGateMat' + i, scene);
+        mat.emissiveColor = isFinishGate ? new Color3(0.95, 1, 0.95) : new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
+        mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false; gateMesh.__ct4OwnMat = true;
+        meshes.push(gateMesh);
+      }
+      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
+    }
+    buildAI(3);
+    myTotal = 0; myLap = 1; lastP = 0;
+    if (!posEl) {
+      posEl = document.createElement('div');
+      posEl.id = 'racePos';
+      posEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%);z-index:23;' +
+        'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
+        'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
+      arrowEl = document.createElement('div');
+      arrowEl.id = 'raceArrow';
+      arrowEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(-64px);z-index:23;' +
+        'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);' +
+        'display:none;place-items:center;color:#7ee0ff;font:800 20px Cairo,system-ui';
+      arrowEl.textContent = '▲';
+      document.body.appendChild(arrowEl);
+      timeEl = document.createElement('div');
+      timeEl.id = 'raceTime';
+      timeEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(76px);z-index:23;' +
+        'background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);border-radius:11px;' +
+        'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
+      document.body.appendChild(timeEl);
+      document.body.appendChild(posEl);
+    }
+    paintPos();
+    /* b376: «خط البداية» كان بوكس أبيض فلات 1.6م × عرض الطريق — الأبعاد كانت معكوسة،
+       فطلع شريط كريمي طوله ١٨م ماشي مع العربية (اللي مينا شافه في اللقطات) بدل خط عرضي.
+       بقى خط شطرنج حقيقي على عرض الأسفلت، عمقه ٢م، نص متر عالي عن الأرض. */
+    if (CIRCUIT && total) {
+      const s0 = CIRCUIT.pts[startIdx];
+      const lineW = (s0.roadW || 20) * 0.92;
+      finishMesh = MeshBuilder.CreateBox('raceFinishLine', { width: lineW, height: 0.05, depth: 2.0 }, scene);
+      finishMesh.position.set(s0.x, 0.04, s0.z);
+      finishMesh.rotation.y = Math.atan2(s0.dx, s0.dz);
+      finishMat = new StandardMaterial('raceFinishMat', scene);
+      finishMat.zOffset = -2;
+      finishMat.diffuseColor = new Color3(1, 1, 1);
+      finishMat.emissiveColor = new Color3(0.5, 0.5, 0.5);
+      try {
+        const tex = new DynamicTexture('raceFinishTex', { width: 256, height: 32 }, scene, false);
+        const ctx = tex.getContext();
+        const cols = 16, rows = 2, cw = 256 / cols, ch = 32 / rows;
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          ctx.fillStyle = ((r + c) % 2) ? '#101418' : '#f2f4f6';
+          ctx.fillRect(c * cw, r * ch, cw, ch);
+        }
+        tex.update(false);
+        tex.wrapU = 0; tex.wrapV = 0;
+        finishMat.diffuseTexture = tex; finishMat.emissiveTexture = tex;
+      } catch (e) {}
+      finishMesh.material = finishMat; finishMesh.isPickable = false; finishMesh.__ct4OwnMat = true;
+      meshes.push(finishMesh);
+    }
+  }
+
+  function dispose() {
+    /* b367: كان بيمسح مادة أي ميش في القايمة — والخصوم `createInstance` من ميش المرور
+       المشترك، فمسح المادة بيضرب كل عربيات المرور في المدينة بعد أول سباق.
+       بقى بيمسح بس المواد اللي السباق نفسه عملها (البوابات وخط النهاية). */
+    for (const m of meshes) { try { if (m.__ct4OwnMat && m.material) m.material.dispose(); } catch (e) {} try { m.dispose(); } catch (e) {} }
+    meshes = []; gates = []; finishMesh = null; finishMat = null;
+    if (barriers) { try { barriers.dispose(); } catch (e) {} barriers = null; }
+    for (const a of ai) { if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
+    ai = [];
+    /* b367: كان بيخفي شيب المركز بس — السهم والمؤقت كانوا بيفضلوا عايمين على الشاشة
+       لو اللاعب قفل السباق من قايمة الوقفة (مفيش paintPos بعده). */
+    if (posEl) posEl.style.display = 'none';
+    if (arrowEl) arrowEl.style.display = 'none';
+    if (timeEl) timeEl.style.display = 'none';
+  }
+
+  function resetGateTracker() { lastAlong = null; }
+  function highlight() {
+    for (let i = 0; i < gates.length; i++) {
+      if (!gates[i].mat) continue;
+      if (i === gates.length - 1) continue;   // بوابة النهاية بيفضل لونها الأبيض
+      const on = i === idx;
+      gates[i].mat.emissiveColor = on ? new Color3(0.25, 1, 0.5) : new Color3(0.18, 0.5, 0.8);
+    }
+  }
+
+  /* b422: «محاولة ١/٣» جنب زر السباق — بيتحدّث عند البداية والنهاية والخروج. */
+  function syncAttempts() {
+    try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), FULL_RACES); } catch (e) {}
+  }
+  function start(nLaps) {
+    /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
+    if (racesToday() >= FULL_RACES) {
+      try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك (٣ من ٣) — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
+      syncAttempts();
+      return false;
+    }
+    clearTimeout(finishTimer);finishTimer=0;
+    laps = nLaps || 2;
+    finishOrder = [];
+    for (const k of Object.keys(finishTimes)) delete finishTimes[k];
+    gatesCrossed = 0;
+    bestLoaded = false;
+    build(8);
+    /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
+       بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
+    try {
+      const q0 = CIRCUIT ? CIRCUIT.pts[startIdx] : null;
+      if (q0 && taxi && taxi.body) {
+        const yaw0 = Math.atan2(q0.dx, q0.dz);
+        taxi.body.setTranslation({ x: q0.x, y: 0.85, z: q0.z }, true);
+        taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setRotation({ x: 0, y: Math.sin(yaw0 / 2), z: 0, w: Math.cos(yaw0 / 2) }, true);
+        try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
+      }
+    } catch (e) {}
+    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
+    tPress = -1; heldSince = -1; perfectStart = false; bogLeft = 0; firstRivalAt = 0; manualResets = 0; autoResets = 0; goShownAt = 0; cd = TOTAL_CD;
+    lamps(1);
+    try { opts.traffic && opts.traffic.pauseAll && opts.traffic.pauseAll(); } catch (e) {}
+    highlight();
+    /* b358: السهم ما كانش بيتحسب غير في حالة run، فطول العد التنازلي كان بيفضل على
+       آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
+       الأولى، فالقيمة الصح صفر من أول لحظة. */
+    arrowDeg = 0;
+    if (arrowEl) { arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(0deg)'; arrowEl.title = ''; }
+    if (actions) actions.hidden = true;
+    countdownText();
+    if (box) box.hidden = false;
+    // لوحة «اختار راكب» مالهاش لازمة وسط السباق
+    try { document.body.classList.add('racing'); } catch (e) {}
+    /* b407: سطر المشوار كان بيكرر نفس كلام صندوق العد التنازلي تحته بالظبط — بيتشال
+       والعد التنازلي هو اللي بيقول القواعد. */
+    if (hud.setJob) hud.setJob('');
+
+  }
+
+  function stop() {
+    clearTimeout(finishTimer);finishTimer=0;
+    state = 'idle'; dispose();
+    lamps(-1);
+    try { opts.traffic && opts.traffic.resumeAll && opts.traffic.resumeAll(); } catch (e) {}
+    try { document.body.classList.remove('racing'); } catch (e) {}
+    if (box) box.hidden = true;
+    if (actions) actions.hidden = true;
+    if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
+    /* b408: توست الاستعادة كان بيفضل ظاهر شوية بعد «ارجع للسواقة» — بيتشال مع الخروج. */
+    try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
+  }
+
+  /* b426 (٨٫٢): الفشل له سبب — والسبب بيظهر في الكارت. */
+  let firstRivalAt = 0, manualResets = 0, autoResets = 0;
+  function fail(reason) {
+    if (state !== 'run') return null;
+    return finish(elapsed, 0, { dnf: true, reason });
+  }
+  function noteReset(kind) {
+    if (state !== 'run') return { counted: false };
+    if (kind === 'auto') { autoResets++; if (autoResets > RACE_CFG.reset.maxAuto) { fail('stuck'); return { counted: true, failed: true }; } }
+    else { manualResets++; if (manualResets > RACE_CFG.reset.maxManual) { fail('resets'); return { counted: true, failed: true }; } }
+    return { counted: true, manual: manualResets, auto: autoResets };
+  }
+  function inputScale() { return bogLeft > 0 ? CNT.bogMul : 1; }
+  function noteInput(inp) {
+    if (state !== 'count' || !inp) return;
+    const t = TOTAL_CD - cd;                    // ثواني من بداية العد
+    const on = (inp.throttle || 0) > 0.05;
+    if (on && heldSince < 0) { heldSince = t; if (tPress < 0) tPress = t; }
+    else if (!on) { heldSince = -1; }
+  }
+  function finish(secs=elapsed, forcePlace=0, flags={}) {
+    if(state!=='run')return null;
+    /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
+    const dnf = !!flags.dnf;
+    const walletBefore=jobs.money();
+    finishedSeconds=secs;
+    recordFinish('me', secs);
+    /* b366: سلّم ثابت لكل مركز بدل المضاعفات — اللاعب يعرف رقمه قبل ما يبدأ.
+       الأول في ٨٥ث = ٥٧٠ · الرابع في ١٣٠ث = ١٢٠ (فرق ٤.٧× بدل ٣.٢×). */
+    const placePrize = [150, 100, 70, 40];   // b387: كانت [500,300,200,120] — ٤٠× أسرع من المشوار
+    const myPlaceFixed = forcePlace > 0 ? forcePlace : 0;
+    const myIdx = Math.max(0, (myPlaceFixed || (finishOrder.indexOf('me') + 1)) - 1);
+    /* b423 (مينا): المركز الرابع المكتمل معناه التلاتة سبقوه — لازم يظهروا خلّصوا
+       بأزمنتهم، مش «لسه بيسابقوا». القسر بالمركز للفحص بس؛ في اللعب الحقيقي
+       finishOrder بيتكتب من نفس مسار الخصوم. */
+    if (myPlaceFixed > 1) {
+      const ahead = [];
+      for (let i = 0; i < myPlaceFixed - 1 && i < ai.length; i++) ahead.push('ai' + i);
+      if (ahead.length) {
+        finishOrder = ahead.concat(['me']);
+        ahead.forEach((id, i) => { finishTimes[id] = Math.max(1, secs - (ahead.length - i) * 2.5); });
+      }
+    }
+
+    /* ٩٫٣: مكافأة السرعة = min(60, (par − الزمن) × 2.5)، وpar = طول الحلبة ÷ 25. */
+    const RC = RACE_CFG.rewards;
+    const par = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
+    const speedBonus = par > 0 ? Math.min(RC.speedBonusMax, Math.round(Math.max(0, par - secs) * RC.speedPerSec)) : 0;
+    const prevBest = ensureBest();
+    const newRecord = !dnf && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
+    const pbBonus = newRecord ? RC.pb : 0;
+    const perfectBonus = (!dnf && perfectStart) ? RACE_CFG.rewards.perfectStart : 0;
+    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus + perfectBonus;
+    const consolation = dnf ? consolationPrize(gatesCrossed) : 0;
+    const prize = dnf ? consolation : basePrize;
+    if (dnf) bumpFails();
+    if (prize > 0) commitReward(jobs.addMoney, prize);
+    /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد
+       كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
+    const isBest = newRecord;
+    if (isBest) { best = secs; writeBest(best); }
+    state = 'done';
+    syncAttempts();
+    /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
+       فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
+    if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
+    const myPlace = myPlaceFixed || (finishOrder.indexOf('me') + 1);
+    const totalRacers = ai.length + 1;
+    /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
+    if (big) big.classList.remove('rnum');
+    /* b423: اتجاه الكارت بيتحدد من اللغة صراحةً — كان بيورث اتجاه من حاوية فوق،
+       فسطر «المركز · الزمن» كان بيترتب LTR والأرقام تبان مقلوبة. */
+    if (big) big.style.direction = isEn() ? 'ltr' : 'rtl';
+    if (sub) sub.style.direction = isEn() ? 'ltr' : 'rtl';
+    /* ٦٫٦: كارت النتيجة لكل مركز — مش «كسبت/خسرت» على كل حاجة. */
+    const HEAD = isEn()
+      ? ['Congrats! You won', 'Nice! 2nd place', 'Good! 3rd place', 'Better next time']
+      : ['مبروك! أنت الأول', 'حلو أوي! المركز التاني', 'كويس! المركز التالت', 'المرّة الجاية أحسن'];
+    /* b434 (المالك): السباق الفاشل كان بيطلع «مبروك! أنت الأول» لو اللاعب فشل وهو لسه
+       متصدّر — تهنئة بفوز وتحتها «مفيش جايزة» في نفس الكارت. الفشل عنوانه الفشل. */
+    const heading = dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
+    const REASON = isEn()
+      /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت' };
+    const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
+    /* b434: في الفشل مفيش مركز يتقال — اللاعب ما خلّصش، فالمركز اللي بيتحسب من
+       الترتيب اللحظي بيطلع «١ من ٤» وهو واقف. السطر التاني بيبقى الزمن بس. */
+    if (big) big.innerHTML = heading + '<br>' + (dnf
+      ? iso(digits(secs.toFixed(1))) + (isEn() ? ' s' : ' ث')
+      : (isEn()
+        ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
+        : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث')));
+    if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
+    if (timeEl) timeEl.textContent = fmtTime(secs);
+    if (arrowEl) arrowEl.style.display = 'none';
+    if (sub) {
+      /* b348: ترتيب الوصول — مين وصل الأول فعلاً */
+      const rest = ai.map((a, i) => ({ id: 'ai' + i, total: a.total })).sort((x, y) => y.total - x.total);
+      /* b423: جدول الترتيب بيظهر لكل واحد مركزه وزمنه — اللي خلّص بزمنه، واللي لسه
+         بيسابق برقمه. سطر «١. أنت» اللي كان فوق بقى مكرر مع العنوان فاتشال. */
+      const lines = [];
+      finishOrder.forEach((id, i) => {
+        const t = finishTimes[id];
+        lines.push(iso(digits(i + 1)) + '. ' + (NAMES[id] || id) + (typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : ''));
+      });
+      const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
+      if (still.length) {
+        lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + NAMES[still[i2].id]);
+      }
+      if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
+      if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
+      sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
+        ? (prize > 0
+          ? '<span style="color:#f0b45a;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
+          : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'You did not finish the race' : 'ما خلّصتش السباق') + '</span>')
+        : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
+;
+    }
+    /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
+       بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
+    /* b407: كان سطر الـHUD بيفضل ظاهر تحت كارت النتيجة وبيدخل تحت الأزرار. الكارت
+       بيقول الوقت والجايزة، فالسطر بيتشال لحد ما اللاعب يخرج من النتيجة. */
+    if (hud.setJob) hud.setJob('');
+    if (retry) retry.textContent = isEn() ? 'Race again' : 'العب تاني';
+    if (leave) leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة';
+    if (actions) actions.hidden = false;
+    return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
+  }
+
+  function update(dt) {
+    if (state === 'idle') return;
+    /* b356: أي بوابة الكاميرا بتعدّي جنبها أو تحتها بتخفي شفافيتها — الإطار الشفاف
+       وهو قريب من العدسة كان بيلوّن نص الشاشة أزرق لحظة العبور. */
+    const camP = scene.activeCamera ? scene.activeCamera.position : null;
+    if (camP) {
+      for (let i = 0; i < gates.length; i++) {
+        const gm = gates[i].mat;
+        if (!gm) continue;
+        const d = Math.hypot(camP.x - gates[i].x, camP.z - gates[i].z);
+        const na = d >= 8 ? 0.85 : Math.max(0.08, 0.85 * (d / 8));
+        if (Math.abs((gm.alpha || 0) - na) > 0.01) gm.alpha = na;   // b370: ٨ كتابات/فريم ← عند التغيّر بس
+      }
+    }
+    if (state === 'count') {
+      cd -= dt;
+      countdownText();
+      /* GO عند ٣٫٠ ث من بداية العد (cd = ١٫٢) — مش عند ٣٫٠ في قيمة cd */
+      if (cd <= GO_CD && state === 'count') {
+        state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = false;
+        try { bumpRaces(); } catch (e) {}
+        syncAttempts();
+        goShownAt = now();
+        try { opts.audio && opts.audio.chime && opts.audio.chime('win'); } catch (e) {}
+        const tPressed = tPress;
+        try { window.__ct4GoLog = { tPressed, heldSince, cdAtGo: +cd.toFixed(2) }; } catch (e) {}
+        if (tPressed >= GO_AT - CNT.perfectWindow && tPressed <= GO_AT) {
+          perfectStart = true;
+          try { opts.turboAdd && opts.turboAdd(RACE_CFG.turbo.perfectStartBonus); } catch (e) {}
+          try { hud.toast && hud.toast(isEn() ? 'Rocket start!' : 'بداية صاروخ!', 1200, 'success', 'raceperf'); } catch (e) {}
+        } else if (heldSince >= 0 && heldSince <= CNT.bogUntil) {
+          bogLeft = CNT.bogSec;
+          try { hud.toast && hud.toast(isEn() ? 'Early start!' : 'بدأت بدري!', 1600, 'warn', 'racebog'); } catch (e) {}
+        }
+        tPress = -1; heldSince = -1;
+      }
+      return;
+    }
+    if (state !== 'run') return;
+    /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
+    const parSec = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
+    if (parSec > 0 && elapsed > parSec * RACE_CFG.hardLimitMul) { fail('timeout'); return; }
+    if (firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
+    if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
+    if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
+    /* b416: كان السباق بيفضل مفتوح للأبد لو اللاعب وقف مكانه — الخصوم بيخلصوا واللاعب
+       بيقعد ينتظر نتيجة مفيش. دلوقتي أول ما الخصوم كلهم يخلصوا، السباق يقفل بخسارة
+       وبنفس معادلة الجايزة بتاعة المركز اللي هو فيه. */
+    if (ai.length && CUM.len) {
+      let allDone = true;
+      for (const a of ai) { if ((a.total || 0) < CUM.len) { allDone = false; break; } }
+      /* المركز وقت الإغلاق = عدد الخصوم اللي خلّصوا + ١ — مش من finishOrder لأن
+         آخر خصم ممكن يكون عدّى الخط في نفس الفريم قبل ما يتسجل. */
+      if (allDone) {
+        /* نسجّل الخصوم اللي عدّوا الخط بترتيب تقدّمهم قبل ما نقفل السباق، وإلا
+           كارت النتيجة يرقّم اللاعب غلط (٣ بدل ٤) والخصوم يفضلوا «بيسابقوا». */
+        ai.map((a, i) => ({ id: 'ai' + i, total: a.total || 0 }))
+          .sort((x, y) => y.total - x.total)
+          .forEach((r) => { if (r.total >= CUM.len && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
+        finish(elapsed, ai.length + 1, { dnf: true });
+        return;
+      }
+    }
+    const p = taxi.root.position;
+    const g = gates[idx];
+    /* b351: البوابة كانت بتتحسب بمسافة ٧م من مركزها ونصف قطرها ٣م — يعني ٤م سماحية:
+       اللاعب يعدّيها من الحارة المقابلة أو يلفّ قدامها وتتحسب. بقى **اختبار عبور حقيقي**:
+       الانزياح الجانبي أقل من نصف القطر + المسافة الطولية بتغيّر إشارتها (من سالب لموجب). */
+    const perpX = g.dz, perpZ = -g.dx;
+    const along = (p.x - g.x) * g.dx + (p.z - g.z) * g.dz;
+    const lateral = Math.abs((p.x - g.x) * perpX + (p.z - g.z) * perpZ);
+    /* b366: الشرط كان `lateral < 3.0` = ممر ٦ م في طريق ٢٠-٢٤ م، واللاعب بيعدّي من أي حارة.
+       بقى عرض الإطار نفسه (نصف عرضه لكل ناحية) — البوابة المنطقية = البوابة اللي شايفها. */
+    const gateHalfW = g.halfW || 9;
+    const planeCrossed = lastAlong !== null && lastAlong < 0 && along >= 0;
+    let crossed = planeCrossed && lateral < gateHalfW;
+    /* شبكة أمان: عدّى مستوى البوابة برّه الإطار؟ ما تعلّقش السباق للأبد — بتتحسب بعد ٣ ث. */
+    /* b374: الشبكة كانت بتحسب أي عدّية لمستوى البوابة على أي بُعد — يعني تقطع من شوارع
+       داخلية وتاخد البوابات من ٢٠٠م. بقت تشتغل بس لو اللاعب لسه قريب من الإطار (٣×نصف عرضه). */
+    if (planeCrossed && !crossed && lateral < gateHalfW * 3) {
+      const nn = now();
+      if (!missedAt) missedAt = nn;
+      else if (nn - missedAt > 3000) { crossed = true; missedAt = 0; }
+    } else if (along < 0 || lateral >= gateHalfW * 3) missedAt = 0;
+    lastAlong = along;
+    if (crossed) {
+      missedAt = 0;
+      gatesCrossed++;
+      idx++;
+      resetGateTracker();
+      if (idx >= gates.length) {
+        idx = 0;
+        if (lap >= laps) { finish(elapsed); return; }
+        lap++;
+        myLap = lap;   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
+      }
+      highlight();
+    }
+    /* b432 (مينا): العدّاد كان بياخد الوقت الحقيقي (rawDt) والخصوم بيمشوا بـdt المتقصّص —
+       فسباق ١٠٫٥ فريم/ث كان بيطلع ١٢٤ ث و٢٫٨ فريم/ث ١٦٣ ث لنفس الحلبة. الاتنين بقوا على
+       نفس ساعة المحاكاة: العربية بتتحرك بـdt، فالخصوم والعدّاد لازم ياخدوا نفس الـdt. */
+    const _now = now();
+    if (!lastTick) lastTick = _now;
+    lastTick = _now;
+    elapsed += dt;
+    myTotal = playerTotal();
+    aiStep(dt);
+    paintPos();
+    const secs = elapsed.toFixed(1);   // b354: عدّاد واحد بس — نفس اللي في الشيب، مش ساعة حيطة
+    if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
+  }
+
+  /* b422: نص العدّاد اللي قايمة الوقفة بتقراه عند كل رسم. */
+  function attemptsLabel() {
+    const used = racesToday();
+    if (used >= FULL_RACES) return isEn() ? ' · attempts used up' : ' · المحاولات خلصت';
+    return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(FULL_RACES);
+  }
+  syncAttempts();   // b422: العدّاد يبان من أول فتحة، مش بعد أول سباق
+  return {start,stop,update,state:()=>state,best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
+    /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
+       فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
+       ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
+    syncClock: () => { lastTick = now(); },   // b383: الساعة الموحّدة بتوقف نفسها، الدالة باقية للتوافق
+    /* QA: ترتيب حي + إمكانية تحريك خصم على المسار لاختبار قاعدة الترتيب */
+    standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
+    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
+    playerTotalForQA: () => Math.round(myTotal * 10) / 10,
+    gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
+    nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
+    infoForQA: () => ({
+      state, laps, lap: myLap, gate: idx + 1, gates: gates.length,
+      countdown: state === 'count' ? +Math.max(0, cd).toFixed(2) : 0,
+      elapsed: state === 'run' ? +elapsed.toFixed(1) : state === 'done' ? +finishedSeconds.toFixed(1) : 0,
+      arrowDeg, distanceToGate: gates[idx] ? Math.round(Math.hypot(gates[idx].x - taxi.root.position.x, gates[idx].z - taxi.root.position.z)) : null,
+      position: (() => { const r = standings(); return r.findIndex((x) => x.you) + 1; })(),
+      racers: ai.length + 1
+    }),
+    idxForQA: () => idx,
+    lapForQA: () => myLap,
+    finishForQA:finish,
+    snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
+      gate:state==='idle'||state==='done'?null:idx+1,elapsed:state==='run'?elapsed:state==='done'?finishedSeconds:0})};
+}

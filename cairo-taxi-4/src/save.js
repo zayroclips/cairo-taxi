@@ -1,0 +1,77 @@
+/* جسر الحفظ — مصدر واحد على المنصة، وlocalStorage بديل برّاها.
+   وثائق CrazyGames: SDK.data نفس API الـlocalStorage و**متزامن** (getItem/setItem/removeItem
+   بيرجّعوا القيمة على طول)، فمفيش await في أي مكان. سقف ١ ميجا.
+   الطريقة: بنلف دالة واحدة حول Storage.prototype لمفاتيح اللعبة بس، فكل الـ٤٣ موضع اللي
+   بيكتبوا حفظ بيمروا من هنا من غير ما نلمسهم. أي خطأ = رجوع للـlocalStorage الأصلي. */
+const PREFIX = /^(ct4|cairo-taxi4)\./;
+let installed = false;
+
+function store() {
+  try {
+    const cg = (typeof window !== 'undefined') ? window.CG : null;
+    if (cg && cg.isReady && cg.isReady() && cg.store) return cg.store;
+  } catch (e) {}
+  return null;
+}
+
+export function installSaveBridge() {
+  if (installed || typeof window === 'undefined' || !window.Storage) return installed;
+  installed = true;
+  try {
+    /* مهم: في كروم `localStorage.setItem` ملكية على الكائن نفسه (own property) مش على
+       Storage.prototype — فلفّ البروتوتايب لوحده مش بيمسك أي نداء. بنلف الاتنين. */
+    const proto = window.Storage.prototype;
+    const get0 = proto.getItem, set0 = proto.setItem, rem0 = proto.removeItem;
+    const lsObj = window.localStorage;
+    proto.getItem = function (k) {
+      try {
+        if (PREFIX.test(String(k))) {
+          const s = store();
+          if (s) { const v = s.get(k); if (v != null) return String(v); }
+        }
+      } catch (e) {}
+      return get0.call(this, k);
+    };
+    proto.setItem = function (k, v) {
+      try {
+        if (PREFIX.test(String(k))) {
+          const s = store();
+          if (s) s.set(k, String(v));
+        }
+      } catch (e) {}
+      return set0.call(this, k, v);   // المحلي دايماً بيتكتب كمرآة
+    };
+    proto.removeItem = function (k) {
+      try {
+        if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); }
+      } catch (e) {}
+      return rem0.call(this, k);
+    };
+    try {
+      const g1 = lsObj.getItem, s1 = lsObj.setItem, r1 = lsObj.removeItem;
+      lsObj.getItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) { const v = s.get(k); if (v != null) return String(v); } } } catch (e) {} return g1.call(this, k); };
+      lsObj.setItem = function (k, v) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.set(k, String(v)); } } catch (e) {} return s1.call(this, k, v); };
+      lsObj.removeItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); } } catch (e) {} return r1.call(this, k); };
+    } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ترحيل لمرة واحدة: أي مفتاح موجود محليًا ومش موجود في السحابة بيترفع. مفيش مسح للمحلي. */
+export function migrateLocalToCloud() {
+  const s = store();
+  if (!s) return { moved: 0, reason: 'no-sdk' };
+  let moved = 0;
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && PREFIX.test(k)) keys.push(k); }
+    for (const k of keys) {
+      const local = localStorage.getItem(k);
+      const cloud = s.get(k);
+      if (local != null && (cloud == null || String(cloud) !== String(local))) { s.set(k, String(local)); moved++; }
+    }
+  } catch (e) {}
+  return { moved };
+}
+
+export function cloudReady() { return !!store(); }

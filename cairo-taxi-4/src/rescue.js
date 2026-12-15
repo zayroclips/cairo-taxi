@@ -1,0 +1,268 @@
+// استعادة العربية: شبكة أمان لملاقط التقاطعات والمباني (من 3.1.0: UI.rescue)
+// - تلقائي: سرعة أقل من 0.1 م/ث لمدة 6 ثواني متصلة واللاعب داس بنزين أو رجوع
+// - يدوي: زرار «استعادة العربية» في قائمة الإيقاف
+// - بتحطّ العربية على أسفلت فاضي (مفيش بلوك حواليه) — مش على نفس النقطة اللي هي واقفة فيها
+import { STREETS, AREA } from './city.js';
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+
+export function createRescue(opts) {
+  const { taxi, hud } = opts;
+  const BLOCKS = opts.blocks || [];
+  const STUCK_SPEED = 0.6;   // م/ث — 0.1 كانت صارمة: عربية محشورة والعجل بيلف بتترعش فوقها فما كانتش بتتحسب واقفة
+  const NO_PROG_TIME = 10;   // ثواني من غير تقدّم حقيقي (المسافة من نقطة التثبيت)
+  const NO_PROG_DIST = 2.5;  // "تقدّم" = ٢.٥ متر في نافذة ٥ ثواني (زحف ٠.٣ م/ث = ١.٥ م → محشور)
+  const NO_PROG_WIN = 5;     // طول النافذة الزمنية بالثواني
+  // كان ٦ ثواني — الاستعادة كانت بتتدخّل بعد ~١١ ثانية من التعليق وبتنقل اللاعب
+  // من غير ما يطلب. اللاعب لازم يقدر يرجع بالمارش بنفسه؛ الاستعادة آخر حل.
+  const STUCK_TIME = 15;     // ثواني محسوبة (بتتناقص بنص المعدل مش بتتصفّر)
+  const STUCK_DIST = 1.5;    // لو مش بيتحرك 1.5 م في 3 ثواني مع الدوس يبقى مسدود
+  const STUCK_WIN = 8;
+  const CLEAR_R = 3.4;       // مساحة فاضية حوالين نقطة الاستعادة
+  let missTries = 0;   // b379: محاولات استعادة فاشلة ورا بعض (مفيش مكان فاضي)
+  const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
+  let stuck = 0, count = 0, last = null, log = [];
+  let anchor = null, noProgT = 0, sinceTry = 99, hist = [], histT = 0, nowT = 0;
+  // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
+  const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
+  let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
+  let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
+  let hardT = 0, dbg = {};   // خط الدفاع المطلق
+  // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
+  let lastValid = null;
+  const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
+
+  // أقرب نقطة على الأسفلت (وسط أي شارع) + اتجاه الشارع
+  function nearestRoad(x, z) {
+    let best = null;
+    for (const s of STREETS) {
+      const t = s.axis === 'z' ? Math.max(s.from, Math.min(s.to, z)) : Math.max(s.from, Math.min(s.to, x));
+      const px = s.axis === 'z' ? s.c : t;
+      const pz = s.axis === 'z' ? t : s.c;
+      const d = Math.hypot(x - px, z - pz);
+      if (!best || d < best.d) best = { x: px, z: pz, d, axis: s.axis, street: s.ar };
+    }
+    return best;
+  }
+
+  // بلوك (عمارة/سور) قريب من النقطة؟
+  function blockAt(x, z, pad) {
+    for (const b of BLOCKS) {
+      if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return b;
+    }
+    return null;
+  }
+
+  // نقطة على الأسفلت: جوّه حدود الشارع ومفيش بلوك حوالينها
+  function roadClear(x, z) {
+    for (const s of STREETS) {
+      const along = s.axis === 'z' ? z : x;
+      const across = s.axis === 'z' ? x : z;
+      if (along < s.from + 3 || along > s.to - 3) continue;
+      if (Math.abs(across - s.c) > s.w / 2 - 1.4) continue;
+      if (blockAt(x, z, CLEAR_R)) continue;
+      return s;
+    }
+    return null;
+  }
+
+  // أقرب نقطة فاضية على أي شارع جوّه مسافة maxD (وبعيدة عن مكان العربية بـ minD)
+  function clearSpot(px, pz, maxD, minD) {
+    let best = null;
+    for (const s of STREETS) {
+      const along = s.axis === 'z' ? pz : px;
+      const lo = Math.max(s.from + 4, along - maxD), hi = Math.min(s.to - 4, along + maxD);
+      for (let t = Math.round(lo / 3) * 3; t <= hi; t += 3) {
+        const x = s.axis === 'z' ? s.c : t;
+        const z = s.axis === 'z' ? t : s.c;
+        const d = Math.hypot(x - px, z - pz);
+        if (d > maxD || d < minD) continue;
+        if (!inside(x, z) || !roadClear(x, z)) continue;
+        if (!best || d < best.d) best = { x, z, d, axis: s.axis, street: s.ar };
+      }
+    }
+    return best;
+  }
+
+  function place(x, z, yaw) {
+    const q = Quaternion.RotationAxis(new Vector3(0, 1, 0), yaw);
+    const b = taxi.body;
+    b.setTranslation({ x, y: 1.2, z }, true);
+    b.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    if (taxi.syncVisual) taxi.syncVisual();
+    if (opts.snapCamera) opts.snapCamera();
+    if (opts.onReset) { try { opts.onReset(reason); } catch (e) {} }
+  }
+
+  let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
+  function rescue(reason) {
+    if(reason==='auto'&&noAuto)return null;
+    if(reason==='auto'&&opts.isPaused?.())return null;
+    /* b358: الـrescue التلقائي كان بيشتغل في العد التنازلي ويرجّع العربية للطريق
+       قبل السباق ما يبدأ ويطلّع توست «كنت واقف مكانك». السباق مش مشوار. */
+    if(reason==='auto'&&opts.isCountdown?.())return null;
+    const p = taxi.root.position;
+    const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
+    const fareOn = !!(opts.inFare && opts.inFare());
+    // وسط المشوار منبعدش اللاعب: أقصى مسافة 45 م. برّه المشوار 80 م.
+    const maxD = fareOn ? 45 : 80;
+    // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
+    // وسط المشوار: نرجّعه لآخر نقطة أسفلت كان عليها (أقرب لهدفه) مش نقطة عشوائية
+    let spot = null;
+    if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
+        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
+    if (!spot) spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
+    if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
+        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
+    /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
+       تكرار في فريم واحد. بقى بمدى معقول ٢٥٠م. */
+    if (!spot) spot = clearSpot(p.x, p.z, Math.min(250, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2), MIN_MOVE);
+    /* b379: لو مفيش مكان فاضي (العربية محشورة) الاستعادة كانت ترجع null كل فريم في صمت —
+       اللاعب عالق ومفيش رسالة ولا مخرج. بعد ٣ محاولات بنقوله يعمل إيه. */
+    if (!spot) {
+      missTries++;
+      if (missTries === 3 && hud && hud.toast) hud.toast('مش لاقي مكان فاضي — جرّب استعادة العربية من القايمة', 7000, 'warn');
+      return null;
+    }
+    missTries = 0;
+    const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
+    place(spot.x, spot.z, yaw);
+    count++;
+    stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0; hist = []; histT = 0; nowT = 0;
+    last = { from, to: { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 },
+             moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
+    log.push(last); if (log.length > 30) log.shift();
+    if (hud && hud.toast) {
+      hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn', 'rescue');
+    }
+    return last;
+  }
+
+  // لازم اللاعب يكون بيحاول يتحرك، عشان اللي واقف بنفسه ميتنقلش
+  // العربية المقلوبة: الزاوية بين محورها العمودي والعمودي الحقيقي
+  function tiltDeg() {
+    const q = taxi.root.rotationQuaternion;
+    if (!q) return 0;
+    const uy = 1 - 2 * (q.x * q.x + q.z * q.z);
+    return (Math.acos(Math.max(-1, Math.min(1, uy))) * 180) / Math.PI;
+  }
+
+  function update(dt, inp) {
+    if(opts.isPaused?.())return;
+    if(opts.isCountdown?.())return;   // b360: الإنقاذ التلقائي مقفول في العد التنازلي بس — في السباق شغال
+    // شاشة/بانل مفتوح = اللاعب مش خامل: قراءة لستة الزباين مش وقوف على الطريق
+    try {
+      if ((hud && hud.paxOpen && hud.paxOpen()) || (typeof document !== 'undefined' && document.querySelector('.meta-root.on'))) {
+        sinceTry = 0; noProgT = 0; offT = 0; stuck = 0; winT = 0; winD = 0; gasT = 0; kerbT = 0;
+        return;
+      }
+    } catch (e) {}
+    // تعريفات الإدخال لازم تسبق أي استخدام: كانت متعرّفة بعد الفحصين بتوع flipT/offT
+    // فبتضرب TDZ (Cannot access 've' before initialization) وتوقف الإطار كله — الإنقاذ يموت.
+    const sp = Math.abs(taxi.speed || 0);
+    const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
+    const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
+    const autoOk = !playerWorking;
+    // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
+    if (tiltDeg() > 55) flipT += dt; else flipT = 0;
+    if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
+    // برّه الطريق وواقفة 5 ثواني = إنقاذ برضه، حتى لو اللاعب سايب الموبايل
+    {
+      const pp = taxi.root.position;
+      const rr = nearestRoad(pp.x, pp.z);
+      const far = rr && rr.d > 13;
+      if (far && Math.abs(taxi.speed || 0) < 0.6) offT += dt; else offT = 0;
+      if (offT > 5 && !trying && autoOk) { offT = 0; rescue('auto'); return; }
+    }
+    // القاعدة 1: المسافة الفعلية — لو مش بيتحرك 1.5 م في 3 ثواني وهو بيدوس يبقى مسدود
+    const p = taxi.root.position;
+    // نسجّل آخر نقطة صالحة جوه الحدود وعلى أسفلت عشان نرجع لها لو احتجنا
+    if (inside(p.x, p.z)) {
+      const rr0 = nearestRoad(p.x, p.z);
+      if (rr0 && rr0.d < 8) lastValid = { x: p.x, z: p.z, axis: rr0.axis, street: rr0.street };
+    }
+    // نقلة كبيرة في فريم واحد (إنقاذ/سباون/QA) = تاريخ المواضع القديم بقى كدب: نافذة الـ٥ ثواني
+    // كانت بتحسب المسافة من مكان قبل النقلة (٣٣٩م في القياس) فالعدّاد بيفتكر إن العربية بتتقدّم.
+    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; }
+    if (!lastPos) lastPos = { x: p.x, z: p.z };
+    winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
+    lastPos.x = p.x; lastPos.z = p.z;
+    // آخر لحظة اللاعب حاول فيها يتحرك: العدّاد بيفضل شغال ٣ ث بعد آخر محاولة،
+    // فاللي بيدوس ويسب كل ثانية ما بيصفّرش عدّاده (ده اللي كان بيخلي العربية عالقة للأبد).
+    if (trying) sinceTry = 0; else sinceTry += dt;
+    const blocked = sinceTry < 3;
+    if (trying) gasT += dt;
+    // القاعدة 3: تقدّم حقيقي مش سرعة لحظية — عربية بتترعش على حيطة مش بتتحرك،
+    // وسرعتها اللحظية بتعدّي STUCK_SPEED فالعداد القديم ما كانش بيوصل.
+    // نافذة زمنية مش تراكم: بنقارن مكان العربية دلوقتي بمكانها قبل ٥ ثواني.
+    // التراكم من نقطة ثابتة كان بيتصفّر بأي زحف بطيء (٣ متر كل ١٠ ثواني) فالعربية
+    // المحشورة اللي بتزحف كانت بتعدّي «بتتقدّم» والإنقاذ ما بيجيش خالص.
+    nowT += dt;
+    histT += dt;
+    if (histT >= 0.25) { histT = 0; hist.push({ t: nowT, x: p.x, z: p.z }); while (hist.length && nowT - hist[0].t > NO_PROG_WIN) hist.shift(); }
+    const ref = hist.length ? hist[0] : null;
+    const winDisp = ref ? Math.hypot(p.x - ref.x, p.z - ref.z) : 0;
+    if (winDisp > NO_PROG_DIST) noProgT = 0;
+    else if (blocked) noProgT += dt; else noProgT = Math.max(0, noProgT - dt * 0.5);
+    if (noProgT >= NO_PROG_TIME && autoOk) { noProgT = 0; rescue('auto'); return; }
+    if (winT >= STUCK_WIN) {
+      if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.3 && autoOk) rescue('auto');
+      winT = 0; winD = 0; gasT = 0;
+    }
+    // العربية واقفة تمامًا والبنزين مضغوط: اللاعب مش فاهم إنه محتاج يرجع لورا.
+    // بنعرّفه بالإحساس: صوت عجل بيلف + رجّة خفيفة + سطر مرة كل ١٠ ثواني.
+    const gasOn = !!(inp && inp.throttle > 0.05);
+    if (gasOn && sp < 0.35) kerbT += dt; else kerbT = 0;
+    const kerbNow = kerbT > KERB_TIME;
+    kerbShake = kerbNow ? Math.min(0.09, 0.05 + kerbT * 0.01) : 0;
+    if (opts.onKerbSpin) { try { opts.onKerbSpin(kerbNow); } catch (e) {} }
+    if (kerbNow) {
+      const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (nowMs - kerbToastAt > KERB_TOAST_GAP) {
+        kerbToastAt = nowMs;
+        kerbToasts++;
+        if (hud && hud.toast) hud.toast('دوس فرامل وارجع لورا', 2800, 'warn', 'kerb');
+      }
+    }
+    // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
+    // بالتناقص مش التصفير: اللاعب اللي بيدوس ويسب الدواسة كل ثانية كان العدّاد بيرجع صفر
+    // وعمره ما بيوصل، وده اللي خلّى العربية تقعد عالقة ٩٠ ثانية من غير إنقاذ.
+    // (أ) خط الدفاع المطلق: إدخال مضغوط ٥ ثواني **و** إزاحة ٠.٠٠ من الموضع (مش السرعة —
+    // الاهتزاز في الـmesh بيكدب في sp). اللاعب الواقف باختياره مفيش إدخال فمش بيتمس.
+    const pressing = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
+    dbg = { pressing, winDisp: +winDisp.toFixed(3), hardT: +hardT.toFixed(2), sp: +sp.toFixed(2), trying };
+    // الحركة من إزاحة الموضع في نافذة ثانية (d1) مش من winDisp: العربية الملزوقة جمعت ٠.٧٨م ارتعاش
+    // في ٥ ثواني، فشرط «أقل من ٠.٣٠» ما اتحققش والعدّاد ما بدأش خالص في لعب حقيقي.
+    const refMv = hist.length >= 4 ? hist[hist.length - 4] : null;
+    const d1mv = refMv ? Math.hypot(p.x - refMv.x, p.z - refMv.z) : 0;
+    const movingNow = d1mv >= 0.15 || sp >= 1.2;
+    if (pressing && !movingNow) hardT += dt; else hardT = 0;
+    if (hardT >= 5) { hardT = 0; rescue('hard'); return; }
+    // stuck = مدة بقاء الإزاحة الفعلية < ٠.٠٥م (نافذة ثانية واحدة من hist).
+    // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.
+    const ref1 = hist.length >= 4 ? hist[hist.length - 4] : null;
+    const d1 = ref1 ? Math.hypot(p.x - ref1.x, p.z - ref1.z) : 0;
+    if (d1 < 0.05) stuck += dt; else stuck = 0;
+    if (stuck >= STUCK_TIME && autoOk) rescue('auto');
+  }
+
+  return {
+    update, rescue, nearestRoad, roadClear, clearSpot,
+    count: () => count,
+    last: () => last,
+    lastValid: () => lastValid,
+    log: () => log.slice(),
+    setNoAuto: (v) => { noAuto = !!v; return noAuto; },
+    tryNow: () => { const before = count; const r = rescue('manual'); return { moved: count !== before, last }; },
+    stuckFor: () => Math.round(stuck * 10) / 10,
+    debug: () => dbg,
+    noProgFor: () => Math.round(noProgT * 10) / 10,
+    winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
+    flipFor: () => Math.round(flipT * 10) / 10,
+    offFor: () => Math.round(offT * 10) / 10,
+    kerbFor: () => Math.round(kerbT * 10) / 10,
+    kerbToasts: () => kerbToasts,
+    kerbShake: () => kerbShake
+  };
+}
