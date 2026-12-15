@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b454';
+const BUILD = 'b456';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2067,7 +2067,7 @@ function loop() {
   } catch (e) {}
   /* b428: واللعبة واقفة ورا القوائم كان المشهد بيترسم ٦٠ مرة/ث بـ~٢٩٠ ألف مثلث —
      الـGPU كله مشغول والنص بيتلخبط. بقى فريم كل MENU_DIV. ?ct4menu=1 يرجّعه زي الأول. */
-  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } if ((menuFrame++ % menuDiv()) === 0) renderFrame(); return; }
+  if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } if ((menuFrame++ % ((elShown('lobby') ? Infinity : menuDiv()))) === 0) renderFrame(); return; }
   menuFrame = 0;
   const inp = readInput();
   /* b420 (المرحلة ١): سواقة آلية على الحلبة — مقود حقيقي على المسار، مش تيلي بورت. */

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b454" lang="ar" dir="rtl">
+<html data-build="b456" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -39,6 +39,11 @@
     opacity: 1; transform: none; transition-duration: 240ms;
   }
   #panel:not([hidden]) { opacity: 1; transition-duration: 240ms; }
+  /* b455: قيم الحالة المخفية — من غيرها مفيش خروج، الشاشة كانت تفضل ظاهرة ١٦٠ms وقابلة للمس */
+  #lobby[hidden], #intro[hidden], #screen[hidden], #chals[hidden], #garage[hidden], #dlg[hidden] {
+    opacity: 0; transform: translateY(14px); pointer-events: none;
+  }
+  #panel[hidden] { opacity: 0; pointer-events: none; }
   @starting-style {
     #lobby:not([hidden]), #intro:not([hidden]), #screen:not([hidden]), #chals:not([hidden]), #garage:not([hidden]), #dlg:not([hidden]) { opacity: 0; transform: translateY(14px); }
     #panel:not([hidden]) { opacity: 0; }
@@ -74,7 +79,7 @@ body.gestures .pad,body.gestures #gashint{display:none !important;}
 html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
 /* شاشة أول تشغيل: ٣ سطور وزرار، مرة واحدة بس */
 #intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
-  background:rgba(6,10,16,.72);backdrop-filter:blur(3px);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
+  background:rgba(6,10,16,.80);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
 #intro[hidden]{display:none;pointer-events:none;visibility:hidden;}   /* دفاع تاني: وهي مخفية مينفعش تمسك أي لمسة */
 #intro .icard{position:relative;width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
   border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:46px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
@@ -111,7 +116,9 @@ button.k.nudge::after{content:'';position:absolute;inset:-4px;border-radius:inhe
 /* على الموبايل الخريطة 92px — الزرار يبدأ بعدها بـ8px */
 @media (max-width:520px){ #ihelp{left:50%;right:auto;transform:translateX(-50%);top:calc(6px + env(safe-area-inset-top));padding:0 14px;} }
 #game{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none;}
-body.inmenu #hud,body.inmenu #bottom,body.inmenu #controls,body.inmenu #ct4arrow,body.inmenu #ct4map{display:none!important;}
+/* b455: الـHUD بيتلاشى بدل ما يختفي فجأة */
+#hud,#bottom,#controls,#ct4arrow,#ct4map{transition:opacity 160ms ease;}
+body.inmenu #hud,body.inmenu #bottom,body.inmenu #controls,body.inmenu #ct4arrow,body.inmenu #ct4map{opacity:0;pointer-events:none;transition:opacity 140ms ease;}
 #hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));}
 .row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}
 .badge{background:rgba(8,14,22,.62);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:7px 11px;font-size:13px;line-height:1.25;box-shadow:0 6px 20px rgba(0,0,0,.35);}
@@ -156,7 +163,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;pointer-events:auto;
   width:min(360px,calc(100% - 16px));max-height:calc(100% - 24px);overflow:auto;direction:rtl;
   background:rgba(8,14,22,.95);border:1px solid rgba(120,190,255,.3);border-radius:14px;padding:8px;
-  display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 34px rgba(0,0,0,.55);backdrop-filter:blur(8px);}
+  display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 34px rgba(0,0,0,.55);}
 #panel[hidden]{display:none;}
 #panel .prow{display:flex;align-items:flex-start;gap:6px;}
 #panel .plabel{font-size:10.5px;color:#7fc7ff;min-width:40px;padding-top:13px;white-space:nowrap;}
@@ -181,7 +188,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 .ltop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
 .lgrp{display:flex;gap:6px;flex-wrap:wrap;}
 .lbtn{min-height:44px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,210,80,.34);background:rgba(8,14,22,.74);
-  color:#ffe9a8;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;backdrop-filter:blur(4px);}
+  color:#ffe9a8;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
 .lhero{text-align:center;padding:4px 0 0;}
 .ltitle{font-size:clamp(26px,6.4vw,50px);font-weight:700;color:#fff;line-height:1.15;text-shadow:0 4px 24px rgba(0,0,0,.75);}
 .ltitle em{font-style:normal;color:#FFC800;}
@@ -935,7 +942,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b454';
+  var B = 'b456';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -976,7 +983,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2855642, qa: 2960698 };
+    var bundleSizes = { normal: 2855987, qa: 2961043 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
@@ -1344,5 +1351,7 @@ function ct4Load() {
   });
 })();
 </script>
+<style>/* b456: ١٢ بكسل بين شريط البنزين وشيب الضرر — كانوا ٤ */
+#eco{gap:12px!important;}</style>
 </body>
 </html>
