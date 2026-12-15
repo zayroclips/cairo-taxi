@@ -7,6 +7,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { STREETS } from './city.js';
+import { RACE_CFG } from './race/constants.js';
+import { commitReward } from './race/rewards.js';
 import { isEn } from './i18n.js';
 
 const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
@@ -26,10 +28,18 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
       : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`;
   }
-  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = readBest();
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false;
 
-  function readBest() { try { const saved=localStorage.getItem(saveKey(BEST_KEY)); if(saved===null)return null; const n=Number(saved); return Number.isFinite(n)&&n>=0?n:null; } catch(e){return null;} }
-  function writeBest(v) { try { localStorage.setItem(saveKey(BEST_KEY), String(v)); } catch (e) {} }
+  /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
+  function trackKey() {
+    const p0 = CIRCUIT && CIRCUIT.pts && CIRCUIT.pts[0];
+    return BEST_KEY + '.' + (CUM.len ? Math.round(CUM.len) : 0) + '.' + (p0 ? Math.round(p0.x) + 'x' + Math.round(p0.z) : '0');
+  }
+  function readBest() {
+    try { const saved = localStorage.getItem(saveKey(trackKey())); if (saved === null) return null; const n = Number(saved); return Number.isFinite(n) && n >= 0 ? n : null; } catch (e) { return null; }
+  }
+  function writeBest(v) { try { localStorage.setItem(saveKey(trackKey()), String(v)); } catch (e) {} }
+  function ensureBest() { if (!bestLoaded) { best = readBest(); bestLoaded = true; } return best; }
   /* b387: حد السباقات اليومي — أول ٣ سباقات بجايزة كاملة، وبعدهم ٣٠٪. السباق كان بيكسب
      ~٤٠× المشوار، فده كان بيقتل حلقة الزبون → الأجرة → التطوير. */
   const DAY_KEY = 'race.day';
@@ -39,12 +49,30 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b388: العدّاد اليومي بقى **نافذة متحركة ٦ ساعات** بدل «تاريخ اليوم». تاريخ اليوم كان
      بيتصفّر بتغيير ساعة الجهاز؛ والنافذة كمان بتحسب أي طابع زمني في المستقبل (ساعة رجعت
      لورا) على إنه «حصل حالًا»، فالرجوع لورا مابيفتحش السباق. */
-  const WINDOW_MS = 6 * 3600 * 1000, FULL_RACES = 3, CAP_MUL = 0.3, KEEP_STAMPS = 12;
+  const WINDOW_MS = RACE_CFG.rewards.cap.windowMs, FULL_RACES = RACE_CFG.rewards.cap.starts, KEEP_STAMPS = 12;
+  /* b421 (خطة كلود ٩٫٥): تعزية الفشل — عدد البوابات × ٣ بحد أقصى ٢١، في أول محاولتين
+     فشل خلال نافذة ٦ ساعات، وبدون ميداليات. */
+  const FAIL_KEY = 'race.fails';
   function readDay() { try { const o = JSON.parse(localStorage.getItem(saveKey(DAY_KEY)) || '{}'); return Array.isArray(o.ts) ? o.ts : []; } catch (e) { return []; } }
   function racesToday() {
     const now = Date.now();
     return readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS).length;
   }
+  function readFails() { try { const o = JSON.parse(localStorage.getItem(saveKey(FAIL_KEY)) || '{}'); return Array.isArray(o.ts) ? o.ts : []; } catch (e) { return []; } }
+  /* b421: طوابع النوافذ بـDate.now مش بساعة اللعبة — ساعة اللعبة بتبدأ من صفر مع كل
+     تحميل صفحة، فالنافذة كانت بتتصفّر مع كل refresh. */
+  function failsInWindow() { const n = Date.now(); return readFails().filter((t) => typeof t === 'number' && (n - t) < WINDOW_MS).length; }
+  function bumpFails() {
+    const n = Date.now();
+    const keep = readFails().filter((t) => typeof t === 'number' && (n - t) < WINDOW_MS * 4).concat([n]).slice(-KEEP_STAMPS);
+    try { localStorage.setItem(saveKey(FAIL_KEY), JSON.stringify({ ts: keep })); } catch (e) {}
+  }
+  function consolationPrize(gates) {
+    const c = RACE_CFG.rewards;
+    if (failsInWindow() >= c.consolationPaidPerWindow) return 0;
+    return Math.min(c.consolationMax, Math.max(0, gates) * c.consolationPerGate);
+  }
+
   function bumpRaces() {
     const now = Date.now();
     const keep = readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS * 4).concat([now]).slice(-KEEP_STAMPS);
@@ -100,6 +128,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
 
   let startIdx = 0, finishMesh = null, finishMat = null;
+  let gatesCrossed = 0;
   let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
@@ -371,9 +400,16 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
 
   function start(nLaps) {
+    /* b422 (طلب جرجس): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
+    if (racesToday() >= FULL_RACES) {
+      try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك (٣ من ٣) — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
+      return false;
+    }
     clearTimeout(finishTimer);finishTimer=0;
     laps = nLaps || 2;
     finishOrder = [];
+    gatesCrossed = 0;
+    bestLoaded = false;
     build(8);
     /* b347: العربية بتتحط على خط البداية بالظبط في اتجاه المسار — من غير كده كانت
        بتبدأ على بعد ١٩٠م من الحلبة والخصوم بيسابقوا لوحدهم. */
@@ -429,12 +465,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const placePrize = [150, 100, 70, 40];   // b387: كانت [500,300,200,120] — ٤٠× أسرع من المشوار
     const myPlaceFixed = forcePlace > 0 ? forcePlace : 0;
     const myIdx = Math.max(0, (myPlaceFixed || (finishOrder.indexOf('me') + 1)) - 1);
-    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + Math.round(Math.max(0, 90 - secs));
-    const capped = racesToday() >= FULL_RACES;
-    const prize = dnf ? 0 : (capped ? Math.round(basePrize * CAP_MUL) : basePrize);
-    if (prize > 0) jobs.addMoney(prize);
+    /* ٩٫٣: مكافأة السرعة = min(60, (par − الزمن) × 2.5)، وpar = طول الحلبة ÷ 25. */
+    const RC = RACE_CFG.rewards;
+    const par = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
+    const speedBonus = par > 0 ? Math.min(RC.speedBonusMax, Math.round(Math.max(0, par - secs) * RC.speedPerSec)) : 0;
+    const prevBest = ensureBest();
+    const newRecord = !dnf && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
+    const pbBonus = newRecord ? RC.pb : 0;
+    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus;
+    const consolation = dnf ? consolationPrize(gatesCrossed) : 0;
+    const prize = dnf ? consolation : basePrize;
+    if (dnf) bumpFails();
+    if (prize > 0) commitReward(jobs.addMoney, prize);
     bumpRaces();
-    const isBest = !dnf && (best===null || secs<best);
+    const isBest = newRecord;
     if (isBest) { best = secs; writeBest(best); }
     state = 'done';
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
@@ -444,8 +488,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
     if (big) big.classList.remove('rnum');
-    const won = myPlace === 1;
-    const heading = isEn() ? (won ? 'You won' : 'You lost') : (won ? 'كسبت السباق' : 'خسرت السباق');
+    /* ٦٫٦: كارت النتيجة لكل مركز — مش «كسبت/خسرت» على كل حاجة. */
+    const HEAD = isEn()
+      ? ['Congrats! You won', 'Nice! 2nd place', 'Good! 3rd place', 'Better next time']
+      : ['مبروك! أنت الأول', 'حلو أوي! المركز التاني', 'كويس! المركز التالت', 'المرّة الجاية أحسن'];
+    const heading = HEAD[Math.min(myPlace, 4) - 1] || HEAD[3];
+    const failReason = dnf ? (isEn() ? 'You fell behind the pack' : 'اتأخرت عن الباقي') : '';
     if (big) big.innerHTML = heading + '<br>' + (isEn()
       ? ('P' + myPlace + ' / ' + totalRacers + ' · ' + secs.toFixed(1) + ' s')
       : ('المركز ' + digits(myPlace) + ' / ' + digits(totalRacers) + ' · ' + digits(secs.toFixed(1)) + ' ث'));
@@ -463,10 +511,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
         for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + digits(myPlace + 1 + i2) + '. ' + NAMES[still[i2].id]);
       }
+      if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
+      if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
       sub.innerHTML = lines.join('<br>') + '<br>' + (dnf
-        ? '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'No prize — you did not finish the race' : 'مفيش جايزة — ما خلّصتش السباق') + '</span>'
+        ? (prize > 0
+          ? '<span style="color:#f0b45a;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
+          : '<span style="color:#f0b45a;font-weight:800">' + (isEn() ? 'No prize — you did not finish the race' : 'مفيش جايزة — ما خلّصتش السباق') + '</span>')
         : '<span style="color:#4ade80;font-weight:800">+' + digits(prize) + (isEn() ? ' EGP' : ' ج.م') + '</span>')
-        + (capped ? '<br><span style="color:#f0b45a;font-weight:700">' + (isEn() ? 'Full race prize used up — 30% for the next few hours' : 'جايزة السباق الكاملة خلصت — ٣٠٪ لحد ما الـ٦ ساعات يخلصوا') + '</span>' : '');
+;
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
@@ -496,7 +548,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (state === 'count') {
       cd -= dt;
       countdownText();
-      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; }
+      if (cd <= 0) { state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = true; try { bumpRaces(); } catch (e) {} }
       return;
     }
     if (state !== 'run') return;
@@ -542,6 +594,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     lastAlong = along;
     if (crossed) {
       missedAt = 0;
+      gatesCrossed++;
       idx++;
       resetGateTracker();
       if (idx >= gates.length) {

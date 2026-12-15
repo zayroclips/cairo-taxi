@@ -54,7 +54,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b419';
+const BUILD = 'b420';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -690,6 +690,19 @@ async function boot() {
     engine, scene, streets: STREETS,
     /* b412 (المرحلة ١): بروب الحلبة على شوارع اللعبة الحقيقية — للفحص بس. */
     trackProbe: (seed) => (qaActive() ? buildTrackFromStreets(STREETS, seed || 1) : null),
+    /* b420: تجهيز سواقة آلية على الحلبة الجديدة (بدون تيلي بورت) — للفحص بس. */
+    trackDrive: (seed, on) => {
+      if (!qaActive()) return null;
+      if (on === false) { window.__trackDrive = null; return null; }
+      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      if (!tr.ok) return tr;
+      const pts = tr.pts;
+      const start = pts[0];
+      const yaw = Math.atan2(pts[1].x - start.x, pts[1].z - start.z) * 180 / Math.PI;
+      window.__ct4.launchAt(start.x, start.z, yaw, 0);
+      window.__trackDrive = { pts, best: 0, offTrack: 0, samples: 0, len: tr.length };
+      return { ok: true, length: tr.length, gates: tr.gates.length, start: { x: start.x, z: start.z } };
+    },
     trackPreview: (seed) => {
       if (!qaActive()) return null;
       const tr = buildTrackFromStreets(STREETS, seed || 1);
@@ -1705,6 +1718,8 @@ function loop() {
   } catch (e) {}
   if (pausedNow) { try { if (race && race.syncClock) race.syncClock(); } catch (e) {} try { if (chals && chals.syncClock) chals.syncClock(); } catch (e) {} showDrift(false); hud.hideToastGroup?.('rescue'); if (map && map.update) { try { map.update(dt); } catch (e) {} } renderFrame(); return; }
   const inp = readInput();
+  /* b420 (المرحلة ١): سواقة آلية على الحلبة — مقود حقيقي على المسار، مش تيلي بورت. */
+  if (__CT4_QA_BUILD__ && window.__trackDrive) trackFollow(inp, dt);
   const racePhase = race?.state();
   const raceLocked = racePhase === 'count' || racePhase === 'done';
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
@@ -1961,6 +1976,84 @@ function clearCameraPosition(p, desired) {
   if(!palmCamera.at(raised).length&&cameraWorldHit(result,raised.subtract(result))>=.999)return raised;
   return result;
 }
+
+/* متابعة مسار الحلبة: نقطة قدّام العربية بـ١٤ م على المسار، والمقود يلف ناحيتها. */
+function trackFollow(inp) {
+  const T = window.__trackDrive;
+  if (!T || !T.pts || !T.pts.length) return;
+  const pts = T.pts, N = pts.length, p = taxi.root.position;
+  let wp = T.wp || 0;
+  for (let k = 0; k < 8; k++) {
+    const d = Math.hypot(pts[wp].x - p.x, pts[wp].z - p.z);
+    if (d > 7) break;
+    wp = (wp + 1) % N;
+  }
+  T.wp = wp;
+  const ahead = pts[(wp + 2) % N];
+  const want = Math.atan2(ahead.x - p.x, ahead.z - p.z);
+  let yaw = 0;
+  try {
+    const r = taxi.body.rotation();
+    yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z));
+  } catch (e) { yaw = 0; }
+  let err = want - yaw;
+  while (err > Math.PI) err -= Math.PI * 2;
+  while (err < -Math.PI) err += Math.PI * 2;
+
+  let cornerDist = Infinity, cornerAngle = 0;
+  for (let k = 1; k < 16; k++) {
+    const i = (wp + k) % N, j = (i + 1) % N, m = (j + 1) % N;
+    const a1 = Math.atan2(pts[j].x - pts[i].x, pts[j].z - pts[i].z);
+    const a2 = Math.atan2(pts[m].x - pts[j].x, pts[m].z - pts[j].z);
+    let d = Math.abs(a2 - a1);
+    if (d > Math.PI) d = Math.PI * 2 - d;
+    if (d > 0.35) { cornerAngle = d; cornerDist = Math.hypot(pts[j].x - p.x, pts[j].z - p.z); break; }
+  }
+  const BRAKE = 6.0;
+  const vSafe = cornerAngle > 1.2 ? 5.5 : cornerAngle > 0.6 ? 7.5 : 12.0;
+  let vTarget = 34;
+  if (cornerDist < 70) {
+    const allowed = Math.sqrt(vSafe * vSafe + 2 * BRAKE * Math.max(0, cornerDist - 4));
+    vTarget = Math.min(vTarget, allowed);
+  }
+  const spdNow = Math.abs(taxi.speed || 0);
+  T.vTarget = Math.round(vTarget * 10) / 10;
+  T.corner = cornerDist === Infinity ? null : { d: Math.round(cornerDist), deg: Math.round(cornerAngle * 180 / Math.PI) };
+
+  T.stuckT = (spdNow < 2 && (T.dist || 0) > 20) ? (T.stuckT || 0) + 1 / 60 : 0;
+  if (T.stuckT > 1.5) { T.revT = 1.4; T.stuckT = 0; }
+  if (T.revT > 0) {
+    T.revT -= 1 / 60;
+    inp.throttle = spdNow <= 0.5 ? 1 : 0;
+    inp.brake = spdNow > 0.5 ? 1 : 0;
+    inp.steer = -Math.sign(err) * 0.8;
+    inp.handbrake = false;
+    return;
+  }
+  inp.handbrake = false;
+  inp.steer = Math.max(-1, Math.min(1, err * 1.6));
+  if (spdNow > vTarget + 0.4) { inp.throttle = 0; inp.brake = 1; }
+  else { inp.brake = 0; inp.throttle = spdNow < vTarget - 1 ? 1 : 0.35; }
+
+  let bd = Infinity;
+  for (let k = -4; k <= 30; k++) {
+    const i = (wp + k + N) % N;
+    const d = (pts[i].x - p.x) ** 2 + (pts[i].z - p.z) ** 2;
+    if (d < bd) bd = d;
+  }
+  const lat = Math.sqrt(bd);
+  T.lateral = Math.round(lat * 10) / 10;
+  T.samples = (T.samples || 0) + 1;
+  if (lat > 8) {
+    T.offTrack = (T.offTrack || 0) + 1;
+    if (!T.exitAt && (T.dist || 0) > 30) T.exitAt = { wp, x: Math.round(p.x), z: Math.round(p.z), lat: T.lateral, dist: Math.round(T.dist || 0), kmh: Math.round(spdNow * 3.6), deg: Math.round(Math.abs(err) * 180 / Math.PI) };
+  }
+  const dx = p.x - (T.lx == null ? p.x : T.lx), dz = p.z - (T.lz == null ? p.z : T.lz);
+  T.dist = (T.dist || 0) + Math.hypot(dx, dz);
+  T.lx = p.x; T.lz = p.z;
+  T.laps = Math.floor(T.dist / T.len);
+}
+
 function snapCamera() {
   const p = taxi.root.position;
   const qrot = taxi.root.rotationQuaternion || Quaternion.Identity();
