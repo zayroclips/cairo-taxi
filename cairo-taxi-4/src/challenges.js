@@ -331,6 +331,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       if (!Number.isFinite(values?.hits) || values.hits < 0) return { error: 'Expected hits (>= 0)' };
       st.hits = values.hits;
       st.score = Number.isFinite(values?.meters) ? values.meters : c.target + 1;
+      if (st.hits >= 3) return finish(false, 'خدشت العربية');   // b400: نفس قاعدة اللعب
       return finish(true, 'وصلت نضيف');
     }
     return {error:'Probe supports timed, drift and nodamage challenges'};
@@ -422,6 +423,8 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
          لما توصل الهدف، والميدالية بتتحسب من عدد التصادمات المسجّلة في hitLog بس.
          ٣+ خبطة = خلصت من غير ميدالية (قرار جرجس). */
 
+      /* b400: ٣ خدوش أو أكتر = فشل. التحدي اسمه «بدون خدش» — مايصحّش يخلص «ناجح» بـ١٠ خدوش. */
+      if ((st.hits || 0) >= 3) { finish(false, t('خدشت العربية')); return; }
       if (st.score > c.target) finish(true, t('وصلت نضيف'));
     }
   }
@@ -487,7 +490,12 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {},
       live: (st.id === c.id) ? { hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
     /* b398: التشخيص — نفس الرقم اللي على الشاشة ونفس اللي الميدالية بتقراه. */
-    diag: () => ({ id: st.id, hits: st.hits || 0, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted' }),
+    diag: () => {
+      const c = CHALLENGES.find((x) => x.id === st.id);
+      const hits = st.hits || 0;
+      const outcome = !c ? null : (c.kind === 'nodamage' ? (hits >= 3 ? 'failed' : hits === 0 ? 'gold' : hits === 1 ? 'silver' : 'bronze') : null);
+      return { id: st.id, hits, damage: +(st.damage || 0).toFixed(1), hitBase: st.hitBase || 0, source: 'hitLog.counted', outcome };
+    },
     syncClock: () => { lastTick = now(); },   // b373/b383: زي عدّاد السباق
     stop,
     close() { if (box) box.hidden = true; },
