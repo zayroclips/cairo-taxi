@@ -179,7 +179,7 @@
     },
     {
       "key": "s0014",
-      "ar": "45 ثانية بين الزحمة.",
+      "ar": "45 ثانية في الزحمة.",
       "en": "45 seconds in traffic.",
       "where": [
         "src/challenges.js"
@@ -782,7 +782,7 @@
     },
     {
       "key": "s0099",
-      "ar": "مطعم وكبدة",
+      "ar": "مشويات وكبدة",
       "en": "Grill and liver",
       "where": [
         "src/city.js"
@@ -1430,7 +1430,7 @@
     },
     {
       "key": "s0179",
-      "ar": "الزباين",
+      "ar": "الركاب",
       "en": "Passengers",
       "where": [
         "src/hud.js"
@@ -2743,7 +2743,7 @@
     },
     {
       "key": "s0339",
-      "ar": "م · وقّف جوّه الدايرة",
+      "ar": "م · وقّف جوّه الحلقة",
       "en": "m · stop inside the circle",
       "where": [
         "src/jobs.js"
@@ -2759,7 +2759,7 @@
     },
     {
       "key": "s0341",
-      "ar": "هدي لأقل من 20 كم/س، الراكب هيركب لوحده",
+      "ar": "هدّي لأقل من 20 كم/س، الراكب هيركب لوحده",
       "en": "Slow below 20 km/h and your passenger gets in",
       "where": [
         "src/jobs.js"
@@ -2767,7 +2767,7 @@
     },
     {
       "key": "s0342",
-      "ar": "قف على الأسفلت جنب الراكب",
+      "ar": "وقّف على الأسفلت جنب الراكب",
       "en": "Stop on the street next to the passenger",
       "where": [
         "src/jobs.js"
@@ -4456,7 +4456,7 @@
     },
     {
       "key": "s0552",
-      "ar": "استنى راكب…",
+      "ar": "مستني راكب…",
       "en": "Waiting for a passenger…",
       "where": [
         "public/index.html"
@@ -4848,7 +4848,7 @@
     },
     {
       "key": "s0601",
-      "ar": "سابق الزمن",
+      "ar": "تحدي الزمن",
       "en": "Time Trial",
       "where": [
         "src/meta.js"
@@ -5016,7 +5016,7 @@
     },
     {
       "key": "s0622",
-      "ar": "شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×2",
+      "ar": "شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×2",
       "en": "Watch an ad to unlock a second challenge today with a ×2 bonus",
       "where": [
         "src/meta.js"
@@ -5080,7 +5080,7 @@
     },
     {
       "key": "s0630",
-      "ar": "+200 جنيه",
+      "ar": "+200 ج.م",
       "en": "+200 EGP",
       "where": [
         "src/meta.js"
