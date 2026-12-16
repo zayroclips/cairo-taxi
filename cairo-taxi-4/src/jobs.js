@@ -411,7 +411,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // العدّاد ميرجعش يظهر غير بعد ما العربية تتحرك بعد الركوب
     J.droveSinceBoard = false;
-    J.dMin = null; J.dMinAt = 0; J.idleT = 0;
+    J.dMin = null; J.dMinAt = 0; J.idleT = 0; J.prog = 0; J.lastDGoal = null;
     // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
     J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
     // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
@@ -534,7 +534,7 @@ export function createJobs(scene, taxi, hud) {
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     // وصل ٧٠٪ من المشوار؟ بياخد أجرته نسبيًا — الصفر على ٥٨٦ من ٨١٠ ظلم
-    const prog = J.roadTotal > 0 ? Math.min(1, J.meters / J.roadTotal) : 0;
+    const prog = J.roadTotal > 0 ? Math.min(1, (J.prog || 0) / J.roadTotal) : 0;
     const partial = prog >= 0.7 ? Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * 0.55) : 0;
     if (partial > 0) {
       money += partial; writeMoney(money); J.paid = partial;
@@ -764,6 +764,13 @@ export function createJobs(scene, taxi, hud) {
       }
     } else if (J.state === 'drop') {
       J.meters += Math.abs(taxi.speed) * dt;
+      /* b518 (المالك/مينا): الأجرة كانت بتتحسب من إجمالي المسافة المقطوعة، فاللاعب يقدر يمشي
+         بعيد عن الوجهة وياخد أجرة. بقى بنحسب «التقدّم» = مجموع الاقتراب من الوجهة بس. */
+      {
+        const dGoal = dist(J.legs[J.leg]);
+        if (J.lastDGoal != null) { const dd = J.lastDGoal - dGoal; if (dd > 0) J.prog = (J.prog || 0) + dd; }
+        J.lastDGoal = dGoal;
+      }
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
       // فكان بيطلع فوق اللي هيتدفع لو اللاعب لف زيادة
       J.fare = Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * tripMult(((simMs - J.t0) / 1000) <= J.limit));
