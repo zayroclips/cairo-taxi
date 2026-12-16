@@ -280,8 +280,15 @@ export function createRescue(opts) {
        للأبد — الإنقاذ العادي بيرفض ينقلها لأن النقل كان بيقرّبها من الهدف. القاعدة
        الجديدة: تحت الطريق + بتحاول تتسارع ٣ ثواني من غير حركة → نسحبها لأقرب نقطة
        على الأسفلت (مش للهدف)، من غير أي تدخل من اللاعب. */
-    if (p.y < 0.55 && pressing && !movingNow) sunkT += dt; else sunkT = 0;
-    if (sunkT >= 3) {
+    /* b535 (المالك): من غير أي شرط تاني — العربية تحت سطح الطريق نص ثانية = سحب فورًا.
+       الشرط القديم كان بيطلب ضغط بنزين، والعربية اللي واقعة مش بتدوس. */
+    /* الارتفاع من جسم الفيزيا مش من الـroot البصري: root.position.y بيفضل على قيمة قديمة
+       في بعض الفريمات، والفحص بيه كان بيلف في حلقة نقل لا نهائية (قِسته: y بيترنح
+       ٠٫٨٩ ↔ ١٫٢ كل فريم). */
+    let bodyY = p.y;
+    try { bodyY = taxi.body.translation().y; } catch (e) {}
+    if (bodyY < 0.6) sunkT += dt; else sunkT = 0;
+    if (sunkT >= 0.5) {
       sunkT = 0;
       const nr = nearestRoad(p.x, p.z);
       if (nr) {
@@ -291,7 +298,7 @@ export function createRescue(opts) {
                  to: { x: Math.round(nr.x * 10) / 10, z: Math.round(nr.z * 10) / 10 },
                  moved: Math.round(Math.hypot(nr.x - p.x, nr.z - p.z)), street: nr.street, reason: 'sunk', fare: !!(opts.inFare && opts.inFare()) };
         log.push(last); if (log.length > 30) log.shift();
-        if (hud && hud.toast) hud.toast('طلّعتك على الأسفلت — كمّل', 3200, 'warn', 'rescue');
+        if (hud && hud.toast) hud.toast('رجّعتك للطريق', 2000, 'warn', 'rescue');
         return;
       }
     }

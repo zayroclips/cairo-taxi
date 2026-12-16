@@ -4,7 +4,7 @@
 export function installTestMode(ctx) {
   let mode = null;
   try { mode = new URLSearchParams(location.search).get('test'); } catch (e) { return; }
-  if (mode !== 'pickup' && mode !== 'triprun') return;
+  if (mode !== 'pickup' && mode !== 'triprun' && mode !== 'sink') return;
 
   const enterCity = () => {
     try {
@@ -54,6 +54,21 @@ export function installTestMode(ctx) {
     return true;
   };
 
+  /* b535 (المالك): ?test=sink — بتحط العربية تحت سطح الطريق (y=0.3) عند نقطة معروفة
+     عشان حارس الأرضية يتأكد من غير ما نستنى وقوع عشوائي. */
+  const sinkNow = () => {
+    const taxi = ctx.taxi();
+    if (!taxi || !taxi.body) return false;
+    try {
+      const t = taxi.body.translation();
+      taxi.body.setTranslation({ x: t.x, y: 0.3, z: t.z }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      const hud = ctx.hud();
+      if (hud && hud.toast) hud.toast('اختبار الغرق: y=0.3 — الحارس لازم يرجّعك في نص ثانية', 3000, 'info');
+      return true;
+    } catch (e) { return false; }
+  };
   let tries = 0, placed = false;
   const iv = setInterval(() => {
     const lb = document.getElementById('lobby');
@@ -91,6 +106,11 @@ export function installTestMode(ctx) {
         }
       } catch (e) {}
       setTimeout(() => clearInterval(iv), 2000);
+      return;
+    }
+    if (mode === 'sink') {
+      if (tries++ > 20) { clearInterval(iv); return; }
+      if (tries === 2) sinkNow();
       return;
     }
     if (tries++ > 60) { clearInterval(iv); return; }
