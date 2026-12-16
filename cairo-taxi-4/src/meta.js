@@ -431,7 +431,7 @@ export function createMeta(jobs, taxi, opts) {
       ${ad ? `<div class="daily-card">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
         <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×2')}</div>
-        <div class="buy"><button data-ad="1" ${!st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : tr('شاهد إعلان · بونص ×2')}</button></div>
+        <div class="buy"><button data-ad="1" ${!st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : tr('شوف إعلان تفتح بيه بونص ×2')}</button></div>
       </div>
       <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>` : ''}
     </div>`;
