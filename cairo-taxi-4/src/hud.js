@@ -124,16 +124,16 @@ export function createHUD(opts) {
     const s = Math.max(0, Math.round((timerDeadline - now()) / 1000));
     const mmss = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
     /* b529 (الإدارة): المؤقّت كان بيرسم 2:13 لاتيني — في العربي بقى ٢:١٣ */
-    const clockShown = isEn() ? mmss : mmss.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+    const clockShown = isEn() ? mmss : mmss.replace(/[0-9]/g, (d) => '0123456789'[d]);
     // عدّادين مختلفين في نفس الشاشة: ده وقت المشوار الكلي، والتاني «الراكب مستني».
     // ونفس نمط التحذير على الاتنين: اللاعب مايخسرش مشوار من غير إنذار.
     if (s <= 10) {
-      timerEl.textContent = tr('فاضل ') + num(s) + tr(' ث — استعجل!');
+      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل!');
       timerEl.style.background = 'rgba(190,20,26,.96)';
       timerEl.style.borderColor = 'rgba(255,140,140,.75)';
       timerEl.style.font = '900 19px system-ui,Tahoma,sans-serif';
     } else if (s <= 30) {
-      timerEl.textContent = tr('فاضل ') + num(s) + tr(' ث — استعجل');
+      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل');
       timerEl.style.background = 'rgba(150,70,10,.94)';
       timerEl.style.borderColor = 'rgba(255,190,120,.6)';
       timerEl.style.font = '900 17px system-ui,Tahoma,sans-serif';
@@ -689,11 +689,11 @@ export function createHUD(opts) {
   try {
     const qs0 = new URLSearchParams(__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' ? location.search : '');
     if (qs0.has('card')) {
-      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة ٢ · خبطة ١' }), 900);
+      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة 2 · خبطة 1' }), 900);
     }
     if (qs0.has('cardshare')) {
       setTimeout(() => {
-        tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 1, violDetail: 'لجنة ١' });
+        tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 1, violDetail: 'لجنة 1' });
         setTimeout(() => { const b = document.getElementById('ct4cardShare'); if (b) b.click(); }, 500);
       }, 900);
     }
@@ -910,8 +910,8 @@ export function createHUD(opts) {
         if (fuelLbl) {
           /* b454: تحت ٢٥٪ بيقول أقرب محطة فين — ٣ محطات في مدينة كبيرة واللاعب تايه */
           const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0;
-          const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + num(Math.round(fv)) + (isEn() ? '%' : '\u066a') + '\u2069' +
-            (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + num(o.stationDist) + ' م') : '');
+          const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069' +
+            (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + o.stationDist + ' م') : '');
           if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; }
         }
       }
@@ -945,7 +945,7 @@ export function createHUD(opts) {
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);
       if (w !== turboW) {
         turbBar.style.width = w + '%'; turboW = w;
-        if (turbLbl) { const nx = (isEn() ? 'Nitro ' : 'نيترو ') + '\u2066' + num(w) + (isEn() ? '%' : '\u066a') + '\u2069'; if (nx !== turbTxt) { turbTxt = nx; turbLbl.textContent = nx; } }
+        if (turbLbl) { const nx = (isEn() ? 'Nitro ' : 'نيترو ') + '\u2066' + w + '%\u2069'; if (nx !== turbTxt) { turbTxt = nx; turbLbl.textContent = nx; } }
       }
       const box = turbBar.parentNode;
       if (box && box.classList.contains('on') !== !!active) box.classList.toggle('on', !!active);
@@ -980,7 +980,7 @@ export function createHUD(opts) {
       if ((padTick = (padTick + 1) % 12) === 0) syncPadTop();
       const kv = Math.round(Math.abs(taxi.speed) * 3.6);
       curKmh = kv;
-      if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = num(kv); }
+      if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       const streetKey = s.id + (isEn() ? ':en' : ':ar');
       if (streetKey !== lastStreet) {

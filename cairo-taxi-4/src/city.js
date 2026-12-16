@@ -22,7 +22,7 @@ const gz = (j) => GRID.g0 + j * GRID.sp;
 // شوارع طول (محور z، x ثابت) من الغرب للشرق — أول واحد كورنيش النيل
 const NS_DEF = [
   { ar: 'كورنيش النيل',        en: 'Nile Corniche',    w: 24 },
-  { ar: 'شارع ٢٦ يوليو',        en: '26 July Street',        w: 20 },
+  { ar: 'شارع 26 يوليو',        en: '26 July Street',        w: 20 },
   { ar: 'شارع عبد الخالق ثروت', en: 'Abdel Khaleq Tharwat Street',       w: 16 },
   { ar: 'شارع شريف',            en: 'Sherif Street',        w: 16 },
   { ar: 'شارع طلعت حرب',        en: 'Talaat Harb Street',   w: 16 },
@@ -93,10 +93,10 @@ export const SHOPS = [
   // كانت هنا ١٠ علامات تجارية حقيقية قاهرة، اتشالت كلها.
   { ar:'صيدلية',        sub:'الوصفة والعلاج',   en:'PHARMACY',        bg:'#0f3f6b', accent:'#7ec8ff' },
   { ar:'كشري',          sub:'أكلة مصرية',       en:'KOSHARY',         bg:'#7a1f1f', accent:'#f2c14e' },
-  { ar:'فول وطعمية',    sub:'فطار من ٦ الصبح',  en:'FOUL & TAAMEEYA', bg:'#4a2c10', accent:'#ffc247' },
+  { ar:'فول وطعمية',    sub:'فطار من 6 الصبح',  en:'FOUL & TAAMEEYA', bg:'#4a2c10', accent:'#ffc247' },
   { ar:'مخبز بلدي',     sub:'عيش طازة',         en:'BALADI BAKERY',   bg:'#5b3a16', accent:'#f0d08a' },
   { ar:'بقالة',         sub:'توصيل للبيت',      en:'GROCERY',         bg:'#123a3a', accent:'#6fe0d0' },
-  { ar:'سوبر ماركت',    sub:'مفتوح ٢٤ ساعة',    en:'SUPERMARKET',     bg:'#0d3350', accent:'#8fd3ff' },
+  { ar:'سوبر ماركت',    sub:'مفتوح 24 ساعة',    en:'SUPERMARKET',     bg:'#0d3350', accent:'#8fd3ff' },
   { ar:'موبايلات',      sub:'أجهزة وشواحن',     en:'MOBILES',         bg:'#101a3a', accent:'#7aa8ff' },
   { ar:'صيانة موبايلات',sub:'شاشة وبطارية',     en:'MOBILE REPAIR',   bg:'#1c2b1c', accent:'#a8e06a' },
   { ar:'عصير قصب',      sub:'طازة على الطريق',  en:'SUGAR CANE',      bg:'#1f4a1a', accent:'#9ee36b' },
@@ -108,7 +108,7 @@ export const SHOPS = [
   { ar:'ورشة نجارة',    sub:'تفصيل موبيليا',    en:'CARPENTRY',       bg:'#3a2a14', accent:'#d9b478' },
   { ar:'حلواني',        sub:'شرقي وغربي',       en:'SWEETS',          bg:'#4a1020', accent:'#ffd0a0' },
   { ar:'تكييفات',       sub:'تركيب وشحن فريون', en:'AIR CONDITIONING',bg:'#0e2a45', accent:'#8fd3ff' },
-  { ar:'سينما',         sub:'العرض الساعة ٨',   en:'CINEMA',          bg:'#1a1a1a', accent:'#ff5a4a' },
+  { ar:'سينما',         sub:'العرض الساعة 8',   en:'CINEMA',          bg:'#1a1a1a', accent:'#ff5a4a' },
   { ar:'ملابس',         sub:'مقاسات كبيرة',     en:'CLOTHING',        bg:'#3a1d24', accent:'#e8c07d' },
   { ar:'أدوات منزلية',  sub:'كل حاجة للبيت',    en:'HOUSEWARE',       bg:'#2c4a1e', accent:'#e0b64a' }
 ];
@@ -116,9 +116,9 @@ const BILLBOARDS = [
   { ar:'كشري بلدي', sub:'أكلة مصرية على الطريق', bg:'#b3261e', tag:'التوصيل متاح' },
   { ar:'مياه نقية', sub:'برادة مياه في كل شارع', bg:'#0b5d8a', tag:'توصيل لحد البيت' },
   { ar:'اتعلم سواقة', sub:'مدرسة القاهرة للسواقة', bg:'#1f6b3a', tag:'خصم للمجموعات' },
-  { ar:'صيانة تكييفات', sub:'تركيب وتمديد وشحن فريون', bg:'#2a3d8f', tag:'خدمة ٢٤ ساعة' },
-  { ar:'عصير قصب طازة', sub:'كوباية على الطريق', bg:'#2f7a1f', tag:'٢ جنيه بس' },
-  { ar:'مشويات وكبدة', sub:'فطار مصري أصلي', bg:'#8a3a12', tag:'من ٦ الصبح' }
+  { ar:'صيانة تكييفات', sub:'تركيب وتمديد وشحن فريون', bg:'#2a3d8f', tag:'خدمة 24 ساعة' },
+  { ar:'عصير قصب طازة', sub:'كوباية على الطريق', bg:'#2f7a1f', tag:'2 جنيه بس' },
+  { ar:'مشويات وكبدة', sub:'فطار مصري أصلي', bg:'#8a3a12', tag:'من 6 الصبح' }
 ];
 
 // ---------- أدوات ----------

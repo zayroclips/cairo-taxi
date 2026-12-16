@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b529" lang="ar" dir="rtl">
+<html data-build="b530" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -870,7 +870,7 @@ var EARLY = {
   'مستني راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'بنحمّل…': 'Loading…',
-  "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
+  "3 حاجات وتبقى عارف تلعب": "Three things and you're driving",
   "1": "1",
   "2": "2",
   "3": "3",
@@ -945,7 +945,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b529';
+  var B = 'b530';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -986,7 +986,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2883681, qa: 2990154 };
+    var bundleSizes = { normal: 2882669, qa: 2989117 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
@@ -1253,10 +1253,10 @@ function ct4Load() {
 <div id="intro" hidden>
   <div class="icard">
     <div class="ititle">تاكسي القاهرة</div>
-    <div class="isub">٣ حاجات وتبقى عارف تلعب</div>
-    <div class="iline"><span class="inum">١</span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
-    <div class="iline"><span class="inum">٢</span><span>وصّله لنقطة النزول.</span></div>
-    <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
+    <div class="isub">3 حاجات وتبقى عارف تلعب</div>
+    <div class="iline"><span class="inum">1</span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
+    <div class="iline"><span class="inum">2</span><span>وصّله لنقطة النزول.</span></div>
+    <div class="iline"><span class="inum">3</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
     <div class="ikeys" data-no-i18n><b data-control="bg" data-ar="بنزين" data-en="Fuel">بنزين</b><b data-control="bb" data-ar="فرامل" data-en="Brake">فرامل</b><b data-control="br" data-ar="يمين" data-en="Right">يمين</b><b data-control="bl" data-ar="شمال" data-en="Left">شمال</b></div>
     <button id="langBtn" type="button" aria-label="بدّل للإنجليزية"><span aria-hidden="true">⇄</span> English</button>
     <button id="istart" type="button">ابدأ</button>

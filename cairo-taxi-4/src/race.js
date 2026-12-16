@@ -205,7 +205,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   /* b441: الأسماء كانت عربي متجمّد، فكانت بتطلع في كارت النتيجة الإنجليزي
      («. أنت ·»، «. الخصم ١»). بقت حسب اللغة. */
-  const NAMES_AR = { me: 'أنت', ai0: 'المنافس ١', ai1: 'المنافس ٢', ai2: 'المنافس ٣' };
+  const NAMES_AR = { me: 'أنت', ai0: 'المنافس 1', ai1: 'المنافس 2', ai2: 'المنافس 3' };
   const NAMES_EN = { me: 'You', ai0: 'Rival 1', ai1: 'Rival 2', ai2: 'Rival 3' };
   const nmOf = (id) => (isEn() ? NAMES_EN : NAMES_AR)[id] || id;
   const finishTimes = {};
@@ -311,7 +311,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b464: أرقام لاتينية في كل حاجة (قرار main بعد تدقيق الترجمة) */
   /* b528 (الإدارة/صوفيا): كل رقم في الواجهة العربية عربي — كان بيرجّع لاتيني
      فطلّع «2 لفّات · 8 بوابات» وسط شاشة عربية. num() في i18n بتحوّل حسب اللغة. */
-  const digits = (s) => num(s);
+  const digits = (s) => String(s);   // b530: لاتيني
   /* b423: عزل ثنائي الاتجاه — أي رقم أو وقت بيتلف بـspan اتجاهه LTR عشان مايتقلبش
      في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
   const iso = (s) => '<span class="nb">' + s + '</span>';

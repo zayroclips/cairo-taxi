@@ -8,7 +8,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 export const CLASSIC_CARS = [
-  { id: 'lada', ar: 'لادا ٢١٠٧', en: 'LADA 2107', price: 0, rarity: 1, color: '#f4f4f0',
+  { id: 'lada', ar: 'لادا 2107', en: 'Lada 2107', price: 0, rarity: 1, color: '#f4f4f0',
     L: 4.14, W: 1.62, sill: 0.30, belt: 0.92, roofY: 1.50, hood: 1.26, deck: 1.00, wheelR: 0.30, wb: 2.42,
     rear: 'trunk', power: 1.00, speed: 1.00, grip: 1.00 },
   { id: 'ashrteen', ar: 'عشرتين', en: 'ASHRTEEN', price: 600, rarity: 1, color: '#c9d2d6',
@@ -29,7 +29,7 @@ export const CLASSIC_CARS = [
   { id: 'zalmoka', ar: 'زالموكا', en: 'ZALMOKA', price: 1600, rarity: 4, color: '#7d8f5c',
     L: 4.86, W: 1.80, sill: 0.36, belt: 1.02, roofY: 1.66, hood: 1.20, deck: 2.10, wheelR: 0.34, wb: 2.86,
     rear: 'bed', power: 1.08, speed: 1.18, grip: 1.08 },
-  { id: 'shahreen', ar: 'فيات ١٢٨', en: 'FIAT 128', price: 1750, rarity: 4, color: '#2f3a45',
+  { id: 'shahreen', ar: 'فيات 128', en: 'FIAT 128', price: 1750, rarity: 4, color: '#2f3a45',
     L: 4.44, W: 1.70, sill: 0.28, belt: 0.90, roofY: 1.42, hood: 1.34, deck: 1.04, wheelR: 0.31, wb: 2.62,
     rear: 'fastback', power: 1.20, speed: 1.21, grip: 1.10 },
   { id: 'americani', ar: 'الأمريكي', en: 'THE AMERICAN', price: 1800, rarity: 4, color: '#7d1f24',
@@ -38,13 +38,13 @@ export const CLASSIC_CARS = [
   { id: 'benz', ar: 'بنز', en: 'MERCEDES W123', price: 2600, rarity: 5, color: '#cfd3d6',
     L: 4.72, W: 1.78, sill: 0.30, belt: 0.94, roofY: 1.50, hood: 1.38, deck: 1.18, wheelR: 0.32, wb: 2.80,
     rear: 'trunk', power: 1.40, speed: 1.27, grip: 1.15 },
-  { id: 'prem1', ar: 'مرسيدس ١٩٨٥', en: 'MERCEDES 1985', price: 4500, rarity: 5, color: '#2b3a4a', thumb: 'mercedes1985',
+  { id: 'prem1', ar: 'مرسيدس 1985', en: 'Mercedes 1985', price: 4500, rarity: 5, color: '#2b3a4a', thumb: 'mercedes1985',
     L: 4.72, W: 1.78, sill: 0.32, belt: 1.02, roofY: 1.52, hood: 1.24, deck: 1.06, wheelR: 0.32, wb: 2.80,
     rear: 'trunk', power: 1.22, speed: 1.33, grip: 1.10 },
   { id: 'prem2', ar: 'كاترهام كلاسيك', en: 'CATERHAM CLASSIC', price: 6800, rarity: 5, color: '#8a1c1c', thumb: 'caterham',
     L: 3.60, W: 1.60, sill: 0.26, belt: 0.80, roofY: 1.10, hood: 0.92, deck: 0.78, wheelR: 0.30, wb: 2.20,
     rear: 'trunk', power: 1.35, speed: 1.36, grip: 1.18 },
-  { id: 'prem3', ar: 'شيفروليه إمبالا ٦٧', en: 'IMPALA 67', price: 9000, rarity: 5, color: '#101820', thumb: 'impala',
+  { id: 'prem3', ar: "شيفروليه إمبالا '67", en: "Chevrolet Impala '67", price: 9000, rarity: 5, color: '#101820', thumb: 'impala',
     L: 5.30, W: 1.98, sill: 0.34, belt: 1.08, roofY: 1.56, hood: 1.30, deck: 1.14, wheelR: 0.34, wb: 3.02,
     rear: 'trunk', power: 1.40, speed: 1.39, grip: 1.05 },
   { id: 'bmw', ar: 'بي إم', en: 'BMW E30', price: 3200, rarity: 5, color: '#1f5fa8',

@@ -9,7 +9,7 @@ const label = (ar, en) => getLang() === 'en' ? en : ar;
 const vehicleName = v => label(v.ar, v.en);
 const speedCar = goal => CLASSIC_CARS.slice().sort((a,b)=>a.price-b.price).find(c => Math.round(100*c.speed) >= goal+2);
 const speedRequirement = goal => { const c = speedCar(goal); return c ? label(`من غير تطوير: ${c.ar} أو عربية أسرع.`, `Stock: ${c.en} or faster.`) : label('محتاجة تطوير موتور.','Requires an engine upgrade.'); };
-const driftRequirement = () => label('لف وإنت ضاغط فرامل اليد وماشي لقدّام أسرع من ٢١.٦ كم/س. الوقت بيتجمع.', 'Steer with the handbrake held while moving forward above 21.6 km/h. Time adds up.');
+const driftRequirement = () => label('لف وإنت ضاغط فرامل اليد وماشي لقدّام أسرع من 21.6 كم/س. الوقت بيتجمع.', 'Steer with the handbrake held while moving forward above 21.6 km/h. Time adds up.');
 
 const META_KEY = 'ct4.meta.v1';
 const GEMS_KEY = 'ct4.gems.v1';
@@ -277,7 +277,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-icon"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style="display:inline-block;vertical-align:-3px"><path fill="currentColor" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5zM5 7.2v10.3h14V7.2l-7 4.6z"/></svg></div><div class="m-icon">⚙</div>
     </div>
     <div class="m-lvl">
-      <div class="row"><span>${label('ليفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}${isEn() ? '%' : '\u066a'}</span> ${label('لليفل الجاي', 'to next level')}</span></div>
+      <div class="row"><span>${label('ليفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></span><span><span dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</span> ${label('لليفل الجاي', 'to next level')}</span></div>
       <div class="m-prog"><i style="width:${pct}%"></i></div>
     </div>`;
   }
@@ -418,7 +418,7 @@ export function createMeta(jobs, taxi, opts) {
     const tg = (d.target ? d.target() : ch.target);
     const pct = Math.min(100, Math.round((st.progress / tg) * 100));
     const ad = d.adAvailable();
-    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+٢٠٠ ج.م') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
+    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+200 ج.م') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2>${hdMenu()}</div>
       <div class="daily-card">
@@ -430,8 +430,8 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       ${ad ? `<div class="daily-card">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
-        <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×٢')}</div>
-        <div class="buy"><button data-ad="1" ${!st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : tr('شوف إعلان تفتح بيه بونص ×٢')}</button></div>
+        <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×2')}</div>
+        <div class="buy"><button data-ad="1" ${!st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : tr('شوف إعلان تفتح بيه بونص ×2')}</button></div>
       </div>
       <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>` : ''}
     </div>`;
@@ -469,7 +469,7 @@ export function createMeta(jobs, taxi, opts) {
       <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2>${hdMenu()}</div>
-      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ٣٠ هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
+      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ30 هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
       <ol class="m-challenge-list m-play-list">${playRows}</ol>
       <ol class="m-challenge-list">${rows}</ol></div>`;

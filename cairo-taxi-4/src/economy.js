@@ -311,14 +311,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const wallet = jobs.money();
     if (wallet <= 1 && !E.freeDone) {          // أول تفويلة للاعب الجديد ببلاش
       E.fuel = 100; E.freeDone = true; E.refuels++;
-      say(isEn() ? 'Station · first fill is free · fuel 100%' : 'محطة · تعبئة أولى مجانية · بنزين ١٠٠٪');
+      say(isEn() ? 'Station · first fill is free · fuel 100%' : 'محطة · تعبئة أولى مجانية · بنزين 100%');
       return { ok: true, paid: 0 };
     }
     const cost = fuelCost();
     if (cost <= 0) return { ok: false, why: 'ممتلئ' };
     if (!pay(cost)) { say(isEn() ? ('Not enough EGP · refuel ' + cost + ' EGP') : ('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.fuel = 100; E.refuels++;
-    say((isEn() ? 'Station · refuel · ' : 'محطة · تعبئة · ') + money(cost) + (isEn() ? ' · fuel 100%' : ' · بنزين ١٠٠٪'));
+    say((isEn() ? 'Station · refuel · ' : 'محطة · تعبئة · ') + money(cost) + (isEn() ? ' · fuel 100%' : ' · بنزين 100%'));
     return { ok: true, paid: cost };
   }
   function repairNow() {
@@ -395,9 +395,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         E.towed++;
         E.towT = 6;   // الونش بياخد ٦ ثواني يوصل — مش بنزين فوري
         if (hud && hud.toast) {
-          hud.toast(isEn() ? ('Fine ' + towFine + ' EGP · tow in 6 seconds' + (paid < towFine ? ' · charged ' + paid + ' available' : '')) : ('غرامة ' + towFine + ' ج.م · الونش جاي في ٦ ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : '')), 4400, 'danger', 'tow');
+          hud.toast(isEn() ? ('Fine ' + towFine + ' EGP · tow in 6 seconds' + (paid < towFine ? ' · charged ' + paid + ' available' : '')) : ('غرامة ' + towFine + ' ج.م · الونش جاي في 6 ثواني' + (paid < towFine ? ' · خصم ' + paid + ' المتاح' : '')), 4400, 'danger', 'tow');
         }
-        say(isEn() ? ('Out of fuel! Tow for ' + towFine + ' EGP · arriving in 6 seconds') : ('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في ٦ ثواني'));
+        say(isEn() ? ('Out of fuel! Tow for ' + towFine + ' EGP · arriving in 6 seconds') : ('خلص البنزين! ونش بـ' + towFine + ' ج.م · جاي في 6 ثواني'));
       }
       else say(t('البنزين خلص! وقّف العربية عشان الونش'));
     }
@@ -414,12 +414,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         say(msg);
       }
     }
-    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say(t('العربية باظت! استنى ٣ ثواني')); }
+    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say(t('العربية باظت! استنى 3 ثواني')); }
     if (deadT > 0) {
       deadT -= dt;
       if (deadT <= 0) {
         deadT = 0; E.dmg = 0.5;
-        if (hud && hud.toast) hud.toast(isEn() ? 'The car runs again · damage 50%' : 'العربية اشتغلت · الضرر ٥٠٪', 2600, 'info');
+        if (hud && hud.toast) hud.toast(isEn() ? 'The car runs again · damage 50%' : 'العربية اشتغلت · الضرر 50%', 2600, 'info');
       }
     }
 
