@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b480';
+const BUILD = 'b481';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -416,7 +416,7 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
-  chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
+  chals = createChallenges(scene, taxi, hud, jobs, { onNight: (on) => { try { if (on) { todBeforeNight = timeKey; applyTime('night'); } else applyTime(todBeforeNight || 'sunset'); } catch (e) {} }, canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
   audio = createAudio();
@@ -1635,6 +1635,7 @@ function modalList() {
 }
 let modalTop = null;
 let syncMenuClass = () => {};   // بيتظبط جوه wireZoomObserver
+let todBeforeNight = null;      // b481: وقت اللاعب قبل تحدي الليل
 // المفتوحة دلوقتي — بترتيب: اللي فوق الأول
 // أي قايمة/بانل مفتوح = خطوة في الـhistory، وزرار رجوع المتصفح يقفلها بدل ما يسيب اللعبة
 let ct4MenuWasOpen = false;
