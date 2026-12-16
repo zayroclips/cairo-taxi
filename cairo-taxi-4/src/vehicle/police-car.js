@@ -26,7 +26,7 @@ function doorTexture(scene, text) {
   g.fillStyle = WHITE; g.fillRect(0, 0, 512, 192);
   g.fillStyle = NAVY; g.fillRect(0, 0, 512, 14); g.fillRect(0, 178, 512, 14);
   g.fillStyle = NAVY;
-  g.font = 'bold 104px Cairo, Tahoma, sans-serif';
+  g.font = 'bold 150px Cairo, Tahoma, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 256, 96);
   dt.update(false);
@@ -76,8 +76,8 @@ export function buildPoliceCar(scene, at, o = {}) {
   doorMat.diffuseTexture = tex; doorMat.specularColor = new Color3(0.1, 0.1, 0.1);
   doorMat.backFaceCulling = true;
   for (const sd of [-1, 1]) {
-    const p = MeshBuilder.CreatePlane('cmDoor', { width: 1.5, height: 0.55 }, scene);
-    p.position.set(sd * (W * 0.5 + 0.05), 0.78, -0.05);
+    const p = MeshBuilder.CreatePlane('cmDoor', { width: 2.05, height: 0.75 }, scene);
+    p.position.set(sd * (W * 0.5 + 0.055), 0.80, -0.05);
     p.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2;
     p.material = doorMat; p.parent = shell; p.isPickable = false;
   }

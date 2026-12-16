@@ -160,14 +160,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.3, segments: 8 }, scene);
     lamp.position.set(p.x + (st.axis === 'z' ? side : 0) * 3.4, 1.5, p.z + (st.axis === 'x' ? side : 0) * 3.4);
     lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
-    // الأقماع على طول الشارع (مش دايمًا على محور z) وعلى ناحية الأسفلت
-    const ax = st.axis === 'x' ? 1 : 0, az = st.axis === 'z' ? 1 : 0;
-    for (let k = 0; k < 3; k++) {
-      const cone = MeshBuilder.CreateCylinder('cmCone' + i + k, { diameterTop: 0.06, diameterBottom: 0.42, height: 0.7 }, scene);
-      const off = (k - 1) * 1.6;
-      cone.position.set(p.x + ax * off - side * ax * 2.4, 0.35, p.z + az * off - side * az * 2.4);
-      cone.material = matGlow('#ff8a1e'); cone.isPickable = false;
-    }
+    /* b478 (المالك): كان فيه ٣ أقماع بتتحط على p.x بالظبط — يعني في نص الحارة،
+       واحد منهم كان بيسدّ الطريق. اتشالوا؛ أقماع اللجنة هي صف الـ٩ اللي على
+       حرف الأسفلت (تحت)، ودي اللي بتضيّق الطريق من غير ما تسدّه. */
     // الحارة اللي اللجنة بتراقبها: الحارة الملاصقة للرصيف اللي واقفة عليه،
     // واتجاهها هو اتجاه سير الحارة دي (اللجنة بتراقب اللي ماشي معاها بس)
     const laneW = st.w / 2;                        // الشارع حارتين، فالحارة نص عرضه
@@ -221,7 +216,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const skinMat = matLit('#c99a6b');
       const shirtMat = matLit('#f4f6f8');
       const trouserMat = matLit('#1b2430');
-      const ox = cx + along.x * 5.2 + outX * 2.4, oz = cz + along.z * 5.2 + outZ * 2.4;
+      /* b478 (المالك): الظابط كان واقف جوّه مقدمة العربية. بقى جنبها على الرصيف
+         بمسافة باينة (٣٫٩م من حرف الأسفلت) وواقف عند نص العربية مش قدامها. */
+      const ox = cx + along.x * 2.6 + outX * 3.9, oz = cz + along.z * 2.6 + outZ * 3.9;
       const part = (name, w, h, d, x, y, z, m, ry) => {
         const b = MeshBuilder.CreateBox(name, { width: w * OFF, height: h * OFF, depth: d * OFF }, scene);
         b.position.set(ox + x, y * OFF, oz + z); b.rotation.y = ry === undefined ? yaw : ry;
