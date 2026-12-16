@@ -13,7 +13,7 @@ export const CHALLENGES = [
   { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '3 بوابات ورا بعض. كل ثانية بتفرق.' },
   { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '4 بوابات في شوارع وسط البلد.' },
   { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
-  { id: 'drift-night', kind: 'drift', name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
+  { id: 'drift-night', kind: 'drift', night: true, name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
   { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية في الزحمة.' },
   { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '5 بوابات على أطول شارع.' }
 ];
@@ -205,6 +205,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     try { if (opts && opts.canStart && !opts.canStart()) { if (hud && hud.toast) hud.toast('خلّص اللي في إيدك الأول', 2600, 'warn'); return; } } catch (e) {}
     dispose();
     if (resEl) { clearTimeout(resTimer); resEl.style.opacity = '0'; resEl.style.display = 'none'; }
+    /* b481 (مينا): «دريفت الليل» كان بيتلعب في عز النهار — اسم بيفضح اللعبة.
+       التحدي اللي عليه night:true بيحطّ اللعبة على الليل، وأول ما يخلص بترجع
+       للوقت اللي اللاعب كان مختاره. */
+    try { if (opts && opts.onNight) opts.onNight(!!c.night); } catch (e) {}
     /* b398: عدّاد الخدوش بقى من **نفس مصدر نظام التصادم** (hitLog بـcounted:true) مش من
        هبوط السرعة. قبل كده كان ٣ أرقام لنفس المحاولة: الشاشة بتعرض الضرر (٩)،
        الميدالية بتعدّ هبوطات (١-٢)، وhitLog بيعدّ تصادمات (٥). */
@@ -244,6 +248,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
      فبانر الفشل الإنجليزي كان بيطلع «No Scratches · خدشت العربية». */
   const RSN = (ar, en) => (isEn() ? en : ar);
   function finish(ok, text, elapsed) {
+    try { if (opts && opts.onNight) opts.onNight(false); } catch (e) {}   // b481: النتيجة = نرجع النهار
     hideHud();   // b380: السهم كان بيفضل ظاهر ٨-١٢ ث بعد الفشل (النجاح كان بينضّفه)
     const c = CHALLENGES.find((x) => x.id === st.id);
     if (!c) return null;   // b374: نداء من غير تحدي شغال كان بيرمي TypeError ويوقف الفريم
@@ -472,6 +477,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     if (!st.id) return false;
     st.id = null; st.kind = null; lastTick = 0;
     dispose();
+    try { if (opts && opts.onNight) opts.onNight(false); } catch (e) {}   // b481: نرجع النهار
     if (hud.setJob) hud.setJob((getLang() === 'en') ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
     return true;
   }
