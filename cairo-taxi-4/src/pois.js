@@ -24,16 +24,16 @@ export const POI_TYPES = {
 export const POIS = [
   { id: 'mt1', type: 'metro',      i: 5, j: 6, side: 'n', ar: 'محطة مترو التحرير',            en: 'Tahrir Metro' },
   { id: 'mt2', type: 'metro',      i: 2, j: 3, side: 'w', ar: 'محطة مترو عبد الناصر',          en: 'Abdel Nasser Metro' },
-  { id: 'rs1', type: 'restaurant', i: 4, j: 5, side: 'e', t: 0.24, ar: 'مطعم أبو طارق',           en: 'Abu Tarek' },
+  { id: 'rs1', type: 'restaurant', i: 4, j: 5, side: 'e', t: 0.42, ar: 'مطعم أبو طارق',           en: 'Abu Tarek' },
   { id: 'rs2', type: 'restaurant', i: 6, j: 7, side: 'w', ar: 'كشري التحرير',                  en: 'Koshary El Tahrir' },
   { id: 'rs3', type: 'restaurant', i: 3, j: 4, side: 'n', ar: 'مطعم الفلاح',                   en: 'El Fallah' },
   { id: 'rs4', type: 'restaurant', i: 7, j: 8, side: 's', ar: 'مشويات القاهرة',                en: 'Cairo Grill' },
   { id: 'ht1', type: 'hotel',      i: 1, j: 2, side: 'w', ar: 'فندق النيل',                    en: 'Nile Hotel' },
-  { id: 'ht2', type: 'hotel',      i: 4, j: 5, side: 'e', t: 0.52, ar: 'فندق التحرير',            en: 'Tahrir Hotel' },
+  { id: 'ht2', type: 'hotel',      i: 4, j: 5, side: 'e', t: 0.5, ar: 'فندق التحرير',            en: 'Tahrir Hotel' },
   { id: 'ht3', type: 'hotel',      i: 8, j: 9, side: 'e', ar: 'فندق كليوباترا',                en: 'Cleopatra Hotel' },
   { id: 'hs1', type: 'hospital',   i: 2, j: 6, side: 'e', ar: 'مستشفى القصر العيني',           en: 'Kasr El Aini Hospital' },
   { id: 'hs2', type: 'hospital',   i: 9, j: 4, side: 'w', ar: 'مستشفى النيل',                  en: 'Nile Hospital' },
-  { id: 'ms1', type: 'mosque',     i: 4, j: 5, side: 'e', t: 0.8, ar: 'جامع الحسين',              en: 'El Hussein Mosque' },
+  { id: 'ms1', type: 'mosque',     i: 4, j: 5, side: 'e', t: 0.58, ar: 'جامع الحسين',              en: 'El Hussein Mosque' },
   { id: 'ms2', type: 'mosque',     i: 7, j: 3, side: 's', ar: 'جامع النور',                    en: 'El Nour Mosque' },
   { id: 'ms3', type: 'mosque',     i: 9, j: 9, side: 'e', ar: 'جامع الرحمة',                   en: 'El Rahma Mosque' },
   { id: 'lm1', type: 'landmark',   i: 5, j: 4, side: 's', ar: 'المتحف المصري',                 en: 'Egyptian Museum' },
@@ -121,7 +121,8 @@ export function createPois(scene) {
     const hw = BW / 2, hh = BH / 2;
     const lx = [-hw, hw, hw, -hw], ly = [hh, hh, -hh, -hh];
     const u = uvsAt[k];
-    const tu = [u.u0, u.u1, u.u1, u.u0], tv = [u.v0, u.v0, u.v1, u.v1];
+    /* b499: اللافتة كانت معكوسة أفقي (النص بيتقرا من الشمال) — ترتيب الـu بيتقلب هنا */
+    const tu = [u.u1, u.u0, u.u0, u.u1], tv = [u.v0, u.v0, u.v1, u.v1];
     const base = pos.length / 3;
     for (let i = 0; i < 4; i++) {
       pos.push(p.x + lx[i] * c, BY + ly[i], p.z - lx[i] * sn);
