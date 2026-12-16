@@ -6,6 +6,7 @@ const streetLabel = s => s ? (isEn() ? s.en : s.ar) : '';
 
 export function createMinimap(opts) {
   const { taxi, jobs, eco } = opts;
+  const poi = opts.pois || null;   /* b496: الأماكن الثابتة (مترو/مطاعم/فنادق/…) */
   const cv = document.createElement('canvas');
   cv.id = 'ct4map';
   let g = cv.getContext('2d');
@@ -19,11 +20,14 @@ export function createMinimap(opts) {
     btn.textContent = tr(big ? 'قفل الخريطة' : 'خريطة');
     closeX.setAttribute('aria-label', tr('قفل الخريطة'));
     menuBtn.textContent = tr('القائمة الرئيسية');
+    recenter.textContent = isEn() ? 'Back to my car' : 'رجّعني لمكاني';
     stale = true; draw(true);
   });
   const withCtx = (ctx, fn) => { const prev = g; g = ctx; try { fn(); } finally { g = prev; } };
   // view: مركز الكادر بالعالم + زوم (0.75× = الخريطة كلها)
   let zoom = 1, viewX = null, viewZ = null;
+  const hiddenTypes = new Set();
+  let selPoi = null;
   const ZOOM_MIN = 0.75, ZOOM_MAX = 3;
   const MAP_TOP = 62;   // تحت سهم اتجاه الهدف اللي في الركن الشمال
 
@@ -65,17 +69,92 @@ export function createMinimap(opts) {
   const menuBtn = document.createElement('button');
   menuBtn.id = 'ct4mapmenu';
   menuBtn.textContent = tr('القائمة الرئيسية');
-  menuBtn.style.cssText = 'position:fixed;z-index:24;display:none;height:46px;padding:0 20px;border-radius:23px;' +
-    'background:rgba(20,26,34,.96);border:2px solid rgba(255,255,255,.55);color:#fff;font:700 14px Cairo,system-ui;' +
-    'box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;transform:translateX(-50%);left:50%';
+  menuBtn.style.cssText = 'flex:1 1 auto;height:40px;border-radius:20px;' +
+    'background:rgba(20,26,34,.96);border:1px solid rgba(255,255,255,.5);color:#fff;font:700 12.5px Cairo,system-ui;cursor:pointer';
   menuBtn.onclick = () => { toggle(false); try { if (opts.onMainMenu) opts.onMainMenu(); } catch (e) {} };
   document.body.appendChild(menuBtn);
+
+  /* b496 (المالك): «رجّعني لمكاني» — بعد ما اللاعب يكبّر ويسحب، زرار واحد بيرجّعه
+     للخريطة كلها ومن مكانه. */
+  const recenter = document.createElement('button');
+  recenter.id = 'ct4maprec';
+  recenter.textContent = isEn() ? 'Back to my car' : 'رجّعني لمكاني';
+  recenter.style.cssText = 'flex:1 1 auto;height:40px;border-radius:20px;' +
+    'background:rgba(20,26,34,.96);border:1px solid rgba(120,190,255,.6);color:#dff0ff;' +
+    'font:700 12.5px Cairo,system-ui;cursor:pointer';
+  recenter.onclick = () => { viewX = null; viewZ = null; zoom = 1; stale = true; draw(true); };
+  document.body.appendChild(recenter);
+
+
+  /* b496 (المالك): دليل الخريطة — قسم «على الطريق» وقسم «الأماكن» بعدد كل فئة،
+     والضغط على فئة أماكن بيخفيها أو يظهرها على الخريطة. */
+  const legend = document.createElement('div');
+  legend.id = 'ct4maplegend';
+  legend.style.cssText = 'position:fixed;z-index:23;display:none;overflow-y:auto;box-sizing:border-box;' +
+    'background:rgba(8,16,24,.96);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:7px 10px 6px;' +
+    'color:#e6f2ff;font:600 11.5px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.15';
+  document.body.appendChild(legend);
+  const legendFoot = document.createElement('div');
+  legendFoot.style.cssText = 'display:flex;gap:8px;margin-top:7px';
+
+  function rowHTML(color, glyph, label, extra) {
+    return '<span style="display:inline-flex;align-items:center;gap:6px;width:100%">' +
+      '<span style="flex:0 0 16px;width:16px;height:16px;border-radius:50%;background:' + color + ';color:#06131c;' +
+      'font:900 11px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
+      '<span style="flex:1 1 auto">' + label + '</span>' +
+      '<span style="opacity:.8;font-variant-numeric:tabular-nums">' + (extra == null ? '' : extra) + '</span></span>';
+  }
+  const swatch = (color) => '<span style="flex:0 0 16px;width:16px;height:10px;border-radius:2px;background:' + color + '"></span>';
+
+  function buildLegend() {
+    const EN = isEn();
+    const people = (jobs && jobs.waiting) ? (jobs.waiting() || []).length : 0;
+    const stN = (eco && eco.stations) ? eco.stations.length : 0;
+    const goalOn = !!(jobs && jobs.goal && jobs.goal());
+    let h = '';
+    h += '<div style="font:800 12.5px Cairo,system-ui;color:#9fd0f0;margin:1px 0 4px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">';
+    h += '<div>' + rowHTML('#ff5a3c', '▲', EN ? 'You · taxi' : 'أنت · التاكسي') + '</div>';
+    h += '<div>' + rowHTML('#5ce1ff', '●', EN ? 'Passenger waiting' : 'راكب مستني', people) + '</div>';
+    h += '<div>' + rowHTML('#FFC800', '◆', EN ? 'Trip target' : 'مكان المشوار', goalOn ? '✓' : '—') + '</div>';
+    h += '<div>' + rowHTML('#1fbf6b', 'ب', EN ? 'Fuel station' : 'محطة بنزين', stN) + '</div>';
+    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(32,183,176,.95)') + '<span>' + (EN ? 'Corniche' : 'الكورنيش') + '</span></div>';
+    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main street' : 'شارع رئيسي') + '</span></div>';
+    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(168,148,104,.95)') + '<span>' + (EN ? 'Square' : 'ميدان') + '</span></div>';
+    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('#1b6fa8') + '<span>' + (EN ? 'The Nile' : 'النيل') + '</span></div>';
+    h += '</div>';
+    if (poi && poi.list && poi.list.length) {
+      h += '<div style="font:800 12.5px Cairo,system-ui;color:#9fd0f0;margin:7px 0 4px">' +
+        (EN ? 'Places · tap to hide or show' : 'الأماكن — دوس عشان تخفيها أو تظهرها') + '</div>';
+      h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">';
+      for (const k in poi.types) {
+        const n = poi.count(k);
+        if (!n) continue;
+        const t = poi.types[k];
+        const off = hiddenTypes.has(k);
+        h += '<div data-poi-type="' + k + '" style="cursor:pointer;opacity:' + (off ? '.42' : '1') + '">' +
+          rowHTML(t.color, t.glyph, (EN ? t.en : t.ar), n) + '</div>';
+      }
+      h += '</div>';
+    }
+    legend.innerHTML = h;
+    for (const el of legend.querySelectorAll('[data-poi-type]')) {
+      el.onclick = () => {
+        const k = el.getAttribute('data-poi-type');
+        if (hiddenTypes.has(k)) hiddenTypes.delete(k); else hiddenTypes.add(k);
+        selPoi = null;
+        stale = true; draw(true);
+        buildLegend();
+      };
+    }
+    legend.appendChild(legendFoot);
+  }
 
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(vw * 0.9) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.9, window.innerHeight * 0.5)) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 
@@ -97,13 +176,19 @@ export function createMinimap(opts) {
       closeX.style.display = 'block';
       closeX.style.top = (top + 8) + 'px';
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
-      menuBtn.style.display = 'block';
+      legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
+      buildLegend();
+      legend.style.display = 'block';
+      legend.style.left = left + 'px';
+      legend.style.top = (top + s + 8) + 'px';
+      legend.style.width = s + 'px';
+      legend.style.height = Math.max(90, window.innerHeight - (top + s + 8) - 10) + 'px';
       menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
     } else {
       cv.style.pointerEvents = 'none';
       back.style.display = 'none';
       closeX.style.display = 'none';
-      menuBtn.style.display = 'none';
+      legend.style.display = 'none';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = '10px';
       btn.textContent = tr('خريطة');
@@ -233,15 +318,23 @@ export function createMinimap(opts) {
        أفتح شوية، والشوارع فوقها — فالعين تقراها مدينة مش شبكة. */
     g.fillStyle = 'rgba(26,38,50,.96)';   /* b470: لون المدينة بدل الأسود — الكانفس مايفضلش فاضي */
     g.fillRect(0, 0, W, H);
-    // النيل غرب المدينة
+    /* b496 (المالك): النيل مساحة مية أزرق واضح على شمال الخريطة — كان شريط متدرّج
+       غامق وجانبه شريط أخضر فكان بيتقرا حدايقة مش نهر. */
     try {
       const nileX = px(-462);
-      if (nileX > -W && nileX < W * 2) {
-        const grad = g.createLinearGradient(nileX - 40 * dpr, 0, nileX + 12 * dpr, 0);
-        grad.addColorStop(0, 'rgba(18,60,92,.95)');
-        grad.addColorStop(1, 'rgba(24,86,124,.55)');
-        g.fillStyle = grad;
-        g.fillRect(Math.max(0, nileX - 120 * dpr), 0, Math.min(W, 132 * dpr), H);
+      if (nileX > 0) {
+        const gx0 = Math.max(0, px(AREA.x0)), gx1 = Math.min(W, nileX);
+        if (gx1 > gx0) {
+          const grad = g.createLinearGradient(gx0, 0, gx1, 0);
+          grad.addColorStop(0, '#0c4368');
+          grad.addColorStop(0.6, '#1669a2');
+          grad.addColorStop(1, '#2b8cc4');
+          g.fillStyle = grad;
+          g.fillRect(gx0, 0, gx1 - gx0, H);
+          // خط ضفة رفيع بلون رمل، مش شريط أخضر
+          g.fillStyle = 'rgba(206,190,146,.9)';
+          g.fillRect(gx1 - 1.5 * dpr, 0, 1.5 * dpr, H);
+        }
       }
     } catch (e) {}
     /* b489 (المالك): الخريطة كانت مستطيلات رمادية وخطوط مستقيمة. بقت خريطة مدينة:
@@ -250,7 +343,7 @@ export function createMinimap(opts) {
     try {
       const xs = STREETS.filter((s) => s.axis === 'z').map((s) => s.c).sort((a, b) => a - b);
       const zs = STREETS.filter((s) => s.axis === 'x').map((s) => s.c).sort((a, b) => a - b);
-      const SHADES = ['rgba(52,68,86,.92)', 'rgba(46,61,78,.92)', 'rgba(58,74,92,.92)', 'rgba(41,55,71,.92)'];
+      const SHADES = ['rgba(30,41,54,.96)', 'rgba(25,35,47,.96)', 'rgba(34,46,60,.96)', 'rgba(22,32,43,.96)'];
       for (let i = 0; i < xs.length - 1; i++) {
         for (let j = 0; j < zs.length - 1; j++) {
           const x0 = px(xs[i]), x1 = px(xs[i + 1]), z0 = pz(zs[j]), z1 = pz(zs[j + 1]);
@@ -268,53 +361,43 @@ export function createMinimap(opts) {
         }
       }
     } catch (e) {}
-    // شريط أخضر الكورنيش بين النيل وأول شارع (نخل الكورنيش)
-    try {
-      const nileX = px(-462);
-      if (nileX > -W && nileX < W * 2) {
-        g.fillStyle = 'rgba(46,92,58,.85)';
-        g.fillRect(Math.max(0, nileX + 6 * dpr), 0, Math.max(0, Math.min(W, 26 * dpr)), H);
-      }
-    } catch (e) {}
-    // الشوارع: كسوة غامقة أوسع + تعبئة أفتح. الرئيسي أعرض وأفتح من الحارة.
+    /* b496 (المالك): ألوان الطرق حسب أهميتها — الكورنيش فيروزي، الشارع الرئيسي
+       أصفر فاقع، والحواري رمادي غامق. اللاعب يقرا من اللون على طول إيه سريع
+       وإيه حارة، من غير ما يقرا اسم. */
+    const roadColor = (s) => (s.id === 'ns0' ? 'rgba(32,183,176,.95)' : (s.major ? 'rgba(240,201,58,.95)' : 'rgba(78,94,112,.95)'));
     for (const s of STREETS) {
       const base = Math.max(2 * dpr, s.w * sx);
       const w = s.major ? base : base * 0.72;
-      g.fillStyle = 'rgba(20,30,40,.95)';
-      if (s.axis === 'z') g.fillRect(px(s.c) - w / 2 - dpr, pz(s.from), w + 2 * dpr, (s.to - s.from) * sz);
-      else g.fillRect(px(s.from), pz(s.c) - w / 2 - dpr, (s.to - s.from) * sx, w + 2 * dpr);
+      g.fillStyle = 'rgba(10,17,24,.95)';
+      if (s.axis === 'z') g.fillRect(px(s.c) - w / 2 - 1.6 * dpr, pz(s.from), w + 3.2 * dpr, (s.to - s.from) * sz);
+      else g.fillRect(px(s.from), pz(s.c) - w / 2 - 1.6 * dpr, (s.to - s.from) * sx, w + 3.2 * dpr);
     }
     for (const s of STREETS) {
       const base = Math.max(2 * dpr, s.w * sx);
       const w = s.major ? base : base * 0.72;
-      g.fillStyle = s.major ? 'rgba(206,226,242,.92)' : 'rgba(150,175,197,.85)';
+      g.fillStyle = roadColor(s);
       if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
       else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
     }
-    // خط منتصف باهت على الشوارع الرئيسية (زي خريطة مدن حقيقية)
-    if (big) {
-      g.fillStyle = 'rgba(60,80,100,.55)';
-      for (const s of STREETS) {
-        if (!s.major) continue;
-        const w = Math.max(1, 1.1 * dpr);
-        if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
-        else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
-      }
-    }
     // ميدان التحرير: ساحة فاتحة بحلقة خضرا في النص
     try {
+      /* b496 (المالك): الميدان بلون وشكل مختلف عن الكتل — رملية مدوّرة بحلقة زرع،
+         مش مستطيل رمادي زي المباني. */
       const sqx = px(SQUARE.x0), sqz = pz(SQUARE.z0);
       const sqw = (SQUARE.x1 - SQUARE.x0) * sx, sqh = (SQUARE.z1 - SQUARE.z0) * sz;
-      g.fillStyle = 'rgba(96,104,86,.9)';
-      g.fillRect(sqx, sqz, sqw, sqh);
-      g.fillStyle = 'rgba(74,120,74,.95)';
+      g.fillStyle = 'rgba(168,148,104,.95)';
+      const rr2 = Math.min(sqw, sqh) * 0.18;
+      if (g.roundRect) { g.beginPath(); g.roundRect(sqx, sqz, sqw, sqh, Math.max(2 * dpr, rr2)); g.fill(); }
+      else g.fillRect(sqx, sqz, sqw, sqh);
+      g.fillStyle = 'rgba(74,132,78,.98)';
       const rr = Math.min(sqw, sqh) * 0.34;
       g.beginPath();
       g.arc(sqx + sqw / 2, sqz + sqh / 2, Math.max(2 * dpr, rr), 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = 'rgba(150,180,205,.45)';
-      g.lineWidth = Math.max(1, 1.2 * dpr);
-      g.strokeRect(sqx, sqz, sqw, sqh);
+      g.strokeStyle = 'rgba(236,222,180,.75)';
+      g.lineWidth = Math.max(1, 1.4 * dpr);
+      if (g.roundRect) { g.beginPath(); g.roundRect(sqx, sqz, sqw, sqh, Math.max(2 * dpr, rr2)); g.stroke(); }
+      else g.strokeRect(sqx, sqz, sqw, sqh);
     } catch (e) {}
   }
 
@@ -369,99 +452,75 @@ export function createMinimap(opts) {
     const goal = (jobs && jobs.goal) ? jobs.goal() : null;
     const hitsAny = (cx, cy, w, h) => boxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
 
-    // اسم الميدان
-    try {
-      if (SQUARE) {
-        const sqx2 = px(SQUARE.x0), sqz2 = pz(SQUARE.z0);
-        const sqw2 = (SQUARE.x1 - SQUARE.x0) * sx, sqh2 = (SQUARE.z1 - SQUARE.z0) * sz;
-        const sqTxt = isEn() ? 'Tahrir Square' : 'ميدان التحرير';
-        g.font = '700 ' + Math.round(11 * dpr) + 'px system-ui,Tahoma';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
-        const cx2 = sqx2 + sqw2 / 2, cy2 = sqz2 + sqh2 / 2;
-        const w2 = g.measureText(sqTxt).width;
-        const inside = cx2 - w2 / 2 > 4 * dpr && cx2 + w2 / 2 < W - 4 * dpr && cy2 > 12 * dpr && cy2 < H - 12 * dpr;
-        // b313: الاسم كان بيختفي خالص لو نقطة زبون واقعة عليه — يعني اسم الهدف
-        // بيغيب بالظبط لما اللاعب محتاجه. بنجرّبه في مكانه، وبعدين نزيحه خلية أو
-        // اتنين (فوق/تحت/يمين/شمال) ونرسمه أول مكان فاضي. يختفي بس لو مفيش مكان.
-        if (inside) {
-          const tries = [[0, 0], [0, -15], [0, 15], [-20, 0], [20, 0], [-20, -15], [20, -15],
-            [-20, 15], [20, 15], [0, -30], [0, 30], [-38, 0], [38, 0], [-38, -15], [38, -15]];
-          for (let ti = 0; ti < tries.length; ti++) {
-            const tx2 = cx2 + tries[ti][0] * dpr, ty2 = cy2 + tries[ti][1] * dpr;
-            if (tx2 - w2 / 2 < 4 * dpr || tx2 + w2 / 2 > W - 4 * dpr || ty2 < 12 * dpr || ty2 > H - 12 * dpr) continue;
-            if (hitsAny(tx2, ty2, w2 + 16 * dpr, 22 * dpr)) continue;
-            drawLabelPill(sqTxt, tx2, ty2, 'rgba(210,228,242,.92)');
-            break;
-          }
-        }
-      }
-    } catch (e) {}
-
-    // أسماء الشوارع
-    let stationPt = null;
-    try {
-      if (eco && eco.stations && eco.stations.length) {
-        const p0 = taxi.root.position;
-        let nd = Infinity;
-        for (const st of eco.stations) { const dd = Math.hypot(st.x - p0.x, st.z - p0.z); if (dd < nd) { nd = dd; stationPt = st; } }
-      }
-    } catch (e) {}
-    const streetOf = (pt) => {
-      if (!pt) return null;
-      let best = null, bd = Infinity;
-      for (const st2 of STREETS) {
-        const dd = st2.axis === 'z' ? Math.abs(pt.x - st2.c) : Math.abs(pt.z - st2.c);
-        if (dd < bd) { bd = dd; best = st2; }
-      }
-      return bd <= 45 ? best : null;
-    };
-    const goalSt = streetOf(goal), stSt = streetOf(stationPt);
-    const narrow = (cv.clientWidth || W / dpr) < 520;
-    const maxN = narrow ? 4 : 8;
+    /* b496 (المالك): أسماء الشوارع بقت مكتوبة على الشارع نفسه وماشية مع اتجاهه،
+       مش صناديق معلّقة فوق الكتل. الشارع الطولاني اسمه بيلف ٩٠°، والعرضي أفقي،
+       والاسم بيتقصّر لو الشارع الظاهر أقصر من النص. */
+    const goalSt = goal ? streetOf(goal) : null;
     const cands = [];
     for (const st3 of STREETS) {
       const full = streetLabel(st3);
       if (!full) continue;
-      const short = full.replace(/^شارع\s+/, '').replace(/\s+Street$/i, '').trim() || full;
-      let cx, cy;
-      if (st3.axis === 'z') { cx = px(st3.c); cy = pz(st3.from + (st3.to - st3.from) * 0.3); }
-      else { cx = px(st3.from + (st3.to - st3.from) * 0.72); cy = pz(st3.c) - 9 * dpr; }
-      let score = st3.major ? 2 : 0;
+      const p0 = st3.axis === 'z' ? pz(st3.from) : px(st3.from);
+      const p1 = st3.axis === 'z' ? pz(st3.to) : px(st3.to);
+      const lo = Math.max(0, Math.min(p0, p1));
+      const hi = Math.min(st3.axis === 'z' ? H : W, Math.max(p0, p1));
+      const len = hi - lo;
+      if (len < 44 * dpr) continue;
+      const cross = st3.axis === 'z' ? px(st3.c) : pz(st3.c);
+      if (cross < -6 || cross > (st3.axis === 'z' ? W : H) + 6) continue;
+      let score = st3.major ? 3 : 0;
       if (goalSt && st3.id === goalSt.id) score += 100;
-      if (stSt && st3.id === stSt.id) score += 50;
-      score += Math.abs(st3.to - st3.from) / 1000;
-      cands.push({ full, short, cx, cy, score });
+      if (st3.id === 'ns0') score += 20;
+      score += len / (600 * dpr);
+      cands.push({ st3, full, lo, hi, mid: (lo + hi) / 2, cross, len, score });
     }
     cands.sort((x, y) => y.score - x.score);
-    g.font = '700 ' + Math.round(12 * dpr) + 'px system-ui,Tahoma';
-    g.fillStyle = 'rgba(215,232,245,.92)';
+    /* b496: الشوارع المتوازية قريبة من بعض، فلو كل اسم اتكتب في نفس الارتفاع
+       الأسماء بتركب على بعض. بنجرّب ٥ مواضع على طول الشارع، وبنحجز صندوق كل اسم
+       اتكتب، والاسم اللي مالوش مكان فاضي مايتكتبش — أنضف من حروف فوق حروف. */
+    const nameBoxes = [];
+    const usedCross = { z: [], x: [] };
+    const fits = (cx, cy, w, h) => !nameBoxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.lineWidth = 3.4 * dpr;
-    g.strokeStyle = 'rgba(4,11,17,.92)';
-    const lh = 13 * dpr;
+    g.lineWidth = 3 * dpr;
+    g.strokeStyle = 'rgba(3,9,14,.92)';
     let placed = 0;
     for (const c2 of cands) {
-      if (placed >= maxN) break;
-      for (const txt of [c2.full, c2.short]) {
-        const w = g.measureText(txt).width;
-        if (w > W - 28 * dpr) continue;
-        const cx = Math.min(Math.max(c2.cx, w / 2 + 22 * dpr), W - w / 2 - 22 * dpr);
-        const cy = Math.min(Math.max(c2.cy, lh + 6 * dpr), H - lh - 6 * dpr);
-        if (hitsAny(cx, cy, w + 24 * dpr, lh + 8 * dpr)) continue;
-        // لو الليبل لازق في العربية، نزحزحه فوق أو تحت بدل ما يتراكب
-        let ly2 = cy;
-        try {
-          const tp = taxi.root.position, tx2 = px(tp.x), tz2 = pz(tp.z);
-          if (Math.abs(tx2 - cx) < w / 2 + 16 * dpr && Math.abs(tz2 - cy) < 22 * dpr) ly2 = (cy + 20 * dpr < H - lh) ? cy + 20 * dpr : cy - 20 * dpr;
-        } catch (e) {}
-        const box = drawLabelPill(txt, cx, ly2, 'rgba(232,242,250,.96)');
-        boxes.push({ x0: box.x0 - 6 * dpr, x1: box.x1 + 6 * dpr, y0: box.y0 - 3 * dpr, y1: box.y1 + 3 * dpr });
-        placed++;
+      if (placed >= 12) break;
+      g.font = '700 ' + Math.round((c2.st3.major ? 11 : 10) * dpr) + 'px Cairo,system-ui,Tahoma';
+      let txt = c2.full;
+      let tw = g.measureText(txt).width;
+      if (tw > c2.len - 12 * dpr) {
+        txt = txt.replace(/^شارع\s+/, '').replace(/\s+Street$/i, '').trim();
+        tw = txt ? g.measureText(txt).width : 0;
+        if (!txt || tw > c2.len - 12 * dpr) continue;
+      }
+      const bw = c2.st3.axis === 'z' ? 19 * dpr : tw + 6 * dpr;
+      const bh = c2.st3.axis === 'z' ? tw + 6 * dpr : 19 * dpr;
+      let ok = false, my = 0;
+      if (usedCross[c2.st3.axis].some((v) => Math.abs(v - c2.cross) < 26 * dpr)) continue;
+      for (const f of [0.5, 0.33, 0.67, 0.22, 0.78]) {
+        const mid = c2.lo + (c2.hi - c2.lo) * f;
+        if (mid - tw / 2 < 4 * dpr || mid + tw / 2 > (c2.st3.axis === 'z' ? H : W) - 4 * dpr) continue;
+        const cx = c2.st3.axis === 'z' ? c2.cross : mid;
+        const cy = c2.st3.axis === 'z' ? mid : c2.cross;
+        if (!fits(cx, cy, bw, bh)) continue;
+        ok = true; my = mid;
+        usedCross[c2.st3.axis].push(c2.cross);
+        nameBoxes.push({ x0: cx - bw / 2, x1: cx + bw / 2, y0: cy - bh / 2, y1: cy + bh / 2 });
         break;
       }
+      if (!ok) continue;
+      g.save();
+      if (c2.st3.axis === 'z') { g.translate(c2.cross, my); g.rotate(-Math.PI / 2); }
+      else g.translate(my, c2.cross);
+      g.strokeText(txt, 0, 0);
+      g.fillStyle = c2.st3.major ? 'rgba(246,251,255,.97)' : 'rgba(214,228,240,.92)';
+      g.fillText(txt, 0, 0);
+      g.restore();
+      placed++;
     }
   }
 
@@ -517,7 +576,13 @@ export function createMinimap(opts) {
         g.fillStyle = 'rgba(57,217,138,.95)';
         g.textAlign = 'left'; g.textBaseline = 'top';
         // مسافة صريحة بين الكلمة والرقم والوحدة — كانت بتطلع «Nearest station99m»
-        g.fillText((isEn() ? 'Nearest station ' : tr('أقرب محطة ')) + Math.round(nearD) + (isEn() ? ' m' : tr(' م')), 8 * dpr, 8 * dpr);
+        const lbl = (isEn() ? 'Nearest station ' : tr('أقرب محطة ')) + Math.round(nearD) + (isEn() ? ' m' : tr(' م'));
+        const lw = g.measureText(lbl).width;
+        g.fillStyle = 'rgba(4,11,17,.9)';
+        if (g.roundRect) { g.beginPath(); g.roundRect(6 * dpr, H - 40 * dpr, lw + 12 * dpr, 19 * dpr, 5 * dpr); g.fill(); }
+        else g.fillRect(6 * dpr, H - 40 * dpr, lw + 12 * dpr, 19 * dpr);
+        g.fillStyle = 'rgba(57,217,138,.98)';
+        g.fillText(lbl, 12 * dpr, H - 30 * dpr);
       }
     }
 
@@ -584,6 +649,45 @@ export function createMinimap(opts) {
         }
       }
     } catch (e) {}
+
+    /* b496 (المالك): أيقونة صغيرة لكل مكان على الخريطة بلون فئته، والضغط عليها
+       بيورّي اسمها ومسافتها. الفئات اللي اللاعب خفاها من الدليل مش بتترسم. */
+    if (poi && poi.list && poi.list.length) {
+      const p0 = taxi.root.position;
+      for (const q of poi.list) {
+        if (hiddenTypes.has(q.type)) continue;
+        const x = px(q.x), y = pz(q.z);
+        if (x < 7 * dpr || x > W - 7 * dpr || y < 7 * dpr || y > H - 7 * dpr) continue;
+        const r = (big ? 8 : 5) * dpr;
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+        g.fillStyle = q.color; g.fill();
+        g.lineWidth = 1.8 * dpr; g.strokeStyle = 'rgba(4,12,18,.92)'; g.stroke();
+        if (big) {
+          const t = poi.types[q.type];
+          g.fillStyle = '#08131c';
+          g.font = '900 ' + Math.round(r * 1.2) + 'px Tahoma,Arial';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillText(t ? t.glyph : '•', x, y + 0.5 * dpr);
+        }
+        if (selPoi && selPoi.id === q.id) {
+          g.beginPath(); g.arc(x, y, r + 4 * dpr, 0, Math.PI * 2);
+          g.lineWidth = 2 * dpr; g.strokeStyle = '#ffffff'; g.stroke();
+          const dist = Math.round(Math.hypot(q.x - p0.x, q.z - p0.z));
+          const txt = (isEn() ? q.nameEn : q.name) + ' · ' + dist + (isEn() ? ' m' : ' م');
+          g.font = '700 ' + Math.round(11 * dpr) + 'px Cairo,system-ui,Tahoma';
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          const tw = g.measureText(txt).width;
+          let ly = y - r - 12 * dpr;
+          if (ly < 12 * dpr) ly = y + r + 12 * dpr;
+          const lx = Math.min(W - tw / 2 - 6 * dpr, Math.max(tw / 2 + 6 * dpr, x));
+          g.fillStyle = 'rgba(4,11,17,.92)';
+          if (g.roundRect) { g.beginPath(); g.roundRect(lx - tw / 2 - 5 * dpr, ly - 9 * dpr, tw + 10 * dpr, 18 * dpr, 5 * dpr); g.fill(); }
+          else g.fillRect(lx - tw / 2 - 5 * dpr, ly - 9 * dpr, tw + 10 * dpr, 18 * dpr);
+          g.fillStyle = '#eaf6ff';
+          g.fillText(txt, lx, ly);
+        }
+      }
+    }
 
     // All six idle passengers have the same icon. Never promote one to a navigation arrow.
     lastPeopleDots = [];
@@ -683,7 +787,7 @@ export function createMinimap(opts) {
   cv.addEventListener('pointerdown', (e) => {
     if (!big) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, vx: viewX, vz: viewZ };
+    if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, vx: viewX, vz: viewZ, t: performance.now(), moved: 0 };
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom };
@@ -701,11 +805,25 @@ export function createMinimap(opts) {
       return;
     }
     if (!drag) return;
+    drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
     viewX = drag.vx - (e.clientX - drag.x) * dpr / sx;
     viewZ = drag.vz - (e.clientY - drag.y) * dpr / sz;
     stale = true; draw(true);
   });
   const endPointer = (e) => {
+    // ضغطة سريعة من غير سحب = اختيار مكان على الخريطة
+    if (drag && drag.moved < 7 && e.type === 'pointerup' && poi && poi.list) {
+      const r = cv.getBoundingClientRect();
+      const cx = (e.clientX - r.left) * dpr, cy = (e.clientY - r.top) * dpr;
+      let best = null, bd = 20 * dpr;
+      for (const q of poi.list) {
+        if (hiddenTypes.has(q.type)) continue;
+        const d = Math.hypot(px(q.x) - cx, pz(q.z) - cy);
+        if (d < bd) { bd = d; best = q; }
+      }
+      selPoi = best;
+      stale = true; draw(true);
+    }
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = null;
     if (!pointers.size) { drag = null; beginSettle(); }

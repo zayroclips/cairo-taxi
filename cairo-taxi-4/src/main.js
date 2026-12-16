@@ -53,10 +53,11 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b495';
+const BUILD = 'b496';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
+import { createPois } from './pois.js';
 import { startThumbs } from './showroom.js';
 import { createMeta } from './meta.js';
 import { createChallenges as createDaily } from './daily.js';
@@ -474,7 +475,10 @@ async function boot() {
       return jobs && jobs.goal ? jobs.goal() : null;
     }
   });
-  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
+  /* b496 (المالك): أماكن ثابتة في العالم (مترو/مطاعم/فنادق/مستشفيات/جوامع/معالم) بلافتات على الرصيف */
+  const pois = createPois(scene);
+  try { window.__ct4pois = pois; } catch (e) {}
+  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, pois, onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
     try {
       const narrow = !!(isBig && mapNarrow());
       if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
