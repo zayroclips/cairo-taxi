@@ -25,7 +25,7 @@ import * as RAPIER from '@dimforge/rapier3d';
 import { initRapierWasm } from './rapier-wasm.js';
 
 import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
-import { buildCity, SQUARE, updateCityLOD, setBuildingLOD } from './city.js';
+import { buildCity, SQUARE, updateCityLOD } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b462';
+const BUILD = 'b463';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -291,8 +291,6 @@ async function boot() {
   colliderNames.set(groundCol.handle, 'ground');
 
   city = buildCity(scene, q, {});
-  /* b462: مدى إخفاء المباني — مقفول افتراضيًا، ?ct4blod=240 بيفتحه للمعاينة */
-  try { const _bl = QP.get('ct4blod'); if (_bl !== null) setBuildingLOD(Number(_bl) || 0); } catch (e) {}
   palmCamera=palmCameraIndex(city.palms);
   await stage(0.58, 'تجهيز الشوارع والحواجز…');
   // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
@@ -1983,7 +1981,7 @@ function fpsChipTick(dtMs) {
         const SHORT = { render: 'rdr', physics: 'phys', phys: 'phys', traffic: 'traf', weather: 'wx', peds: 'peds', jobs: 'jobs', sync: 'sync', hud: 'hud', map: 'map', eco: 'eco', audio: 'aud', race: 'race', chals: 'chal', rescue: 'resc', turbo: 'trb', garage: 'gar' };
         slow = '\n' + arr.slice(0, 3).map((x) => (SHORT[x[0]] || x[0].slice(0, 4)) + ' ' + x[1].toFixed(1)).join(' · ');
       } catch (e) {}
-      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '\n' +
+      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + ' · ' + (q && q.key ? q.key : '?') + '\n' +
         'gl ' + glRenderer() + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
         's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
