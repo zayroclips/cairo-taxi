@@ -250,7 +250,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   let priceSaid = 0, lastHit = null, lastHitT = -Infinity;
   // ميزانية الضرر على الزمن: خبطة واحدة مسموح لها ٠.٢٥ كحد أقصى، وأي ١٠ ثواني
   // مجموعها ٠.٦٥ — فالضرر يتراكم بالزمن مش بعدد الخبطات (طلعة رصيف واحدة مش بتهد العربية)
-  const DMG_HIT_CAP = 0.22, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.70;
+  /* b537 (المالك/مينا): ١٢٠ ثانية لفّ عادي طلّعوا ٧٧٪ ضرر — وطلب المالك إن الضرر
+     مايجيش غير من الخبطات القوية. النافذة كانت بتسمح بـ٧٠٪ كل ١٠ ثواني.
+     بقى: معامل الخبطة ٠٫٠٠١٦ → ٠٫٠٠١٠، وسقف النافذة ٠٫٧٠ → ٠٫٣٥.
+     النتيجة على نفس المعادلة: ٥٫٥م/ث (الحد الأدنى) = ٣٪ · ١٠م/ث = ١٠٪ · ١٥م/ث = ٢٢٪. */
+  const DMG_HIT_CAP = 0.22, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.35;
   const dmgWindow = [];
   const hitLog = [];
   let countedImpacts = 0;
@@ -280,7 +284,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
-    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0016), DMG_WIN_CAP - spentInWin));
+    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0010), DMG_WIN_CAP - spentInWin));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.

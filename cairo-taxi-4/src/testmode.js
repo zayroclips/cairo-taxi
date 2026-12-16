@@ -68,9 +68,19 @@ export function installTestMode(ctx) {
     if (!taxi || !taxi.body) return false;
     try {
       const t = taxi.body.translation();
-      taxi.body.setTranslation({ x: t.x, y: 0.3, z: t.z }, true);
-      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      /* b537: مرة واحدة كانت الفيزيا بترجّعها فوق قبل ما الحارس يشوفها. بنثبّتها ٠٫٣
+         على ١٢ فريم (~٢٠٠ مللي) عشان الحارس يقيس ٠٫٥ ثانية تحت فعلًا. */
+      let n = 0;
+      const hold = () => {
+        try {
+          const t2 = taxi.body.translation();
+          taxi.body.setTranslation({ x: t2.x, y: 0.3, z: t2.z }, true);
+          taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        } catch (e) {}
+        if (++n < 12) requestAnimationFrame(hold);
+      };
+      hold();
       const hud = ctx.hud();
       if (hud && hud.toast) hud.toast('اختبار الغرق: y=0.3 — الحارس لازم يرجّعك في نص ثانية', 3000, 'info');
       return true;
