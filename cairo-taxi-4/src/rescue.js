@@ -100,6 +100,7 @@ export function createRescue(opts) {
   }
 
   const goalPt = opts.goal;
+  let sunkT = 0;
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
     if(reason==='auto'&&noAuto)return null;
@@ -275,6 +276,25 @@ export function createRescue(opts) {
     // b497 (مينا): العربية الواقفة من غير أي إدخال كانت بتتنطّ بعد ١٥ ثانية.
     // الإنقاذ التلقائي بقى بس لما البنزين مضغوط فعلاً والعربية مش بتتحرك.
     if (d1 < 0.05 && pressing) stuck += dt; else stuck = 0;
+    /* b534 (المالك/مينا): العربية بتنزل تحت سطح الطريق (y = 0.3 والطريق 0.79) فبتتحشر
+       للأبد — الإنقاذ العادي بيرفض ينقلها لأن النقل كان بيقرّبها من الهدف. القاعدة
+       الجديدة: تحت الطريق + بتحاول تتسارع ٣ ثواني من غير حركة → نسحبها لأقرب نقطة
+       على الأسفلت (مش للهدف)، من غير أي تدخل من اللاعب. */
+    if (p.y < 0.55 && pressing && !movingNow) sunkT += dt; else sunkT = 0;
+    if (sunkT >= 3) {
+      sunkT = 0;
+      const nr = nearestRoad(p.x, p.z);
+      if (nr) {
+        place(nr.x, nr.z, nr.axis === 'z' ? 0 : Math.PI / 2);
+        count++;
+        last = { from: { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 },
+                 to: { x: Math.round(nr.x * 10) / 10, z: Math.round(nr.z * 10) / 10 },
+                 moved: Math.round(Math.hypot(nr.x - p.x, nr.z - p.z)), street: nr.street, reason: 'sunk', fare: !!(opts.inFare && opts.inFare()) };
+        log.push(last); if (log.length > 30) log.shift();
+        if (hud && hud.toast) hud.toast('طلّعتك على الأسفلت — كمّل', 3200, 'warn', 'rescue');
+        return;
+      }
+    }
     if (stuck >= STUCK_TIME && autoOk) rescue('auto');
   }
 
