@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b508';
+const BUILD = 'b510';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1424,7 +1424,7 @@ function showRaceExit() {
     el.hidden = true;
     el.style.cssText = 'position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;background:rgba(4,8,12,.72);padding:20px;';
     el.innerHTML = '<div style="max-width:340px;width:100%;background:#101820;border:1px solid #24405a;border-radius:16px;padding:18px 16px;text-align:center;color:#e8f2fb;font-family:inherit">'
-      + '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + (isEn() ? 'You are mid-race. Quit and lose this attempt?' : 'انت في نص سباق — هتخرج وتخسر المحاولة؟') + '</p>'
+      + '<p style="margin:0 0 14px;font-size:15px;line-height:1.6">' + (isEn() ? 'You are mid-race. Quit and lose this attempt?' : 'إنت في نصّ سباق — هتخرج وتخسر المحاولة؟') + '</p>'
       + '<div style="display:flex;gap:10px">'
       + '<button data-act="yes" style="flex:1;padding:12px;border-radius:12px;border:1px solid #7a2f2f;background:#2a1518;color:#ffb4b4;font:inherit;font-size:14px">' + (isEn() ? 'Quit' : 'اخرج') + '</button>'
       + '<button data-act="no" style="flex:1;padding:12px;border-radius:12px;border:1px solid #1f6b46;background:#0f2a1e;color:#9cf0c4;font:inherit;font-size:14px">' + (isEn() ? 'Keep racing' : 'كمّل السباق') + '</button></div></div>';

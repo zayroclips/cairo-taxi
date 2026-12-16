@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b508" lang="ar" dir="rtl">
+<html data-build="b510" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -614,7 +614,7 @@ body.mapbig #ct4toast{display:none !important;}
     <div class="prow"><span class="plabel">الجودة</span><div class="grp" id="qgrp"></div></div>
     <div class="prow"><span class="plabel">الوقت</span><div class="grp" id="tgrp"></div></div>
     <div class="prow"><span class="plabel">الصوت</span><div class="grp" id="sgrp"></div></div>
-    <div class="pfoot"><button id="panelHome">الرئيسية</button><button id="panelClose">قفل</button></div>
+    <div class="pfoot"><button id="panelHome">القائمة الرئيسية</button><button id="panelClose">قفل</button></div>
   </div>
 </div>
     <div id="eco">
@@ -945,7 +945,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b508';
+  var B = 'b510';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -986,7 +986,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2879925, qa: 2985864 };
+    var bundleSizes = { normal: 2879981, qa: 2985920 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

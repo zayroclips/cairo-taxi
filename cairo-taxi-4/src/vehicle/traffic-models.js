@@ -685,7 +685,7 @@ for (const st of TRUCK_CAB) st.topW = 0.93;
 
 const TRUCK_SPEC = {
   id: 'truck',
-  ar: 'نقل صغيرة',
+  ar: 'نقل صغير',
   length: 4.58, width: 1.74, height: 1.98,
   wheelR: 0.345, wheelW: 0.220,
   frontZ: 1.40, rearZ: -1.28, trackX: 0.715,

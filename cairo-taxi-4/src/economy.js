@@ -461,7 +461,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const d = Math.hypot(p.x - c.x, p.z - c.z);
       const gate = radarGate(c, p.x, p.z, tvx, tvz);
       if (c.cool > 0) c.cool -= dt;
-      if (gate.eligible && d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say(t('لجنة/رادار قدامك! هدّي')); }
+      if (gate.eligible && d < CFG.radarWarn && d > CFG.radarHit && !c.warn) { c.warn = 1; say(t('لجنة أو رادار قدامك! هدّي')); }
       if (d > CFG.radarWarn || !gate.eligible) c.warn = 0;
       if (gate.eligible && radarViolation(d,v,c.cool)) {
         c.cool = 12;

@@ -23,7 +23,7 @@ const tripRange = (trips) => TRIP_RANGES[Math.min(Math.max(0, trips | 0), TRIP_R
 // المُعدّلات مسنودة على نفس المعادلة: (20 + 0.045 × متر) × مُعدّل النوع، وبحد أقصى 1.3.
 const PAX_KINDS = [
   { id: 'normal', ar: 'عادي',        fare: 1.00, tip: 0.00, timeMul: 1.00 },
-  { id: 'family', ar: 'عيلة/شنطة',   fare: 1.00, tip: 0.35, timeMul: 1.05 },
+  { id: 'family', ar: 'عيلة أو شنطة',   fare: 1.00, tip: 0.35, timeMul: 1.05 },
   { id: 'long',   ar: 'مشوار بعيد',  fare: 1.20, tip: 0.05, timeMul: 1.00 },
   { id: 'urgent', ar: 'مستعجل',      fare: 1.30, tip: 0.00, timeMul: 0.85 }
 ];

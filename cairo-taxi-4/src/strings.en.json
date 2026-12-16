@@ -1075,8 +1075,8 @@
     },
     {
       "key": "s0135",
-      "ar": "لجنة/رادار قدامك! هدّي",
-      "en": "Checkpoint/radar ahead! Slow down",
+      "ar": "لجنة أو رادار قدامك! هدّي",
+      "en": "Checkpoint or radar ahead! Slow down",
       "where": [
         "src/economy.js"
       ]
@@ -2242,8 +2242,8 @@
     },
     {
       "key": "s0277",
-      "ar": "عيلة/شنطة",
-      "en": "Family / Bag",
+      "ar": "عيلة أو شنطة",
+      "en": "Family or bag",
       "where": [
         "src/jobs.js"
       ]
@@ -2928,8 +2928,8 @@
     },
     {
       "key": "s0362",
-      "ar": "الشارع/حدود الخريطة أقصر من المسافة المطلوبة",
-      "en": "The street/map edge is shorter than the distance needed",
+      "ar": "المكان ده بعيد أوي — مش هنقدر نوصّله في المشوار ده",
+      "en": "That place is too far — it can't be reached on this trip",
       "where": [
         "src/jobs.js"
       ]
@@ -4408,7 +4408,7 @@
     },
     {
       "key": "s0546",
-      "ar": "نقل صغيرة",
+      "ar": "نقل صغير",
       "en": "Small truck",
       "where": [
         "src/vehicle/traffic-models.js"

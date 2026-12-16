@@ -371,7 +371,7 @@ export function createMeta(jobs, taxi, opts) {
       const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
       const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
       const requirement = v.price ? label(`ليفل ${num(v.gate)} · ${num(v.price)} ج.م`, `Level ${num(v.gate)} · ${num(v.price)} EGP`) : label('مجانًا','Free');
-      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مُختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('الليفل مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
+      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('الليفل مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
     }).join('');
     const parts = gems();
     const damage = opts?.damage?.() || 0;
