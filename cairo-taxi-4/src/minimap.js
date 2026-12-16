@@ -61,14 +61,16 @@ export function createMinimap(opts) {
 
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
-    const s = big ? Math.round(vw * 0.88) : (window.innerWidth < 520 ? 92 : 128);
+    /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
+       ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
+    const s = big ? Math.round(vw * 0.9) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 
   function resize() {
     stale = true;
     const s = sizeFor();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = Math.min(2.5, window.devicePixelRatio || 1);
     cv.width = Math.round(s * dpr); cv.height = Math.round(s * dpr);
     cv.style.width = s + 'px'; cv.style.height = s + 'px';
     if (big) {
@@ -212,9 +214,35 @@ export function createMinimap(opts) {
 
   function drawStatic() {
     stationBox = stationLabelBox();
-    // خلفية
-    g.fillStyle = 'rgba(6,14,20,.9)';
+    /* b468 (المالك): كانت خطوط على مستطيل أسود. دلوقتي: كتل المباني بين الشوارع بلون
+       أفتح شوية، والشوارع فوقها — فالعين تقراها مدينة مش شبكة. */
+    g.fillStyle = 'rgba(6,14,20,.94)';
     g.fillRect(0, 0, W, H);
+    // النيل غرب المدينة
+    try {
+      const nileX = px(-462);
+      if (nileX > -W && nileX < W * 2) {
+        const grad = g.createLinearGradient(nileX - 40 * dpr, 0, nileX + 12 * dpr, 0);
+        grad.addColorStop(0, 'rgba(18,60,92,.95)');
+        grad.addColorStop(1, 'rgba(24,86,124,.55)');
+        g.fillStyle = grad;
+        g.fillRect(Math.max(0, nileX - 120 * dpr), 0, Math.min(W, 132 * dpr), H);
+      }
+    } catch (e) {}
+    // كتل المباني: مستطيلات بين خطوط الشوارع (بلون أفتح من الخلفية وأغمق من الشارع)
+    try {
+      const xs = STREETS.filter((s) => s.axis === 'z').map((s) => s.c).sort((a, b) => a - b);
+      const zs = STREETS.filter((s) => s.axis === 'x').map((s) => s.c).sort((a, b) => a - b);
+      g.fillStyle = 'rgba(38,56,72,.55)';
+      for (let i = 0; i < xs.length - 1; i++) {
+        for (let j = 0; j < zs.length - 1; j++) {
+          const x0 = px(xs[i]), x1 = px(xs[i + 1]), z0 = pz(zs[j]), z1 = pz(zs[j + 1]);
+          const w = x1 - x0, h = z1 - z0;
+          if (w < 2 * dpr || h < 2 * dpr) continue;
+          g.fillRect(x0 + 1.5 * dpr, z0 + 1.5 * dpr, w - 3 * dpr, h - 3 * dpr);
+        }
+      }
+    } catch (e) {}
 
     // ميدان التحرير
     // ميدان التحرير: إطار خفيف + تعبئة خفيفة جدًا (كان تعبئة .16 وبيبان كأنه مستطيل شارد)

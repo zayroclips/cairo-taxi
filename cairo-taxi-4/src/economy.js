@@ -156,8 +156,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       : { x: st.from + (st.to - st.from) * tt, z: st.c + side * (st.w * 0.5 - 1.4) };
     const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
     booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothSkin); booth.isPickable = false;
-    const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.5, segments: 8 }, scene);
-    lamp.position.set(p.x, 2.5, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
+    const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.34, segments: 8 }, scene);
+    lamp.position.set(p.x, 2.35, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
     // الأقماع على طول الشارع (مش دايمًا على محور z) وعلى ناحية الأسفلت
     const ax = st.axis === 'x' ? 1 : 0, az = st.axis === 'z' ? 1 : 0;
     for (let k = 0; k < 3; k++) {
@@ -184,6 +184,79 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const gate = MeshBuilder.CreateBox('cmLaneGate' + i, { width: st.axis === 'z' ? st.w / 2 : 0.6, height: 0.02, depth: st.axis === 'z' ? 0.6 : st.w / 2 }, scene);
     gate.material = markMat; gate.isPickable = false;
     gate.position.set(st.axis === 'z' ? laneCenter : p.x, 0.06, st.axis === 'z' ? p.z : laneCenter);
+    /* b468 (المالك): اللجنة لازم تبان لجنة مصرية حقيقية — عربية بوليس بيضاء بشريط أسود
+       وبار ضوء على السقف، ظابط واقف بزيه (قميص أبيض + بنطلون كحلي + كاب)، وأقماع
+       بعجلتين بيضاء على الطريق. كله صناديق وأسطوانات — صفر تكستشر جديد وصفر موديل. */
+    try {
+      const cx = p.x, cz = p.z;
+      const along = st.axis === 'z' ? { x: 0, z: 1 } : { x: 1, z: 0 };   // اتجاه الشارع
+      const outX = st.axis === 'z' ? side : 0, outZ = st.axis === 'z' ? 0 : side;  // ناحية الأسفلت
+      const yaw = st.axis === 'z' ? Math.PI / 2 : 0;
+
+      // ---------- عربية البوليس ----------
+      const carMat = matLit('#f2f4f6');          // أبيض
+      const darkMat = matLit('#1b2430');         // أسود/كحلي
+      const glassMat = matLit('#22303c');
+      const police = [];
+      const body = MeshBuilder.CreateBox('cmCarBody', { width: 4.3, height: 0.62, depth: 1.85 }, scene);
+      body.position.set(cx + along.x * 9.5 + outX * 1.5, 0.62, cz + along.z * 9.5 + outZ * 1.5);
+      body.rotation.y = yaw; body.material = carMat; body.isPickable = false; police.push(body);
+      const cabin = MeshBuilder.CreateBox('cmCarCabin', { width: 2.2, height: 0.62, depth: 1.7 }, scene);
+      cabin.position.set(body.position.x - along.x * 0.2, 1.22, body.position.z - along.z * 0.2);
+      cabin.rotation.y = yaw; cabin.material = glassMat; cabin.isPickable = false; police.push(cabin);
+      // شريط أسود على الباب (لون الشرطة المصرية)
+      for (const sd of [-1, 1]) {
+        const band = MeshBuilder.CreateBox('cmCarBand', { width: 1.6, height: 0.5, depth: 0.06 }, scene);
+        band.position.set(body.position.x, 0.66, body.position.z + sd * 0.95);
+        band.rotation.y = yaw; band.material = darkMat; band.isPickable = false; police.push(band);
+      }
+      // بار الضوء: أحمر وأزرق
+      const barR = MeshBuilder.CreateBox('cmBarR', { width: 0.5, height: 0.16, depth: 0.26 }, scene);
+      barR.position.set(cabin.position.x - along.x * 0.35, 1.6, cabin.position.z - along.z * 0.35);
+      barR.material = matGlow('#ff2b2b'); barR.isPickable = false; police.push(barR);
+      const barB = MeshBuilder.CreateBox('cmBarB', { width: 0.5, height: 0.16, depth: 0.26 }, scene);
+      barB.position.set(cabin.position.x + along.x * 0.35, 1.6, cabin.position.z + along.z * 0.35);
+      barB.material = matGlow('#2b6bff'); barB.isPickable = false; police.push(barB);
+      // العجل
+      for (const a of [-1.35, 1.35]) for (const sd of [-0.95, 0.95]) {
+        const w = MeshBuilder.CreateCylinder('cmCarWheel', { diameter: 0.66, height: 0.24, tessellation: 10 }, scene);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(body.position.x + along.x * a, 0.33, body.position.z + along.z * a + sd);
+        w.material = darkMat; w.isPickable = false; police.push(w);
+      }
+
+      // ---------- ظابط المرور ----------
+      const officer = [];
+      const ox = cx - along.x * 3.6 + outX * 2.6, oz = cz - along.z * 3.6 + outZ * 2.6;
+      const legs = MeshBuilder.CreateBox('cmOffLegs', { width: 0.34, height: 0.86, depth: 0.26 }, scene);
+      legs.position.set(ox, 0.43, oz); legs.rotation.y = yaw; legs.material = darkMat; legs.isPickable = false; officer.push(legs);
+      const shirt = MeshBuilder.CreateBox('cmOffShirt', { width: 0.4, height: 0.6, depth: 0.3 }, scene);
+      shirt.position.set(ox, 1.16, oz); shirt.rotation.y = yaw; shirt.material = carMat; shirt.isPickable = false; officer.push(shirt);
+      const head = MeshBuilder.CreateSphere('cmOffHead', { diameter: 0.24, segments: 3 }, scene);
+      head.position.set(ox, 1.58, oz); head.material = matLit('#c99a6b'); head.isPickable = false; officer.push(head);
+      const cap = MeshBuilder.CreateCylinder('cmOffCap', { diameterTop: 0.3, diameterBottom: 0.28, height: 0.12, tessellation: 12 }, scene);
+      cap.position.set(ox, 1.74, oz); cap.material = darkMat; cap.isPickable = false; officer.push(cap);
+      const brim = MeshBuilder.CreateBox('cmOffBrim', { width: 0.3, height: 0.03, depth: 0.14 }, scene);
+      brim.position.set(ox + along.x * 0.14, 1.69, oz + along.z * 0.14); brim.rotation.y = yaw;
+      brim.material = darkMat; brim.isPickable = false; officer.push(brim);
+      // إشارة اليد (زاوية ٤٥°) — بتبان إنه بينظّم
+      const arm = MeshBuilder.CreateBox('cmOffArm', { width: 0.12, height: 0.5, depth: 0.12 }, scene);
+      arm.position.set(ox + outX * 0.28, 1.22, oz + outZ * 0.28);
+      arm.rotation.z = outX ? 0.9 * outX : 0; arm.rotation.x = outZ ? -0.9 * outZ : 0;
+      arm.material = carMat; arm.isPickable = false; officer.push(arm);
+
+      // ---------- أقماع بعجلتين بيضاء (بدل البرتقالي المصمت) ----------
+      for (let k = 0; k < 5; k++) {
+        const off = (k - 2) * 2.6;
+        const qx = p.x + along.x * off + outX * 2.2, qz = p.z + along.z * off + outZ * 2.2;
+        const c1 = MeshBuilder.CreateCylinder('cmConeB', { diameterTop: 0.05, diameterBottom: 0.4, height: 0.62, tessellation: 8 }, scene);
+        c1.position.set(qx, 0.31, qz); c1.material = matGlow('#ff6a1e'); c1.isPickable = false;
+        const c2 = MeshBuilder.CreateCylinder('cmConeW', { diameterTop: 0.2, diameterBottom: 0.28, height: 0.14, tessellation: 8 }, scene);
+        c2.position.set(qx, 0.34, qz); c2.material = matLit('#f6f7f9'); c2.isPickable = false;
+        const base = MeshBuilder.CreateBox('cmConeBase', { width: 0.44, height: 0.05, depth: 0.44 }, scene);
+        base.position.set(qx, 0.025, qz); base.material = matLit('#ff6a1e'); base.isPickable = false;
+      }
+    } catch (e) {}
     committees.push({
       x: p.x, z: p.z, warn: 0, cool: 0, lamp,
       axis: st.axis, laneCenter, laneW, laneDir,
