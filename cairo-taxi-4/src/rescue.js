@@ -253,7 +253,9 @@ export function createRescue(opts) {
     // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.
     const ref1 = hist.length >= 4 ? hist[hist.length - 4] : null;
     const d1 = ref1 ? Math.hypot(p.x - ref1.x, p.z - ref1.z) : 0;
-    if (d1 < 0.05) stuck += dt; else stuck = 0;
+    // b497 (مينا): العربية الواقفة من غير أي إدخال كانت بتتنطّ بعد ١٥ ثانية.
+    // الإنقاذ التلقائي بقى بس لما البنزين مضغوط فعلاً والعربية مش بتتحرك.
+    if (d1 < 0.05 && pressing) stuck += dt; else stuck = 0;
     if (stuck >= STUCK_TIME && autoOk) rescue('auto');
   }
 
