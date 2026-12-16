@@ -212,6 +212,18 @@ function addInst(map, id, mtx, col) {
 const LOD_GROUPS = [];
 const LOD_DIST = { acUnit: 70, tlPostU: 80, lampPostU: 85, roofDishes: 70, palmFronds: 70, barrier_steel: 70, barrier_stripe: 70, trM: 90, trafficDetail: 100, cornicheRail: 70 };
 let lodPX = 1e9, lodPZ = 1e9;
+/* b462: مدى إخفاء مباني المدينة (٠ = مقفول). المباني هي أكبر بند في الكادر،
+   وقصّها بيغيّر شكل الشارع — فمقفول افتراضيًا وبيتفتح بـ?ct4blod=<متر>. */
+let buildingLOD = 0;
+export function setBuildingLOD(m) {
+  buildingLOD = Math.max(0, +m || 0);
+  for (const g of LOD_GROUPS) {
+    if (!g.isBuilding) continue;
+    g.d2 = buildingLOD ? buildingLOD * buildingLOD : Infinity;
+  }
+  lodPX = 1e9; lodPZ = 1e9;   // إعادة بناء في أول فريم
+  return buildingLOD;
+}
 export function updateCityLOD(px, pz) {
   if (!LOD_GROUPS.length) return null;
   const mvx = px - lodPX, mvz = pz - lodPZ;
@@ -226,12 +238,14 @@ export function updateCityLOD(px, pz) {
       const dx = a[12] - px, dz = a[14] - pz;
       if (dx * dx + dz * dz > g.d2) continue;
       m.copyToArray(buf, k * 16);
+      if (g.cols) { const c = g.cols[i], o4 = k * 4; g.cbuf[o4] = c[0]; g.cbuf[o4 + 1] = c[1]; g.cbuf[o4 + 2] = c[2]; g.cbuf[o4 + 3] = 1; }
       k++;
     }
     total += n; kept += k;
     if (k !== g.on) {
       g.on = k;
       g.mesh.thinInstanceSetBuffer('matrix', buf.subarray(0, k * 16), 16, false);
+      if (g.cbuf) g.mesh.thinInstanceSetBuffer('color', g.cbuf.subarray(0, k * 4), 4, false);
       g.mesh.thinInstanceRefreshBoundingInfo();
     }
   }
@@ -251,7 +265,10 @@ function flushInst(map, meshes) {
     const nm = mesh.name || '';
     let ld = 0;
     for (const k in LOD_DIST) { if (nm.indexOf(k) === 0) { ld = LOD_DIST[k]; break; } }
-    if (ld && !o.cols) LOD_GROUPS.push({ mesh, list: o.list, buf, d2: ld * ld, n: o.list.length, on: -1 });
+    const isBuilding = nm.indexOf('arch_') === 0;
+    if (isBuilding && buildingLOD) ld = buildingLOD;
+    const entry = ld ? { mesh, list: o.list, buf, d2: ld * ld, n: o.list.length, on: -1, isBuilding } : null;
+    if (entry) LOD_GROUPS.push(entry);
     // لون لكل نسخة: نفس الـdraw call، صفر ميشات زيادة — بس كل عمارة بدرجة
     // مختلفة بدل ما الشكل الواحد يتكرر بنفس اللون في الشارع
     if (o.cols && o.cols.length === o.list.length) {
@@ -261,6 +278,7 @@ function flushInst(map, meshes) {
         cb[i * 4] = c[0]; cb[i * 4 + 1] = c[1]; cb[i * 4 + 2] = c[2]; cb[i * 4 + 3] = 1;
       }
       mesh.thinInstanceSetBuffer('color', cb, 4, true);
+      if (entry) { entry.cbuf = cb; entry.cols = o.cols; }
     }
     mesh.thinInstanceRefreshBoundingInfo();
   }

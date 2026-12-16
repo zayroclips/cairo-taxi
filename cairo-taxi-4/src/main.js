@@ -25,7 +25,7 @@ import * as RAPIER from '@dimforge/rapier3d';
 import { initRapierWasm } from './rapier-wasm.js';
 
 import { PRESETS, loadQuality, saveQuality, isPhone } from './quality.js';
-import { buildCity, SQUARE, updateCityLOD } from './city.js';
+import { buildCity, SQUARE, updateCityLOD, setBuildingLOD } from './city.js';
 import { Taxi } from './taxi.js';
 import { Pedestrians, makeLoop } from './peds.js';
 import { initInput, readInput, input, autoGasState, getControlsScheme, setControlsScheme } from './input.js';
@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b461';
+const BUILD = 'b462';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -291,6 +291,8 @@ async function boot() {
   colliderNames.set(groundCol.handle, 'ground');
 
   city = buildCity(scene, q, {});
+  /* b462: مدى إخفاء المباني — مقفول افتراضيًا، ?ct4blod=240 بيفتحه للمعاينة */
+  try { const _bl = QP.get('ct4blod'); if (_bl !== null) setBuildingLOD(Number(_bl) || 0); } catch (e) {}
   palmCamera=palmCameraIndex(city.palms);
   await stage(0.58, 'تجهيز الشوارع والحواجز…');
   // البلوك مش حاجز لحد حرفه: الرصيف (٤ م) مسموح للمشي عليه، والحاجز بقى على المبنى نفسه
@@ -1937,6 +1939,19 @@ function setTier(n) {
   qBadMs = 0;
   return { tier: qTier, scale: T.scale, peds: T.peds };
 }
+/* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
+   بيرندر بالسوفتوير ومفيش قصّ هندسة هينفع. بيقرا مرة واحدة وبعدين بيتخزن. */
+let glRendererName = null;
+function glRenderer() {
+  if (glRendererName !== null) return glRendererName;
+  try {
+    const gl = engine && (engine._gl || (engine.getRenderingCanvas && engine.getRenderingCanvas().getContext('webgl2')));
+    const dbg = gl && gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = gl && (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    glRendererName = String(raw || '?').replace(/^ANGLE\s*\(/i, '').replace(/\)\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+  } catch (e) { glRendererName = '?'; }
+  return glRendererName;
+}
 function fpsChipTick(dtMs) {
   try {
     if (!fpsChip) {
@@ -1969,6 +1984,7 @@ function fpsChipTick(dtMs) {
         slow = '\n' + arr.slice(0, 3).map((x) => (SHORT[x[0]] || x[0].slice(0, 4)) + ' ' + x[1].toFixed(1)).join(' · ');
       } catch (e) {}
       fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '\n' +
+        'gl ' + glRenderer() + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
         's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
       fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
