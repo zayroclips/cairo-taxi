@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b466';
+const BUILD = 'b467';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1922,19 +1922,29 @@ function patchGLCounters() {
    مختلفين. بينزل درجة لوحده لو الـfps < ٢٥ لمدة ثانيتين، ومش بيرجع لفوق في نفس
    الجلسة (منع التذبذب). الدرجة بتغيّر دقة الرندر وعدد المشاة. */
 const QTIERS = [
-  { scale: 0.75, peds: 75 },
-  { scale: 0.65, peds: 40 },
-  { scale: 0.55, peds: 20 },
-  { scale: 0.50, peds: 12 }
+  { scale: 0.75, peds: 75, far: 0 },
+  { scale: 0.65, peds: 40, far: 0 },
+  { scale: 0.55, peds: 20, far: 0 },
+  { scale: 0.50, peds: 12, far: 0 },
+  /* b467 (t4 «safe»): شبكة الأمان لأي جهاز مهما كان — مش بنعرف نوع الـGPU،
+     فبنقيس وننزل. مشهد ١٨٠م + ٦ مشاة + سكيل ٠٫٤ + بدون ظلال/انعكاسات. */
+  { scale: 0.40, peds: 6, far: 180 }
 ];
-let qTier = 0, qBadMs = 0;
+let qTier = 0, qBadMs = 0, qGoodMs = 0, qDrops = 0;
 function setTier(n) {
   n = Math.max(0, Math.min(QTIERS.length - 1, n | 0));
   qTier = n;
   const T = QTIERS[n];
-  try { renderScale = T.scale; engine.setHardwareScalingLevel(Math.max(0.4, 1 / T.scale)); } catch (e) {}
+  try { renderScale = T.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / T.scale)); } catch (e) {}
   try { if (typeof peds !== 'undefined' && peds && peds.setActorCount) peds.setActorCount(T.peds); } catch (e) {}
-  qBadMs = 0;
+  /* t4: مشهد أقصر — maxZ الافتراضي من الـpreset، والـt4 بيقصّه لـ١٨٠م */
+  try {
+    if (scene && scene.activeCamera) {
+      const base = q && q.key === 'mobile' ? 250 : (q && q.drawDist ? q.drawDist * 3.2 : 250);
+      scene.activeCamera.maxZ = T.far ? Math.min(base, T.far) : base;
+    }
+  } catch (e) {}
+  qBadMs = 0; qGoodMs = 0;
   return { tier: qTier, scale: T.scale, peds: T.peds };
 }
 /* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
@@ -1987,10 +1997,20 @@ function fpsChipTick(dtMs) {
         's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
       fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
       /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
+      /* b467: النزول تدريجي، وآخر درجة (t4) بتطلب ١٨ إطار/ث ٥ ثواني — مش ٢٥.
+         والطلوع محسوب: فوق ٤٥ إطار/ث ١٠ ثواني، درجة واحدة بس، ومش في جلسة نزل فيها مرتين. */
       if (fps > 0 && fps < 25 && performance.now() > 3000) {
-        qBadMs += 500;
-        if (qBadMs >= 2000 && qTier < QTIERS.length - 1) setTier(qTier + 1);
-      } else { qBadMs = 0; }
+        const atFloor = qTier >= QTIERS.length - 2;
+        const need = atFloor ? 18 : 25;
+        if (fps < need) qBadMs += 500; else qBadMs = 0;
+        const limit = atFloor ? 5000 : 2000;
+        if (qBadMs >= limit && qTier < QTIERS.length - 1) { qDrops++; setTier(qTier + 1); }
+        qGoodMs = 0;
+      } else if (fps > 45 && qTier > 0 && qDrops < 2) {
+        qBadMs = 0;
+        qGoodMs += 500;
+        if (qGoodMs >= 10000) setTier(qTier - 1);
+      } else { qBadMs = 0; qGoodMs = 0; }
     }
   } catch (e) {}
 }
