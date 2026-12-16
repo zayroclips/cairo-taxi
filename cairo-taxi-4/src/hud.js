@@ -638,8 +638,23 @@ export function createHUD(opts) {
       '<div style="font-size:13px;letter-spacing:.14em;color:#5E6F77">نتيجة المشوار</div>' +
       '<div style="font-size:66px;font-weight:900;line-height:1.05;color:' + (GRADE_COL[r.grade] || '#fff') + '">' + r.grade + '</div>' +
       '<div style="font-size:30px;font-weight:800;color:' + (r.reason ? '#E5484D' : '#2ECC71') + ';margin-top:2px"><span id="ct4cardTotal" style="direction:ltr;unicode-bidi:isolate;display:inline-block">+' + money(r.total) + '</span></div>' +
+      /* b527 (المالك): سطر المعادلة — اللاعب كان بيشوف ٣٢ في العداد ويقبض ٤١ ويفتكرها باج.
+         «أجرة ٣٢ + بقشيش ٩ = ٤١» بتحل اللبس من غير ما نلمس العداد وهو ماشي. */
+      (function () {
+        if (r.reason) return '';
+        const fareN = Math.round(r.base != null ? r.base : r.fare) || 0;
+        const tipN = Math.round(r.tip) || 0;
+        const comboN = Math.round(r.combo) || 0;
+        if (tipN <= 0 && comboN <= 0) return '';
+        const J = ' ج.م';
+        const eq = isEn()
+          ? ('Fare ' + fareN + J + (tipN > 0 ? ' + tip ' + tipN : '') + (comboN > 0 ? ' + combo ' + comboN : '') + ' = ' + (fareN + tipN + comboN) + J)
+          : ('أجرة ' + fareN + J + (tipN > 0 ? ' + بقشيش ' + tipN : '') + (comboN > 0 ? ' + كومبو ' + comboN : '') + ' = ' + (fareN + tipN + comboN) + J);
+        return '<div style="font-size:13.5px;color:#9DB2BA;margin-top:-2px;direction:' + (isEn() ? 'ltr' : 'rtl') + '">' + eq + '</div>';
+      })() +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
-      row(tr('الأجرة'), money(r.base != null ? r.base : r.fare)) +
+      /* b527: كان بيعرض ٣٠٫٣١ في الصف و«٣٠» في سطر المعادلة — رقم واحد لسطر واحد. */
+      row(tr('الأجرة'), money(Math.round(r.base != null ? r.base : r.fare))) +
       // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
       ((r.mult && r.mult !== 1 && r.bonus) ? row(tr('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
       row(tr('البقشيش'), money(r.tip)) + (r.combo ? row(tr('مكافأة كومبو'), '<bdi dir="ltr">' + (r.combo > 0 ? '+' : '') + money(r.combo) + '</bdi>') : '') + row(tr('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + tr('م') + '</span>') +
