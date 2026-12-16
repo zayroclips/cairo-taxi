@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b471" lang="ar" dir="rtl">
+<html data-build="b472" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -832,7 +832,7 @@ body.mapbig #ct4toast{display:none !important;}
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
 <div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
-<div id="race" hidden><div class="rbig"></div><div class="rsub"></div><div class="race-actions" hidden><button type="button" data-race="retry"></button><button type="button" data-race="leave"></button></div></div>
+<div id="race" hidden><div class="rbig"></div><div class="rsub"></div><div class="race-actions" hidden><button type="button" data-race="retry"></button><button type="button" data-race="leave"></button><button type="button" data-race="menu"></button></div></div>
 <div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
 <div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">دوس عشان تكمّل</div></div></div>
 <div id="err"></div>
@@ -943,7 +943,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b471';
+  var B = 'b472';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -984,7 +984,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2859783, qa: 2964828 };
+    var bundleSizes = { normal: 2862294, qa: 2967366 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
