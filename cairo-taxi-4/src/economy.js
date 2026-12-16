@@ -154,10 +154,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const p = st.axis === 'z'
       ? { x: st.c + side * (st.w * 0.5 - 1.4), z: st.from + (st.to - st.from) * tt }
       : { x: st.from + (st.to - st.from) * tt, z: st.c + side * (st.w * 0.5 - 1.4) };
-    const booth = MeshBuilder.CreateBox('cmBooth' + i, { width: 1.5, height: 2.2, depth: 1.5 }, scene);
-    booth.position.set(p.x, 1.1, p.z); booth.material = matLit('#ffffff', boothSkin); booth.isPickable = false;
-    const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.34, segments: 8 }, scene);
-    lamp.position.set(p.x, 2.35, p.z); lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
+    /* b471 (المالك): الكشك كان واقف في نص الحارة وبيقرا كشك سادد الطريق — اتشال.
+       اللجنة بقت عربية بوليس + ظابط + أقماع بس، وبسّها بتضيّق الطريق مش بتسدّه. */
+    const lamp = MeshBuilder.CreateSphere('cmLamp' + i, { diameter: 0.3, segments: 8 }, scene);
+    lamp.position.set(p.x + (st.axis === 'z' ? side : 0) * 3.4, 1.5, p.z + (st.axis === 'x' ? side : 0) * 3.4);
+    lamp.material = matGlow('#ff3b3b'); lamp.isPickable = false;
     // الأقماع على طول الشارع (مش دايمًا على محور z) وعلى ناحية الأسفلت
     const ax = st.axis === 'x' ? 1 : 0, az = st.axis === 'z' ? 1 : 0;
     for (let k = 0; k < 3; k++) {
@@ -194,16 +195,17 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const yaw = st.axis === 'z' ? Math.PI / 2 : 0;
 
       // ---------- عربية البوليس ----------
-      const carMat = matLit('#f2f4f6');          // أبيض
+      const carMat = matLit('#f2f4f6');          // أبيض (السقف والأبواب)
+      const navyMat = matLit('#16233a');         // كحلي غامق — بدن البوليس المصري
       const darkMat = matLit('#1b2430');         // أسود/كحلي
       const glassMat = matLit('#22303c');
       const police = [];
       const body = MeshBuilder.CreateBox('cmCarBody', { width: 4.7, height: 0.5, depth: 1.8 }, scene);
       body.position.set(cx + along.x * 2.0 + outX * 3.6, 0.56, cz + along.z * 2.0 + outZ * 3.6);
-      body.rotation.y = yaw; body.material = carMat; body.isPickable = false; police.push(body);
+      body.rotation.y = yaw; body.material = navyMat; body.isPickable = false; police.push(body);
       const cabin = MeshBuilder.CreateBox('cmCarCabin', { width: 2.0, height: 0.46, depth: 1.62 }, scene);
       cabin.position.set(body.position.x - along.x * 0.15, 1.03, body.position.z - along.z * 0.15);
-      cabin.rotation.y = yaw; cabin.material = glassMat; cabin.isPickable = false; police.push(cabin);
+      cabin.rotation.y = yaw; cabin.material = carMat; cabin.isPickable = false; police.push(cabin);
       // شريط أسود على الباب (لون الشرطة المصرية)
       for (const sd of [-1, 1]) {
         const band = MeshBuilder.CreateBox('cmCarBand', { width: 4.2, height: 0.3, depth: 0.05 }, scene);
@@ -231,20 +233,21 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       // ---------- ظابط المرور ----------
       const officer = [];
       const ox = cx + along.x * 5.2 + outX * 2.4, oz = cz + along.z * 5.2 + outZ * 2.4;
-      const legs = MeshBuilder.CreateBox('cmOffLegs', { width: 0.42, height: 0.84, depth: 0.3 }, scene);
-      legs.position.set(ox, 0.43, oz); legs.rotation.y = yaw; legs.material = darkMat; legs.isPickable = false; officer.push(legs);
-      const shirt = MeshBuilder.CreateBox('cmOffShirt', { width: 0.5, height: 0.58, depth: 0.34 }, scene);
-      shirt.position.set(ox, 1.16, oz); shirt.rotation.y = yaw; shirt.material = carMat; shirt.isPickable = false; officer.push(shirt);
-      const head = MeshBuilder.CreateSphere('cmOffHead', { diameter: 0.24, segments: 3 }, scene);
-      head.position.set(ox, 1.58, oz); head.material = matLit('#c99a6b'); head.isPickable = false; officer.push(head);
+      const OFF = 1.25;   // b471: الظابط كان صغير ومش باين
+      const legs = MeshBuilder.CreateBox('cmOffLegs', { width: 0.42 * OFF, height: 0.84 * OFF, depth: 0.3 * OFF }, scene);
+      legs.position.set(ox, 0.42 * OFF, oz); legs.rotation.y = yaw; legs.material = darkMat; legs.isPickable = false; officer.push(legs);
+      const shirt = MeshBuilder.CreateBox('cmOffShirt', { width: 0.5 * OFF, height: 0.58 * OFF, depth: 0.34 * OFF }, scene);
+      shirt.position.set(ox, 1.14 * OFF, oz); shirt.rotation.y = yaw; shirt.material = carMat; shirt.isPickable = false; officer.push(shirt);
+      const head = MeshBuilder.CreateSphere('cmOffHead', { diameter: 0.24 * OFF, segments: 3 }, scene);
+      head.position.set(ox, 1.55 * OFF, oz); head.material = matLit('#c99a6b'); head.isPickable = false; officer.push(head);
       const cap = MeshBuilder.CreateCylinder('cmOffCap', { diameterTop: 0.3, diameterBottom: 0.29, height: 0.11, tessellation: 12 }, scene);
-      cap.position.set(ox, 1.74, oz); cap.material = matLit('#f4f6f8'); cap.isPickable = false; officer.push(cap);
+      cap.position.set(ox, 1.7 * OFF, oz); cap.material = matLit('#f4f6f8'); cap.isPickable = false; officer.push(cap);
       const brim = MeshBuilder.CreateBox('cmOffBrim', { width: 0.3, height: 0.03, depth: 0.14 }, scene);
-      brim.position.set(ox + along.x * 0.14, 1.69, oz + along.z * 0.14); brim.rotation.y = yaw;
+      brim.position.set(ox + along.x * 0.16, 1.66 * OFF, oz + along.z * 0.16); brim.rotation.y = yaw;
       brim.material = darkMat; brim.isPickable = false; officer.push(brim);
       // إشارة اليد (زاوية ٤٥°) — بتبان إنه بينظّم
       const arm = MeshBuilder.CreateBox('cmOffArm', { width: 0.16, height: 0.5, depth: 0.16 }, scene);
-      arm.position.set(ox + outX * 0.28, 1.22, oz + outZ * 0.28);
+      arm.position.set(ox + outX * 0.3, 1.2 * OFF, oz + outZ * 0.3);
       arm.rotation.z = outX ? 0.9 * outX : 0; arm.rotation.x = outZ ? -0.9 * outZ : 0;
       arm.material = carMat; arm.isPickable = false; officer.push(arm);
 
