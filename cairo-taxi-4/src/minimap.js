@@ -526,9 +526,12 @@ export function createMinimap(opts) {
       for (const f of [0.5, 0.33, 0.67, 0.22, 0.78]) {
         const mid = c2.lo + (c2.hi - c2.lo) * f;
         if (mid - tw / 2 < 4 * dpr || mid + tw / 2 > (c2.st3.axis === 'z' ? H : W) - 4 * dpr) continue;
-        const cx = c2.st3.axis === 'z' ? c2.cross : mid;
+        let cx = c2.st3.axis === 'z' ? c2.cross : mid;
         let cy = c2.st3.axis === 'z' ? mid : c2.cross;
-        if (c2.st3.axis === 'x') cy = Math.min(H - 14 * dpr, Math.max(15 * dpr, cy));
+        /* b515 (صوفيا/المالك): اسم الشارع كان بيتقص عند حرف الخريطة من فوق — الهامش بقى ٢٠ بكسل
+           على المحورين بدل ١٥ على المحور الأفقي بس. */
+        if (c2.st3.axis === 'x') cy = Math.min(H - 20 * dpr, Math.max(20 * dpr, cy));
+        else cx = Math.min(W - 20 * dpr, Math.max(20 * dpr, cx));
         if (!fits(cx, cy, bw, bh)) continue;
         ok = true; my = mid;
         usedCross[c2.st3.axis].push(c2.cross);
