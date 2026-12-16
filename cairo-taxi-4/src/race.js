@@ -603,6 +603,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
   function finish(secs=elapsed, forcePlace=0, flags={}) {
     if(state!=='run')return null;
+    /* b484 (مراجعة كلود): الحالة كانت بتتكتب 'done' بعد الدفع. لو أي حاجة في نص
+       finish() رميت (دفع/كتابة أفضل زمن)، السباق يفضل 'run' والفريم اللي بعده
+       بينادي finish تاني — يعني احتمال دفع مرتين. الحالة بتتقفل هنا فورًا. */
+    state='done';
     /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
     const dnf = !!flags.dnf;
     const walletBefore=jobs.money();
@@ -642,7 +646,6 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
     const isBest = newRecord;
     if (isBest) { best = secs; writeBest(best); }
-    state = 'done';
     syncAttempts();
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */

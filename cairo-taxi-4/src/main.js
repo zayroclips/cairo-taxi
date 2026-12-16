@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b483';
+const BUILD = 'b490';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1990,8 +1990,18 @@ function glRenderer() {
   } catch (e) { glRendererName = '?'; }
   return glRendererName;
 }
+/* b489 (المالك): كارت التشخيص (fps · gl · dpr · rdr · phys) كان ظاهر لكل لاعب.
+   بقى مخفي افتراضيًا، وبيظهر بس في نسخة الفحص (?qa=1) أو بمفتاح ?chip=1.
+   حساب الـfps ودرجة الجودة شغال زي ما هو لكل لاعب — اللي اتشال هو الرسم. */
+const chipAllowed = () => {
+  try {
+    if (qaActive()) return true;
+    return /[?&]chip=1/.test(location.search);
+  } catch (e) { return false; }
+};
 function fpsChipTick(dtMs) {
   try {
+    if (!chipAllowed()) { if (fpsChip) { fpsChip.remove(); fpsChip = null; } return; }
     if (!fpsChip) {
       fpsChip = document.createElement('div');
       fpsChip.id = 'fpsChip';
