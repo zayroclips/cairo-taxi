@@ -24,5 +24,13 @@ if (QA_MODE) {
     def('getItem', (k) => g(map(k)));
     def('setItem', (k, v) => st(map(k), v));
     def('removeItem', (k) => rm(map(k)));
+    /* b532 (الإدارة/مينا): جولة الفحص كانت بتبدأ بعربية مضروبة ٨٦٪ وبنزين ناقص،
+       فكل اختبار بيتبدأ من وضع مش نضيف. وضع الفحص بقى بيتصفّر مع كل تحميل:
+       بنمسح كل مفاتيح ct4.qa.* قبل ما اللعبة تقرا حاجة. */
+    try {
+      const kill = [];
+      for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(Q) === 0) kill.push(k); }
+      for (const k of kill) rm(k);
+    } catch (e) {}
   } catch (e) {}
 }
