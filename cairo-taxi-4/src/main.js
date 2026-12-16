@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b459';
+const BUILD = 'b461';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -629,6 +629,7 @@ async function boot() {
   });
   window.ct4PaintIntroLanguage?.();
   window.ct4BootPhase?.('ready');
+  window.__ct4Ready = true;   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
   progress(1, t('جاهز'));
   if(lobby&&!QA_REQUESTED)lobby.open();
   /* b305: «ابدأ» في شاشة الشرح لازم تدخّل المدينة على طول — كانت بتخفي الشرح بس
