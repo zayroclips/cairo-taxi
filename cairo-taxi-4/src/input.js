@@ -184,10 +184,6 @@ export function initInput(handlers = {}) {
         if (e.pointerType === 'mouse' || pid !== null) return;          // صباع تاني وقت السواقة = يتجاهل
         if (getControlsScheme() !== 'gestures') return;                 // وضع الأزرار = الإيماءات مقفولة
         if (!inZone(e.clientX, e.clientY)) return;
-        /* b539 (الإدارة): حماية دفاعية — لو حد شال touch-action:none من الـCSS يوم،
-           من غير preventDefault المتصفح هيسيب الإيماءة للسكرول ويلغيها. سلوك b538
-           سليم بدونها، دي شبكة أمان على الكانفس بس (مش على الأزرار). */
-        try { if (e.cancelable) e.preventDefault(); } catch (err) {}
         pid = e.pointerId; x0 = cx = e.clientX; y0 = e.clientY; t0 = performance.now(); maxMove = 0;
         lastY = e.clientY; lastT = t0; flickT = 0;
         input.drag = 0; input.gas = 1; input.gbrake = 0; input.gturbo = 0; input.ghand = 0;
@@ -195,7 +191,6 @@ export function initInput(handlers = {}) {
       });
       cv.addEventListener('pointermove', (e) => {
         if (e.pointerId !== pid) return;
-        try { if (e.cancelable) e.preventDefault(); } catch (err) {}
         const now = performance.now();
         const dy = e.clientY - y0;
         maxMove = Math.max(maxMove, Math.hypot(e.clientX - x0, e.clientY - y0));
