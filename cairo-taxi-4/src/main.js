@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b541';
+const BUILD = 'b542';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -2272,15 +2272,12 @@ function loop() {
     && !document.querySelector('.meta-root.on')
     && !(hud && hud.cardOpen && hud.cardOpen());
   if (hud && hud.setPausedChip) hud.setPausedChip(chipOn);
-  /* b390: شيب الفلوس في الهود (لاتيني بقاعدة المالك) كان بيبان مع بيل الفلوس في شاشة
-     الميتا (عربي) على نفس الشاشة — رقمين لنفس الحاجة. الشيب بيختفي ورا أي قايمة. */
+  /* b542 (المالك): الرقم في بيل المحفظة يفضل ظاهر في كل الشاشات والقوايم.
+     b390 كان بيخفيه ورا أي قايمة عشان مايتكررش مع بيل الميتا — بيل الميتا لسه فوقه
+     (z-index متساوي وهو بعدنا في الـDOM)، فالرقم مش بيتكرر، والقايمة الرئيسية بقى فيها رقم. */
   try {
     const cashEl = document.getElementById('cash');
-    if (cashEl) {
-      const menuUp = !!(document.querySelector('.meta-root.on') || elShown('chals') || elShown('garage') || elShown('lobby'));
-      const want = menuUp ? 'hidden' : 'visible';
-      if (cashEl.style.visibility !== want) cashEl.style.visibility = want;
-    }
+    if (cashEl && cashEl.style.visibility === 'hidden') cashEl.style.visibility = 'visible';
   } catch (e) {}
   /* b428: واللعبة واقفة ورا القوائم كان المشهد بيترسم ٦٠ مرة/ث بـ~٢٩٠ ألف مثلث —
      الـGPU كله مشغول والنص بيتلخبط. بقى فريم كل MENU_DIV. ?ct4menu=1 يرجّعه زي الأول. */
