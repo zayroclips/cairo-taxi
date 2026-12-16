@@ -13,7 +13,7 @@ import { createPassenger } from './passenger.js';
 const KEY = 'cairo-taxi4.wallet.v1';
 // مضاعف أجرة المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥ …) — بيتظبط من طبقة الميتا
 let vehFareMul = 1;
-const PICKUP_RANGE=7.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
+const PICKUP_RANGE=10.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
 // مدى طول المشوار (متر طريق) حسب عدد المشاوير المكتملة: المشوار الأول قصير، وبعده الطول العادي.
 // نفس الجدول بيستخدمه restock (وجهة الزبون المستني) وresetJob، فالأجرة في القائمة = الأجرة الفعلية.
 // لو عايز سلّم تدريجي بدل القفزة: [[160,340],[250,550],[350,750],[420,950]]
@@ -745,7 +745,11 @@ export function createJobs(scene, taxi, hud) {
         if(taken){ restock(taken,pos()); showWaiting(); }   // الخانة اللي اتاخدت بتتبدّل مش بتفضل واقفة
       }
       else if(close&&!road){
+        /* b512 (المالك/مينا): الركوب كان بيفشل لما العربية تكون جوّه الحلقة بس على الرصيف أو على
+           حدود الأسفلت. بقى لو اللاعب واقف جوّه الحلقة ببطء أكتر من ٢٫٥ ثانية، الراكب يركب. */
+        J.roadWait=(J.roadWait||0)+dt;
         say(tr('وقّف على الأسفلت جنب الراكب'));J.ringHint=false;
+        if(J.roadWait>2.5&&slowEnough){ const taken=J.slot; board(); if(taken){ restock(taken,pos()); showWaiting(); } }
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;

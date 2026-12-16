@@ -313,6 +313,15 @@ export class Taxi {
         this.body.setLinvel({ x: sp2.x - fx0 * ex, y: sp2.y, z: sp2.z - fz0 * ex }, true);
       }
     }
+    /* b513 (المالك/مينا): العربية كانت مابتلفش خالص على سرعة صفر — الدركسيون ميت وهي واقفة،
+       والتعليم بيقول «السهمين يمين وشمال للدركسيون». بقى ليها لفّة ركنة: تحت ١ م/ث وبدون بنزين
+       الجسم بيلف بمعدل صغير على محوره، فتقدر تعدّل اتجاهك وانت واقف. مش بتلمس اللفّة فوق ١ م/ث. */
+    if (Math.abs(spd) <= 1 && !this.airborne && Math.abs(inp.steer || 0) > 0.05 && !(inp.throttle > 0.2)) {
+      const curP = this.body.angvel();
+      const wantP = -(inp.steer || 0) * 2.2;
+      const nyP = curP.y + (wantP - curP.y) * Math.min(1, dt * 9);
+      this.body.setAngvel({ x: curP.x, y: nyP, z: curP.z }, true);
+    }
     // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
     // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي
     // عشان مفيش تقليب ولا انزلاق غريب.
