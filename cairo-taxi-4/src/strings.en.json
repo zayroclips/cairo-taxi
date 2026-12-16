@@ -1131,8 +1131,8 @@
     },
     {
       "key": "s0142",
-      "ar": "العربية اتضررت. المحطة بتصلّحها",
-      "en": "The car took damage. The station repairs it",
+      "ar": "العربية اتضررت. الورشة بتصلّحها",
+      "en": "The car took damage. The workshop repairs it",
       "where": [
         "src/economy.js"
       ]
@@ -3113,8 +3113,8 @@
     },
     {
       "key": "s0385",
-      "ar": "العربية اتضررت — الجراج بيصلّحها",
-      "en": "The car took damage — the garage repairs it",
+      "ar": "العربية اتضررت — الورشة بتصلّحها",
+      "en": "The car took damage — the workshop repairs it",
       "where": [
         "src/main.js"
       ]
