@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b520';
+const BUILD = 'b521';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1166,16 +1166,25 @@ async function boot() {
         /* b520: في triprun العربية تبدأ مواجهة الوجهة عشان اختبار التسليم يبقى ممكن من غير لف. */
         if (testMode === 'triprun') {
           /* b520: الدوران لازم يتظبط بعد ما اللعبة تثبّت العربية في مكانها (كان بيتمسح في نفس الفريم). */
-          const faceGoal = () => {
+          /* b521: الراكب راكب والعربية بتتحط على ٣٥ متر من حلقة النزول ومواجهة لها،
+             عشان اختبار التسليم والأجرة يخلص في نص دقيقة. */
+          const faceGoal = (place) => {
             try {
               const gg = jobs.goal(); if (!gg) return;
-              const t2 = taxi.body.translation();
+              let t2 = taxi.body.translation();
+              if (place) {
+                const dx = t2.x - gg.x, dz = t2.z - gg.z, L = Math.hypot(dx, dz) || 1;
+                const nx = gg.x + (dx / L) * 35, nz = gg.z + (dz / L) * 35;
+                taxi.body.setTranslation({ x: nx, y: 1.2, z: nz }, true);
+                taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+                t2 = { x: nx, z: nz };
+              }
               const gy = Math.atan2(gg.x - t2.x, gg.z - t2.z);
               taxi.body.setRotation({ x: 0, y: Math.sin(gy / 2), z: 0, w: Math.cos(gy / 2) }, true);
               taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
             } catch (e) {}
           };
-          setTimeout(faceGoal, 1200); setTimeout(faceGoal, 2000);
+          setTimeout(() => faceGoal(false), 1200); setTimeout(() => faceGoal(true), 3500); setTimeout(() => faceGoal(true), 6000);
         }
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
