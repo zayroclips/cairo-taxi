@@ -81,7 +81,7 @@ export function createScreens(opts) {
     const s = aud();
     if (opts.onMute) out.push(['mute', s && s.mute ? t('الصوت: مقفول') : t('الصوت: شغال')]);
     if (opts.onRadio) out.push(['radio', s && s.radioOn ? t('الراديو: شغال') : t('الراديو: مقفول')]);
-    if (opts.onStation) out.push(['station', t('محطة راديو تالية')]);
+    if (opts.onStation) out.push(['station', t('المحطة التالية')]);
     return out;
   }
 
@@ -92,7 +92,7 @@ export function createScreens(opts) {
     body.classList.remove('sfoot');   // وضع «محتوى بيسكرول + زرار ثابت» للتحكم بس
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
-      body.innerHTML = '<div class="shead"><div class="stitle">' + t('وقفة') + '</div>' +
+      body.innerHTML = '<div class="shead"><div class="stitle">' + t('إيقاف مؤقت') + '</div>' +
         '<button class="sclose" data-act="resume" aria-label="' + t('قفل') + '">×</button></div>' +
         '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
@@ -113,7 +113,7 @@ export function createScreens(opts) {
         (opts.qualities || []).map((q) => '<button data-q="' + q.k + '" class="' + (q.k === opts.quality() ? 'on' : '') + '">' + t(q.label) + '</button>').join('') +
         '</span></div>' +
         '<div class="srow"><b>' + t('الوقت') + '</b><span class="seg">' +
-        [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + t(l) + '</button>').join('') +
+        [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'عصر'], ['dusk', 'غروب'], ['night', 'ليل']].map(([k, l]) => '<button data-t="' + k + '" class="' + (k === opts.time() ? 'on' : '') + '">' + t(l) + '</button>').join('') +
         '</span></div>' +
         '<div class="srow"><b>' + t('اللغة') + '</b><span class="seg">' +
         '<button data-lang="ar" class="' + (getLang() === 'ar' ? 'on' : '') + '">' + t('عربي') + '</button>' +

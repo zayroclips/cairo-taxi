@@ -86,7 +86,7 @@ export function installTestMode(ctx) {
       return true;
     } catch (e) { return false; }
   };
-  let tries = 0, placed = false;
+  let tries = 0, placed = false, sinkAt = 0;
   const iv = setInterval(() => {
     const lb = document.getElementById('lobby');
     const it = document.getElementById('intro');
@@ -127,7 +127,17 @@ export function installTestMode(ctx) {
     }
     if (mode === 'sink') {
       if (tries++ > 20) { clearInterval(iv); return; }
-      if (tries === 2) sinkNow();
+      if (tries >= 2 && !sinkAt) { if (sinkNow()) sinkAt = performance.now(); }
+      if (sinkAt) {
+        let y = 99;
+        try { y = ctx.taxi().body.translation().y; } catch (e) {}
+        if (y > 0.7) {
+          const took = ((performance.now() - sinkAt) / 1000).toFixed(2);
+          const hud = ctx.hud();
+          if (hud && hud.toast) hud.toast('الحارس رجّعها في ' + took + ' ثانية (y=0.3 → ' + y.toFixed(2) + ')', 5000, 'info');
+          sinkAt = 0; clearInterval(iv);
+        }
+      }
       return;
     }
     if (tries++ > 60) { clearInterval(iv); return; }

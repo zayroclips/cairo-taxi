@@ -301,7 +301,7 @@ export function createHUD(opts) {
     const bp = document.createElement('button');
     bp.textContent = '☰';
     bp.title = tr('وقفة وقايمة');
-    bp.setAttribute('aria-label', tr('وقفة'));
+    bp.setAttribute('aria-label', tr('إيقاف مؤقت'));
     bp.onclick = () => { closePanel(); opts.onPause(); };
     (menuHost || sgrp).appendChild(bp);
   }
@@ -341,7 +341,7 @@ export function createHUD(opts) {
     b.onclick = () => opts.onStory();
     sgrp.appendChild(markSec(b));
   }
-  const tods = [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'غروب'], ['dusk', 'مغرب'], ['night', 'ليل']];
+  const tods = [['morning', 'صباح'], ['noon', 'ظهر'], ['sunset', 'عصر'], ['dusk', 'غروب'], ['night', 'ليل']];
   const tButtons = {};
   for (const [k, label] of tods) {
     const b = document.createElement('button');

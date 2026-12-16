@@ -19,7 +19,7 @@ export const PRESETS = {
     peds: 300, parked: 2, drawDist: 280, aniso: 2, reflections: false, grass: true
   },
   mobile: {
-    key:'mobile', label:'موبايل', labelEn:'MOBILE',
+    key:'mobile', label:'منخفض (موبايل)', labelEn:'MOBILE',
     scaling: 1.45, shadow: 0, shadowBlur: 0, ssao: false, ssaoSamples: 2,
     fxaa: false, bloom: false, glow: false, envIntensity: 0.85, texSize: 256,
     peds: 200, parked: 3, drawDist: 240, aniso: 4, reflections: false, grass: false
