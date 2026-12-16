@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b472" lang="ar" dir="rtl">
+<html data-build="b473" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -586,7 +586,7 @@ body.mapbig #ct4toast{display:none !important;}
   <div class="row">
     <div id="top">
       <div class="badge" id="street"><div class="ar">ميدان التحرير</div><div class="en">TAHRIR SQUARE</div></div>
-      <div class="badge" id="job"><div class="ar">استنى راكب…</div></div>
+      <div class="badge" id="job"><div class="ar">مستني راكب…</div></div>
       <button id="paxToggle" type="button">×</button>
       <div id="paxPanel"></div>
       <div id="menu"></div>
@@ -864,8 +864,8 @@ function L(ar, en) { return CT4_LANG === 'en' ? en : ar; }
 // The intro exists before the engine bundle, so it can handle both directions on its own.
 var EARLY = {
   'بنزين': 'Fuel', 'ضرر': 'Damage', 'تربو': 'Turbo', 'فرامل يد': 'Handbrake', 'كلاكس': 'Horn',
-  'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
-  'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
+  'مستني راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
+  'مستني راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'بنحمّل…': 'Loading…',
   "3 حاجات وتبقى عارف تلعب": "Three things and you're driving",
@@ -943,7 +943,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b472';
+  var B = 'b473';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -984,7 +984,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2862294, qa: 2967366 };
+    var bundleSizes = { normal: 2862307, qa: 2967379 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

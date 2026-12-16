@@ -697,12 +697,12 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+Math.round(nd)+tr(' م · وقّف جوّه الدايرة')));
+        if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+Math.round(nd)+tr(' م · وقّف جوّه الحلقة')));
         else say(tr('وقّف جنب أي راكب على الأسفلت، هيركب لوحده'));
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say(tr('قرّب ناحية الأسفلت عشان الراكب يركب'));
-      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدي لأقل من 20 كم/س، الراكب هيركب لوحده'));
+      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدّي لأقل من 20 كم/س، الراكب هيركب لوحده'));
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
@@ -744,7 +744,7 @@ export function createJobs(scene, taxi, hud) {
         if(taken){ restock(taken,pos()); showWaiting(); }   // الخانة اللي اتاخدت بتتبدّل مش بتفضل واقفة
       }
       else if(close&&!road){
-        say(tr('قف على الأسفلت جنب الراكب'));J.ringHint=false;
+        say(tr('وقّف على الأسفلت جنب الراكب'));J.ringHint=false;
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;

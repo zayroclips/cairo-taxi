@@ -293,7 +293,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div class="m-grid">
         <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي اليوم', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
-        <div class="m-mode"><b>${label('سابق الزمن', 'Time Trial')}</b><small>${label('من قايمة الوقفة','From the pause menu')}</small></div>
+        <div class="m-mode"><b>${label('تحدي الزمن', 'Time Trial')}</b><small>${label('من قايمة الوقفة','From the pause menu')}</small></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
@@ -418,7 +418,7 @@ export function createMeta(jobs, taxi, opts) {
     const tg = (d.target ? d.target() : ch.target);
     const pct = Math.min(100, Math.round((st.progress / tg) * 100));
     const ad = d.adAvailable();
-    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+200 جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
+    const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+200 ج.م') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2>${hdMenu()}</div>
       <div class="daily-card">
@@ -430,7 +430,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       ${ad ? `<div class="daily-card">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
-        <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شاهد إعلان لفتح تحدٍّ تاني النهاردة ببونص ×2')}</div>
+        <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×2')}</div>
         <div class="buy"><button data-ad="1" ${!st.bonusDone ? '' : 'disabled'}>${st.bonusDone ? tr('اتفتح خلاص') : tr('شاهد إعلان · بونص ×2')}</button></div>
       </div>
       <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>` : ''}
@@ -456,20 +456,20 @@ export function createMeta(jobs, taxi, opts) {
     const playRows = PLAYABLE.map((c) => {
       const st = medalStateOf(c.id) || { medals: {}, best: null };
       const en2 = getLang() === 'en';
-      const mn = en2 ? { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' } : { bronze: 'برونز', silver: 'فضة', gold: 'دهب' };
+      const mn = en2 ? { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' } : { bronze: 'برونز', silver: 'فضة', gold: 'ذهب' };
       const chips = ['bronze', 'silver', 'gold'].map((tier) => {
         const got = !!st.medals[tier];
         const col = got ? (tier === 'gold' ? '#f5c542' : tier === 'silver' ? '#cfd8e3' : '#c98a4b') : '#3a4653';
         return `<span style="color:${col};font-weight:800">${got ? '●' : '○'} ${mn[tier]}</span>`;
       }).join(' ');
-      const best = st.best == null ? (en2 ? 'no record' : 'مفيش رقم') : (st.kind === 'trial' ? st.best.toFixed(1) + (en2 ? 's' : ' ث') : st.best + (en2 ? ' pts' : ' نقطة'));
+      const best = st.best == null ? (en2 ? 'no record' : '—') : (st.kind === 'trial' ? st.best.toFixed(1) + (en2 ? 's' : ' ث') : st.best + (en2 ? ' pts' : ' نقطة'));
       return `<li class="m-up m-playable"><bdi dir="${label('rtl','ltr')}">${c.icon} ${label(c.name, tr(c.name))}</bdi>
       <small>${label(c.desc, tr(c.desc))}</small>
-      <small style="display:block;margin-top:4px;font-size:11px">${chips} · ${en2 ? 'best' : 'أفضل'}: <b>${best}</b></small>
+      <small style="display:block;margin-top:4px;font-size:11px">${chips} · ${en2 ? 'best result' : 'أفضل نتيجة'}: <b>${best}</b></small>
       <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2>${hdMenu()}</div>
-      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ٣٠ هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
+      <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ30 هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
       <ol class="m-challenge-list m-play-list">${playRows}</ol>
       <ol class="m-challenge-list">${rows}</ol></div>`;

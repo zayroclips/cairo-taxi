@@ -14,7 +14,7 @@ export const CHALLENGES = [
   { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '4 بوابات في شوارع وسط البلد.' },
   { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
   { id: 'drift-night', kind: 'drift', name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
-  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية بين الزحمة.' },
+  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية في الزحمة.' },
   { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '5 بوابات على أطول شارع.' }
 ];
 
@@ -54,7 +54,7 @@ function tierOf(c, value) {
   if (better(value, lim.bronze)) return 'bronze';
   return null;
 }
-const TIER_NAME = { bronze: 'برونز', silver: 'فضة', gold: 'دهب' };
+const TIER_NAME = { bronze: 'برونز', silver: 'فضة', gold: 'ذهب' };
 const TIER_NAME_EN = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 
 /* b390: قراءة حالة الميداليات من أي شاشة تانية (شاشة التحديات في الميتا) — نفس التخزين. */
@@ -278,7 +278,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     }
     /* b442: الميدالية والجنيه كانوا عربي متجمّدين، فسطر نتيجة التحدي الإنجليزي كان
        بيطلع «· ميدالية دهب · +150 ج.م» وسط نص إنجليزي. */
-    const medalEn = { 'دهب': 'Gold', 'فضة': 'Silver', 'برونز': 'Bronze' };
+    const medalEn = { 'ذهب': 'Gold', 'فضة': 'Silver', 'برونز': 'Bronze' };
     const tail = ok ? ((medal ? (isEn() ? ' · ' + (medalEn[TIER_NAME[medal]] || 'Gold') + ' medal' : ' · ميدالية ' + TIER_NAME[medal]) : '') + (reward ? ' · +' + reward + (isEn() ? ' EGP' : ' ج.م') : '')) : '';
     /* b448: ✅/❌ كانوا بيطلعوا مربع فاضي (الخط مش فيه الإيموجي). بقى حرف في دايرة
        ملونة مرسومة بالـCSS — مضمون على أي خط. */
