@@ -100,7 +100,7 @@ export function createRescue(opts) {
   }
 
   const goalPt = opts.goal;
-  let sunkT = 0;
+  let sunkT = 0, rescueCool = 0, streak = 0;
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
     if(reason==='auto'&&noAuto)return null;
@@ -287,9 +287,14 @@ export function createRescue(opts) {
        ٠٫٨٩ ↔ ١٫٢ كل فريم). */
     let bodyY = p.y;
     try { bodyY = taxi.body.translation().y; } catch (e) {}
-    if (bodyY < 0.6) sunkT += dt; else sunkT = 0;
-    if (sunkT >= 0.5) {
+    /* b536 (المالك/مينا): فرق مطلق مش نزول بس — العربية بتطلع الرصيف على y=1.2
+       (الطريق 0.79) وبتقف. فوق أو تحت، الاتنين زنقة. */
+    if (Math.abs(bodyY - 0.79) > 0.2) sunkT += dt; else { sunkT = 0; streak = 0; }
+    if (rescueCool > 0) rescueCool -= dt;
+    if (sunkT >= 0.5 && rescueCool <= 0) {
       sunkT = 0;
+      rescueCool = 3;
+      streak++;
       const nr = nearestRoad(p.x, p.z);
       if (nr) {
         place(nr.x, nr.z, nr.axis === 'z' ? 0 : Math.PI / 2);
@@ -298,7 +303,9 @@ export function createRescue(opts) {
                  to: { x: Math.round(nr.x * 10) / 10, z: Math.round(nr.z * 10) / 10 },
                  moved: Math.round(Math.hypot(nr.x - p.x, nr.z - p.z)), street: nr.street, reason: 'sunk', fare: !!(opts.inFare && opts.inFare()) };
         log.push(last); if (log.length > 30) log.shift();
-        if (hud && hud.toast) hud.toast('رجّعتك للطريق', 2000, 'warn', 'rescue');
+        /* التوست مرة واحدة في السلسلة: كل نداء بيرفع مؤقّت نفس النص في hud.toast،
+           فالسحب المتكرر كان بيخلّي الرسالة على الشاشة للأبد (مينا: +٧٠ ثانية). */
+        if (hud && hud.toast && streak === 1) hud.toast('رجّعتك للطريق', 2000, 'warn', 'rescue');
         return;
       }
     }

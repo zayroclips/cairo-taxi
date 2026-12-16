@@ -304,7 +304,7 @@ export function createMeta(jobs, taxi, opts) {
       <div style="height:6px"></div>
       <button class="m-btn" data-go="close">${label('كمّل اللعب', 'Resume')}</button>
       <div style="height:8px"></div>
-      <button class="m-btn" data-go="menu" style="background:#16202b;color:#e9f0f6;border:1px solid #2b3d4e">${label('الصفحة الرئيسية', 'Main menu')}</button>
+      <button class="m-btn" data-go="menu" style="background:#16202b;color:#e9f0f6;border:1px solid #2b3d4e">${label('القائمة الرئيسية', 'Main menu')}</button>
     </div>`;
     wire();
   }

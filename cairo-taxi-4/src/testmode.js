@@ -6,6 +6,13 @@ export function installTestMode(ctx) {
   try { mode = new URLSearchParams(location.search).get('test'); } catch (e) { return; }
   if (mode !== 'pickup' && mode !== 'triprun' && mode !== 'sink') return;
 
+  /* b536 (الإدارة/صوفيا): ?test=triprun&dist=8 — مسافة النقل من الوجهة قابلة للتحديد. */
+  let dist = 35;
+  try {
+    const dv = Number(new URLSearchParams(location.search).get('dist'));
+    if (isFinite(dv) && dv >= 5 && dv <= 200) dist = dv;
+  } catch (e) {}
+
   const enterCity = () => {
     try {
       const it = document.getElementById('intro');
@@ -34,7 +41,7 @@ export function installTestMode(ctx) {
       /* ٣٥ متر من الوجهة ومواجه لها — تسليم في نص دقيقة */
       const dbg = jobs.debug ? jobs.debug() : null;
       const ax = dbg && dbg.pick ? dbg.pick.axis : 'x';
-      const ox = ax === 'x' ? -35 : 0, oz = ax === 'x' ? 0 : -35;
+      const ox = ax === 'x' ? -dist : 0, oz = ax === 'x' ? 0 : -dist;
       x = g.x + ox; z = g.z + oz;
       yaw = Math.atan2(g.x - x, g.z - z);
     } else {
@@ -96,13 +103,13 @@ export function installTestMode(ctx) {
         if (taxi2 && taxi2.body && g2) {
           const dx = taxi2.body.translation().x - g2.x, dz = taxi2.body.translation().z - g2.z;
           const L = Math.hypot(dx, dz) || 1;
-          const nx = g2.x + (dx / L) * 35, nz = g2.z + (dz / L) * 35;
+          const nx = g2.x + (dx / L) * dist, nz = g2.z + (dz / L) * dist;
           const yaw2 = Math.atan2(g2.x - nx, g2.z - nz);
           taxi2.body.setTranslation({ x: nx, y: 1.2, z: nz }, true);
           taxi2.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
           taxi2.body.setRotation({ x: 0, y: Math.sin(yaw2 / 2), z: 0, w: Math.cos(yaw2 / 2) }, true);
           const hud2 = ctx.hud();
-          if (hud2 && hud2.toast) hud2.toast('وضع الاختبار: الراكب راكب وأنت 35 متر من الوجهة', 4000, 'info');
+          if (hud2 && hud2.toast) hud2.toast('وضع الاختبار: الراكب راكب وأنت ' + dist + ' متر من الوجهة', 4000, 'info');
         }
       } catch (e) {}
       setTimeout(() => clearInterval(iv), 2000);

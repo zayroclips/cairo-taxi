@@ -98,14 +98,14 @@ export function createScreens(opts) {
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
         '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
         '<button class="sbtn" data-act="rescue">' + t('استعادة العربية') + '</button>' +
-        '<button class="sbtn" data-act="lobby">' + t('الصفحة الرئيسية') + '</button>' +
+        '<button class="sbtn" data-act="lobby">' + t('القائمة الرئيسية') + '</button>' +
         (extra ? '<div class="ssec">' + t('اللعب') + '</div>' + extra : '') +
         (opts.onControlsScheme ? '<div class="srow"><b>' + t('طريقة التحكم') + '</b><span class="seg">' +
           '<button data-ctl="gestures" class="' + (opts.controlsScheme() === 'gestures' ? 'on' : '') + '">' + t('إيماءات (إيد واحدة)') + '</button>' +
           '<button data-ctl="buttons" class="' + (opts.controlsScheme() === 'buttons' ? 'on' : '') + '">' + t('أزرار') + '</button>' +
           '</span></div>' : '') +
         '<button class="sbtn" data-act="about">' + t('عن اللعبة') + '</button>' +
-        '<button class="sbtn" data-act="main">' + t('رجوع للبداية') + '</button>';
+        '<button class="sbtn" data-act="main">' + t('ابدأ من جديد') + '</button>';
     } else if (name === 'settings') {
       body.innerHTML = '<div class="stitle">' + t('الإعدادات') + '</div>' +
         volRow('master', t('الصوت العام')) + volRow('engine', t('الموتور')) + volRow('radio', t('الراديو')) +
