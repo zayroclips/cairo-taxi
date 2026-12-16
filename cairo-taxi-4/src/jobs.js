@@ -293,6 +293,7 @@ export function createJobs(scene, taxi, hud) {
     }
   }
   const paxModel = createPassenger(scene);
+  let assistDir = 0;
   let walkAway = null;   // الراكب اللي نزل ومشي (لما الوقت يخلص)
 
   // ---------- عربية الهروب (المطاردة) ----------
@@ -931,7 +932,14 @@ export function createJobs(scene, taxi, hud) {
       const dot = v.x * dx + v.z * dz;
       const ang = Math.atan2(cross, dot);
       if (Math.abs(ang) < 0.10) return false;
-      const nudge = Math.max(-0.34, Math.min(0.34, ang * 0.85)) * ASSIST_SIGN;
+      /* b519 (المالك/مينا): لما الهدف يبقى ورا العربية بالظبط، الزاوية بتقلب بين +π و−π كل فريم
+         فالمساعدة بتبقى تلف يمين وشمال والعربية بتترنح مكانها. بقى الاتجاه بيتقفل أول ما الهدف
+         يبقى ورا (|ang| > ٢ راديان) ويفضل ثابت لحد ما الزاوية تصغر — لفّة واحدة نضيفة. */
+      let dir = ang >= 0 ? 1 : -1;
+      if (Math.abs(ang) > 2.0) { if (!assistDir) assistDir = dir; dir = assistDir; }
+      else assistDir = dir;
+      const mag = Math.min(Math.abs(ang), 2.2);
+      const nudge = Math.max(-0.34, Math.min(0.34, mag * 0.85)) * dir * ASSIST_SIGN;
       inp.steer = Math.max(-1, Math.min(1, inp.steer + nudge));
       return true;
     },
