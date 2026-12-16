@@ -317,10 +317,12 @@ export class Taxi {
        والتعليم بيقول «السهمين يمين وشمال للدركسيون». بقى ليها لفّة ركنة: تحت ١ م/ث وبدون بنزين
        الجسم بيلف بمعدل صغير على محوره، فتقدر تعدّل اتجاهك وانت واقف. مش بتلمس اللفّة فوق ١ م/ث. */
     if (Math.abs(spd) <= 1 && !this.airborne && Math.abs(inp.steer || 0) > 0.05 && !(inp.throttle > 0.2)) {
-      const curP = this.body.angvel();
-      const wantP = -(inp.steer || 0) * 2.2;
-      const nyP = curP.y + (wantP - curP.y) * Math.min(1, dt * 9);
-      this.body.setAngvel({ x: curP.x, y: nyP, z: curP.z }, true);
+      /* b520: setAngvel كانت بتدي نبضة واحدة والعربية ترجع تثبت (الفيزيا بتقاوم وهي واقفة).
+         بقى بنلف الجسم نفسه بمعدل ثابت — لفّة مستمرة تقدر تلف ١٨٠° وانت واقف. */
+      const q0 = this.body.rotation();
+      const yaw0 = Math.atan2(2 * (q0.w * q0.y + q0.x * q0.z), 1 - 2 * (q0.y * q0.y + q0.z * q0.z));
+      const yaw1 = yaw0 + (-(inp.steer || 0)) * 0.8 * dt;
+      this.body.setRotation({ x: 0, y: Math.sin(yaw1 / 2), z: 0, w: Math.cos(yaw1 / 2) }, true);
     }
     // مساعد لفّة: اللفة على الفيزيا الخام بتطلع واسعة (0.6 g) لأن الجريب هو اللي بيحددها.
     // بنضبط معدل الدوران على هندسة التوجيه (R = L / tan δ) بس بسقف تسارع جانبي

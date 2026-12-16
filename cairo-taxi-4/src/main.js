@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b519';
+const BUILD = 'b520';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1163,6 +1163,20 @@ async function boot() {
         const yaw = ax === 'x' ? Math.PI / 2 : 0;
         const b = taxi.body;
         b.setTranslation({ x: bx, y: 1.2, z: bz }, true);
+        /* b520: في triprun العربية تبدأ مواجهة الوجهة عشان اختبار التسليم يبقى ممكن من غير لف. */
+        if (testMode === 'triprun') {
+          /* b520: الدوران لازم يتظبط بعد ما اللعبة تثبّت العربية في مكانها (كان بيتمسح في نفس الفريم). */
+          const faceGoal = () => {
+            try {
+              const gg = jobs.goal(); if (!gg) return;
+              const t2 = taxi.body.translation();
+              const gy = Math.atan2(gg.x - t2.x, gg.z - t2.z);
+              taxi.body.setRotation({ x: 0, y: Math.sin(gy / 2), z: 0, w: Math.cos(gy / 2) }, true);
+              taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+            } catch (e) {}
+          };
+          setTimeout(faceGoal, 1200); setTimeout(faceGoal, 2000);
+        }
         b.setLinvel({ x: 0, y: 0, z: 0 }, true);
         b.setAngvel({ x: 0, y: 0, z: 0 }, true);
         b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);

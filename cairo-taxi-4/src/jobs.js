@@ -769,7 +769,7 @@ export function createJobs(scene, taxi, hud) {
          بعيد عن الوجهة وياخد أجرة. بقى بنحسب «التقدّم» = مجموع الاقتراب من الوجهة بس. */
       {
         const dGoal = dist(J.legs[J.leg]);
-        if (J.lastDGoal != null) { const dd = J.lastDGoal - dGoal; if (dd > 0) J.prog = (J.prog || 0) + dd; }
+        if (J.lastDGoal != null) { J.prog = Math.max(0, (J.prog || 0) + (J.lastDGoal - dGoal)); }
         J.lastDGoal = dGoal;
       }
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
