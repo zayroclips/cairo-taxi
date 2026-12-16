@@ -33,7 +33,9 @@ export function isPhone() {
   /* b465: أي إشارة موبايل كفاية — لمس، أو عرض أقل من ٦٠٠، أو dpr أكبر من ٢.
      قبل كده جهاز لمس بعرض ٧٦٨ (تابلت/موبايل بوضع أفقي) كان بياخد preset أعلى،
      والمباني في الـpreset الأعلى هندستها كاملة — ١٦٠ ألف مثلث بقت ٣٢٠ ألف. */
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || touch || vw < 600 || dpr > 2 || vw <= 520;
+  /* b466: اللمس لوحده مش كفاية — لابتوب بشاشة لمس مش موبايل. اللمس بيعني موبايل
+     لما يكون معاه عرض صغير (< ٩٠٠). التليفونات كلها بتتمسك من dpr > ٢ أو العرض. */
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || vw < 600 || dpr > 2 || (touch && vw < 900) || vw <= 520;
 }
 export function detectPreset() {
   const ua = navigator.userAgent || '';
