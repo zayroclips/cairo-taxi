@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b515';
+const BUILD = 'b516';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -273,7 +273,10 @@ async function boot() {
   /* b458: الفيزياء بتتحمّل بعد ما المدينة والمشهد اتبنوا — مش قبلهم.
      على نت بطيء الملف (1.44MB) كان بينافس الباندل على نفس الأنبوب،
      فالاتنين كانوا بيتقاسمروا العرض. دلوقتي بينزل بعد ما الباندل خلص. */
-  try { await initRapierWasm(undefined, 20000); }
+  /* b516 (المالك/مينا): المهلة كانت ٢٠ ثانية — على نت موبايل بطيء الملف (١٫٤ ميجا) كان بيعدّي
+     العشرين، فاللعبة ترمي المحاولة وتنزّله تاني من الأول: ٢٠ + ٢٠ = ~٤٠ ثانية واللاعب شايف
+     «بنحاول نشغّل محرك الفيزياء تاني…». المهلة بقت ٤٥ ثانية عشان المحاولة الأولى تكمّل. */
+  try { await initRapierWasm(undefined, 45000); }
   catch (firstError) {
     console.warn('Rapier first attempt failed', firstError);
     window.ct4BootPhase?.('wasm', { retry:true });
