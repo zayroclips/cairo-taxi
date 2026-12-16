@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b502';
+const BUILD = 'b503';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2383,7 +2383,7 @@ function loop() {
     if (es.fuel > 25) fuelWarnShown = false;
     // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
     // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
-    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الجراج بيصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
+    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الورشة بتصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
   }
   tuneRenderScale(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);

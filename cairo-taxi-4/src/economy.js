@@ -485,7 +485,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel > 25) warnFuel = false;
     if (E.dmg > 0.8 && !warnDmg) { warnDmg = true; say(t('العربية تعبانة')); }
     if (E.dmg < 0.6) warnDmg = false;
-    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say(t('العربية اتضررت. المحطة بتصلّحها')); }
+    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say(t('العربية اتضررت. الورشة بتصلّحها')); }
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
