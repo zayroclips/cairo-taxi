@@ -11,7 +11,7 @@ import { RACE_CFG } from './race/constants.js';
 import { buildTrackFromStreets } from './race/track.js';
 import { buildBarriers } from './race/barriers.js';
 import { commitReward } from './race/rewards.js';
-import { isEn } from './i18n.js';
+import { isEn, num } from './i18n.js';
 
 const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
 
@@ -205,7 +205,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   /* b441: الأسماء كانت عربي متجمّد، فكانت بتطلع في كارت النتيجة الإنجليزي
      («. أنت ·»، «. الخصم ١»). بقت حسب اللغة. */
-  const NAMES_AR = { me: 'أنت', ai0: 'الخصم ١', ai1: 'الخصم ٢', ai2: 'الخصم ٣' };
+  const NAMES_AR = { me: 'أنت', ai0: 'المنافس ١', ai1: 'المنافس ٢', ai2: 'المنافس ٣' };
   const NAMES_EN = { me: 'You', ai0: 'Rival 1', ai1: 'Rival 2', ai2: 'Rival 3' };
   const nmOf = (id) => (isEn() ? NAMES_EN : NAMES_AR)[id] || id;
   const finishTimes = {};
@@ -309,7 +309,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   /* b367: أرقام عربية في واجهة عربية — الأرقام اللاتينية وسط نص عربي بتكسر الترتيب البصري. */
   /* b464: أرقام لاتينية في كل حاجة (قرار main بعد تدقيق الترجمة) */
-  const digits = (s) => String(s);
+  /* b528 (الإدارة/صوفيا): كل رقم في الواجهة العربية عربي — كان بيرجّع لاتيني
+     فطلّع «2 لفّات · 8 بوابات» وسط شاشة عربية. num() في i18n بتحوّل حسب اللغة. */
+  const digits = (s) => num(s);
   /* b423: عزل ثنائي الاتجاه — أي رقم أو وقت بيتلف بـspan اتجاهه LTR عشان مايتقلبش
      في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
   const iso = (s) => '<span class="nb">' + s + '</span>';
@@ -504,7 +506,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function start(nLaps) {
     /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
     if (racesToday() >= FULL_RACES) {
-      try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك (٣ من ٣) — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
+      try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك الثلاثة — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
       syncAttempts();
       return false;
     }

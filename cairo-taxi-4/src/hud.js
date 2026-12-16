@@ -42,7 +42,7 @@ export function createHUD(opts) {
     paxWasIdle = (st === 'idle');
     if (tog) {
       tog.style.display = 'block';   // '' كان بيرجّع display:none من الـCSS فالزرار ما كانش بيبان خالص
-      const want = paxCollapsed ? (isEn() ? (list.length + ' passengers nearby · tap') : (list.length + ' ركاب قريبين — اضغط')) : '×';
+      const want = paxCollapsed ? (isEn() ? (list.length + ' passengers nearby · tap') : (num(list.length) + ' ركاب قريبين · اضغط')) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
     syncPaxChip();
@@ -53,8 +53,8 @@ export function createHUD(opts) {
     paxSig = sig;
     paxEl.innerHTML = '<div class="ph">' + (isEn() ? 'Choose a passenger' : tr('اختار راكب')) + '</div>' + list.map(o =>
       '<button data-pax="' + o.id + '"><b><span>' + o.name + '</span><em>' + (o.fare ? '~' + money(o.fare, 'hud') : '—') + '</em></b>' +
-      '<i><u class="k-' + (o.kindId || 'normal') + '">' + tr(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road || '—') + ' م')) + '</i>' +
-      '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + o.dist + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + o.tipExp)) : '') + '</s></button>').join('');
+      '<i><u class="k-' + (o.kindId || 'normal') + '">' + tr(o.kind || 'عادي') + '</u>' + (isEn() ? (' · ' + (o.road || '—') + ' m') : (' · ' + (o.road ? num(o.road) : '—') + ' م')) + '</i>' +
+      '<s>' + (isEn() ? ('You: ' + o.dist + ' m') : ('عليك ' + num(o.dist) + ' م')) + (o.tipExp ? (isEn() ? (' · Tip ~' + o.tipExp) : (' · بقشيش ~' + num(o.tipExp))) : '') + '</s></button>').join('');
     paxEl.classList.add('on');
   }
   let paxLocked = false;   // الخريطة الكبيرة مفتوحة = البانل مقفول وميقدرش يرجع لوحده
@@ -687,11 +687,11 @@ export function createHUD(opts) {
   try {
     const qs0 = new URLSearchParams(__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' ? location.search : '');
     if (qs0.has('card')) {
-      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة 2 · خبطة 1' }), 900);
+      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة ٢ · خبطة ١' }), 900);
     }
     if (qs0.has('cardshare')) {
       setTimeout(() => {
-        tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 1, violDetail: 'لجنة 1' });
+        tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 1, violDetail: 'لجنة ١' });
         setTimeout(() => { const b = document.getElementById('ct4cardShare'); if (b) b.click(); }, 500);
       }, 900);
     }
@@ -736,7 +736,7 @@ export function createHUD(opts) {
     stHandlers = info;
     /* b454: لو المحطة بعيدة (٤٠–٦٠ متر) الصف بيبان بالمسافة والزرار مقفول */
     const f = info.far
-      ? (tr('تعبئة') + ' · ' + info.dist + (isEn() ? ' m' : ' م'))
+      ? (tr('تعبئة') + ' · ' + num(info.dist) + (isEn() ? ' m' : ' م'))
       : (info.fuelCost > 0 ? (tr('تعبئة') + ' · ' + money(info.fuelCost)) : tr('تعبئة مجانية'));
     if (f !== stFuelTxt) { stFuelBtn.textContent = f; stFuelTxt = f; }
     stFuelBtn.style.display = info.fuel < 99.5 ? 'inline-block' : 'none';
@@ -908,8 +908,8 @@ export function createHUD(opts) {
         if (fuelLbl) {
           /* b454: تحت ٢٥٪ بيقول أقرب محطة فين — ٣ محطات في مدينة كبيرة واللاعب تايه */
           const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0;
-          const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069' +
-            (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + o.stationDist + ' م') : '');
+          const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + num(Math.round(fv)) + (isEn() ? '%' : '\u066a') + '\u2069' +
+            (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + num(o.stationDist) + ' م') : '');
           if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; }
         }
       }
@@ -943,7 +943,7 @@ export function createHUD(opts) {
       const w = Math.round(Math.max(0, Math.min(1, meter)) * 100);
       if (w !== turboW) {
         turbBar.style.width = w + '%'; turboW = w;
-        if (turbLbl) { const nx = (isEn() ? 'Nitro ' : 'نيترو ') + '\u2066' + w + '%\u2069'; if (nx !== turbTxt) { turbTxt = nx; turbLbl.textContent = nx; } }
+        if (turbLbl) { const nx = (isEn() ? 'Nitro ' : 'نيترو ') + '\u2066' + num(w) + (isEn() ? '%' : '\u066a') + '\u2069'; if (nx !== turbTxt) { turbTxt = nx; turbLbl.textContent = nx; } }
       }
       const box = turbBar.parentNode;
       if (box && box.classList.contains('on') !== !!active) box.classList.toggle('on', !!active);
@@ -978,7 +978,7 @@ export function createHUD(opts) {
       if ((padTick = (padTick + 1) % 12) === 0) syncPadTop();
       const kv = Math.round(Math.abs(taxi.speed) * 3.6);
       curKmh = kv;
-      if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = kv; }
+      if (kv !== lastKmh) { lastKmh = kv; kmh.textContent = num(kv); }
       const s = streetAt(taxi.root.position.x, taxi.root.position.z);
       const streetKey = s.id + (isEn() ? ':en' : ':ar');
       if (streetKey !== lastStreet) {

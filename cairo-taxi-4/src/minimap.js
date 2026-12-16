@@ -1,7 +1,7 @@
 // خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
 // بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
 import { STREETS, AREA, SQUARE, streetAt } from './city.js';
-import { t as tr, isEn } from './i18n.js';
+import { t as tr, isEn, num } from './i18n.js';
 const streetLabel = s => s ? (isEn() ? s.en : s.ar) : '';
 
 export function createMinimap(opts) {
@@ -103,7 +103,7 @@ export function createMinimap(opts) {
     return '<span style="display:inline-flex;align-items:center;gap:5px">' +
       '<span style="flex:0 0 13px;width:13px;height:13px;border-radius:50%;background:' + color + ';color:#06131c;' +
       'font:900 9px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
-      '<span style="white-space:nowrap">' + label + (extra == null || extra === '' ? '' : ' <span style="opacity:.85;font-variant-numeric:tabular-nums">' + extra + '</span>') + '</span></span>';
+      '<span style="white-space:nowrap">' + label + (extra == null || extra === '' ? '' : ' <span style="opacity:.85;font-variant-numeric:tabular-nums">' + num(extra) + '</span>') + '</span></span>';
   }
   const swatch = (color) => '<span style="flex:0 0 16px;width:16px;height:10px;border-radius:2px;background:' + color + '"></span>';
 
@@ -122,7 +122,7 @@ export function createMinimap(opts) {
     /* b523 (صوفيا/المالك): الألوان الأربعة في صف واحد رفيع بدل ٤ صفوف — الدليل بقى يدخل كامل. */
     h += '<div style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:10.5px;white-space:nowrap">';
     h += swatch('rgba(32,183,176,.95)') + '<span>' + (EN ? 'Corniche' : 'الكورنيش') + '</span>';
-    h += swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main' : 'رئيسي') + '</span>';
+    h += swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main' : 'شارع رئيسي') + '</span>';
     h += swatch('rgba(168,148,104,.95)') + '<span>' + (EN ? 'Square' : 'ميدان') + '</span>';
     h += swatch('#1b6fa8') + '<span>' + (EN ? 'Nile' : 'النيل') + '</span>';
     h += '</div>';

@@ -699,12 +699,12 @@ export function createJobs(scene, taxi, hud) {
       if(!best){
         let nd=1e9;
         for(const w of waiting) if(w.pick){const dd=Math.min(dist(w.pick.walk),dist(w.pick)); if(dd<nd)nd=dd;}
-        if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+Math.round(nd)+tr(' م · وقّف جوّه الحلقة')));
+        if(nd<1e9)say(isEn() ? ('Move closer · '+Math.round(nd)+' m · stop in circle') : (tr('قرّب · ')+num(Math.round(nd))+tr(' م · وقّف جوّه الحلقة')));
         else say(tr('وقّف جنب أي راكب على الأسفلت، هيركب لوحده'));
         // تعليمة «قرّب من الزبون» مكتوبة في سطر الركن اللي فوق (بمسافة حيّة) — مفيش توست بيقولها تاني.
       }
       else if(!streetPickupRoad(p,best.pick))say(tr('قرّب ناحية الأسفلت عشان الراكب يركب'));
-      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدّي لأقل من 20 كم/س، الراكب هيركب لوحده'));
+      else if(speed>BOARD_SPEED)say(isEn() ? 'Slow down below 20 km/h and the passenger gets in' : tr('هدّي لأقل من ٢٠ كم/س، الراكب هيركب لوحده'));
       else {
         const pickup=best.pick;
         // نفس الاسم والوجهة اللي ظاهرين في candidates() (قبل كده كانوا بيتولّدوا عشوائي)
@@ -754,8 +754,8 @@ export function createJobs(scene, taxi, hud) {
       }else if(close){
         if (!J.ringHint) {
           J.ringHint = true;
-          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : tr('وقّف جوّه الحلقة (أقل من 20 كم/س) عشان تركّب الراكب'), 3200, 'warn');
-          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : tr('وقّف جوّه الحلقة — أقل من 20 كم/س — عشان تركّب الراكب'));
+          if (hud && hud.toast) hud.toast(isEn() ? 'Stop inside the circle (under 20 km/h) to pick up the passenger' : tr('وقّف جوّه الحلقة (أقل من ٢٠ كم/س) عشان تركّب الراكب'), 3200, 'warn');
+          say(isEn() ? 'Stop inside the circle — under 20 km/h — to pick up the passenger' : tr('وقّف جوّه الحلقة — أقل من ٢٠ كم/س — عشان تركّب الراكب'));
         }
       } else {
         J.ringHint = false;
@@ -829,9 +829,9 @@ export function createJobs(scene, taxi, hud) {
           J.leg++; markAt(J.legs[J.leg], true);
           J.limit += 20;
           J.announceUntil = simMs + 4500;
-          if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : tr('وقفة جديدة · ')) + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : tr(' · +20 ثانية')), 4200, 'good');
+          if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : tr('وقفة جديدة · ')) + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : tr(' · +٢٠ ثانية')), 4200, 'good');
           if (aud && aud.say) aud.say(tr('خدني ') + J.legs[J.leg].place + tr(' كمان'));
-          say(tr('وقفة ') + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + tr(' · +20 ث'));
+          say(tr('وقفة ') + (J.leg + 1) + '/' + J.legs.length + ' — ' + J.legs[J.leg].place + tr(' · +٢٠ ث'));
         } else finish(true);
       } else if (left <= 0) {
         // العداد خلص: الراكب نزل ومشي — مش يفضل الـHUD واقف على «0 ث» للأبد

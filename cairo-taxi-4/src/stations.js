@@ -136,7 +136,7 @@ function makeAtlas(scene, V) {
     fill(0, 256, 512, 256, V.pylonBg);
     fill(0, 256, 512, 14, V.fasciaTrim);
     txt(V.mark, 256, 352, '700 100px Cairo, sans-serif', V.onPylon, 460, true);
-    txt('24 ساعة · 24H', 256, 452, '700 38px Cairo, sans-serif', V.onPylonDim, 430, true);
+    txt('٢٤ ساعة · ٢٤H', 256, 452, '700 38px Cairo, sans-serif', V.onPylonDim, 430, true);
     // 3) لوحة الأسعار — الدرجات المصرية
     fill(512, 256, 512, 512, '#0b1016');
     fill(512, 256, 512, 74, V.fascia);
