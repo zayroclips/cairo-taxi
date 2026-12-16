@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b523';
+const BUILD = 'b524';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -746,6 +746,7 @@ async function boot() {
   try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
   window.__ct4 = {
     build: BUILD,
+    raceApi: () => (qaActive() ? race : null),
     pad: (on) => {
       if (!qaActive()) return null;
       padOn = on !== false;

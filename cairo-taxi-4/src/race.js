@@ -629,9 +629,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
     }
 
-    /* ٩٫٣: مكافأة السرعة = min(60, (par − الزمن) × 2.5)، وpar = طول الحلبة ÷ 25. */
+    /* ٩٫٣ + b524 (مراجعة كلود): مكافأة السرعة = min(speedBonusMax, round((par − الزمن) × speedPerSec))،
+       وpar = (طول اللفّة ÷ parSpeed) × (اللفّات ÷ ٢). كانت طول اللفّة بس، فالسباق
+       بلفّتين كان بياخد مكافأة أكبر من مستحقّه. */
     const RC = RACE_CFG.rewards;
-    const par = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
+    const par = CUM.len ? (CUM.len / RACE_CFG.parSpeed) * (Math.max(1, laps) / 2) : 0;
     const speedBonus = par > 0 ? Math.min(RC.speedBonusMax, Math.round(Math.max(0, par - secs) * RC.speedPerSec)) : 0;
     const prevBest = ensureBest();
     const newRecord = !dnf && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
@@ -765,8 +767,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        بيقعد ينتظر نتيجة مفيش. دلوقتي أول ما الخصوم كلهم يخلصوا، السباق يقفل بخسارة
        وبنفس معادلة الجايزة بتاعة المركز اللي هو فيه. */
     if (ai.length && CUM.len) {
+      /* b524 (مراجعة كلود، باج ١): كان بيقارن بطول **لفة واحدة** بينما الخصوم
+         بيسجّلوا الخلاص عند laps×الطول — فالسباق كان بيقفل «خسارة» واللاعب لسه
+         بيلعب اللفّة التانية. المقارنة بقت بإجمالي السباق. */
+      const goalLen = Math.max(1, laps) * CUM.len;
       let allDone = true;
-      for (const a of ai) { if ((a.total || 0) < CUM.len) { allDone = false; break; } }
+      for (const a of ai) { if ((a.total || 0) < goalLen) { allDone = false; break; } }
       /* المركز وقت الإغلاق = عدد الخصوم اللي خلّصوا + ١ — مش من finishOrder لأن
          آخر خصم ممكن يكون عدّى الخط في نفس الفريم قبل ما يتسجل. */
       if (allDone) {
@@ -774,7 +780,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
            كارت النتيجة يرقّم اللاعب غلط (٣ بدل ٤) والخصوم يفضلوا «بيسابقوا». */
         ai.map((a, i) => ({ id: 'ai' + i, total: a.total || 0 }))
           .sort((x, y) => y.total - x.total)
-          .forEach((r) => { if (r.total >= CUM.len && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
+          .forEach((r) => { if (r.total >= goalLen && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
         finish(elapsed, ai.length + 1, { dnf: true });
         return;
       }
@@ -844,6 +850,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     syncClock: () => { lastTick = now(); },   // b383: الساعة الموحّدة بتوقف نفسها، الدالة باقية للتوافق
     /* QA: ترتيب حي + إمكانية تحريك خصم على المسار لاختبار قاعدة الترتيب */
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
+    cumLenForQA: () => Math.round(CUM.len * 10) / 10,
+    lapsNowForQA: () => laps,
     setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
     /* b435: فحص الترتيب (cadence + debounce) ولقطة الموضع وعدّاد إعادة المحاولة */
