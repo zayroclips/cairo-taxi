@@ -825,21 +825,21 @@ body.mapbig #ct4toast{display:none !important;}
 <div id="boot">
   <h1>تاكسي القاهرة<small>CAIRO TAXI 4.0</small></h1>
   <div class="bar"><i id="bar"></i></div>
-  <div class="msg" id="bmsg">جاري التحميل…</div>
+  <div class="msg" id="bmsg">بنحمّل…</div>
   <div class="note on" id="bootNote">بنحمّل المدينة… استنى ثانية</div>
-  <button class="retry" id="bootRetry" type="button">إعادة المحاولة</button>
+  <button class="retry" id="bootRetry" type="button">جرّب تاني</button>
   <div class="hint">ميدان التحرير ووسط البلد</div>
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
 <div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
 <div id="race" hidden><div class="rbig"></div><div class="rsub"></div><div class="race-actions" hidden><button type="button" data-race="retry"></button><button type="button" data-race="leave"></button></div></div>
 <div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
-<div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">اضغط للمتابعة</div></div></div>
+<div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">دوس عشان تكمّل</div></div></div>
 <div id="err"></div>
 <div id="gate" hidden>
   <div class="dot"></div>
   <h1>نسخة الديف</h1>
-  <p>دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi</p>
+  <p>دي نسخة البناء التجريبية.</p>
 </div>
 <script src="cg.js"></script>
 <script>
@@ -867,7 +867,7 @@ var EARLY = {
   'استنى راكب': 'Waiting for a passenger', 'ج.م': 'EGP', 'كم/س': 'km/h', 'شرح': 'Help',
   'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
-  'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'جاري التحميل…': 'Loading…',
+  'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'بنحمّل…': 'Loading…',
   "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
   "١": "1",
   "٢": "2",
@@ -930,9 +930,9 @@ function ct4ApplyEarlyLanguage() {
   if (note) note.textContent = L('بنحمّل المدينة… استنى ثانية', 'Loading the city… one sec');
   ct4PaintIntroLanguage();
   var retry = document.getElementById('bootRetry');
-  if (retry) retry.textContent = L('إعادة المحاولة', 'Try again');
+  if (retry) retry.textContent = L('جرّب تاني', 'Try again');
   var step = document.getElementById('bmsg');
-  if (step && !step.dataset.ct4DownloadProgress) step.textContent = L('جاري التحميل…', 'Loading…');
+  if (step && !step.dataset.ct4DownloadProgress) step.textContent = L('بنحمّل…', 'Loading…');
 }
 if (CT4_LANG === 'en') ct4ApplyEarlyLanguage();
 try { document.documentElement.classList.remove('ct4-pre'); } catch (e) {}   // الغلاف اتكلم لغته: نعرض الصفحة
@@ -1115,7 +1115,22 @@ function ct4Load() {
       location.replace(u.toString());
     } catch (e) { location.reload(); }
   }
-  window.ct4BootFail = function (message) { showRetry(message || L('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.', 'Something went wrong while loading. Try again.')); };
+  /* b461: أول زيارة على جهاز جديد بتفشل أحيانًا (كارت الشاشة بيعمل reset وقت أول compile).
+     بنعيد المحاولة مرة واحدة أوتوماتيك بلينك جديد قبل ما نطلب من اللاعب يدوس. */
+  window.ct4BootFail = function (message) {
+    var tried = 0;
+    try { tried = Number(sessionStorage.getItem('ct4bootauto') || 0); } catch (e) {}
+    if (!tried) {
+      try { sessionStorage.setItem('ct4bootauto', '1'); } catch (e) {}
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('r', String(Date.now()));
+        location.replace(u.toString());
+        return;
+      } catch (e) {}
+    }
+    showRetry(message || L('حصل خطأ أثناء التحميل. جرّب إعادة المحاولة.', 'Something went wrong while loading. Try again.'));
+  };
   /* تلميحات قصيرة بتتبدل أثناء التحميل — بدل رسالة تحذير ثابتة.
      أول ما يبقى فيه فشل حقيقي showRetry بيكتب نص الخطأ فوقها. */
   (function () {
@@ -1133,6 +1148,14 @@ function ct4Load() {
       i = (i + 1) % TIPS.length; n.textContent = TIPS[i];
     }, 2600);
   })();
+  /* b461: لو كارت الشاشة عمل reset (context lost) وقت التحميل، بنعيد المحاولة مرة واحدة */
+  try {
+    document.addEventListener('webglcontextlost', function (ev) {
+      try { ev.preventDefault(); } catch (e) {}
+      window.ct4BootPhase && window.ct4BootPhase('context-lost');
+      if (!window.__ct4Ready) { try { window.ct4BootFail && window.ct4BootFail(); } catch (e) {} }
+    }, false);
+  } catch (e) {}
   var rb = document.getElementById('bootRetry');
   if (rb) rb.addEventListener('click', retry);
   /* Bundle, physics and version check start together; only execution waits for the version check. */
@@ -1163,7 +1186,11 @@ function ct4Load() {
   setTimeout(doneChecking, 1200);   // Don't wait indefinitely for the version check.
   // Streaming JS has its own byte-idle timer. The shell watchdog covers startup after the download.
   (function () {
+    /* b461: على جهاز بكارت حقيقي، أول زيارة بتعمل compile لمئات الـshader programs
+       (الدرايفر بيكاشها على الديسك، فالزيارة التانية سريعة). ٧٥/٩٠ ثانية كانت بتعتبر
+       ده «واقف» وتطلع رسالة خطأ لأول زائر. المرحلة دي بقى لها سقف أطول. */
     var STALL_MS = 75000, HARD_MS = 90000, TICK = 500;
+    var INIT_STALL_MS = 150000, INIT_HARD_MS = 240000;
     var last = null, lastAt = Date.now(), warned = false, startedAt = Date.now();
     function sig() {
       var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
@@ -1174,14 +1201,15 @@ function ct4Load() {
       if (!b || b.style.display === 'none' || warned || window.__ct4Failed) { clearInterval(iv); return; }
       if (bootLog.phase === 'bundle-download') { lastAt = startedAt = Date.now(); return; }
       // After the JS arrives, bound initialization without reloading the page.
-      if (Date.now() - startedAt >= HARD_MS) {
+      var inInit = bootLog.phase === 'initializing' || bootLog.phase === 'wasm' || bootLog.phase === 'wasm-headers';
+      if (Date.now() - startedAt >= (inInit ? INIT_HARD_MS : HARD_MS)) {
         warned = true; clearInterval(iv);
         showRetry(L('النت بطيء جدًا. جرّب إعادة المحاولة.', 'Your connection is very slow. Try again.'));
         return;
       }
       var s = sig();
       if (s !== last) { last = s; lastAt = Date.now(); return; }
-      if (Date.now() - lastAt >= STALL_MS) {
+      if (Date.now() - lastAt >= (inInit ? INIT_STALL_MS : STALL_MS)) {
         warned = true; clearInterval(iv);
         /* التحميل واقف فعلًا (مش بطء): رسالة وزرار «إعادة المحاولة» وبس.
            مفيش probe ومفيش reload تلقائي — كان ده اللي بيحط &r= في اللينك
