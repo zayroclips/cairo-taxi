@@ -199,7 +199,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const glassMat = matLit('#22303c');
       const police = [];
       const body = MeshBuilder.CreateBox('cmCarBody', { width: 4.7, height: 0.5, depth: 1.8 }, scene);
-      body.position.set(cx + along.x * 9.5 + outX * 1.5, 0.56, cz + along.z * 9.5 + outZ * 1.5);
+      body.position.set(cx + along.x * 2.0 + outX * 3.6, 0.56, cz + along.z * 2.0 + outZ * 3.6);
       body.rotation.y = yaw; body.material = carMat; body.isPickable = false; police.push(body);
       const cabin = MeshBuilder.CreateBox('cmCarCabin', { width: 2.0, height: 0.46, depth: 1.62 }, scene);
       cabin.position.set(body.position.x - along.x * 0.15, 1.03, body.position.z - along.z * 0.15);
@@ -230,7 +230,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
 
       // ---------- ظابط المرور ----------
       const officer = [];
-      const ox = cx - along.x * 3.6 + outX * 2.6, oz = cz - along.z * 3.6 + outZ * 2.6;
+      const ox = cx + along.x * 5.2 + outX * 2.4, oz = cz + along.z * 5.2 + outZ * 2.4;
       const legs = MeshBuilder.CreateBox('cmOffLegs', { width: 0.42, height: 0.84, depth: 0.3 }, scene);
       legs.position.set(ox, 0.43, oz); legs.rotation.y = yaw; legs.material = darkMat; legs.isPickable = false; officer.push(legs);
       const shirt = MeshBuilder.CreateBox('cmOffShirt', { width: 0.5, height: 0.58, depth: 0.34 }, scene);
@@ -249,8 +249,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       arm.material = carMat; arm.isPickable = false; officer.push(arm);
 
       // ---------- أقماع بعجلتين بيضاء (بدل البرتقالي المصمت) ----------
-      for (let k = 0; k < 6; k++) {
-        const off = (k - 2.5) * 2.2;
+      for (let k = 0; k < 9; k++) {
+        const off = (k - 4) * 1.5;
         const qx = p.x + along.x * off + outX * (k % 2 ? 2.0 : 3.1), qz = p.z + along.z * off + outZ * (k % 2 ? 2.0 : 3.1);
         const c1 = MeshBuilder.CreateCylinder('cmConeB', { diameterTop: 0.05, diameterBottom: 0.4, height: 0.62, tessellation: 8 }, scene);
         c1.position.set(qx, 0.31, qz); c1.material = matGlow('#ff6a1e'); c1.isPickable = false;

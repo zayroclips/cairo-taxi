@@ -216,7 +216,7 @@ export function createMinimap(opts) {
     stationBox = stationLabelBox();
     /* b468 (المالك): كانت خطوط على مستطيل أسود. دلوقتي: كتل المباني بين الشوارع بلون
        أفتح شوية، والشوارع فوقها — فالعين تقراها مدينة مش شبكة. */
-    g.fillStyle = 'rgba(6,14,20,.94)';
+    g.fillStyle = 'rgba(26,38,50,.96)';   /* b470: لون المدينة بدل الأسود — الكانفس مايفضلش فاضي */
     g.fillRect(0, 0, W, H);
     // النيل غرب المدينة
     try {
@@ -233,7 +233,7 @@ export function createMinimap(opts) {
     try {
       const xs = STREETS.filter((s) => s.axis === 'z').map((s) => s.c).sort((a, b) => a - b);
       const zs = STREETS.filter((s) => s.axis === 'x').map((s) => s.c).sort((a, b) => a - b);
-      g.fillStyle = 'rgba(38,56,72,.55)';
+      g.fillStyle = 'rgba(44,62,80,.75)';
       for (let i = 0; i < xs.length - 1; i++) {
         for (let j = 0; j < zs.length - 1; j++) {
           const x0 = px(xs[i]), x1 = px(xs[i + 1]), z0 = pz(zs[j]), z1 = pz(zs[j + 1]);
