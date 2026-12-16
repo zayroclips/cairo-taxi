@@ -305,7 +305,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
 
   /* b367: أرقام عربية في واجهة عربية — الأرقام اللاتينية وسط نص عربي بتكسر الترتيب البصري. */
-  const digits = (s) => isEn() ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);
+  /* b464: أرقام لاتينية في كل حاجة (قرار main بعد تدقيق الترجمة) */
+  const digits = (s) => String(s);
   /* b423: عزل ثنائي الاتجاه — أي رقم أو وقت بيتلف بـspan اتجاهه LTR عشان مايتقلبش
      في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
   const iso = (s) => '<span class="nb">' + s + '</span>';
