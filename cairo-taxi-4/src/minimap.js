@@ -95,7 +95,7 @@ export function createMinimap(opts) {
     'color:#e6f2ff;font:600 11.5px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.15';
   document.body.appendChild(legend);
   const legendBody = document.createElement('div');
-  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;min-height:0';
+  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:2px';
   const legendFoot = document.createElement('div');
   legendFoot.style.cssText = 'position:fixed;z-index:24;display:flex;gap:8px';
 
@@ -114,7 +114,7 @@ export function createMinimap(opts) {
     const goalOn = !!(jobs && jobs.goal && jobs.goal());
     let h = '';
     h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:0 0 3px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
-    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px">';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1px 8px">';
     h += '<div>' + rowHTML('#ff5a3c', '▲', EN ? 'You · taxi' : 'أنت · التاكسي') + '</div>';
     h += '<div>' + rowHTML('#5ce1ff', '●', EN ? 'Passenger waiting' : 'راكب مستني', people) + '</div>';
     h += '<div>' + rowHTML('#FFC800', '◆', EN ? 'Trip target' : 'مكان المشوار', goalOn ? '✓' : '—') + '</div>';
@@ -127,7 +127,7 @@ export function createMinimap(opts) {
     if (poi && poi.list && poi.list.length) {
       h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:5px 0 3px">' +
         (EN ? 'Places · tap to hide or show' : 'الأماكن — دوس عشان تخفيها أو تظهرها') + '</div>';
-      h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px">';
+      h += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px 6px">';
       for (const k in poi.types) {
         const n = poi.count(k);
         if (!n) continue;
@@ -155,7 +155,7 @@ export function createMinimap(opts) {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(Math.min(vw * 0.80, window.innerHeight * 0.40)) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.72, window.innerHeight * 0.36)) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 
@@ -180,13 +180,14 @@ export function createMinimap(opts) {
       legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
       legendFoot.style.left = left + 'px';
       legendFoot.style.width = s + 'px';
-      legendFoot.style.top = (window.innerHeight - 84) + 'px';
+      /* b522: أزرار الدليل كانت نازلة على الشرايط (حدها السفلي ٤٠ بكسل من الحرف). بقت فوقها. */
+      legendFoot.style.top = (window.innerHeight - 124) + 'px';
       buildLegend();
       legend.style.display = 'block';
       legend.style.left = left + 'px';
       legend.style.top = (top + s + 8) + 'px';
       legend.style.width = s + 'px';
-      legend.style.height = Math.max(80, window.innerHeight - (top + s + 8) - 92) + 'px';
+      legend.style.height = Math.max(80, window.innerHeight - (top + s + 8) - 128) + 'px';
       menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
     } else {
       cv.style.pointerEvents = 'none';
