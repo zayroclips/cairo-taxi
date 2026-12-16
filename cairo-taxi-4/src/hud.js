@@ -378,7 +378,12 @@ export function createHUD(opts) {
     const ct = document.getElementById('controls');
     const cr = ct ? ct.getBoundingClientRect() : null;
     const top = (jr && jr.height > 4) ? jr.top : (cr ? cr.top : window.innerHeight - 240);
-    return Math.round(window.innerHeight - top + 10);
+    /* b517 (صوفيا/المالك): التوست كان ممكن يقعد فوق عدّاد السرعة لما كارت المشوار يكون فاضي
+       و#controls واطي. بقى ليه أرضية: مش بينزل تحت حرف العدّاد + ١٠ بكسل أبدًا. */
+    const sp = document.getElementById('speedo');
+    const sr = sp ? sp.getBoundingClientRect() : null;
+    const aboveSpeedo = (sr && sr.height > 4) ? Math.round(window.innerHeight - sr.top + 10) : 0;
+    return Math.max(Math.round(window.innerHeight - top + 10), aboveSpeedo);
   };
   /* b358: موضع التوست كان بيتحسب مرة واحدة وقت إنشاء العنصر وبيفضل ثابت بعد كده.
      أي تغيير في سطر المشوار أو دوران الشاشة كان يسيبه في مكانه القديم. بقى بيتحسب
