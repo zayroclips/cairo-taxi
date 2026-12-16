@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b471';
+const BUILD = 'b472';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -415,7 +415,7 @@ async function boot() {
   jobs = createJobs(scene, taxi, hud);
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
   chals = createChallenges(scene, taxi, hud, jobs, { canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
@@ -427,7 +427,7 @@ async function boot() {
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop') });
   turbo = createTurbo({ taxi, hud });
-  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
+  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onMainMenu: () => goMainMenu(), onClose: () => { if (metaFromLobby) { metaFromLobby = false; goLobby(); } }, onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
   // على الشاشات الضيقة الخريطة الكبيرة تغطّي البانل فبيقفل؛ على الواسعة بيفضلوا جانب لجانب
   const mapNarrow = () => (window.innerWidth || 0) < 600;
@@ -439,7 +439,7 @@ async function boot() {
       return jobs && jobs.goal ? jobs.goal() : null;
     }
   });
-  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, onOpen: (isBig) => {
+  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
     try {
       const narrow = !!(isBig && mapNarrow());
       if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
@@ -494,10 +494,10 @@ async function boot() {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
       else if (m === 'race') { setTimeout(() => startRace(2), 180); }
-      else if (m === 'chals') { if (meta) meta.open('challenges'); }
-      else if (m === 'daily') { if (meta) meta.open('daily'); }
-      else if (m === 'garage') { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
-      else if (m === 'workshop') { if (meta) meta.open('workshop'); }
+      else if (m === 'chals') { metaFromLobby = true; if (meta) meta.open('challenges'); }
+      else if (m === 'daily') { metaFromLobby = true; if (meta) meta.open('daily'); }
+      else if (m === 'garage') { metaFromLobby = true; if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
+      else if (m === 'workshop') { metaFromLobby = true; if (meta) meta.open('workshop'); }
       else if (m === 'story') startStoryMode();
       else if (m === 'map') openBigMap();
       // 'play' = اقفل اللوبي وكمّل من مكانك
@@ -1363,6 +1363,19 @@ function showRaceExit() {
 function goLobby() {
   try { if (race && race.state && race.state() !== 'idle') { showRaceExit(); return; } } catch (e) {}
   if (lobby) lobby.open();
+}
+/* b472 (المالك): «بدخل الجراج والورشة ومش بعرف ارجع القائمة الرئيسية تاني ليه؟ صلح الانتقال بين القوائم».
+   القائمة الرئيسية (اللوبي) كان ليها طريق واحد بس: زرار جوّه قايمة الوقفة. أي شاشة تانية
+   (جراج/ورشة/معرض/تحديات/خريطة كبيرة/نتيجة سباق) كانت بتقفل على السواقة. الدالة دي
+   هي الطريق الواحد اللي كل الشاشات بتنده عليه: تقفل كل الطبقات المفتوحة وتفتح اللوبي.
+   السباق مستثنى — goLobby بيسأل الأول لو اللاعب في نص سباق. */
+let metaFromLobby = false;
+function goMainMenu() {
+  for (const l of modalList()) {
+    if (l.n === 'lobby' || l.n === 'race' || l.n === 'raceExit') continue;
+    try { if (l.on()) l.close(); } catch (e) {}
+  }
+  goLobby();
 }
 function startRace(laps) {
   /* b375: الضغط على «سباق» وانت في سباق كان بيعيد التشغيل من الأول (العدّاد يرجع ٠:٠٠).

@@ -18,6 +18,7 @@ export function createMinimap(opts) {
   document.addEventListener('ct4:lang', () => {
     btn.textContent = tr(big ? 'قفل الخريطة' : 'خريطة');
     closeX.setAttribute('aria-label', tr('قفل الخريطة'));
+    menuBtn.textContent = tr('القائمة الرئيسية');
     stale = true; draw(true);
   });
   const withCtx = (ctx, fn) => { const prev = g; g = ctx; try { fn(); } finally { g = prev; } };
@@ -59,6 +60,17 @@ export function createMinimap(opts) {
   closeX.onclick = () => toggle(false);
   document.body.appendChild(closeX);
 
+  /* b472 (المالك): الخريطة الكبيرة كان ليها «قفل» بس — مفيش منها طريق للقائمة الرئيسية.
+     زرار تحت اللوحة، بيقفل الخريطة وبيفتح اللوبي. */
+  const menuBtn = document.createElement('button');
+  menuBtn.id = 'ct4mapmenu';
+  menuBtn.textContent = tr('القائمة الرئيسية');
+  menuBtn.style.cssText = 'position:fixed;z-index:24;display:none;height:46px;padding:0 20px;border-radius:23px;' +
+    'background:rgba(20,26,34,.96);border:2px solid rgba(255,255,255,.55);color:#fff;font:700 14px Cairo,system-ui;' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;transform:translateX(-50%);left:50%';
+  menuBtn.onclick = () => { toggle(false); try { if (opts.onMainMenu) opts.onMainMenu(); } catch (e) {} };
+  document.body.appendChild(menuBtn);
+
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
@@ -85,10 +97,13 @@ export function createMinimap(opts) {
       closeX.style.display = 'block';
       closeX.style.top = (top + 8) + 'px';
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
+      menuBtn.style.display = 'block';
+      menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
     } else {
       cv.style.pointerEvents = 'none';
       back.style.display = 'none';
       closeX.style.display = 'none';
+      menuBtn.style.display = 'none';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = '10px';
       btn.textContent = tr('خريطة');

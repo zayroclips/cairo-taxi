@@ -22,8 +22,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   const actions = box && box.querySelector('.race-actions');
   const retry = actions?.querySelector('[data-race=retry]');
   const leave = actions?.querySelector('[data-race=leave]');
+  /* b472: كارت النتيجة كان فيه «العب تاني» و«ارجع للسواقة» بس — مفيش طريق للقائمة الرئيسية */
+  const menuBtn = actions?.querySelector('[data-race=menu]');
   retry?.addEventListener('click', () => { if (state === 'done') opts.replay?.(laps); });
   leave?.addEventListener('click', () => { if (state === 'done') stop(); });
+  menuBtn?.addEventListener('click', () => { if (state === 'done') { stop(); try { opts.onMenu?.(); } catch (e) {} } });
   function ensureLamps() {
     if (lampEls.length || !box) return;
     const wrap = document.createElement('div');
@@ -705,6 +708,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (hud.setJob) hud.setJob('');
     if (retry) retry.textContent = isEn() ? 'Race again' : 'العب تاني';
     if (leave) leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة';
+    if (menuBtn) menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
     if (actions) actions.hidden = false;
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }

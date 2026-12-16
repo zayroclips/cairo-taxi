@@ -161,6 +161,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-play{flex:0 0 auto;min-height:30px;padding:0 14px;border-radius:9px;border:1px solid #39d98a;background:rgba(57,217,138,.16);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
   .m-play:hover{background:rgba(57,217,138,.28)}
   .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #39d98a;background:rgba(57,217,138,.14);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
+  /* b472: زرار القائمة الرئيسية في كل هيدر — ٤٤×٤٤ زي زرار الرجوع */
+  .m-hdhome{min-width:44px;height:44px;flex:0 0 auto;padding:0 12px;display:grid;place-items:center;font-size:13px;line-height:1;border-color:#2b3d4e;background:#16202b;color:#e9f0f6;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap}
   /* b343: ٤٤×٤٤ = أصغر هدف لمس مقبول على الموبايل (كان ٣٤×٣٤) */
   .m-back{width:44px;height:44px;flex:0 0 44px;border-radius:12px;border:1px solid #2b3d4e;background:#16202b;color:#e9f0f6;font-size:17px;cursor:pointer;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   /* صف التطوير: سطر واحد. أيقونة + اسم + شريط المستوى تحته + السعر + زرار 110px. */
@@ -256,6 +258,13 @@ export function createMeta(jobs, taxi, opts) {
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2200);
   };
 
+  /* b472 (المالك): «بدخل الجراج والورشة ومش بعرف ارجع القائمة الرئيسية تاني».
+     كل شاشات الميتا كانت بتقفل على السواقة بس، والقائمة الرئيسية (اللوبي) ملهاش طريق
+     غير زرار جوّه قايمة الوقفة. بقى في كل هيدر زرار ⌂ بيرجّع للقائمة في ضغطة،
+     وفي الشاشة الرئيسية زرار كبير بالكلام بدل الرمز. */
+  const hdMenu = () => '<button class="m-hdbtn m-hdhome" data-go="menu" aria-label="' + label('القائمة الرئيسية', 'Main menu') + '" title="' + label('القائمة الرئيسية', 'Main menu') + '">⌂ ' + label('القائمة', 'Menu') + '</button>';
+  function mainMenu() { close(); if (opts && opts.onMainMenu) opts.onMainMenu(); }
+
   function bar() {
     const t = trips(), lvl = levelOf(t);
     const nextAt = 2 * Math.pow(lvl, 2);
@@ -294,6 +303,8 @@ export function createMeta(jobs, taxi, opts) {
       <!-- «كمّل» بقى في قايمة الوقفة بس (كان هنا زرار Resume تاني بيتلخبط معاه) -->
       <div style="height:6px"></div>
       <button class="m-btn" data-go="close">${label('كمّل اللعب', 'Resume')}</button>
+      <div style="height:8px"></div>
+      <button class="m-btn" data-go="menu" style="background:#16202b;color:#e9f0f6;border:1px solid #2b3d4e">${label('الصفحة الرئيسية', 'Main menu')}</button>
     </div>`;
     wire();
   }
@@ -340,7 +351,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2><button class="m-hdbtn" data-go="workshop">${label('الورشة','Workshop')}</button></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('المعرض', 'Showroom') : 'المعرض'}</h2><button class="m-hdbtn" data-go="workshop">${label('الورشة','Workshop')}</button>${hdMenu()}</div>
       <div class="m-grid">${cards}</div>
       <div style="height:12px"></div>
     </div>`;
@@ -389,7 +400,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>`;
     }).join('');
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2>${hdMenu()}</div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
       ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough EGP · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
@@ -409,7 +420,7 @@ export function createMeta(jobs, taxi, opts) {
     const ad = d.adAvailable();
     const giftTxt = ch.gift ? (ch.gift.indexOf('paint:') === 0 ? tr('دهان جديد') : ch.gift === 'nitro' ? tr('نيتروس مليان') : ch.gift === 'coins' ? tr('+200 جنيه') : ch.gift.indexOf('coupon:') === 0 ? tr('خصم') + ' ' + ch.gift.slice(7) + '% ' + tr('على عربية') : ch.gift) : '';
     root.innerHTML = `<div class="meta-wrap">${bar()}
-      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2></div>
+      <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? tr('تحدي اليوم') : 'تحدي اليوم'}</h2>${hdMenu()}</div>
       <div class="daily-card">
         <div class="top"><div class="tx"><b><bdi dir="${getLang() === 'en' ? 'ltr' : 'rtl'}">${d.label ? d.label() : (getLang() === 'en' ? ch.en : ch.ar)}</bdi></b>${ch.kind === 'speed' ? `<small>${speedRequirement(tg)}</small>` : ch.kind === 'driftSec' ? `<small>${driftRequirement()}</small>` : ''}</div>
           <div class="m-icon">${st.done ? '<svg viewBox="0 0 16 16" width="15" height="15"><path d="M2 8.6l4 4 8-9" fill="none" stroke="#39d98a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '<svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6" fill="none" stroke="#7ee0ff" stroke-width="1.8"/><circle cx="8" cy="8" r="2" fill="#7ee0ff"/></svg>'}</div>
@@ -457,7 +468,7 @@ export function createMeta(jobs, taxi, opts) {
       <small style="display:block;margin-top:4px;font-size:11px">${chips} · ${en2 ? 'best' : 'أفضل'}: <b>${best}</b></small>
       <button class="m-play" type="button" data-play="${c.id}">${label('العب','Play')}</button></li>`;
     }).join('');
-    root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2></div>
+    root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2>${hdMenu()}</div>
       <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ٣٠ هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
       <ol class="m-challenge-list m-play-list">${playRows}</ol>
@@ -538,6 +549,7 @@ export function createMeta(jobs, taxi, opts) {
       b.onclick = () => {
         const g = b.getAttribute('data-go');
         if (g === 'close') return close();
+        if (g === 'menu') return mainMenu();
         if (g === 'home') { screen = 'home'; return home(); }
         if (g === 'showroom') { screen = g; return showroom(); }
         if (g === 'workshop') { screen = g; return workshop(); }
