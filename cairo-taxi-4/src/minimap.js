@@ -95,7 +95,7 @@ export function createMinimap(opts) {
     'color:#e6f2ff;font:600 11.5px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.15';
   document.body.appendChild(legend);
   const legendBody = document.createElement('div');
-  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:2px';
+  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:6px';
   const legendFoot = document.createElement('div');
   legendFoot.style.cssText = 'position:fixed;z-index:24;display:flex;gap:8px';
 
@@ -119,10 +119,13 @@ export function createMinimap(opts) {
     h += '<div>' + rowHTML('#5ce1ff', '●', EN ? 'Passenger waiting' : 'راكب مستني', people) + '</div>';
     h += '<div>' + rowHTML('#FFC800', '◆', EN ? 'Trip target' : 'مكان المشوار', goalOn ? '✓' : '—') + '</div>';
     h += '<div>' + rowHTML('#1fbf6b', 'ب', EN ? 'Fuel station' : 'محطة بنزين', stN) + '</div>';
-    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(32,183,176,.95)') + '<span>' + (EN ? 'Corniche' : 'الكورنيش') + '</span></div>';
-    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main street' : 'شارع رئيسي') + '</span></div>';
-    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('rgba(168,148,104,.95)') + '<span>' + (EN ? 'Square' : 'ميدان') + '</span></div>';
-    h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('#1b6fa8') + '<span>' + (EN ? 'The Nile' : 'النيل') + '</span></div>';
+    /* b523 (صوفيا/المالك): الألوان الأربعة في صف واحد رفيع بدل ٤ صفوف — الدليل بقى يدخل كامل. */
+    h += '<div style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:10.5px;white-space:nowrap">';
+    h += swatch('rgba(32,183,176,.95)') + '<span>' + (EN ? 'Corniche' : 'الكورنيش') + '</span>';
+    h += swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main' : 'رئيسي') + '</span>';
+    h += swatch('rgba(168,148,104,.95)') + '<span>' + (EN ? 'Square' : 'ميدان') + '</span>';
+    h += swatch('#1b6fa8') + '<span>' + (EN ? 'Nile' : 'النيل') + '</span>';
+    h += '</div>';
     h += '</div>';
     if (poi && poi.list && poi.list.length) {
       h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:5px 0 3px">' +
@@ -155,7 +158,7 @@ export function createMinimap(opts) {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(Math.min(vw * 0.72, window.innerHeight * 0.36)) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.70, window.innerHeight * 0.35)) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 

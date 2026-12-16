@@ -769,7 +769,12 @@ export function createJobs(scene, taxi, hud) {
          بعيد عن الوجهة وياخد أجرة. بقى بنحسب «التقدّم» = مجموع الاقتراب من الوجهة بس. */
       {
         const dGoal = dist(J.legs[J.leg]);
-        if (J.lastDGoal != null) { J.prog = Math.max(0, (J.prog || 0) + (J.lastDGoal - dGoal)); }
+        if (J.lastDGoal != null) {
+          const dd2 = J.lastDGoal - dGoal;
+          /* b523: أي نقلة كبيرة (>٢٥م في فريم) مش سواقة — دي إنقاذ/نقل. متتحسبش تقدّم. */
+          if (dd2 > 0) { if (dd2 < 25) J.prog = (J.prog || 0) + dd2; }
+          else J.prog = Math.max(0, (J.prog || 0) + dd2);
+        }
         J.lastDGoal = dGoal;
       }
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك

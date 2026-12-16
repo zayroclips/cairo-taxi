@@ -99,6 +99,7 @@ export function createRescue(opts) {
     if (opts.onReset) { try { opts.onReset(reason); } catch (e) {} }
   }
 
+  const goalPt = opts.goal;
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
     if(reason==='auto'&&noAuto)return null;
@@ -128,6 +129,24 @@ export function createRescue(opts) {
       missTries++;
       if (missTries === 3 && hud && hud.toast) hud.toast('مش لاقي مكان فاضي — جرّب استعادة العربية من القايمة', 7000, 'warn');
       return null;
+    }
+    /* b523 (المالك/مينا): الإنقاذ كان بينقل العربية ناحية الوجهة — ١٠٥م في ثانية والعربية واقفة.
+       دلوقتي: وسط المشوار، لو النقطة المختارة أقرب للهدف من مكانه الحالي، مننقلوش.
+       بنصفّر العدّادات وبنقوله يلف — التقدّم في العداد مش بيتحسب لنقلة أكبر من ٢٥م برضه. */
+    if (fareOn && typeof goalPt === 'function') {
+      try {
+        const g = goalPt();
+        if (g && isFinite(g.x) && isFinite(g.z)) {
+          const dNow = Math.hypot(p.x - g.x, p.z - g.z);
+          const dSpot = Math.hypot(spot.x - g.x, spot.z - g.z);
+          if (dSpot < dNow - 2) {
+            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0;
+            lastPos = null; anchor = null;
+            if (hud && hud.toast) hud.toast('مش هقرّبك من غير ما تسوق — لف وارجع للطريق', 3600, 'warn', 'rescue');
+            return null;
+          }
+        }
+      } catch (e) {}
     }
     missTries = 0;
     const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
