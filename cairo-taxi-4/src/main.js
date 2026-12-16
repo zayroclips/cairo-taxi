@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b468';
+const BUILD = 'b469';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -538,8 +538,16 @@ async function boot() {
     // وكمان: قايمة البداية (اللوبي/شاشة أول تشغيل) بتغطي الشاشة، فالـHUD كله يختفي تحتها.
     const sync = () => {
       setZoomable(zoomMenuOpen(), true);
+      /* b469 (مينا): الشرط كان على #intro و#lobby بس، فقايمة الوقفة (#screen) والجراج
+         (#garage) وشاشة الميتا (#metaRoot) كانوا بيسيبوا الـHUD ظاهر وراهم.
+         #metaRoot بيظهر بـdisplay مش بـhidden، فبنفحص الاتنين. */
       let menu = false;
-      for (const id of ['intro', 'lobby']) { const el = document.getElementById(id); if (el && !el.hidden) menu = true; }
+      for (const id of ['intro', 'lobby', 'screen', 'chals', 'garage', 'metaRoot']) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        /* offsetParent بيبقى null للعناصر position:fixed — فبنعتمد على display بس */
+        if (!el.hidden && getComputedStyle(el).display !== 'none') { menu = true; break; }
+      }
       document.body.classList.toggle('inmenu', menu);
     };
     for (const id of ids) {
