@@ -541,7 +541,7 @@ export function createHUD(opts) {
   let tripKinds = {};
   const GRADE_COL = { A: '#FFD24A', B: '#C7D1D8', C: '#C98A4B', D: '#7A868C', F: '#E5484D' };
   const PRAISE = { A: 'عاش يا كابتن!', B: 'تمام، كمل كده', C: 'مقبول، خد بالك', D: 'الراكب مش مبسوط', F: 'خسارة، حاول تاني' };
-  let cardEl = null;
+  let cardEl = null, cardTimer = 0;
 
   function buildCardCanvas(r) {
     const cv = document.createElement('canvas'); cv.width = 720; cv.height = 720;
@@ -655,7 +655,12 @@ export function createHUD(opts) {
     if (sb) sb.onclick = () => shareCard(r);
     cgMidgame(true);   // CrazyGames: إعلان midgame بعد كارت النتيجة (الفاصل جوّه cg.js)
     const cb = cardEl.querySelector('#ct4cardClose');
-    if (cb) cb.onclick = () => { if (cardEl) { cardEl.remove(); cardEl = null; } };
+    /* b480 (مينا): البانر كان بيفضل مفتوح أكتر من ٨٠ ثانية لحد ما اللاعب يقفله.
+       رجعنا الإغلاق التلقائي (٦ ثواني زي b447)، والـ✕ فاضلة للي عايز يقفله بدرى. */
+    const killCard = () => { if (cardEl) { cardEl.remove(); cardEl = null; } if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; } };
+    if (cardTimer) { clearTimeout(cardTimer); cardTimer = 0; }
+    cardTimer = setTimeout(killCard, 6000);
+    if (cb) cb.onclick = killCard;
     return cardEl;
   }
 

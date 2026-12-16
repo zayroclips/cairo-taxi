@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b479';
+const BUILD = 'b480';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -538,6 +538,7 @@ async function boot() {
     // وكمان: قايمة البداية (اللوبي/شاشة أول تشغيل) بتغطي الشاشة، فالـHUD كله يختفي تحتها.
     const sync = () => {
       setZoomable(zoomMenuOpen(), true);
+      syncMenuClass = sync;   // b480: عشان modalTick يناديها كل فريم (شوف تحت)
       /* b469 (مينا): الشرط كان على #intro و#lobby بس، فقايمة الوقفة (#screen) والجراج
          (#garage) وشاشة الميتا (#metaRoot) كانوا بيسيبوا الـHUD ظاهر وراهم.
          #metaRoot بيظهر بـdisplay مش بـhidden، فبنفحص الاتنين. */
@@ -1633,6 +1634,7 @@ function modalList() {
   ];
 }
 let modalTop = null;
+let syncMenuClass = () => {};   // بيتظبط جوه wireZoomObserver
 // المفتوحة دلوقتي — بترتيب: اللي فوق الأول
 // أي قايمة/بانل مفتوح = خطوة في الـhistory، وزرار رجوع المتصفح يقفلها بدل ما يسيب اللعبة
 let ct4MenuWasOpen = false;
@@ -1695,6 +1697,12 @@ function openModals() {
   return on;
 }
 function modalTick() {
+  /* b480 (مينا): كلاس inmenu كان بيتحسب من الـDOM وبس لما عنصر من المراقَبين يتغيّر.
+     مسار ☰ → الرئيسية → ادخل المدينة → ☰ → جراج → كمّل بيقفل الميتا (كلاس على
+     #metaRoot، مش hidden) فمفيش mutation، والكلاس يفضل عالق: HUD و#controls
+     و#bottom بيفضلوا opacity:0 وpointer-events:none — الأزرار تموت واللاعب مش بيسوق.
+     بقى بيتحسب كل فريم من حالة اللعبة نفسها، مش من تغيير عنصر. */
+  try { syncMenuClass(); } catch (e) {}
   try { syncMenuHistory(); } catch (e) {}
   // بانل الزباين لوحة جانبية مش طبقة: لو دخل مسابقة «طبقة واحدة» بيقفل السباق على الموبايل
   const on = modalList().filter((l) => l.on() && l.n !== 'pax');
