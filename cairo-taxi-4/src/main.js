@@ -53,8 +53,9 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b530';
+const BUILD = 'b531';
 import { createRescue } from './rescue.js';
+import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
 import { createPois } from './pois.js';
@@ -456,6 +457,8 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+  /* b531: وضع الفحص ?test=… لازم يشتغل على الإنتاج — النداء هنا بيشتغل في كل بيلد. */
+  try { installTestMode({ jobs: () => jobs, taxi: () => taxi, hud: () => hud }); } catch (e) {}
   chals = createChallenges(scene, taxi, hud, jobs, { onNight: (on) => { try { if (on) { todBeforeNight = timeKey; applyTime('night'); } else applyTime(todBeforeNight || 'sunset'); } catch (e) {} }, canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
   // الجراج القديم (٨ عربيات + شروط سمعة) اتقفل: أي مسار قديم بيودّي على المعرض الجديد
   if (garage) garage.open = () => { if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); };
@@ -1193,12 +1196,30 @@ async function boot() {
         if (hud && hud.toast) hud.toast('وضع الاختبار: أنت على 10 متر من الراكب', 4000, 'info');
       } catch (e) {}
     };
+    /* b531 (الإدارة/صوفيا): الفلاج كان بيموت لأن اللوبي بيفضل مفتوح — الشرط كان بيستنى
+       اللاعب يدخل المدينة بنفسه. بقى الفلاج بيدخل لوحده: يقفل شاشة أول تشغيل ويضغط
+       «ادخل المدينة»، وبعدها يطبّق وضع الاختبار. */
+    const enterCity = () => {
+      try { const it = document.getElementById('intro'); const b = document.getElementById('istart'); if (it && !it.hidden && b) b.click(); } catch (e) {}
+      try {
+        const lb = document.getElementById('lobby');
+        if (lb && !lb.hidden) { const p = lb.querySelector('button[data-mode="play"]'); if (p) p.click(); }
+      } catch (e) {}
+    };
+    /* b531: كان بيستنى اللوبي يتقفل مرة واحدة، ولو اللوبي لسه مقفول وقت التحميل
+       الفلاج بيموت في صمت. بقى: بيدخل المدينة لوحده، وبيكرر المحاولة لحد ما المشوار
+       يبدأ فعلًا (state = drop/pickup)، وبعدها بيقف. */
+    let tries = 0;
     const iv = setInterval(() => {
       const lb = document.getElementById('lobby');
-      if (lb && !lb.hidden) return;
-      clearInterval(iv);
-      setTimeout(applyTest, 900);
-    }, 400);
+      const it = document.getElementById('intro');
+      if ((lb && !lb.hidden) || (it && !it.hidden)) { enterCity(); if (tries++ > 120) clearInterval(iv); return; }
+      let st = null;
+      try { st = jobs && jobs.state ? jobs.state().state : null; } catch (e) {}
+      if (st === 'drop' || st === 'pickup') { clearInterval(iv); return; }
+      if (tries++ > 60) { clearInterval(iv); return; }
+      applyTest();
+    }, 500);
     setTimeout(() => clearInterval(iv), 120000);
   }
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
