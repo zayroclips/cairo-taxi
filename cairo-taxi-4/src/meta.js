@@ -246,7 +246,7 @@ export function createMeta(jobs, taxi, opts) {
       const el = els[i];
       if (el.scrollHeight > el.clientHeight + 4) { if (Math.abs(el.scrollTop - want) > 2) el.scrollTop = want; break; }
     }
-  }).observe(root, { childList: true, subtree: false });
+  }).observe(root, { childList: true, subtree: true });   /* b469: المحتوى بيتبني على مراحل جوه .meta-wrap */
   const money = () => (jobs && jobs.money ? jobs.money() : 0);
   // التوست لازم يعيش برّه root: كل رندر بيعمل root.innerHTML = '' فيمسحه قبل ما اللاعب يشوفه
   const toast = (t) => {
