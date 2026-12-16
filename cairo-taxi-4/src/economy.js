@@ -9,6 +9,7 @@ import { boothTex } from './tex.js';
 import { createStations } from './stations.js';
 import { createVendors } from './vendors.js';
 import { buildPoliceCar } from './vehicle/police-car.js';
+import { buildOfficer } from './officer.js';
 
 const CFG = {
   /* b408: القياس الحقيقي: ٠٫٣٪ في الدقيقة واقف و٠٫٩٪ وأنا ماشي — تانك بيكفّي ساعتين،
@@ -202,56 +203,14 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       }, { text: isEn() ? 'POLICE' : 'شرطة' });
       police.push(pc.root);
 
-      // ---------- ظابط المرور: نسب الماشي في اللعبة، مش بلوكات ----------
-      /* b474 (مينا/جرجس): الظابط كان صندوق جسم + لوح دراع + صندوق رجلين — بيتقري
-         كقطعة شطرنج. بقى مبني بنسب مجسّم المشاة نفسه: رجلين منفصلين، حوض، صدر،
-         دراعين، رقبة وراس بقطر ٢٤ سنتي، كاب أبيض بحرافة، وحزام غامق. */
-      const officer = [];
-      /* b476: المواد دي كانت متعرّفة جوه بلوك عربية الصناديق القديم. لما اتشال،
-         كود الظابط رمى ReferenceError والـtry/catch ابتلع الخطأ فمبناش ظابط ولا
-         أقماع. معرّفة هنا صريح. */
-      const carMat = matLit('#f2f4f6');
-      const darkMat = matLit('#1b2430');
-      const OFF = 1.06;                    // ١٫٧٠ م تقريبًا
-      const skinMat = matLit('#c99a6b');
-      const shirtMat = matLit('#f4f6f8');
-      const trouserMat = matLit('#1b2430');
-      /* b478 (جرجس): الظابط كان واقف جوّه مقدمة العربية. بقى جنبها على الرصيف
-         بمسافة باينة (٣٫٩م من حرف الأسفلت) وواقف عند نص العربية مش قدامها. */
-      const ox = cx + along.x * 2.6 + outX * 3.9, oz = cz + along.z * 2.6 + outZ * 3.9;
-      const part = (name, w, h, d, x, y, z, m, ry) => {
-        const b = MeshBuilder.CreateBox(name, { width: w * OFF, height: h * OFF, depth: d * OFF }, scene);
-        b.position.set(ox + x, y * OFF, oz + z); b.rotation.y = ry === undefined ? yaw : ry;
-        b.material = m; b.isPickable = false; officer.push(b); return b;
-      };
-      // الرجلين: كل رجل لوحدها، والحزام فوقهم
-      for (const sd of [-1, 1]) part('cmOffLeg', 0.15, 0.84, 0.17, outX * sd * 0.11, 0.42, outZ * sd * 0.11, trouserMat);
-      part('cmOffShoe', 0.17, 0.08, 0.24, 0, 0.04, 0, darkMat);
-      part('cmOffBelt', 0.44, 0.09, 0.27, 0, 0.88, 0, darkMat);
-      // الصدر (قميص أبيض) + الكتفين
-      part('cmOffShirt', 0.44, 0.58, 0.26, 0, 1.20, 0, shirtMat);
-      // الدراعين: واحد على الجنب وواحد مرفوع بيأشّر (الظابط بينظّم المرور)
-      const armDown = part('cmOffArmL', 0.11, 0.56, 0.12, outX * 0.27, 1.22, outZ * 0.27, shirtMat);
-      armDown.rotation.z = 0.06;
-      const armUp = MeshBuilder.CreateBox('cmOffArmR', { width: 0.11 * OFF, height: 0.56 * OFF, depth: 0.12 * OFF }, scene);
-      armUp.position.set(ox - outX * 0.24, 1.34 * OFF, oz - outZ * 0.24);
-      armUp.rotation.y = yaw;
-      armUp.rotation.z = outX ? 1.15 * outX : 0; armUp.rotation.x = outZ ? -1.15 * outZ : 0;
-      armUp.material = shirtMat; armUp.isPickable = false; officer.push(armUp);
-      // رقبة + راس
-      const neck = MeshBuilder.CreateCylinder('cmOffNeck', { diameter: 0.11 * OFF, height: 0.09 * OFF, tessellation: 10 }, scene);
-      neck.position.set(ox, 1.52 * OFF, oz); neck.material = skinMat; neck.isPickable = false; officer.push(neck);
-      const head = MeshBuilder.CreateSphere('cmOffHead', { diameter: 0.24 * OFF, segments: 10 }, scene);
-      head.position.set(ox, 1.64 * OFF, oz); head.material = skinMat; head.isPickable = false; officer.push(head);
-      // كاب أبيض بحرافة غامقة قدام
-      const cap = MeshBuilder.CreateCylinder('cmOffCap', { diameterTop: 0.29 * OFF, diameterBottom: 0.26 * OFF, height: 0.10 * OFF, tessellation: 14 }, scene);
-      cap.position.set(ox, 1.75 * OFF, oz); cap.material = shirtMat; cap.isPickable = false; officer.push(cap);
-      const brim = MeshBuilder.CreateCylinder('cmOffBrim', { diameterTop: 0.30 * OFF, diameterBottom: 0.30 * OFF, height: 0.02 * OFF, tessellation: 14 }, scene);
-      brim.position.set(ox + along.x * 0.10 * OFF, 1.71 * OFF, oz + along.z * 0.10 * OFF);
-      brim.material = darkMat; brim.isPickable = false; officer.push(brim);
-      // شريط أبيض على الكاب (الشرطة المصرية)
-      const capBand = MeshBuilder.CreateCylinder('cmOffCapBand', { diameterTop: 0.30 * OFF, diameterBottom: 0.30 * OFF, height: 0.03 * OFF, tessellation: 14 }, scene);
-      capBand.position.set(ox, 1.71 * OFF, oz); capBand.material = matLit('#1b3fa0'); capBand.isPickable = false; officer.push(capBand);
+      // ---------- ظابط المرور: مولّد المشاة الحقيقي (humanActor) بلبس بوليس ----------
+      /* b482 (جرجس/مينا): الظابط كان مجسّم بلوكات. بقى نفس موديل المشاة اللي بيمشي
+         على الرصيف في اللعبة — سكيند، واقف في وضع idle، قميص أبيض وبنطلون كحلي
+         وكاب أبيض، واقف جنب العربية على الرصيف مش جوّاها. */
+      try {
+        const ox = cx + along.x * 2.6 + outX * 3.9, oz = cz + along.z * 2.6 + outZ * 3.9;
+        buildOfficer(scene, { x: ox, z: oz, yaw: yaw + Math.PI });
+      } catch (e) {}
 
       // ---------- أقماع بعجلتين بيضاء (بدل البرتقالي المصمت) ----------
       for (let k = 0; k < 9; k++) {
