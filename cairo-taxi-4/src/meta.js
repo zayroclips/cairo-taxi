@@ -233,14 +233,18 @@ export function createMeta(jobs, taxi, opts) {
 
   root.setAttribute('data-no-i18n', ''); // Meta renders its strings; never translate an already-localized dom tree.
   /* b457: كل تحديث (شراء أو الـinterval) كان بيعمل innerHTML من الأول ويرجّع السكرول لفوق */
-  let lastScroll = 0;
-  root.addEventListener('scroll', (e) => { const sc = e.target; if (sc && typeof sc.scrollTop === 'number') lastScroll = sc.scrollTop; }, true);
+  /* b467: السكرول بيتحفظ لكل شاشة على حدة — قبل كده كان رقم واحد بيتصفّر عند الفتح،
+     فقفل الجراج وفتحه تاني كان بيرجّع اللاعب لأول الصفحة. */
+  const scrollMem = Object.create(null);
+  let scrollKey = 'home';
+  root.addEventListener('scroll', (e) => { const sc = e.target; if (sc && typeof sc.scrollTop === 'number' && sc.scrollTop) scrollMem[scrollKey] = sc.scrollTop; }, true);
   new MutationObserver(() => {
-    if (!lastScroll) return;
+    const want = scrollMem[scrollKey] || 0;
+    if (!want) return;
     const els = root.querySelectorAll('*');
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      if (el.scrollHeight > el.clientHeight + 4) { if (Math.abs(el.scrollTop - lastScroll) > 2) el.scrollTop = lastScroll; break; }
+      if (el.scrollHeight > el.clientHeight + 4) { if (Math.abs(el.scrollTop - want) > 2) el.scrollTop = want; break; }
     }
   }).observe(root, { childList: true, subtree: false });
   const money = () => (jobs && jobs.money ? jobs.money() : 0);
@@ -641,7 +645,7 @@ export function createMeta(jobs, taxi, opts) {
   });
 
   function open(which) {
-    lastScroll = 0;   /* b457: فتح جديد = من فوق */
+    scrollKey = which || 'home';   /* b467: كل شاشة ليها موضعها المحفوظ */
     // لو العربية متضررة، الجراج بيفتح على الورشة (مكان زرار التصليح) مش على المعرض
     if (!which && (opts?.damage?.() || 0) > 0) which = 'workshop';
     opts?.onOpen?.();
