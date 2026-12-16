@@ -90,19 +90,20 @@ export function createMinimap(opts) {
      والضغط على فئة أماكن بيخفيها أو يظهرها على الخريطة. */
   const legend = document.createElement('div');
   legend.id = 'ct4maplegend';
-  legend.style.cssText = 'position:fixed;z-index:23;display:none;overflow-y:auto;box-sizing:border-box;' +
-    'background:rgba(8,16,24,.96);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:7px 10px 6px;' +
+  legend.style.cssText = 'position:fixed;z-index:23;display:none;box-sizing:border-box;' +
+    'background:#081018;border:1px solid rgba(120,190,255,.35);border-radius:12px;padding:7px 10px 6px;display:flex;flex-direction:column;gap:0;overflow:hidden;' +
     'color:#e6f2ff;font:600 11.5px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.15';
   document.body.appendChild(legend);
+  const legendBody = document.createElement('div');
+  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;min-height:0';
   const legendFoot = document.createElement('div');
-  legendFoot.style.cssText = 'display:flex;gap:8px;margin-top:7px';
+  legendFoot.style.cssText = 'flex:0 0 auto;display:flex;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(120,190,255,.2)';
 
   function rowHTML(color, glyph, label, extra) {
-    return '<span style="display:inline-flex;align-items:center;gap:6px;width:100%">' +
-      '<span style="flex:0 0 16px;width:16px;height:16px;border-radius:50%;background:' + color + ';color:#06131c;' +
-      'font:900 11px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
-      '<span style="flex:1 1 auto">' + label + '</span>' +
-      '<span style="opacity:.8;font-variant-numeric:tabular-nums">' + (extra == null ? '' : extra) + '</span></span>';
+    return '<span style="display:inline-flex;align-items:center;gap:5px">' +
+      '<span style="flex:0 0 15px;width:15px;height:15px;border-radius:50%;background:' + color + ';color:#06131c;' +
+      'font:900 10px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
+      '<span style="white-space:nowrap">' + label + (extra == null || extra === '' ? '' : ' <span style="opacity:.85;font-variant-numeric:tabular-nums">' + extra + '</span>') + '</span></span>';
   }
   const swatch = (color) => '<span style="flex:0 0 16px;width:16px;height:10px;border-radius:2px;background:' + color + '"></span>';
 
@@ -137,8 +138,9 @@ export function createMinimap(opts) {
       }
       h += '</div>';
     }
-    legend.innerHTML = h;
-    for (const el of legend.querySelectorAll('[data-poi-type]')) {
+    legendBody.innerHTML = h;
+    legend.innerHTML = ''; legend.appendChild(legendBody); legend.appendChild(legendFoot);
+    for (const el of legendBody.querySelectorAll('[data-poi-type]')) {
       el.onclick = () => {
         const k = el.getAttribute('data-poi-type');
         if (hiddenTypes.has(k)) hiddenTypes.delete(k); else hiddenTypes.add(k);
@@ -147,14 +149,13 @@ export function createMinimap(opts) {
         buildLegend();
       };
     }
-    legend.appendChild(legendFoot);
   }
 
   function sizeFor() {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (جرجس): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(Math.min(vw * 0.9, window.innerHeight * 0.5)) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.86, window.innerHeight * 0.42)) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 
@@ -182,7 +183,7 @@ export function createMinimap(opts) {
       legend.style.left = left + 'px';
       legend.style.top = (top + s + 8) + 'px';
       legend.style.width = s + 'px';
-      legend.style.height = Math.max(90, window.innerHeight - (top + s + 8) - 10) + 'px';
+      legend.style.height = Math.max(96, window.innerHeight - (top + s + 8) - 40) + 'px';
       menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
     } else {
       cv.style.pointerEvents = 'none';
@@ -394,6 +395,13 @@ export function createMinimap(opts) {
       g.beginPath();
       g.arc(sqx + sqw / 2, sqz + sqh / 2, Math.max(2 * dpr, rr), 0, Math.PI * 2);
       g.fill();
+      // المسلة: علامة صغيرة ذهبية في مكانها جوه الميدان
+      try {
+        const ox2 = px(SQUARE.cx + 12), oz2 = pz(SQUARE.cz), rr3 = Math.max(2 * dpr, 3.2 * dpr);
+        g.beginPath(); g.moveTo(ox2, oz2 - rr3); g.lineTo(ox2 + rr3 * 0.8, oz2 + rr3); g.lineTo(ox2 - rr3 * 0.8, oz2 + rr3);
+        g.closePath(); g.fillStyle = 'rgba(240,214,140,.98)'; g.fill();
+        g.lineWidth = 1 * dpr; g.strokeStyle = 'rgba(90,70,30,.9)'; g.stroke();
+      } catch (e) {}
       g.strokeStyle = 'rgba(236,222,180,.75)';
       g.lineWidth = Math.max(1, 1.4 * dpr);
       if (g.roundRect) { g.beginPath(); g.roundRect(sqx, sqz, sqw, sqh, Math.max(2 * dpr, rr2)); g.stroke(); }
@@ -478,8 +486,14 @@ export function createMinimap(opts) {
     /* b496: الشوارع المتوازية قريبة من بعض، فلو كل اسم اتكتب في نفس الارتفاع
        الأسماء بتركب على بعض. بنجرّب ٥ مواضع على طول الشارع، وبنحجز صندوق كل اسم
        اتكتب، والاسم اللي مالوش مكان فاضي مايتكتبش — أنضف من حروف فوق حروف. */
-    const nameBoxes = [];
+    const nameBoxes = boxes.slice();
     const usedCross = { z: [], x: [] };
+    // أيقونات الأماكن بتحجز مكانها، فالاسم ميكتبش فوقها
+    if (poi && poi.list) for (const q of poi.list) {
+      if (hiddenTypes.has(q.type)) continue;
+      const bx2 = px(q.x), bz2 = pz(q.z), rr2 = 11 * dpr;
+      nameBoxes.push({ x0: bx2 - rr2, x1: bx2 + rr2, y0: bz2 - rr2, y1: bz2 + rr2 });
+    }
     const fits = (cx, cy, w, h) => !nameBoxes.some((bb) => !(cx + w / 2 < bb.x0 || cx - w / 2 > bb.x1 || cy + h / 2 < bb.y0 || cy - h / 2 > bb.y1));
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -500,7 +514,7 @@ export function createMinimap(opts) {
       const bw = c2.st3.axis === 'z' ? 19 * dpr : tw + 6 * dpr;
       const bh = c2.st3.axis === 'z' ? tw + 6 * dpr : 19 * dpr;
       let ok = false, my = 0;
-      if (usedCross[c2.st3.axis].some((v) => Math.abs(v - c2.cross) < 26 * dpr)) continue;
+      if (usedCross[c2.st3.axis].some((v) => Math.abs(v - c2.cross) < 34 * dpr)) continue;
       for (const f of [0.5, 0.33, 0.67, 0.22, 0.78]) {
         const mid = c2.lo + (c2.hi - c2.lo) * f;
         if (mid - tw / 2 < 4 * dpr || mid + tw / 2 > (c2.st3.axis === 'z' ? H : W) - 4 * dpr) continue;
@@ -557,7 +571,12 @@ export function createMinimap(opts) {
           g.font = '700 ' + Math.round(9.5 * dpr) + 'px system-ui,Tahoma';
           g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(4,11,17,.92)';
           // الليبل جنب الشارة على اليمين، مش فوقها — كان بيركب على شارته
-          const lx = x + r + 6 * dpr, ly = z + 0.5 * dpr;
+          let lx = x + r + 6 * dpr, ly = z + 0.5 * dpr;
+          try {
+            const tw0 = g.measureText(tr('محطة بنزين')).width;
+            if (lx + tw0 > W - 12 * dpr) lx = Math.max(12 * dpr, x - r - 6 * dpr - tw0);
+            ly = Math.min(H - 26 * dpr, Math.max(16 * dpr, ly));
+          } catch (e) {}
           g.textAlign = 'left';
           try {
             const tw = g.measureText(tr('محطة بنزين')).width;
@@ -579,10 +598,10 @@ export function createMinimap(opts) {
         const lbl = (isEn() ? 'Nearest station ' : tr('أقرب محطة ')) + Math.round(nearD) + (isEn() ? ' m' : tr(' م'));
         const lw = g.measureText(lbl).width;
         g.fillStyle = 'rgba(4,11,17,.9)';
-        if (g.roundRect) { g.beginPath(); g.roundRect(6 * dpr, H - 40 * dpr, lw + 12 * dpr, 19 * dpr, 5 * dpr); g.fill(); }
-        else g.fillRect(6 * dpr, H - 40 * dpr, lw + 12 * dpr, 19 * dpr);
+        if (g.roundRect) { g.beginPath(); g.roundRect(12 * dpr, H - 62 * dpr, lw + 12 * dpr, 19 * dpr, 5 * dpr); g.fill(); }
+        else g.fillRect(12 * dpr, H - 62 * dpr, lw + 12 * dpr, 19 * dpr);
         g.fillStyle = 'rgba(57,217,138,.98)';
-        g.fillText(lbl, 12 * dpr, H - 30 * dpr);
+        g.fillText(lbl, 18 * dpr, H - 53 * dpr);
       }
     }
 
@@ -677,9 +696,10 @@ export function createMinimap(opts) {
           g.font = '700 ' + Math.round(11 * dpr) + 'px Cairo,system-ui,Tahoma';
           g.textAlign = 'center'; g.textBaseline = 'middle';
           const tw = g.measureText(txt).width;
-          let ly = y - r - 12 * dpr;
-          if (ly < 12 * dpr) ly = y + r + 12 * dpr;
-          const lx = Math.min(W - tw / 2 - 6 * dpr, Math.max(tw / 2 + 6 * dpr, x));
+          let ly = y - r - 14 * dpr;
+          if (ly < 18 * dpr) ly = y + r + 14 * dpr;
+          ly = Math.min(H - 18 * dpr, Math.max(18 * dpr, ly));
+          const lx = Math.min(W - tw / 2 - 12 * dpr, Math.max(tw / 2 + 12 * dpr, x));
           g.fillStyle = 'rgba(4,11,17,.92)';
           if (g.roundRect) { g.beginPath(); g.roundRect(lx - tw / 2 - 5 * dpr, ly - 9 * dpr, tw + 10 * dpr, 18 * dpr, 5 * dpr); g.fill(); }
           else g.fillRect(lx - tw / 2 - 5 * dpr, ly - 9 * dpr, tw + 10 * dpr, 18 * dpr);

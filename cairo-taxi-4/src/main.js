@@ -53,11 +53,12 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b496';
+const BUILD = 'b497';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
 import { createPois } from './pois.js';
+import { createMidan } from './midan.js';
 import { startThumbs } from './showroom.js';
 import { createMeta } from './meta.js';
 import { createChallenges as createDaily } from './daily.js';
@@ -477,6 +478,9 @@ async function boot() {
   });
   /* b496 (جرجس): أماكن ثابتة في العالم (مترو/مطاعم/فنادق/مستشفيات/جوامع/معالم) بلافتات على الرصيف */
   const pois = createPois(scene);
+  /* b497 (جرجس): مسلة فرعونية وزرع في نص ميدان التحرير */
+  const midan = createMidan(scene);
+  try { window.__ct4midan = midan; } catch (e) {}
   try { window.__ct4pois = pois; } catch (e) {}
   map = createMinimap({ taxi, jobs: mapJobs, eco, hud, pois, onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
     try {
@@ -486,6 +490,7 @@ async function boot() {
       if (isBig && hud && hud.hideToastGroup) { try { hud.hideToastGroup('drive-tip'); } catch (e) {} }
     } catch (e) {}
   } });
+  try { window.__ct4map = map; } catch (e) {}
   screens = createScreens({
     onLangChange: () => {
       try { hud.refreshLang(); } catch (e) {}
@@ -1134,6 +1139,37 @@ async function boot() {
   if (tq && TOD[tq]) setTimeout(() => applyTime(tq), 500);
   const pz = new URLSearchParams(location.search).get('pause');
   if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
+  /* b497 (مينا): ?test=pickup — اللاعب يبدأ على ١٠ متر من حلقة أقرب راكب،
+     عشان اختبار الركوب والعداد والأجرة يبقى ممكن من غير سواقة طويلة. */
+  if (new URLSearchParams(location.search).get('test') === 'pickup') {
+    /* بيستنى لحد ما اللاعب يدخل المدينة فعلًا (اللوبي بيقفل) وبعدها بيحطّه
+       على ١٠ متر من حلقة أقرب راكب. */
+    const applyTest = () => {
+      try {
+        if (jobs && jobs.startMission) jobs.startMission({ kind: 'ride' });
+        const g = jobs && jobs.goal ? jobs.goal() : null;
+        const dbg = jobs && jobs.debug ? jobs.debug() : null;
+        if (!g) return;
+        const ax = dbg && dbg.pick ? dbg.pick.axis : 'x';
+        const bx = ax === 'x' ? g.x - 10 : g.x;
+        const bz = ax === 'x' ? g.z : g.z - 10;
+        const yaw = ax === 'x' ? Math.PI / 2 : 0;
+        const b = taxi.body;
+        b.setTranslation({ x: bx, y: 1.2, z: bz }, true);
+        b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+        if (hud && hud.toast) hud.toast('وضع الاختبار: أنت على ١٠ متر من الراكب', 4000, 'info');
+      } catch (e) {}
+    };
+    const iv = setInterval(() => {
+      const lb = document.getElementById('lobby');
+      if (lb && !lb.hidden) return;
+      clearInterval(iv);
+      setTimeout(applyTest, 900);
+    }, 400);
+    setTimeout(() => clearInterval(iv), 120000);
+  }
   if (new URLSearchParams(location.search).has('chase')) setTimeout(() => jobs && jobs.startMission({ kind: 'chase', cash: 120 }), 600);
   const dbg = new URLSearchParams(location.search).get('cam');
   if (dbg === 'orbit') camMode = 2;
@@ -2034,7 +2070,7 @@ function glRenderer() {
    حساب الـfps ودرجة الجودة شغال زي ما هو لكل لاعب — اللي اتشال هو الرسم. */
 const chipAllowed = () => {
   try {
-    if (qaActive()) return true;
+    // b497 (جرجس/الإدارة): كارت التشخيص مش بيظهر حتى في نسخة الفحص — لازم ?chip=1 صريح
     return /[?&]chip=1/.test(location.search);
   } catch (e) { return false; }
 };

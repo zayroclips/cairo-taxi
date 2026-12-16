@@ -24,16 +24,16 @@ export const POI_TYPES = {
 export const POIS = [
   { id: 'mt1', type: 'metro',      i: 5, j: 6, side: 'n', ar: 'محطة مترو التحرير',            en: 'Tahrir Metro' },
   { id: 'mt2', type: 'metro',      i: 2, j: 3, side: 'w', ar: 'محطة مترو عبد الناصر',          en: 'Abdel Nasser Metro' },
-  { id: 'rs1', type: 'restaurant', i: 4, j: 5, side: 'e', ar: 'مطعم أبو طارق',                 en: 'Abu Tarek' },
+  { id: 'rs1', type: 'restaurant', i: 4, j: 5, side: 'e', t: 0.24, ar: 'مطعم أبو طارق',           en: 'Abu Tarek' },
   { id: 'rs2', type: 'restaurant', i: 6, j: 7, side: 'w', ar: 'كشري التحرير',                  en: 'Koshary El Tahrir' },
   { id: 'rs3', type: 'restaurant', i: 3, j: 4, side: 'n', ar: 'مطعم الفلاح',                   en: 'El Fallah' },
   { id: 'rs4', type: 'restaurant', i: 7, j: 8, side: 's', ar: 'مشويات القاهرة',                en: 'Cairo Grill' },
   { id: 'ht1', type: 'hotel',      i: 1, j: 2, side: 'w', ar: 'فندق النيل',                    en: 'Nile Hotel' },
-  { id: 'ht2', type: 'hotel',      i: 6, j: 6, side: 's', ar: 'فندق التحرير',                  en: 'Tahrir Hotel' },
+  { id: 'ht2', type: 'hotel',      i: 4, j: 5, side: 'e', t: 0.52, ar: 'فندق التحرير',            en: 'Tahrir Hotel' },
   { id: 'ht3', type: 'hotel',      i: 8, j: 9, side: 'e', ar: 'فندق كليوباترا',                en: 'Cleopatra Hotel' },
   { id: 'hs1', type: 'hospital',   i: 2, j: 6, side: 'e', ar: 'مستشفى القصر العيني',           en: 'Kasr El Aini Hospital' },
   { id: 'hs2', type: 'hospital',   i: 9, j: 4, side: 'w', ar: 'مستشفى النيل',                  en: 'Nile Hospital' },
-  { id: 'ms1', type: 'mosque',     i: 3, j: 7, side: 'n', ar: 'جامع الحسين',                   en: 'El Hussein Mosque' },
+  { id: 'ms1', type: 'mosque',     i: 4, j: 5, side: 'e', t: 0.8, ar: 'جامع الحسين',              en: 'El Hussein Mosque' },
   { id: 'ms2', type: 'mosque',     i: 7, j: 3, side: 's', ar: 'جامع النور',                    en: 'El Nour Mosque' },
   { id: 'ms3', type: 'mosque',     i: 9, j: 9, side: 'e', ar: 'جامع الرحمة',                   en: 'El Rahma Mosque' },
   { id: 'lm1', type: 'landmark',   i: 5, j: 4, side: 's', ar: 'المتحف المصري',                 en: 'Egyptian Museum' },
@@ -54,10 +54,14 @@ function blockRect(i, j) {
 function spot(p) {
   const b = blockRect(p.i, p.j);
   const inset = 1.9;
-  if (p.side === 'w') return { x: b.x0 + inset, z: (b.z0 + b.z1) / 2, yaw: -Math.PI / 2 };
-  if (p.side === 'e') return { x: b.x1 - inset, z: (b.z0 + b.z1) / 2, yaw: Math.PI / 2 };
-  if (p.side === 'n') return { x: (b.x0 + b.x1) / 2, z: b.z0 + inset, yaw: Math.PI };
-  return { x: (b.x0 + b.x1) / 2, z: b.z1 - inset, yaw: 0 };
+  // t = مكان اللافتة على طول الضلع (0..1) — بيسمح بثلاث لافتات على نفس الرصيف
+  const t = p.t == null ? 0.5 : p.t;
+  const lz = b.z0 + 5 + (b.z1 - b.z0 - 10) * t;
+  const lx = b.x0 + 5 + (b.x1 - b.x0 - 10) * t;
+  if (p.side === 'w') return { x: b.x0 + inset, z: lz, yaw: -Math.PI / 2 };
+  if (p.side === 'e') return { x: b.x1 - inset, z: lz, yaw: Math.PI / 2 };
+  if (p.side === 'n') return { x: lx, z: b.z0 + inset, yaw: Math.PI };
+  return { x: lx, z: b.z1 - inset, yaw: 0 };
 }
 
 export function createPois(scene) {
@@ -68,56 +72,61 @@ export function createPois(scene) {
     list.push({ id: p.id, type: p.type, x: s.x, z: s.z, yaw: s.yaw, name: p.ar, nameEn: p.en, color: t.color });
   }
 
-  // أطلس واحد لكل اللافتات: صف لكل مكان (١ دراو كول)
-  const ROW = 64, W = 512, H = ROW * list.length;
-  const dt = new DynamicTexture('poiAtlas', { width: W, height: H }, scene, false);
-  const ctx = dt.getContext();
+  /* b497: أطلس اللافتات + بناء الكواد بنفس اصطلاح city.js (wallMesh) — ده المسار
+     اللي لافتات أسماء الشوارع في اللعبة بتترسم بيه، فالنص العربي بيطلع صح. */
+  const ROW = 96, W = 768, H = ROW * list.length;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#0b1620';
-  ctx.fillRect(0, 0, W, H);
+  const uvsAt = [];
   list.forEach((p, k) => {
     const y = k * ROW;
     const t = POI_TYPES[p.type] || POI_TYPES.landmark;
-    ctx.fillStyle = 'rgba(10,20,28,.96)';
+    ctx.fillStyle = '#0b1620';
     ctx.fillRect(0, y, W, ROW);
     ctx.fillStyle = t.color;
-    ctx.fillRect(0, y, 8, ROW);
+    ctx.fillRect(0, y, 12, ROW);
     ctx.beginPath();
-    ctx.arc(40, y + ROW / 2, 19, 0, Math.PI * 2);
+    ctx.arc(58, y + ROW / 2, 28, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#06131c';
-    ctx.font = 'bold 26px Tahoma, Arial';
+    ctx.font = 'bold 40px Tahoma, Arial';
     ctx.textAlign = 'center';
-    ctx.fillText(t.glyph, 40, y + ROW / 2 + 1);
+    ctx.fillText(t.glyph, 58, y + ROW / 2 + 2);
     ctx.fillStyle = '#eaf6ff';
     ctx.textAlign = 'right';
-    ctx.font = 'bold 30px Tahoma, Arial';
-    ctx.fillText(p.name, W - 16, y + ROW / 2 + 1);
+    ctx.direction = 'rtl';
+    ctx.font = 'bold 46px Cairo, Tahoma, Arial';
+    ctx.fillText(isEn() ? p.nameEn : p.name, W - 24, y + ROW / 2 + 2);
+    uvsAt.push({ u0: 4 / W, u1: (W - 4) / W, v0: (y + 4) / H, v1: (y + ROW - 4) / H });
   });
+  const dt = new DynamicTexture('poiAtlas', { width: W, height: H }, scene, true);
+  dt.getContext().drawImage(cv, 0, 0);
   dt.update(false);
+  dt.anisotropicFilteringLevel = 4;
 
   const mat = new StandardMaterial('poiMat', scene);
   mat.diffuseTexture = dt;
   mat.emissiveTexture = dt;
-  mat.emissiveColor = new Color3(0.85, 0.85, 0.85);
+  mat.emissiveColor = new Color3(0.9, 0.9, 0.9);
   mat.diffuseColor = new Color3(0, 0, 0);
   mat.specularColor = new Color3(0.05, 0.05, 0.05);
   mat.backFaceCulling = false;
 
-  // كواد اللافتات: ميش واحد، ٤ رؤوس لكل لافتة
   const pos = [], nor = [], uvs = [], idx = [];
   const BW = 4.6, BH = 1.15, BY = 2.55;
   list.forEach((p, k) => {
-    const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-    const nx = Math.sin(p.yaw), nz = Math.cos(p.yaw);
-    const vTop = 1 - (k * ROW) / H, vBot = 1 - ((k + 1) * ROW) / H;
+    const c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+    const hw = BW / 2, hh = BH / 2;
+    const lx = [-hw, hw, hw, -hw], ly = [hh, hh, -hh, -hh];
+    const u = uvsAt[k];
+    const tu = [u.u0, u.u1, u.u1, u.u0], tv = [u.v0, u.v0, u.v1, u.v1];
     const base = pos.length / 3;
-    // الـu معكوس عن اتجاه المحور: اللافتة كانت بتتقري معكوسة من الشارع
-    const corners = [[-BW / 2, 0, 1, vBot], [BW / 2, 0, 0, vBot], [BW / 2, BH, 0, vTop], [-BW / 2, BH, 1, vTop]];
-    for (const [du, dv, u, v] of corners) {
-      pos.push(p.x + rx * du, BY + dv, p.z + rz * du);
-      nor.push(nx, 0, nz);
-      uvs.push(u, v);
+    for (let i = 0; i < 4; i++) {
+      pos.push(p.x + lx[i] * c, BY + ly[i], p.z - lx[i] * sn);
+      nor.push(sn, 0, c);
+      uvs.push(tu[i], tv[i]);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   });
@@ -127,6 +136,7 @@ export function createPois(scene) {
   vd.applyToMesh(board, false);
   board.material = mat;
   board.isPickable = false;
+  board.receiveShadows = true;
 
   // العمود: بوكس واحد + instances
   const poleMaster = MeshBuilder.CreateBox('poiPoleM', { width: 0.16, height: BY + BH / 2, depth: 0.16 }, scene);
