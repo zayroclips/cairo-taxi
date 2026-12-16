@@ -470,7 +470,10 @@ export function createMinimap(opts) {
     /* b496 (المالك): أسماء الشوارع بقت مكتوبة على الشارع نفسه وماشية مع اتجاهه،
        مش صناديق معلّقة فوق الكتل. الشارع الطولاني اسمه بيلف ٩٠°، والعرضي أفقي،
        والاسم بيتقصّر لو الشارع الظاهر أقصر من النص. */
-    const goalSt = goal ? streetOf(goal) : null;
+    /* b525: كان `streetOf` — دالة مش موجودة أصلًا، فكانت بترمي ReferenceError
+       كل فريم والخريطة مفتوحة وفيه مشوار شغال (بلاغ مينا ٣:٠٢م). الصح `streetAt`. */
+    let goalSt = null;
+    try { goalSt = goal ? streetAt(goal.x, goal.z) : null; } catch (e) { goalSt = null; }
     const cands = [];
     for (const st3 of STREETS) {
       const full = streetLabel(st3);

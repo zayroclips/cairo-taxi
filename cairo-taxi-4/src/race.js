@@ -635,13 +635,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const RC = RACE_CFG.rewards;
     const par = CUM.len ? (CUM.len / RACE_CFG.parSpeed) * (Math.max(1, laps) / 2) : 0;
     const speedBonus = par > 0 ? Math.min(RC.speedBonusMax, Math.round(Math.max(0, par - secs) * RC.speedPerSec)) : 0;
+    /* b525 (المالك): سقف الزمن المستحيل — لازم يتعرّف **قبل** newRecord (كان بعديه
+       فبيرمي TDZ: Cannot access before initialization). أسرع زمن ممكن فيزيائيًا =
+       إجمالي المسار ÷ أقصى سرعة (بالتربو). أقل من كده = مفيش مكافأة ومفيش أفضل زمن. */
+    const maxMps = (RACE_CFG.car.vmaxKmh * RACE_CFG.car.vmaxTurboMul) / 3.6;
+    const minPossibleSec = (CUM.len && maxMps > 0) ? (CUM.len * Math.max(1, laps)) / maxMps : 0;
+    const impossible = minPossibleSec > 0 && secs < minPossibleSec * 0.99;
     const prevBest = ensureBest();
-    const newRecord = !dnf && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
+    const newRecord = !dnf && !impossible && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
     const pbBonus = newRecord ? RC.pb : 0;
     const perfectBonus = (!dnf && perfectStart) ? RACE_CFG.rewards.perfectStart : 0;
     const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus + perfectBonus;
     const consolation = dnf ? consolationPrize(gatesCrossed) : 0;
-    const prize = dnf ? consolation : basePrize;
+    let prize = dnf ? consolation : basePrize;
+    if (impossible) prize = 0;
     if (dnf) bumpFails();
     if (prize > 0) commitReward(jobs.addMoney, prize);
     /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد

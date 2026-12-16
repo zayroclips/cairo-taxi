@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b524';
+const BUILD = 'b526';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -2019,9 +2019,23 @@ function installErrorBar() {
           'border:1px solid #ff6a6a;border-radius:8px;padding:6px 8px;white-space:pre-wrap;direction:ltr;text-align:left;line-height:1.35';
         document.body.appendChild(bar);
       }
-      const line = kind + ': ' + String(msg == null ? '' : msg).slice(0, 120) + '\n' +
+      /* b525 (المالك): مفيش خطأ خام في وش اللاعب. البار بيعرض رسالة عادية،
+         والتفاصيل (النوع + الرسالة + الستاك) بتروح للكونسول. لو المطوّر عايز
+         النص الخام على الشاشة، ?dbg=1 بترجّعه زي الأول. */
+      const raw = kind + ': ' + String(msg == null ? '' : msg).slice(0, 120) + '\n' +
         String(stack || '').split('\n')[0].slice(0, 120);
-      bar.textContent = bar.textContent ? (bar.textContent + '\n---\n' + line).slice(-900) : line;
+      try { console.error('[ct4]', raw); } catch (e) {}
+      let dbgRaw = false;
+      try { dbgRaw = new URLSearchParams(location.search).get('dbg') === '1'; } catch (e) {}
+      if (dbgRaw) { bar.textContent = bar.textContent ? (bar.textContent + '\n---\n' + raw).slice(-900) : raw; return; }
+      const plain = isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة';
+      bar.style.background = 'rgba(20,60,90,.92)';
+      bar.style.borderColor = 'rgba(120,190,235,.9)';
+      bar.style.color = '#e6f4ff';
+      bar.style.font = '700 12px system-ui,sans-serif';
+      bar.style.direction = 'rtl';
+      bar.style.textAlign = 'center';
+      bar.textContent = plain;
     } catch (e) {}
   };
   try {
