@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b540" lang="ar" dir="rtl">
+<html data-build="b541" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -188,7 +188,7 @@ button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
   background:linear-gradient(180deg,rgba(3,6,12,.72) 0%,rgba(3,6,12,.18) 22%,rgba(3,6,12,.34) 52%,rgba(3,6,12,.82) 100%);}
 .lwrap{position:relative;z-index:2;width:100%;max-width:1000px;margin:0 auto;flex:1 1 auto;display:flex;flex-direction:column;gap:8px;}
 .lmid{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:10px;}
-.ltop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.ltop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:46px;}   /* b541: نافذة المحفظة المثبتة أعلى الشاشة — الصف بينزل تحتها */
 .lgrp{display:flex;gap:6px;flex-wrap:wrap;}
 .lbtn{min-height:44px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,210,80,.34);background:rgba(8,14,22,.74);
   color:#ffe9a8;font-family:'Cairo',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
@@ -285,8 +285,15 @@ html[lang="en"] .ltitle-en{display:block;}
    اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
 /* b452 (مينا): الشارة كانت بتقع على زرار Horn (تقاطع 3٠٠٨ بكسل²). بقت فوق صف الأزرار
    كلها في نفس العمود الشمال. */
-#cash::before{content:'المحفظة';display:block;font-size:9px;font-weight:800;color:#9DB2BA;line-height:1;margin-bottom:2px;direction:rtl;text-align:center;}
-#cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));z-index:21;}
+/* b541 (المالك): المحفظة بقت بيل صغير ثابت فوق شمال، ظاهر في كل الشاشات والقوايم */
+#walletBox{position:fixed;left:10px;top:calc(8px + env(safe-area-inset-top));bottom:auto;z-index:60;
+  display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:12px;
+  background:linear-gradient(180deg,rgba(14,24,34,.94),rgba(8,14,22,.94));
+  border:1px solid rgba(255,200,0,.42);box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
+  pointer-events:none;direction:rtl;}
+#walletBox::before{content:'🪙';font-size:12px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));}
+#walletBox .wlbl{font-size:9px;font-weight:800;color:#8FA6B4;letter-spacing:.02em;line-height:1;}
+#cash{font-weight:900;font-size:14px;color:#FFD75A;direction:ltr;position:static;text-shadow:0 1px 2px rgba(0,0,0,.45);}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
 #dlg[hidden]{display:none;}
 #dlg .card{width:100%;max-width:420px;background:rgba(10,17,26,.94);border:1px solid rgba(120,190,255,.28);border-radius:16px;padding:12px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);}
@@ -325,7 +332,7 @@ html[lang="en"] .ltitle-en{display:block;}
 #race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
 #race [data-race=retry]{background:#277ed1;}
 #race .race-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
-body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing #cash{display:none!important;}
+body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
 /* b348: نص النتيجة كان ٦2px وبيلف على 3 سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
 #race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:10px 18px;
@@ -579,7 +586,7 @@ body.mapbig #ct4toast{display:none !important;}
   #job.open .ar,#job.open .jline,#job.open .jtail{white-space:normal;overflow:visible;text-overflow:clip;}
   body:has(#paxPanel.on)::before{content:'';position:fixed;inset:0;background:rgba(4,8,12,.35);z-index:120;pointer-events:none;}
   body:has(#paxPanel.on) #job{display:none;}
-  body:has(#paxPanel.on) .pad,body:has(#paxPanel.on) #speedo,body:has(#paxPanel.on) #eco,body:has(#paxPanel.on) #cash,body:has(#paxPanel.on) #speed,body:has(#paxPanel.on) #bottom{opacity:0;pointer-events:none;transition:opacity .12s;}
+  body:has(#paxPanel.on) .pad,body:has(#paxPanel.on) #speedo,body:has(#paxPanel.on) #eco,body:has(#paxPanel.on) #speed,body:has(#paxPanel.on) #bottom{opacity:0;pointer-events:none;transition:opacity .12s;}
 }
 </style>
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -631,7 +638,7 @@ body.mapbig #ct4toast{display:none !important;}
 </div>
 <!-- b450: شارة الفلوس بره #bottom — الأب فيه transform فبيحوّل position:fixed ليه
      لموضع جوّاه، فكانت بتقعد في نص الشاشة فوق الكبوت. -->
-<div class="badge" id="cash">0 ج.م</div>
+<div id="walletBox" aria-live="polite"><span class="wlbl">المحفظة</span><span class="badge" id="cash">0 ج.م</span></div>
 <div id="lobby" hidden>
   <svg class="lsky" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <defs>
@@ -948,7 +955,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b540';
+  var B = 'b541';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
