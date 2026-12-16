@@ -325,7 +325,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const cost = repairCost();
     if (cost <= 0) return { ok: false, why: 'سليمة' };
     if (!pay(cost)) { say(isEn() ? ('Not enough EGP · repair ' + cost + ' EGP') : ('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
-    E.spent += cost; E.dmg = 0; E.repairs++;
+    E.spent += cost; E.dmg = 0; E.repairs++; deadT = 0;
     say((isEn() ? 'Station · repair · ' : 'محطة · تصليح · ') + money(cost));
     return { ok: true, paid: cost };
   }
@@ -535,6 +535,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     },
     workshopRepair: () => {
       if (E.dmg <= 0) return false;
+      /* b493 (مينا): لو اللاعب صلّح والعربية لسه في عدّاد «باظت» (٣ ثواني)، العدّاد
+         كان بيكمل ويصفّر الضرر لـ٥٠٪ بعد التصليح — اللاعب يشوف ٠٫٩٩ → ٠ → ٠٫٥.
+         التصليح بيكنسل التعطّل. */
+      deadT = 0;
       E.dmg = 0; E.repairs++; saveEco();
       if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist });
       return true;

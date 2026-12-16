@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b492';
+const BUILD = 'b495';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -309,6 +309,41 @@ async function boot() {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 1.5, (z0 + z1) / 2));
     colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2), rb).handle, 'city block');
   }
+  /* b493 (مينا/جرجس): العربية كانت بتطلع الرصيف وتزنق في واجهة المحل — ٣ نقط
+     متكررة. الرصيف بقى حاجز صلب للعربية: كولайдер منخفض (٠٫٦م) على حرف الرصيف
+     لكل شارع، مقطوع عند التقاطعات عشان اللف يفضل مفتوح. المشاة مش بتتأثر —
+     هم بيمشوا على مسارات مش فيزيا. */
+  /* b495: الحواجز دي جاهزة بس مش مفعّلة في اللعب لحد ما تتجرب بنفسي —
+     بتشتغل بـ?kerb=1 بس. */
+  try {
+    if (!/[?&]kerb=1/.test(location.search)) throw 0;
+    const KERB_H = 0.6, KERB_W = 0.4;
+    for (const st of STREETS) {
+      const cross = STREETS.filter((o) => o.axis !== st.axis).map((o) => ({ c: o.c, w: o.w })).sort((a, b) => a.c - b.c);
+      // حدود الشارع الطولي مع طرح نص عرض الشوارع المتقاطعة + هامش
+      let cur = st.from;
+      const segs = [];
+      for (const x of cross) {
+        const a = x.c - x.w / 2 - 1.6, b = x.c + x.w / 2 + 1.6;
+        if (a > cur) segs.push([cur, Math.min(a, st.to)]);
+        cur = Math.max(cur, b);
+      }
+      if (cur < st.to) segs.push([cur, st.to]);
+      for (const [s0, s1] of segs) {
+        if (s1 - s0 < 4) continue;
+        for (const sd of [-1, 1]) {
+          const off = st.c + sd * (st.w / 2 + KERB_W / 2);
+          const mid = (s0 + s1) / 2, len = (s1 - s0) / 2;
+          const cx = st.axis === 'z' ? off : mid;
+          const cz = st.axis === 'z' ? mid : off;
+          const hx = st.axis === 'z' ? KERB_W / 2 : len;
+          const hz = st.axis === 'z' ? len : KERB_W / 2;
+          const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, KERB_H / 2, cz));
+          colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hx, KERB_H / 2, hz).setFriction(0.8), rb).handle, 'kerb');
+        }
+      }
+    }
+  } catch (e) {}
   const addBoxCollider = (cx, cy, cz, hw, hh, hd, name, rot) => {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, cy, cz));
     let cd = RAPIER.ColliderDesc.cuboid(hw, hh, hd);
