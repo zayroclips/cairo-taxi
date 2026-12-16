@@ -16,29 +16,29 @@ export function createMidan(scene) {
   const planter = mk('#6d5a3c');
 
   // المسلة على شمال العلم شوية عشان الاتنين يبانوا
-  const bx = SQUARE.cx + 12, bz = SQUARE.cz;
+  const bx = SQUARE.cx, bz = SQUARE.cz;
 
   // قاعدة
-  const base = MeshBuilder.CreateBox('midanBase', { width: 4.2, height: 0.7, depth: 4.2 }, scene);
-  base.position.set(bx, 0.35, bz);
+  const base = MeshBuilder.CreateBox('midanBase', { width: 6.0, height: 0.8, depth: 6.0 }, scene);
+  base.position.set(bx, 0.4, bz);
   base.material = stoneDark;
   parts.push(base);
 
-  const step = MeshBuilder.CreateBox('midanStep', { width: 3.1, height: 0.5, depth: 3.1 }, scene);
-  step.position.set(bx, 0.95, bz);
+  const step = MeshBuilder.CreateBox('midanStep', { width: 4.4, height: 0.6, depth: 4.4 }, scene);
+  step.position.set(bx, 1.1, bz);
   step.material = stone;
   parts.push(step);
 
   // جسم المسلة: اسطوانة ٤ أضلاع = مربع مستدق
-  const shaft = MeshBuilder.CreateCylinder('midanObelisk', { height: 9.2, diameterBottom: 1.7, diameterTop: 1.05, tessellation: 4 }, scene);
-  shaft.position.set(bx, 1.2 + 4.6, bz);
+  const shaft = MeshBuilder.CreateCylinder('midanObelisk', { height: 10.4, diameterBottom: 2.6, diameterTop: 1.55, tessellation: 4 }, scene);
+  shaft.position.set(bx, 1.4 + 5.2, bz);
   shaft.rotation.y = Math.PI / 4;
   shaft.material = stone;
   parts.push(shaft);
 
   // قمة هرمية مذهّبة
-  const tip = MeshBuilder.CreateCylinder('midanTip', { height: 1.25, diameterBottom: 1.05, diameterTop: 0.02, tessellation: 4 }, scene);
-  tip.position.set(bx, 1.2 + 9.2 + 0.62, bz);
+  const tip = MeshBuilder.CreateCylinder('midanTip', { height: 1.7, diameterBottom: 1.55, diameterTop: 0.03, tessellation: 4 }, scene);
+  tip.position.set(bx, 1.4 + 10.4 + 0.85, bz);
   tip.rotation.y = Math.PI / 4;
   tip.material = gold;
   parts.push(tip);
@@ -49,12 +49,12 @@ export function createMidan(scene) {
   bushMaster.isVisible = false;
   bushMaster.isPickable = false;
   let n = 0;
-  for (const [rad, cnt, sc] of [[4.6, 8, 1.5], [6.4, 10, 1.15]]) {
+  for (const [rad, cnt, sc] of [[6.2, 10, 1.5], [8.4, 12, 1.15]]) {
     for (let i = 0; i < cnt; i++) {
       const a = (i / cnt) * Math.PI * 2 + (rad > 5 ? 0.3 : 0);
       const x = bx + Math.cos(a) * rad, z = bz + Math.sin(a) * rad * 0.75;
       // ما نطلعش بره الجزيرة (٤٢×٢٥ م)
-      if (Math.abs(x - SQUARE.cx) > 19 || Math.abs(z - SQUARE.cz) > 11) continue;
+      if (Math.abs(x - SQUARE.cx) > 20 || Math.abs(z - SQUARE.cz) > 11.5) continue;
       const b = bushMaster.createInstance('midanBush' + (n++));
       b.position.set(x, 0.55 + sc * 0.35, z);
       b.scaling.set(sc, sc * 1.25, sc);

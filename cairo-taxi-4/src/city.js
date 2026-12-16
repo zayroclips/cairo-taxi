@@ -641,11 +641,12 @@ export function buildCity(scene, q, opts = {}) {
   grassMat.emissiveColor = new Color3(0.11, 0.15, 0.08);
   grass.material = grassMat; grass.receiveShadows = true; grass.parent = root;
   const pole = MeshBuilder.CreateCylinder('pole', { height: 22, diameter: 0.35, tessellation: 10 }, scene);
-  pole.position.set(SQUARE.cx, 11, SQUARE.cz);
+  const FLAG_X = SQUARE.cx - 17;
+  pole.position.set(FLAG_X, 11, SQUARE.cz);
   pole.material = mat('poleMat', scene, null, { color: '#cfd4d8', metallic: 0.8, roughness: 0.3 });
   pole.parent = root; shadowCasters.push(pole);
   const flag = MeshBuilder.CreatePlane('flag', { width: 5, height: 3.2 }, scene);
-  flag.position.set(SQUARE.cx + 2.6, 19.4, SQUARE.cz); flag.rotation.y = Math.PI / 2;
+  flag.position.set(FLAG_X + 2.6, 19.4, SQUARE.cz); flag.rotation.y = Math.PI / 2;
   const flagMat = new StandardMaterial('flagMat', scene);
   const flagTex = egyptFlagTex(scene, 384, 256);
   flagTex.vScale = -1; flagTex.vOffset = 1;
@@ -1096,12 +1097,15 @@ export function buildCity(scene, q, opts = {}) {
   for (let i = 0; i < 11; i += 2) {
     for (let j = 0; j < 11; j += 3) {
       const x = gx(i) + wNS(i) / 2 + 2.2, z = gz(j) + wEW(j) / 2 + 2.2;
+      // b498 (جرجس): كشك كان واقف جوّه جزيرة الميدان قدام المسلة — ممنوع جوّه الميدان
+      if (x > SQUARE.x0 - 4 && x < SQUARE.x1 + 4 && z > SQUARE.z0 - 4 && z < SQUARE.z1 + 4) continue;
       addInst(kioskInst, 'k', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(0.2, 0, 0), new Vector3(x, 1.25, z)));
     }
   }
   // عربيات فاكهة على الرصيف — instances على ميش الكشك (صفر dc)
   try { if (__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1') window.__ct4carts = cartSpots.map((c) => ({ x: Math.round(c.x * 10) / 10, z: Math.round(c.z * 10) / 10 })); } catch (e) {}
   for (const c of cartSpots) {
+    if (c.x > SQUARE.x0 - 4 && c.x < SQUARE.x1 + 4 && c.z > SQUARE.z0 - 4 && c.z < SQUARE.z1 + 4) continue;
     addInst(kioskInst, 'k', Matrix.Compose(new Vector3(0.62, 0.5, 0.72), Quaternion.RotationYawPitchRoll(c.yaw, 0, 0), new Vector3(c.x, 0.6, c.z)));
   }
   flushInst(kioskInst, new Map([['k', kioskUnit]]));

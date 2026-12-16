@@ -97,7 +97,7 @@ export function createMinimap(opts) {
   const legendBody = document.createElement('div');
   legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;min-height:0';
   const legendFoot = document.createElement('div');
-  legendFoot.style.cssText = 'flex:0 0 auto;display:flex;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(120,190,255,.2)';
+  legendFoot.style.cssText = 'position:fixed;z-index:24;display:flex;gap:8px';
 
   function rowHTML(color, glyph, label, extra) {
     return '<span style="display:inline-flex;align-items:center;gap:5px">' +
@@ -178,12 +178,15 @@ export function createMinimap(opts) {
       closeX.style.top = (top + 8) + 'px';
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
       legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
+      legendFoot.style.left = left + 'px';
+      legendFoot.style.width = s + 'px';
+      legendFoot.style.top = (window.innerHeight - 84) + 'px';
       buildLegend();
       legend.style.display = 'block';
       legend.style.left = left + 'px';
       legend.style.top = (top + s + 8) + 'px';
       legend.style.width = s + 'px';
-      legend.style.height = Math.max(96, window.innerHeight - (top + s + 8) - 40) + 'px';
+      legend.style.height = Math.max(80, window.innerHeight - (top + s + 8) - 92) + 'px';
       menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
     } else {
       cv.style.pointerEvents = 'none';
@@ -487,6 +490,11 @@ export function createMinimap(opts) {
        الأسماء بتركب على بعض. بنجرّب ٥ مواضع على طول الشارع، وبنحجز صندوق كل اسم
        اتكتب، والاسم اللي مالوش مكان فاضي مايتكتبش — أنضف من حروف فوق حروف. */
     const nameBoxes = boxes.slice();
+    try {
+      if (SQUARE) nameBoxes.push({ x0: px(SQUARE.x0), x1: px(SQUARE.x1), y0: pz(SQUARE.z0), y1: pz(SQUARE.z1) });
+      const tp = taxi.root.position;
+      nameBoxes.push({ x0: px(tp.x) - 12 * dpr, x1: px(tp.x) + 12 * dpr, y0: pz(tp.z) - 12 * dpr, y1: pz(tp.z) + 12 * dpr });
+    } catch (e) {}
     const usedCross = { z: [], x: [] };
     // أيقونات الأماكن بتحجز مكانها، فالاسم ميكتبش فوقها
     if (poi && poi.list) for (const q of poi.list) {
@@ -519,7 +527,8 @@ export function createMinimap(opts) {
         const mid = c2.lo + (c2.hi - c2.lo) * f;
         if (mid - tw / 2 < 4 * dpr || mid + tw / 2 > (c2.st3.axis === 'z' ? H : W) - 4 * dpr) continue;
         const cx = c2.st3.axis === 'z' ? c2.cross : mid;
-        const cy = c2.st3.axis === 'z' ? mid : c2.cross;
+        let cy = c2.st3.axis === 'z' ? mid : c2.cross;
+        if (c2.st3.axis === 'x') cy = Math.min(H - 14 * dpr, Math.max(15 * dpr, cy));
         if (!fits(cx, cy, bw, bh)) continue;
         ok = true; my = mid;
         usedCross[c2.st3.axis].push(c2.cross);
