@@ -101,8 +101,8 @@ export function createMinimap(opts) {
 
   function rowHTML(color, glyph, label, extra) {
     return '<span style="display:inline-flex;align-items:center;gap:5px">' +
-      '<span style="flex:0 0 15px;width:15px;height:15px;border-radius:50%;background:' + color + ';color:#06131c;' +
-      'font:900 10px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
+      '<span style="flex:0 0 13px;width:13px;height:13px;border-radius:50%;background:' + color + ';color:#06131c;' +
+      'font:900 9px Tahoma,Arial;display:inline-flex;align-items:center;justify-content:center">' + glyph + '</span>' +
       '<span style="white-space:nowrap">' + label + (extra == null || extra === '' ? '' : ' <span style="opacity:.85;font-variant-numeric:tabular-nums">' + extra + '</span>') + '</span></span>';
   }
   const swatch = (color) => '<span style="flex:0 0 16px;width:16px;height:10px;border-radius:2px;background:' + color + '"></span>';
@@ -113,8 +113,8 @@ export function createMinimap(opts) {
     const stN = (eco && eco.stations) ? eco.stations.length : 0;
     const goalOn = !!(jobs && jobs.goal && jobs.goal());
     let h = '';
-    h += '<div style="font:800 12.5px Cairo,system-ui;color:#9fd0f0;margin:1px 0 4px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
-    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">';
+    h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:0 0 3px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
+    h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px">';
     h += '<div>' + rowHTML('#ff5a3c', '▲', EN ? 'You · taxi' : 'أنت · التاكسي') + '</div>';
     h += '<div>' + rowHTML('#5ce1ff', '●', EN ? 'Passenger waiting' : 'راكب مستني', people) + '</div>';
     h += '<div>' + rowHTML('#FFC800', '◆', EN ? 'Trip target' : 'مكان المشوار', goalOn ? '✓' : '—') + '</div>';
@@ -125,9 +125,9 @@ export function createMinimap(opts) {
     h += '<div style="display:flex;align-items:center;gap:6px">' + swatch('#1b6fa8') + '<span>' + (EN ? 'The Nile' : 'النيل') + '</span></div>';
     h += '</div>';
     if (poi && poi.list && poi.list.length) {
-      h += '<div style="font:800 12.5px Cairo,system-ui;color:#9fd0f0;margin:7px 0 4px">' +
+      h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:5px 0 3px">' +
         (EN ? 'Places · tap to hide or show' : 'الأماكن — دوس عشان تخفيها أو تظهرها') + '</div>';
-      h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:3px 10px">';
+      h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px">';
       for (const k in poi.types) {
         const n = poi.count(k);
         if (!n) continue;
@@ -155,7 +155,7 @@ export function createMinimap(opts) {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(Math.min(vw * 0.86, window.innerHeight * 0.42)) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.80, window.innerHeight * 0.40)) : (window.innerWidth < 520 ? 132 : 156);
     return s;
   }
 
