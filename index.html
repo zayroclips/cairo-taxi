@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b532" lang="ar" dir="rtl">
+<html data-build="b533" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -131,7 +131,9 @@ body.inmenu #hud,body.inmenu #bottom,body.inmenu #controls,body.inmenu #ct4arrow
 #bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
 #bottom #cash{background:rgba(8,14,22,.72);border:1px solid rgba(120,190,255,.22);border-radius:11px;padding:4px 10px;box-shadow:0 4px 14px rgba(0,0,0,.35);}
 /* سهم اتجاه الهدف: بيلف مع اتجاه العربية (0° = قدامك) */
-#ct4arrow{position:fixed;left:50%;margin-left:-23px;top:calc(8px + env(safe-area-inset-top));z-index:24;width:46px;height:46px;border-radius:50%;background:rgba(8,14,22,.66);border:1px solid rgba(255,200,0,.5);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .18s;box-shadow:0 4px 14px rgba(0,0,0,.4);}
+/* b533 (المالك): السهم كان موجود فوق في النص بس مدفون تحت شيب التحدي وزرار «شرح».
+   نزّلناه تحتهم عشان يبقى ظاهر فعلاً. */
+#ct4arrow{position:fixed;left:50%;margin-left:-23px;top:calc(152px + env(safe-area-inset-top));z-index:24;width:46px;height:46px;border-radius:50%;background:rgba(8,14,22,.66);border:1px solid rgba(255,200,0,.5);display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity .18s;box-shadow:0 4px 14px rgba(0,0,0,.4);}
 #ct4arrow.on{opacity:1;}
 /* دفعة التربو: وهج خفيف على الحواف + خطوط سرعة — إحساس إن العربية اندفعت */
 #boostfx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .12s;background:
@@ -283,6 +285,7 @@ html[lang="en"] .ltitle-en{display:block;}
    اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
 /* b452 (مينا): الشارة كانت بتقع على زرار Horn (تقاطع 3٠٠٨ بكسل²). بقت فوق صف الأزرار
    كلها في نفس العمود الشمال. */
+#cash::before{content:'المحفظة';display:block;font-size:9px;font-weight:800;color:#9DB2BA;line-height:1;margin-bottom:2px;direction:rtl;text-align:center;}
 #cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));z-index:21;}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
 #dlg[hidden]{display:none;}
@@ -945,7 +948,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b532';
+  var B = 'b533';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
