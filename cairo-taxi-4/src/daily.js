@@ -1,7 +1,7 @@
 // التحديات اليومية: ٣٠ تحدٍّ، واحد في اليوم، بيتقاس من أحداث حقيقية في اللعب
 // (مشوار خلص · ضرر حصل · كومبو وصل · سرعة · مسافة)، وبيخلص في جلسة واحدة.
 import { saveKey } from './qa-mode.js';
-import { t as tr, getLang } from './i18n.js';
+import { t as tr, getLang, num } from './i18n.js';
 
 const KEY = 'ct4.daily.v1';
 const MONTH_KEY = 'ct4.daily.month.v1';
@@ -133,7 +133,8 @@ export function createChallenges(ctx) {
     const v = Math.min(tg, st.progress);
     // الشيب ده عربي-هندي بالكامل في العربي (قرار b264): العنوان والعدّاد. باقي الـHUD لاتيني.
     /* b464: أرقام لاتينية في كل حاجة (كان قرار b264 إن الشيب هندي في العربي — اتراجع) */
-    const N = (x) => String(x);
+    /* b529 (الإدارة): الشيب كان بيرسم الأرقام لاتيني مباشرة — بقى num() زي باقي الواجهة. */
+    const N = (x) => num(x);
     const label = ch.kind === 'meters' ? (N(Math.round(v)) + ' / ' + N(tg) + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${N((Math.floor(v * 10) / 10).toFixed(1))} / ${N(tg)} ${getLang() === 'en' ? 's' : 'ث'}` : `${N(v)} / ${N(tg)}`;
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت

@@ -122,21 +122,23 @@ export function createHUD(opts) {
   function paintTimer() {
     if (!timerEl) return;
     const s = Math.max(0, Math.round((timerDeadline - now()) / 1000));
-    const clock = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
+    const mmss = s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '0:' + String(s).padStart(2, '0');
+    /* b529 (الإدارة): المؤقّت كان بيرسم 2:13 لاتيني — في العربي بقى ٢:١٣ */
+    const clockShown = isEn() ? mmss : mmss.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
     // عدّادين مختلفين في نفس الشاشة: ده وقت المشوار الكلي، والتاني «الراكب مستني».
     // ونفس نمط التحذير على الاتنين: اللاعب مايخسرش مشوار من غير إنذار.
     if (s <= 10) {
-      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل!');
+      timerEl.textContent = tr('فاضل ') + num(s) + tr(' ث — استعجل!');
       timerEl.style.background = 'rgba(190,20,26,.96)';
       timerEl.style.borderColor = 'rgba(255,140,140,.75)';
       timerEl.style.font = '900 19px system-ui,Tahoma,sans-serif';
     } else if (s <= 30) {
-      timerEl.textContent = tr('فاضل ') + s + tr(' ث — استعجل');
+      timerEl.textContent = tr('فاضل ') + num(s) + tr(' ث — استعجل');
       timerEl.style.background = 'rgba(150,70,10,.94)';
       timerEl.style.borderColor = 'rgba(255,190,120,.6)';
       timerEl.style.font = '900 17px system-ui,Tahoma,sans-serif';
     } else {
-      timerEl.textContent = tr('وقت المشوار') + ' ' + clock;   // كان بيرسم العربي مباشرة
+      timerEl.textContent = tr('وقت المشوار') + ' ' + clockShown;   // كان بيرسم العربي مباشرة
       timerEl.style.background = 'rgba(6,20,26,.72)';
       timerEl.style.borderColor = 'rgba(255,255,255,.16)';
       timerEl.style.font = '800 17px system-ui,Tahoma,sans-serif';
