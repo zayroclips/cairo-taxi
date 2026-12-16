@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b503';
+const BUILD = 'b508';
 import { createRescue } from './rescue.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -1141,7 +1141,11 @@ async function boot() {
   if (pz !== null) setTimeout(() => screens && screens.open(['settings','controls','about'].includes(pz) ? pz : 'pause'), 700);
   /* b497 (مينا): ?test=pickup — اللاعب يبدأ على ١٠ متر من حلقة أقرب راكب،
      عشان اختبار الركوب والعداد والأجرة يبقى ممكن من غير سواقة طويلة. */
-  if (new URLSearchParams(location.search).get('test') === 'pickup') {
+  const testMode = new URLSearchParams(location.search).get('test');
+  /* b505 (المالك): ?test=triprun — يبدأ والراكب راكب والمشوار شغال والعداد ماشي،
+     من غير أي سواقة، عشان اختبار الإلغاء/العداد/الأجرة يبقى ممكن لأي حد. */
+  if (testMode === 'pickup' || testMode === 'triprun') {
+    const startOff = testMode === 'triprun' ? 0 : 10;
     /* بيستنى لحد ما اللاعب يدخل المدينة فعلًا (اللوبي بيقفل) وبعدها بيحطّه
        على ١٠ متر من حلقة أقرب راكب. */
     const applyTest = () => {
@@ -1151,8 +1155,8 @@ async function boot() {
         const dbg = jobs && jobs.debug ? jobs.debug() : null;
         if (!g) return;
         const ax = dbg && dbg.pick ? dbg.pick.axis : 'x';
-        const bx = ax === 'x' ? g.x - 10 : g.x;
-        const bz = ax === 'x' ? g.z : g.z - 10;
+        const bx = ax === 'x' ? g.x - startOff : g.x;
+        const bz = ax === 'x' ? g.z : g.z - startOff;
         const yaw = ax === 'x' ? Math.PI / 2 : 0;
         const b = taxi.body;
         b.setTranslation({ x: bx, y: 1.2, z: bz }, true);

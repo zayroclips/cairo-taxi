@@ -411,6 +411,7 @@ export function createJobs(scene, taxi, hud) {
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // العدّاد ميرجعش يظهر غير بعد ما العربية تتحرك بعد الركوب
     J.droveSinceBoard = false;
+    J.dMin = null; J.dMinAt = 0; J.idleT = 0;
     // الوجهة متتغيّرش في نص المشوار: بناخد نسخة وبنرجّعها لو اتغيّرت من غير حدث معلن
     J.legsCopy = J.legs.map((l) => ({ x: l.x, z: l.z, place: l.place }));
     // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
@@ -475,7 +476,7 @@ export function createJobs(scene, taxi, hud) {
     if (aud && aud.say) aud.say(tr('لا لا، أنا نازل هنا. إنت سايب المشوار'));
     if (hud && hud.setTimer) hud.setTimer(null);
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
-    if (hud && hud.toast) hud.toast(tr('الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)'), 5200, 'danger');
+    if (hud && hud.toast) hud.toast(tr('الراكب نزل — المشوار اتلغى (بعدت عن الوجهة)'), 5200, 'danger');
     say(tr('المشوار اتلغى · ') + J.name + tr(' نزل · ') + meters + tr(' م'), 8000);
     leavePax();
     const violDetail = hud && hud.peekViols ? hud.peekViols() : '';
@@ -493,7 +494,7 @@ export function createJobs(scene, taxi, hud) {
     }
     if (hud && hud.tripResult) {
       hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((simMs - J.t0) / 1000),
-        viols, violDetail, reason: isEn() ? 'Passenger left — trip cancelled' : 'الراكب نزل — المشوار اتلغى' });
+        viols, violDetail, reason: isEn() ? 'Passenger got out — you drove away from the drop-off' : 'الراكب نزل — بعدت عن الوجهة' });
     }
     J.state = 'done'; J.wait = 2.6; J.idleT = 0;
     ring.setEnabled(false); pin.setEnabled(false);
@@ -785,7 +786,12 @@ export function createJobs(scene, taxi, hud) {
       if (hud && hud.setTimer) hud.setTimer(J.kind === 'chase' ? null : left);
       // الراكب بيسيب المشوار لو اللاعب وقف بعيد عن الوجهة فترة طويلة
       if(taxi.speed > 5/3.6) J.droveSinceBoard = true;
-      if(stopped&&d>60&&J.droveSinceBoard){
+      /* b504 (المالك): عدّاد التخلي ما يزيدش غير لما اللاعب بيتحرك ومش بيقرب من الهدف.
+         واقف عند إشارة أو بيقرا الخريطة = العدّاد متجمّد (مش بيتصفّر) — مش خسارة مشوار. */
+      const movingNow = taxi.speed > 5/3.6;
+      if (J.dMin == null || d < J.dMin - 0.5) { J.dMin = d; J.dMinAt = simMs; }
+      const approaching = (simMs - (J.dMinAt || 0)) < 20000;
+      if((movingNow||stopped)&&d>60&&J.droveSinceBoard&&!approaching&&movingNow){
         J.idleT=(J.idleT||0)+dt;
         const leftAb=Math.max(0,Math.ceil(ABANDON_SECONDS-J.idleT));
         if(hud.setAbandonTimer)hud.setAbandonTimer(leftAb,J.kind==='delivery',leftAb<=30);
@@ -796,7 +802,8 @@ export function createJobs(scene, taxi, hud) {
           if(aud&&aud.say)aud.say(tr('يلا بينا، أنا مستعجل'));
           say(tr('الراكب زهق، يلا بينا'));
         }
-      }else{J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
+      }else if(approaching||d<=60||!J.droveSinceBoard){J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
+      else{/* واقف ومش بيقرب: متجمّد — بنسيب العدّاد والرسالة زي ما هم */}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
       if (d < 6 && stopped) {
         if (J.leg < J.legs.length - 1) {

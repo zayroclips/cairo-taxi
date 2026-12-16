@@ -2567,8 +2567,8 @@
     },
     {
       "key": "s0317",
-      "ar": "الراكب نزل — المشوار اتلغى (وقفت بعيد عن الوجهة)",
-      "en": "Passenger got out — trip cancelled (you stopped too far from the drop-off)",
+      "ar": "الراكب نزل — المشوار اتلغى (بعدت عن الوجهة)",
+      "en": "Passenger got out — trip cancelled (you drove away from the drop-off)",
       "where": [
         "src/jobs.js"
       ]
