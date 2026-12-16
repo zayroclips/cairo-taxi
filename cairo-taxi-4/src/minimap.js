@@ -244,38 +244,78 @@ export function createMinimap(opts) {
         g.fillRect(Math.max(0, nileX - 120 * dpr), 0, Math.min(W, 132 * dpr), H);
       }
     } catch (e) {}
-    // كتل المباني: مستطيلات بين خطوط الشوارع (بلون أفتح من الخلفية وأغمق من الشارع)
+    /* b489 (جرجس): الخريطة كانت مستطيلات رمادية وخطوط مستقيمة. بقت خريطة مدينة:
+       كتل مباني بدرجات مختلفة، شوارع رئيسية أعرض وأفتح من الحواري، شريط أخضر
+       الكورنيش على النيل، والميدان ساحة. */
     try {
       const xs = STREETS.filter((s) => s.axis === 'z').map((s) => s.c).sort((a, b) => a - b);
       const zs = STREETS.filter((s) => s.axis === 'x').map((s) => s.c).sort((a, b) => a - b);
-      g.fillStyle = 'rgba(44,62,80,.75)';
+      const SHADES = ['rgba(52,68,86,.92)', 'rgba(46,61,78,.92)', 'rgba(58,74,92,.92)', 'rgba(41,55,71,.92)'];
       for (let i = 0; i < xs.length - 1; i++) {
         for (let j = 0; j < zs.length - 1; j++) {
           const x0 = px(xs[i]), x1 = px(xs[i + 1]), z0 = pz(zs[j]), z1 = pz(zs[j + 1]);
           const w = x1 - x0, h = z1 - z0;
           if (w < 2 * dpr || h < 2 * dpr) continue;
-          g.fillRect(x0 + 1.5 * dpr, z0 + 1.5 * dpr, w - 3 * dpr, h - 3 * dpr);
+          const k = (i * 7 + j * 13) % SHADES.length;
+          g.fillStyle = SHADES[k];
+          const ix = 1.6 * dpr, iy = 1.6 * dpr;
+          if (g.roundRect) { g.beginPath(); g.roundRect(x0 + ix, z0 + iy, w - ix * 2, h - iy * 2, 2 * dpr); g.fill(); }
+          else g.fillRect(x0 + ix, z0 + iy, w - ix * 2, h - iy * 2);
+          // خط أفتح على حرف الكتلة — يفصل المباني عن الشارع
+          g.strokeStyle = 'rgba(120,150,180,.22)';
+          g.lineWidth = Math.max(1, dpr);
+          g.strokeRect(x0 + ix, z0 + iy, w - ix * 2, h - iy * 2);
         }
       }
     } catch (e) {}
-
-    // ميدان التحرير
-    // ميدان التحرير: إطار خفيف + تعبئة خفيفة جدًا (كان تعبئة .16 وبيبان كأنه مستطيل شارد)
-    const sqx = px(SQUARE.x0), sqz = pz(SQUARE.z0);
-    const sqw = (SQUARE.x1 - SQUARE.x0) * sx, sqh = (SQUARE.z1 - SQUARE.z0) * sz;
-    g.strokeStyle = 'rgba(120,160,190,.3)';
-    g.lineWidth = Math.max(1, 1.4 * dpr);
-    g.strokeRect(sqx, sqz, sqw, sqh);
-    // الشوارع
-    for (const s of STREETS) road(s, 0.34);
+    // شريط أخضر الكورنيش بين النيل وأول شارع (نخل الكورنيش)
+    try {
+      const nileX = px(-462);
+      if (nileX > -W && nileX < W * 2) {
+        g.fillStyle = 'rgba(46,92,58,.85)';
+        g.fillRect(Math.max(0, nileX + 6 * dpr), 0, Math.max(0, Math.min(W, 26 * dpr)), H);
+      }
+    } catch (e) {}
+    // الشوارع: كسوة غامقة أوسع + تعبئة أفتح. الرئيسي أعرض وأفتح من الحارة.
     for (const s of STREETS) {
-      g.fillStyle = 'rgba(190,215,235,.75)';
-      const w = Math.max(1 * dpr, 1.6 * dpr);
+      const base = Math.max(2 * dpr, s.w * sx);
+      const w = s.major ? base : base * 0.72;
+      g.fillStyle = 'rgba(20,30,40,.95)';
+      if (s.axis === 'z') g.fillRect(px(s.c) - w / 2 - dpr, pz(s.from), w + 2 * dpr, (s.to - s.from) * sz);
+      else g.fillRect(px(s.from), pz(s.c) - w / 2 - dpr, (s.to - s.from) * sx, w + 2 * dpr);
+    }
+    for (const s of STREETS) {
+      const base = Math.max(2 * dpr, s.w * sx);
+      const w = s.major ? base : base * 0.72;
+      g.fillStyle = s.major ? 'rgba(206,226,242,.92)' : 'rgba(150,175,197,.85)';
       if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
       else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
     }
-
-
+    // خط منتصف باهت على الشوارع الرئيسية (زي خريطة مدن حقيقية)
+    if (big) {
+      g.fillStyle = 'rgba(60,80,100,.55)';
+      for (const s of STREETS) {
+        if (!s.major) continue;
+        const w = Math.max(1, 1.1 * dpr);
+        if (s.axis === 'z') g.fillRect(px(s.c) - w / 2, pz(s.from), w, (s.to - s.from) * sz);
+        else g.fillRect(px(s.from), pz(s.c) - w / 2, (s.to - s.from) * sx, w);
+      }
+    }
+    // ميدان التحرير: ساحة فاتحة بحلقة خضرا في النص
+    try {
+      const sqx = px(SQUARE.x0), sqz = pz(SQUARE.z0);
+      const sqw = (SQUARE.x1 - SQUARE.x0) * sx, sqh = (SQUARE.z1 - SQUARE.z0) * sz;
+      g.fillStyle = 'rgba(96,104,86,.9)';
+      g.fillRect(sqx, sqz, sqw, sqh);
+      g.fillStyle = 'rgba(74,120,74,.95)';
+      const rr = Math.min(sqw, sqh) * 0.34;
+      g.beginPath();
+      g.arc(sqx + sqw / 2, sqz + sqh / 2, Math.max(2 * dpr, rr), 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(150,180,205,.45)';
+      g.lineWidth = Math.max(1, 1.2 * dpr);
+      g.strokeRect(sqx, sqz, sqw, sqh);
+    } catch (e) {}
   }
 
 
