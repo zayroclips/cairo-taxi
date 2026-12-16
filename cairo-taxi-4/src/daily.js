@@ -9,38 +9,38 @@ const MONTH_KEY = 'ct4.daily.month.v1';
 // kind: trips | cleanTrips | meters | combo | speed | driftSec | fare | noDmgSec | fastTrips | longTrips
 // gift: paint:<hex> | nitro | coins | coupon:<percent>
 export const CHALLENGES = [
-  { id: 't1',  ar: '٣ مشاوير', en: '3 TRIPS', kind: 'trips', target: 3, bonus: 150, gift: null },
-  { id: 't2',  ar: '٥ مشاوير', en: '5 TRIPS', kind: 'trips', target: 5, bonus: 220, gift: null },
-  { id: 't3',  ar: '٨ مشاوير', en: '8 TRIPS', kind: 'trips', target: 8, bonus: 300, gift: null },
+  { id: 't1',  ar: '3 مشاوير', en: '3 TRIPS', kind: 'trips', target: 3, bonus: 150, gift: null },
+  { id: 't2',  ar: '5 مشاوير', en: '5 TRIPS', kind: 'trips', target: 5, bonus: 220, gift: null },
+  { id: 't3',  ar: '8 مشاوير', en: '8 TRIPS', kind: 'trips', target: 8, bonus: 300, gift: null },
   { id: 't4',  ar: 'مشوارين بدون ولا خبطة', en: '2 CLEAN TRIPS', kind: 'cleanTrips', target: 2, bonus: 200, gift: null },
-  { id: 't5',  ar: '٤ مشاوير بدون خبطة', en: '4 CLEAN TRIPS', kind: 'cleanTrips', target: 4, bonus: 280, gift: 'nitro' },
-  { id: 't6',  ar: '١ كم في المدينة', en: '1 KM', kind: 'meters', target: 1000, bonus: 180, gift: null },
-  { id: 't7',  ar: '٢ كم في المدينة', en: '2 KM', kind: 'meters', target: 2000, bonus: 260, gift: null },
-  { id: 't8',  ar: '٣ كم في المدينة', en: '3 KM', kind: 'meters', target: 3000, bonus: 320, gift: 'coins' },
-  { id: 't9',  ar: 'كومبو ×٤', en: 'COMBO x4', kind: 'combo', target: 4, bonus: 200, gift: null },
-  { id: 't10', ar: 'كومبو ×٥', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
+  { id: 't5',  ar: '4 مشاوير بدون خبطة', en: '4 CLEAN TRIPS', kind: 'cleanTrips', target: 4, bonus: 280, gift: 'nitro' },
+  { id: 't6',  ar: '1 كم في المدينة', en: '1 KM', kind: 'meters', target: 1000, bonus: 180, gift: null },
+  { id: 't7',  ar: '2 كم في المدينة', en: '2 KM', kind: 'meters', target: 2000, bonus: 260, gift: null },
+  { id: 't8',  ar: '3 كم في المدينة', en: '3 KM', kind: 'meters', target: 3000, bonus: 320, gift: 'coins' },
+  { id: 't9',  ar: 'كومبو ×4', en: 'COMBO x4', kind: 'combo', target: 4, bonus: 200, gift: null },
+  { id: 't10', ar: 'كومبو ×5', en: 'COMBO x5', kind: 'combo', target: 5, bonus: 280, gift: 'nitro' },
 
-  { id: 't11', ar: 'سرعة ١٢٥ كم/س', en: 'Top speed 125 km/h', kind: 'speed', target: 125, bonus: 160, gift: null },
-  { id: 't12', ar: 'سرعة ١١٠ كم/س', en: 'Top speed 110 km/h', kind: 'speed', target: 110, bonus: 240, gift: null },
+  { id: 't11', ar: 'سرعة 125 كم/س', en: 'Top speed 125 km/h', kind: 'speed', target: 125, bonus: 160, gift: null },
+  { id: 't12', ar: 'سرعة 110 كم/س', en: 'Top speed 110 km/h', kind: 'speed', target: 110, bonus: 240, gift: null },
 
-  { id: 't13', ar: '٨ ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
-  { id: 't14', ar: '١٥ ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
-  { id: 't15', ar: '١٠٠ ج.م في اليوم', en: '100 EGP', kind: 'fare', target: 100, bonus: 180, gift: null },
-  { id: 't16', ar: '١٨٠ ج.م في اليوم', en: '180 EGP', kind: 'fare', target: 180, bonus: 260, gift: null },
+  { id: 't13', ar: '8 ثواني دريفت', en: '8s DRIFT', kind: 'driftSec', target: 8, bonus: 220, gift: null },
+  { id: 't14', ar: '15 ثانية دريفت', en: '15s DRIFT', kind: 'driftSec', target: 15, bonus: 300, gift: 'paint:#39d98a' },
+  { id: 't15', ar: '100 ج.م في اليوم', en: '100 EGP', kind: 'fare', target: 100, bonus: 180, gift: null },
+  { id: 't16', ar: '180 ج.م في اليوم', en: '180 EGP', kind: 'fare', target: 180, bonus: 260, gift: null },
   { id: 't17', ar: 'دقيقة بدون خبطة', en: '1 MIN CLEAN', kind: 'noDmgSec', target: 60, bonus: 200, gift: null },
   { id: 't18', ar: 'دقيقتين بدون خبطة', en: '2 MIN CLEAN', kind: 'noDmgSec', target: 120, bonus: 280, gift: 'paint:#7ee0ff' },
-  { id: 't19', ar: '٣ مشاوير بوقت أو بقشيش', en: '3 timed or tipped trips', kind: 'fastTrips', target: 3, bonus: 240, gift: null },
-  { id: 't20', ar: 'مشوارين، كل واحد أكتر من ٩٠٠ متر', en: '2 trips over 900 m each', kind: 'longTrips', target: 2, bonus: 260, gift: null },
+  { id: 't19', ar: '3 مشاوير بوقت أو بقشيش', en: '3 timed or tipped trips', kind: 'fastTrips', target: 3, bonus: 240, gift: null },
+  { id: 't20', ar: 'مشوارين، كل واحد أكتر من 900 متر', en: '2 trips over 900 m each', kind: 'longTrips', target: 2, bonus: 260, gift: null },
   { id: 't21', ar: 'مشوار بوقت أو بقشيش', en: '1 timed or tipped trip', kind: 'fastTrips', target: 1, bonus: 150, gift: null },
-  { id: 't22', ar: '٢.٥ كم في المدينة', en: '2.5 KM', kind: 'meters', target: 2500, bonus: 240, gift: null },
-  { id: 't23', ar: '١٠ مشاوير نظيفة', en: '10 CLEAN TRIPS', kind: 'cleanTrips', target: 10, bonus: 260, gift: null },
-  { id: 't24', ar: '٤ مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
-  { id: 't25', ar: '١.٥ كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
-  { id: 't26', ar: '٧ مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
-  { id: 't27', ar: 'سرعة ١٢٩ كم/س', en: 'Top speed 129 km/h', kind: 'speed', target: 129, bonus: 200, gift: null },
-  { id: 't28', ar: '٢٥٠ ج.م في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
-  { id: 't29', ar: '٣ مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
-  { id: 't30', ar: '١٢ ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }
+  { id: 't22', ar: '2.5 كم في المدينة', en: '2.5 KM', kind: 'meters', target: 2500, bonus: 240, gift: null },
+  { id: 't23', ar: '10 مشاوير نظيفة', en: '10 CLEAN TRIPS', kind: 'cleanTrips', target: 10, bonus: 260, gift: null },
+  { id: 't24', ar: '4 مشاوير', en: '4 TRIPS', kind: 'trips', target: 4, bonus: 280, gift: 'coupon:10' },
+  { id: 't25', ar: '1.5 كم في المدينة', en: '1.5 KM', kind: 'meters', target: 1500, bonus: 200, gift: null },
+  { id: 't26', ar: '7 مشاوير نظيفة', en: '7 CLEAN TRIPS', kind: 'cleanTrips', target: 7, bonus: 320, gift: 'paint:#ff9f43' },
+  { id: 't27', ar: 'سرعة 129 كم/س', en: 'Top speed 129 km/h', kind: 'speed', target: 129, bonus: 200, gift: null },
+  { id: 't28', ar: '250 ج.م في اليوم', en: '250 EGP', kind: 'fare', target: 250, bonus: 220, gift: 'coupon:15' },
+  { id: 't29', ar: '3 مشاوير + صفر ضرر', en: '3 TRIPS NO DMG', kind: 'cleanTrips', target: 3, bonus: 240, gift: 'nitro' },
+  { id: 't30', ar: '12 ثانية دريفت', en: '12s DRIFT', kind: 'driftSec', target: 12, bonus: 300, gift: 'coins' }
 ];
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
@@ -132,12 +132,13 @@ export function createChallenges(ctx) {
     const tg = target();
     const v = Math.min(tg, st.progress);
     // الشيب ده عربي-هندي بالكامل في العربي (قرار b264): العنوان والعدّاد. باقي الـHUD لاتيني.
-    const N = (x) => getLang() === 'en' ? String(x) : String(x).replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + (+d)));
+    /* b464: أرقام لاتينية في كل حاجة (كان قرار b264 إن الشيب هندي في العربي — اتراجع) */
+    const N = (x) => String(x);
     const label = ch.kind === 'meters' ? (N(Math.round(v)) + ' / ' + N(tg) + ' ' + tr('م')) : ch.kind === 'driftSec' ? `${N((Math.floor(v * 10) / 10).toFixed(1))} / ${N(tg)} ${getLang() === 'en' ? 's' : 'ث'}` : `${N(v)} / ${N(tg)}`;
     const dot = '<span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:' + (st.done ? '#39d98a' : '#7ee0ff') + ';margin-left:5px;vertical-align:middle"></span>';
     // اسم التحدي: الرقم في النص هو الهدف المحسوب مش رقم الجدول الثابت
     // عنوان التحدي بلغة الواجهة: عربي-هندي في العربي، لاتيني في الإنجليزي (زي المنيو)
-    const nm = getLang() === 'en' ? title() : title().replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + (+d)));
+    const nm = title();
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     const driftText = ch.kind === 'driftSec' && !st.done ? (getLang() === 'en' ? (driftActive ? 'Drifting' : 'Drift not counting') : (driftActive ? 'الدريفت بيتحسب' : 'الدريفت مش بيتحسب')) : '';
     hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +

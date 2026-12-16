@@ -2660,7 +2660,7 @@ export function initQA(ctx, opts) {
       setTimeout(() => {
         const el = document.getElementById('qaout');
         if (el && el.textContent.indexOf('"status":"starting"') >= 0) {
-          qaOut({ status: 'timeout', fail: 'الاختبار ما وصلش لمرحلة التشغيل خلال ٤٠ ثانية', build: (window.__ct4 && window.__ct4.build) || null, errs: qa.errs() });
+          qaOut({ status: 'timeout', fail: 'الاختبار ما وصلش لمرحلة التشغيل خلال 40 ثانية', build: (window.__ct4 && window.__ct4.build) || null, errs: qa.errs() });
         }
       }, 40000);
       let tries = 0;

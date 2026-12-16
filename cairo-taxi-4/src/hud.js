@@ -662,7 +662,7 @@ export function createHUD(opts) {
   try {
     const qs0 = new URLSearchParams(__CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' ? location.search : '');
     if (qs0.has('card')) {
-      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة ٢ · خبطة ١' }), 900);
+      setTimeout(() => tripResult({ grade: 'B', fare: 84, tip: 21, total: 105, meters: 1240, secs: 96, viols: 3, violDetail: isEn() ? 'Checkpoint 2 · Bump 1' : 'لجنة 2 · خبطة 1' }), 900);
     }
     if (qs0.has('cardshare')) {
       setTimeout(() => {
@@ -731,7 +731,7 @@ export function createHUD(opts) {
     if (!raceBtnEl) return;
     const base = isEn() ? 'Race' : 'سباق';   // b439: نفس التسريب في ليبل المحاولات
     if (typeof left !== 'number' || typeof max !== 'number') { raceBtnEl.textContent = base; return; }
-    const dg = (v) => (document.documentElement.lang === 'en' ? String(v) : String(v).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]));
+    const dg = (v) => String(v);   /* b464: أرقام لاتينية في كل حاجة */
     raceBtnEl.textContent = base + ' · ' + tr('محاولة') + ' ' + dg(Math.min(max, Math.max(1, (left | 0) + 1))) + '/' + dg(max);
   }
   return {

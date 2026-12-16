@@ -27,8 +27,8 @@
 })();
 </script>
 <style>html.ct4-pre body{visibility:hidden;}
-/* ===== b428 (مراجعة كلود ٥:١٥) — حركة دخول/خروج الشاشات =====
-   دخول ٢٤٠ms بـtranslateY(14px)+opacity، خروج ١٦٠ms، transform/opacity بس.
+/* ===== b428 (مراجعة كلود ٥:1٥) — حركة دخول/خروج الشاشات =====
+   دخول 2٤٠ms بـtranslateY(14px)+opacity، خروج 1٦٠ms، transform/opacity بس.
    الخروج محتاج allow-discrete (Chrome 117+/Safari 17.4+) — من غيره بيتصرف زي الأول.
    #panel مستثناة من الـtransform لأنها متوسّطة بـtranslate(-50%,-50%). */
 @media (prefers-reduced-motion: no-preference) {
@@ -39,7 +39,7 @@
     opacity: 1; transform: none; transition-duration: 240ms;
   }
   #panel:not([hidden]) { opacity: 1; transition-duration: 240ms; }
-  /* b455: قيم الحالة المخفية — من غيرها مفيش خروج، الشاشة كانت تفضل ظاهرة ١٦٠ms وقابلة للمس */
+  /* b455: قيم الحالة المخفية — من غيرها مفيش خروج، الشاشة كانت تفضل ظاهرة 1٦٠ms وقابلة للمس */
   #lobby[hidden], #intro[hidden], #screen[hidden], #chals[hidden], #garage[hidden], #dlg[hidden] {
     opacity: 0; transform: translateY(14px); pointer-events: none;
   }
@@ -70,15 +70,15 @@ body.zoomok button,body.zoomok .k,body.zoomok [data-mode]{touch-action:manipulat
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b0f14;font-family:'Cairo',system-ui,-apple-system,'Segoe UI',sans-serif;color:#eaf2ff;}
 /* b306: أسطر المعلومات مش زراير — مش تمنع لمسة السواقة تحتها */
 .jwrap,#job,#street,#cash,#speed,#dailyChip{pointer-events:none;}
-/* b308: الفراغات بين أزرار الدواسات كانت بتاكل اللمس (٨٧ نقطة في شبكة ١٠px رجّعت .pad).
+/* b308: الفراغات بين أزرار الدواسات كانت بتاكل اللمس (٨٧ نقطة في شبكة 1٠px رجّعت .pad).
    الحاوية نفسها مش بتاخد لمس، والأزرار جواها لسه شغالة. */
-/* !important لأن قاعدة .pad الأساسية (سطر ~١٢٠) بتحط pointer-events:auto وبعديها */
+/* !important لأن قاعدة .pad الأساسية (سطر ~12٠) بتحط pointer-events:auto وبعديها */
 .pad{pointer-events:none !important;}
 .pad button,.pad .k{pointer-events:auto !important;}
 /* b306: وضع الإيماءات = الدواسات مخفية (الكود زي ما هو، وبيترجع من «طريقة التحكم» في الوقفة) */
 body.gestures .pad,body.gestures #gashint{display:none !important;}
 html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
-/* شاشة أول تشغيل: ٣ سطور وزرار، مرة واحدة بس */
+/* شاشة أول تشغيل: 3 سطور وزرار، مرة واحدة بس */
 #intro{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
   background:rgba(6,10,16,.80);padding:22px;direction:rtl;font-family:'Cairo',system-ui,sans-serif;}
 #intro[hidden]{display:none;pointer-events:none;visibility:hidden;}   /* دفاع تاني: وهي مخفية مينفعش تمسك أي لمسة */
@@ -281,7 +281,7 @@ html[lang="en"] .ltitle-en{display:block;}
 /* b450 (مينا): شارة الفلوس كانت بتطفو في نص الشاشة فوق الكبوت وبتقطع سطر التوجيه.
    الأب #bottom فيه transform فـposition:fixed جواه بيقعد مكانه — عشان كده الشارة
    اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
-/* b452 (مينا): الشارة كانت بتقع على زرار Horn (تقاطع ٣٠٠٨ بكسل²). بقت فوق صف الأزرار
+/* b452 (مينا): الشارة كانت بتقع على زرار Horn (تقاطع 3٠٠٨ بكسل²). بقت فوق صف الأزرار
    كلها في نفس العمود الشمال. */
 #cash{font-weight:700;font-size:15px;color:#ffe08a;direction:ltr;position:fixed;left:10px;bottom:calc(200px + env(safe-area-inset-bottom));z-index:21;}
 #dlg{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:0 10px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(4,8,12,.72),rgba(4,8,12,0) 55%);}
@@ -324,14 +324,14 @@ html[lang="en"] .ltitle-en{display:block;}
 #race .race-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip,body.racing #cash{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
-/* b348: نص النتيجة كان ٦٢px وبيلف على ٣ سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
+/* b348: نص النتيجة كان ٦2px وبيلف على 3 سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
 #race .rbig{font-size:clamp(22px,7.4vw,34px);line-height:1.25;max-width:92vw;padding:10px 18px;
   background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.38);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
 #race .rnum{font-size:clamp(54px,20vw,96px);line-height:1;padding:4px 26px;letter-spacing:0;}
 #race .rsub{font-size:clamp(12px,3.6vw,15px);line-height:1.7;max-width:92vw;padding:8px 14px;
   background:rgba(8,14,22,.88);border:1px solid rgba(120,190,255,.24);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.45);}
 #race .rsub{font-size:14px;color:#bfe3ff;text-shadow:0 2px 10px rgba(0,0,0,.6);}
-/* b423 (مينا): كارت الترتيب كان بيتشرشح على عمود ضيق ١٠٩px والتاكسي بيبان من ورا الشفافية
+/* b423 (مينا): كارت الترتيب كان بيتشرشح على عمود ضيق 1٠٩px والتاكسي بيبان من ورا الشفافية
    ويغطي الصفوف. بقى بعرض محسوب وخلفية أكتر عتامة، وبينه وبين العنوان مسافة. */
 #race .rsub{min-width:min(76vw,320px);background:#060b12;border-color:rgba(120,190,255,.34);}
 #race .rbig{margin-bottom:4px;background:#060b12;}
@@ -413,8 +413,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   .pad{gap:6px;}
   .pad.left,.pad.right{grid-template-columns:repeat(2,50px);}
   button.k{width:50px;height:50px;border-radius:14px;font-size:19px;}
-  /* b430 (المالك): العدّادات كانت ١٣px جوّه كلستر الأزرار — مش باينة. بقت شريط واضح
-     فوق الأزرار بعرض الشاشة، بارتفاع ٢٦px ورقم النسبة جوّه العمود. */
+  /* b430 (المالك): العدّادات كانت 13px جوّه كلستر الأزرار — مش باينة. بقت شريط واضح
+     فوق الأزرار بعرض الشاشة، بارتفاع 2٦px ورقم النسبة جوّه العمود. */
   /* b431 (المالك): صغيرين، تحت في نص الشاشة، بعيد عن أزرار السواقة */
   /* b433: في الوضع الرأسي بقوا في القاع خالص — القاعدة تحت بعد نهاية البلوك ده */
   #eco{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(176px + env(safe-area-inset-bottom));width:auto;min-width:0;max-width:none;flex-direction:row;gap:6px;z-index:23;}
@@ -425,9 +425,9 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 }
 /* b433 (المالك): «من الأسفل» يعني القاع. العدّادات في آخر الشاشة تحت صف الأزرار الأخير
    (فرامل يد / كلاكس / تربو / خريطة)، متمركزين، بنفس الحجم الصغير.
-   قبل التعديل كان الفاضي تحت الأزرار ٤px بس (مفيش شريط أصلاً)، فالأزرار اترفعت ٢٤px
+   قبل التعديل كان الفاضي تحت الأزرار ٤px بس (مفيش شريط أصلاً)، فالأزرار اترفعت 2٤px
    وده اللي عمل الشريط اللي العدّادات قاعدة فيه. في الأفقي مش بنرفع — بانل الركاب
-   بيبدأ عند y=٢٤٢ والبادات بتبدأ ٢٥٠، فأي رفع بيدخّلها في البانل. */
+   بيبدأ عند y=2٤2 والبادات بتبدأ 2٥٠، فأي رفع بيدخّلها في البانل. */
 @media (orientation:portrait) and (max-width:560px) and (max-height:1000px){
   #controls{margin-bottom:24px;}
   #eco{left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:calc(3px + env(safe-area-inset-bottom));
@@ -500,8 +500,8 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 @media (max-width:520px){ #paxPanel{top:100px;} }
 /* على الموبايل: سطر التعليمات في الركن الشمال وبحجم أصغر — كان في النص وبيغطي الطريق */
 @media (max-width:520px){
-  /* سطر الإرشاد فوق كلستر الأزرار بمسافة: الكلستر بقى ٢١٣px بعد ما البارات دخلت جوّه،
-     وكان على ١٧٦ فبقى فوق بارات البنزين/الضرر/التربو بالظبط */
+  /* سطر الإرشاد فوق كلستر الأزرار بمسافة: الكلستر بقى 213px بعد ما البارات دخلت جوّه،
+     وكان على 1٧٦ فبقى فوق بارات البنزين/الضرر/التربو بالظبط */
   #job{right:auto;left:8px;max-width:46vw;padding:5px 9px;bottom:calc(233px + env(safe-area-inset-bottom));}
   #job .ar{font-size:11.5px;}
   #ct4guide{font-size:11px !important;}
@@ -518,8 +518,8 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   body.mapbig #job{display:none;}
   /* شريط الإشعار كان بيركب على الميني-ماب في الأفقي (z 59 فوق 22) — بيبدأ بعدها */
   /* التوست في الأفقي: مكان تالت بين الشريحة وسطر الشغل — مش فوق ولا تحت.
-     الشريحة (#top/#street) بتخلص عند y=42، سطر الشغل #job عند y=123، والميني-ماب س=١٠–١٣٨.
-     top:48 وارتفاع ٤٨ → 48..96: تحت الشريحة بـ٦px وفوق سطر الشغل بـ٢٧px، ومفيش تقاطع أفقي مع الميني-ماب. */
+     الشريحة (#top/#street) بتخلص عند y=42، سطر الشغل #job عند y=123، والميني-ماب س=1٠–13٨.
+     top:48 وارتفاع ٤٨ → 48..96: تحت الشريحة بـ٦px وفوق سطر الشغل بـ2٧px، ومفيش تقاطع أفقي مع الميني-ماب. */
   /* b308: من x=210 عشان يعدّي زرار «شرح» [146,60,58,44] وميبانش مقطوع */
   #ct4toast{left:210px !important; right:8px !important; top:48px !important; bottom:auto !important; transform:none !important;}
   /* b306: والباني مفتوح، التوست كان بيمتد تحت البانل [632..832] ويغطي «اختيار راكب» وأول صف.
@@ -531,13 +531,13 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
    → بنزّله تحت العربية وفوق عدّاد السرعة، مفيش تغطية للعربية ولا للبانل. */
 @media (orientation:portrait){
   /* b309: التوست وسطر المهمة مربوطين بأعلى كلستر الدواسات المقاس فعليًا (--padBottom من
-     hud.js، = ارتفاع الشاشة − #controls.top) بدل ١٧٢/٢٣٦ الثابتين. الكلستر بيبدأ عند
+     hud.js، = ارتفاع الشاشة − #controls.top) بدل 1٧2/23٦ الثابتين. الكلستر بيبدأ عند
      شرايط البنزين/الضرر/تربو مش عند أول زرار، فالتوست بقى فوق الشرايط مش فوقها.
      +12 للتوست و+70 للسطر: التلميح «دوس ▲» بيقعد على +60 من نفس المرجع، فالاتنين
      بيعملوا فوقه بفراغ من غير أي حالة JS. */
-  /* b358: التوست بقى موضعه من JS (toastPos: فوق سطر المشوار مباشرةً، ١٠ بكسل فراغ).
+  /* b358: التوست بقى موضعه من JS (toastPos: فوق سطر المشوار مباشرةً، 1٠ بكسل فراغ).
      القاعدة القديمة كانت بتحط bottom ثابت فوق الدواسات، فالتوست كان يقع على شيب
-     الفلوس والعداد وكارت الزباين — والقياس: ٦٢×١٧ و٨٤×١١ و١١٧×١٤ بكسل. */
+     الفلوس والعداد وكارت الزباين — والقياس: ٦2×1٧ و٨٤×11 و11٧×1٤ بكسل. */
   #ct4toast{transform:none !important;}
   #job{bottom:calc(var(--padBottom, 217px) + 70px) !important;}
 }
@@ -868,10 +868,10 @@ var EARLY = {
   'استنى راكب…': 'Waiting for a passenger…', 'ميدان التحرير': 'Tahrir Square', 'كومبو ×2': 'Combo ×2', 'دوس ▲': 'Tap ▲',
   'ميدان التحرير ووسط البلد': 'Tahrir Square & Downtown',
   'تاكسي القاهرة': 'Cairo Taxi', '0 ج.م': '0 EGP', 'بنحمّل…': 'Loading…',
-  "٣ حاجات وتبقى عارف تلعب": "Three things and you're driving",
-  "١": "1",
-  "٢": "2",
-  "٣": "3",
+  "3 حاجات وتبقى عارف تلعب": "Three things and you're driving",
+  "1": "1",
+  "2": "2",
+  "3": "3",
   "وقّف جنب أي راكب على الأسفلت — هيركب لوحده.": "Pull up next to any passenger on the street — they get in on their own.",
   "وصّله لنقطة النزول.": "Get them to their stop.",
   "التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.": "Controls: gas to move, brake to stop, left and right to steer.",
@@ -1169,7 +1169,7 @@ function ct4Load() {
     }).then(function (j) {
       try { window.__ct4Ver = j; } catch (e) {}   // b365: نفس الطلب بيتقرا في حارس النسخة تحت
       /* صفحة الديف بتحمّل بيلد مش منشور على الرئيسية، فحارس النسخة كان بيعمل
-         reload كل ١٥ ثانية. الديف مبيتبعش رقم version.json خالص. */
+         reload كل 1٥ ثانية. الديف مبيتبعش رقم version.json خالص. */
       if (/\/dev\.html$/.test(location.pathname)) return;
       if (j && j.build && j.build !== B) {
         try {
@@ -1234,7 +1234,7 @@ function ct4Load() {
       var mm = el && /bundle\.(b\d+)/.exec(el.dataset.ct4Bundle || '');
       var b = mm ? mm[1] : (window.__ct4 && window.__ct4.build);
       if (!b) return;
-      /* b365: نفس version.json كان بيتطلب ٣ مرات في تحميل واحد (حارس الإقلاع + مرتين هنا).
+      /* b365: نفس version.json كان بيتطلب 3 مرات في تحميل واحد (حارس الإقلاع + مرتين هنا).
          بقى مرة واحدة: النتيجة محفوظة في window.__ct4Ver من طلب الإقلاع.
          والكتابة الميتة على sessionStorage ('ct4next') اتشالت — مكانش فيه حاجة بتقراها. */
       var done = function (j) { if (!j || !j.build || j.build === b) return; };
@@ -1251,10 +1251,10 @@ function ct4Load() {
 <div id="intro" hidden>
   <div class="icard">
     <div class="ititle">تاكسي القاهرة</div>
-    <div class="isub">٣ حاجات وتبقى عارف تلعب</div>
-    <div class="iline"><span class="inum">١</span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
-    <div class="iline"><span class="inum">٢</span><span>وصّله لنقطة النزول.</span></div>
-    <div class="iline"><span class="inum">٣</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
+    <div class="isub">3 حاجات وتبقى عارف تلعب</div>
+    <div class="iline"><span class="inum">1</span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
+    <div class="iline"><span class="inum">2</span><span>وصّله لنقطة النزول.</span></div>
+    <div class="iline"><span class="inum">3</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
     <div class="ikeys" data-no-i18n><b data-control="bg" data-ar="بنزين" data-en="Fuel">بنزين</b><b data-control="bb" data-ar="فرامل" data-en="Brake">فرامل</b><b data-control="br" data-ar="يمين" data-en="Right">يمين</b><b data-control="bl" data-ar="شمال" data-en="Left">شمال</b></div>
     <button id="langBtn" type="button" aria-label="بدّل للإنجليزية"><span aria-hidden="true">⇄</span> English</button>
     <button id="istart" type="button">ابدأ</button>
@@ -1377,7 +1377,7 @@ function ct4Load() {
   });
 })();
 </script>
-<style>/* b456: ١٢ بكسل بين شريط البنزين وشيب الضرر — كانوا ٤ */
+<style>/* b456: 12 بكسل بين شريط البنزين وشيب الضرر — كانوا ٤ */
 #eco{gap:12px!important;}</style>
 </body>
 </html>

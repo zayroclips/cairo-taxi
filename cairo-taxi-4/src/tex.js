@@ -374,7 +374,7 @@ export function taxiSignTex(scene) {
 }
 
 // ---------- لوحة نمرة ----------
-export function plateTex(scene, text = '٢٨٤٧ ط ق') {
+export function plateTex(scene, text = '2847 ط ق') {
   const W = 256, H = 64, c = cv(W, H), x = c.getContext('2d');
   x.fillStyle = '#f2f2ee'; x.fillRect(0, 0, W, H);
   x.strokeStyle = '#1a1a1a'; x.lineWidth = 4; x.strokeRect(3, 3, W - 6, H - 6);

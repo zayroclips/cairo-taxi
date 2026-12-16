@@ -10,12 +10,12 @@ import { getLang, isEn, t } from './i18n.js';
 const KEY = 'cairo-taxi4.chal.v1';
 
 export const CHALLENGES = [
-  { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '٣ بوابات ورا بعض. كل ثانية بتفرق.' },
-  { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '٤ بوابات في شوارع وسط البلد.' },
+  { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '3 بوابات ورا بعض. كل ثانية بتفرق.' },
+  { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '4 بوابات في شوارع وسط البلد.' },
   { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
   { id: 'drift-night', kind: 'drift', name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
-  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '٤٥ ثانية بين الزحمة.' },
-  { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '٥ بوابات على أطول شارع.' }
+  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية بين الزحمة.' },
+  { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '5 بوابات على أطول شارع.' }
 ];
 
 const readRec = () => { try { return JSON.parse(localStorage.getItem(saveKey(KEY)) || '{}') || {}; } catch (e) { return {}; } };
@@ -476,7 +476,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     return true;
   }
 
-  const dg = (s) => (getLang() === 'en') ? String(s) : String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[+d]);   // b385: أرقام عربية جوه صفحة عربية
+  const dg = (s) => String(s);   /* b464: أرقام لاتينية في كل حاجة */   // b385: أرقام عربية جوه صفحة عربية
   function render() {
     if (!list) return;
     const html = CHALLENGES.map((c) => {

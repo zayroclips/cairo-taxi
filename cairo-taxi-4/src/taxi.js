@@ -52,7 +52,7 @@ export class Taxi {
     const tailMat = new StandardMaterial('tailMat', scene);
     tailMat.diffuseColor = new Color3(0.7, 0.05, 0.05); tailMat.emissiveColor = new Color3(0.85, 0.06, 0.06);
     this.taxi = mountTaxi(BABYLON, scene, root, {
-      plate: '٧٣٤٥',
+      plate: '7345',
       materials: { body: paint, glass, trim: dark, chrome, tyre: rubber, lamp: headMat, tail: tailMat }
     });
     this.meshes = this.taxi.meshes;

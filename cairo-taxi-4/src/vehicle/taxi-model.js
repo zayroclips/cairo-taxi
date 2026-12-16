@@ -21,7 +21,7 @@
  * they hang under a `shell` node that cancels the ride height. Call
  * syncVisual(taxi.body) — never the shell.
  *
- *   const taxi = buildTaxi(BABYLON, scene, { plate: "٧٣٤٥" });
+ *   const taxi = buildTaxi(BABYLON, scene, { plate: "7345" });
  *   // every frame, after car.step()/world.step():
  *   car.syncVisual(taxi.body);
  *   applyWheelTransforms(BABYLON, car, taxi.wheels);
@@ -582,7 +582,7 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
   // ورقيق فمفيش ضرر إنه يترسم من الوشين.
   mat.sign.backFaceCulling = false;
   mat.plateTex = mk("taxi-plate-tex", "#ffffff");
-  mat.plateTex.diffuseTexture = textTexture(BABYLON, scene, "plate", opts.plate || "٧٣٤٥", {
+  mat.plateTex.diffuseTexture = textTexture(BABYLON, scene, "plate", opts.plate || "7345", {
     w: 320,
     h: 96,
     size: 58,
