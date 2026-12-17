@@ -447,16 +447,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const rc1 = repairCost(), w1 = (jobs && jobs.money) ? jobs.money() : 0;
       say(isEn()
         ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : ''))
-        : ('الضرر ١٠٠٪ · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')));
+        : ('الضرر 100% · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')));
       if (hud && hud.toast) hud.toast(isEn()
         ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : '') + ' · no auto repair')
-        : ('الضرر ١٠٠٪ · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '') + ' · مفيش تصليح أوتوماتيك'), 5200, 'danger', 'dmgdead');
+        : ('الضرر 100% · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '') + ' · مفيش تصليح أوتوماتيك'), 5200, 'danger', 'dmgdead');
     }
     if (deadT > 0) {
       deadT -= dt;
       if (deadT <= 0) {
         deadT = 0;
-        if (hud && hud.toast) hud.toast(isEn() ? 'Damage 100% · engine still runs, drive it to the workshop yourself' : 'الضرر ١٠٠٪ · المحرك لسه شغال — سوقها للورشة بنفسك', 3200, 'warn', 'dmgdead');
+        if (hud && hud.toast) hud.toast(isEn() ? 'Damage 100% · engine still runs, drive it to the workshop yourself' : 'الضرر 100% · المحرك لسه شغال — سوقها للورشة بنفسك', 3200, 'warn', 'dmgdead');
       }
     }
 
