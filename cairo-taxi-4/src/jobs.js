@@ -173,7 +173,9 @@ export function createJobs(scene, taxi, hud) {
   ringMat.emissiveColor = new Color3(1, 0.78, 0.15); ringMat.diffuseColor = new Color3(0, 0, 0);
   ringMat.disableLighting = true; ringMat.zOffset = -2;   // ما يتعاركش مع الأسفلت
   ring.material = ringMat; ring.isPickable = false;
-  const pin = MeshBuilder.CreateBox('jobPin', { width: 0.7, height: 2.4, depth: 0.7 }, scene);
+  /* b585 (مينا/المالك): الماركر كان عمود 0.7×2.4 مش باين من بعيد، واللاعب مكانش عارف
+     يروح فين. بقى عمود 7 متر رفيع + الحلقة زي ما هي. */
+  const pin = MeshBuilder.CreateBox('jobPin', { width: 0.55, height: 7, depth: 0.55 }, scene);
   const pinMat = new StandardMaterial('jobPinMat', scene);
   pinMat.emissiveColor = new Color3(1, 0.78, 0.15); pinMat.diffuseColor = new Color3(0, 0, 0);
   pinMat.disableLighting = true; pin.material = pinMat; pin.isPickable = false;
@@ -334,7 +336,7 @@ export function createJobs(scene, taxi, hud) {
 
   function markAt(p, green) {
     ring.position.set(p.x, 0.06, p.z);
-    pin.position.set(p.x, 1.4, p.z);
+    pin.position.set(p.x, 3.5, p.z);
     const c = green ? new Color3(0.25, 1, 0.45) : new Color3(1, 0.78, 0.15);
     ringMat.emissiveColor = c; pinMat.emissiveColor = c;
     ring.setEnabled(true); pin.setEnabled(true);
@@ -823,7 +825,9 @@ export function createJobs(scene, taxi, hud) {
       }else if(approaching||d<=60||!J.droveSinceBoard){J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
       else{/* واقف ومش بيقرب: متجمّد — بنسيب العدّاد والرسالة زي ما هم */}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
-      if (d < 6 && stopped) {
+      /* b585 (مينا): كانت لازم d<6 والوقوف التام. بقت 9 متر (جوّه الحلقة اللي قطرها 9)
+         عشان اللاعب اللي بيقف على حرف الحلقة يسلّم، مش يفضل واقف والحلقة مفتوحة. */
+      if (d < 9 && stopped) {
         if (J.leg < J.legs.length - 1) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
           J.leg++; markAt(J.legs[J.leg], true);
