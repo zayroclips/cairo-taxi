@@ -8,7 +8,10 @@ export const saveKey=(key)=>key;
 // أي جولة بـ?qa=1 كانت بتسيب كومبو ومشاوير في حفظ اللاعب (ct4.eco.v1 · ct4.trips.v1)
 // لأن التحمية كانت على المحفظة بس. بنعزل كل مفاتيح ct4.* في وضع الـQA مرة واحدة هنا،
 // فمافيش وحدة تقدر تنسى تستخدم saveKey().
-if (QA_MODE) {
+/* b656 (مينا): ?qa=1&keep=1 بيلغي بادئة ct4.qa. كلها — اللعبة بتشتغل على مفاتيح
+   اللعب الحقيقي زيها زي النسخة العادية، فأي حفظ بتكتبه بيتشاف بعد الريفريش. */
+const QA_KEEP = (() => { try { return new URLSearchParams(location.search).get('keep') === '1'; } catch (e) { return false; } })();
+if (QA_MODE && !QA_KEEP) {
   try {
     const P = 'ct4.';
     const Q = 'ct4.qa.';

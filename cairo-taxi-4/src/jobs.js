@@ -1098,6 +1098,9 @@ export function createJobs(scene, taxi, hud) {
     },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
+    /* b656: توصيل فوري — بينادي نفس finish() اللي بتتنادى عند الوصول، فالأجرة والبقشيش
+       والحفظ بيمروا من نفس المسار الحقيقي. للفحص بس. */
+    qaDeliver() { const before = money; finish(true); return { paid: J.paid, money, gained: money - before, trips: J.trips, state: J.state }; },
     towCancel,
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },
     gradeFor,
