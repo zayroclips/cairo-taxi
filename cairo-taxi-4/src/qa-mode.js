@@ -27,10 +27,13 @@ if (QA_MODE) {
     /* b532 (الإدارة/مينا): جولة الفحص كانت بتبدأ بعربية مضروبة ٨٦٪ وبنزين ناقص،
        فكل اختبار بيتبدأ من وضع مش نضيف. وضع الفحص بقى بيتصفّر مع كل تحميل:
        بنمسح كل مفاتيح ct4.qa.* قبل ما اللعبة تقرا حاجة. */
+    /* b655: ?qa=1&keep=1 بيسيب المفاتيح زي ما هي — من غيره كل تحميل بيصفّر
+       ct4.qa.* فاختبار «اكتب وبعدين ريفريش» مستحيل ينجح في وضع الفحص. */
+    const KEEP = new URLSearchParams(location.search).get('keep') === '1';
     try {
       const kill = [];
       for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k && k.indexOf(Q) === 0) kill.push(k); }
-      for (const k of kill) rm(k);
+      if (!KEEP) for (const k of kill) rm(k);
     } catch (e) {}
   } catch (e) {}
 }

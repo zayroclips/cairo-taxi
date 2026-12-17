@@ -58,18 +58,7 @@ export function installSaveBridge() {
       lsObj.setItem = function (k, v) { if (PREFIX.test(String(k)) && String(v) === '') return r1.call(this, k); try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.set(k, String(v)); } } catch (e) {} return s1.call(this, k, v); };
       lsObj.removeItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); } } catch (e) {} return r1.call(this, k); };
     } catch (e) {}
-    /* تنضيف المفاتيح الموبوظة: أي مفتاح لعبة متخزّن بقيمة فاضية بيتشال، فاللعبة
-       ترجع للقيمة الافتراضية بدل ما تقرا صفر. ده إصلاح للحفظ اللي ضاع قبل كده. */
-    try {
-      const bad = [];
-      for (let i = 0; i < lsObj.length; i++) { const k = lsObj.key(i); if (k && PREFIX.test(k) && get0.call(lsObj, k) === '') bad.push(k); }
-      for (const k of bad) {
-        try {
-          const s2 = store(); const cv = s2 ? s2.get(k) : null;
-          if (has(cv)) set0.call(lsObj, k, String(cv)); else lsObj.removeItem(k);
-        } catch (e) {}
-      }
-    } catch (e) {}
+    /* b655: خطوة التنضيف اتشالت — كانت بتمسح مفاتيح سليمة لما طبقة السحابة ترجّع فاضي. */
     return true;
   } catch (e) { return false; }
 }
