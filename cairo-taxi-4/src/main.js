@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b551';
+const BUILD = 'b557';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -2443,7 +2443,18 @@ function loop() {
     if (es.fuel > 25) fuelWarnShown = false;
     // b321: البانر بقى قابل للضغط ويفتح الورشة (مكان زرار التصليح) — كان بيوعد
     // بحاجة ومفيش قدام اللاعب أي حاجة يعملها
-    if (es.dmg > 0.5) hud.warn('dmg', t('العربية اتضررت — الورشة بتصلّحها'), 14000, 'warn', () => { if (meta) meta.open('workshop'); });
+    /* b555 (مينا): البانر كان بيقول «الورشة بتصلحها» ومفيش تصليح بيحصل. بقى بيقول
+       الحقيقة: محتاجة تصليح بكام، ومعاك كام، ومفيش تصليح أوتوماتيك. */
+    if (es.dmg > 0.5) {
+      let rc = 0;
+      try { rc = es.repairCost || 0; } catch (e) {}
+      let cash = 0;
+      try { cash = jobs && jobs.money ? jobs.money() : 0; } catch (e) {}
+      const dmgTxt = isEn()
+        ? ('Needs a repair · ' + rc + ' EGP' + (cash < rc ? ' · you have ' + cash + ' EGP' : '') + ' · no auto repair')
+        : ('محتاجة تصليح · ' + rc + ' ج.م' + (cash < rc ? ' · معاك ' + cash + ' ج.م' : '') + ' · مفيش تصليح أوتوماتيك');
+      hud.warn('dmg', dmgTxt, 14000, 'warn', () => { if (meta) meta.open('workshop'); });
+    }
   }
   tuneRenderScale(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);

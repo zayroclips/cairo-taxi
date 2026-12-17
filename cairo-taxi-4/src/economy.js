@@ -432,14 +432,19 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.dmg >= 1 && deadT <= 0) {
       deadT = 3;
       /* b551 (مينا): النص لازم يوصف اللي بيحصل فعلًا — العربية بتفضل ماشية بالعافية مش واقفة */
-      say(isEn() ? 'Damage 100% — the engine is barely running · repair it at the workshop' : 'الضرر ١٠٠٪ — المحرك لسه ماشي بالعافية · صلّحها في الورشة');
-      if (hud && hud.toast) hud.toast(isEn() ? 'Damage 100% · engine barely running' : 'الضرر ١٠٠٪ · المحرك لسه ماشي بالعافية', 3200, 'danger', 'dmgdead');
+      const rc1 = repairCost(), w1 = (jobs && jobs.money) ? jobs.money() : 0;
+      say(isEn()
+        ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : ''))
+        : ('الضرر ١٠٠٪ · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')));
+      if (hud && hud.toast) hud.toast(isEn()
+        ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : '') + ' · no auto repair')
+        : ('الضرر ١٠٠٪ · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '') + ' · مفيش تصليح أوتوماتيك'), 5200, 'danger', 'dmgdead');
     }
     if (deadT > 0) {
       deadT -= dt;
       if (deadT <= 0) {
         deadT = 0;
-        if (hud && hud.toast) hud.toast(isEn() ? 'Damage 100% · limping to the workshop' : 'الضرر ١٠٠٪ · العربية بتمشي بالعافية للورشة', 2600, 'warn', 'dmgdead');
+        if (hud && hud.toast) hud.toast(isEn() ? 'Damage 100% · engine still runs, drive it to the workshop yourself' : 'الضرر ١٠٠٪ · المحرك لسه شغال — سوقها للورشة بنفسك', 3200, 'warn', 'dmgdead');
       }
     }
 
@@ -505,7 +510,18 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel > 25) warnFuel = false;
     if (E.dmg > 0.8 && !warnDmg) { warnDmg = true; say(t('العربية تعبانة')); }
     if (E.dmg < 0.6) warnDmg = false;
-    if (E.dmg > 0.25 && !hintDmg) { hintDmg = true; say(t('العربية اتضررت. الورشة بتصلّحها')); }
+    /* b552 (المالك): النص كان بيقول «الورشة بتصلّحها» كأنها بتتصلح لوحدها.
+       بقى بيقول الحقيقة: مفيش تصليح أوتوماتيك، والورشة بتاخد فلوس، وكام معاك. */
+    if (E.dmg > 0.25 && !hintDmg) {
+      hintDmg = true;
+      const rc0 = repairCost(), w0 = (jobs && jobs.money) ? jobs.money() : 0;
+      const hintTxt = isEn()
+        ? ('Car damaged · no auto repair · workshop fix ' + rc0 + ' EGP' + (w0 < rc0 ? ' · you have ' + w0 + ' EGP' : ''))
+        : ('العربية اتضررت · مفيش تصليح أوتوماتيك · الورشة تصلّحها بـ' + rc0 + ' ج.م' + (w0 < rc0 ? ' · معاك ' + w0 + ' ج.م' : ''));
+      /* b553 (المالك): سطر الشغل بيغطي على رسالة الضرر كل فريم — الرسالة بقت توست */
+      if (hud && hud.toast) hud.toast(hintTxt, 5200, 'warn', 'dmghint');
+      say(hintTxt);
+    }
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
@@ -525,7 +541,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
-    state: () => ({ stationDist: nearestStationDist, vendors: vendorBuild.list.length, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
+    state: () => ({ repairCost: repairCost(), stationDist: nearestStationDist, vendors: vendorBuild.list.length, fuel: Math.round(E.fuel * 10) / 10, dmg: Math.round(E.dmg * 100) / 100, combo: E.combo, viols: (hud && hud.peekViolsCount ? hud.peekViolsCount() : E.viols), spent: Math.round(E.spent), refuels: E.refuels, repairs: E.repairs, towed: E.towed, stations: stations.length, committees: committees.length, solid: solidN }),
     stations, committees,
     radarGate,
     committeeList: () => committees.map((c,i)=>({index:i,axis:c.axis,x:+c.x.toFixed(2),z:+c.z.toFixed(2),
