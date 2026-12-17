@@ -380,6 +380,7 @@ export function createMeta(jobs, taxi, opts) {
     // الزرار بيفضل قابل للضغط حتى وهو مقفول، عشان اللاعب ياخد سبب واضح بدل ما الضغط يعدي ساكت
     const repairLocked = damage <= 0;
     // الزرار نفسه يتقفل ويقول السبب — نفس سلوك صفوف التطوير
+    // b560: نفس معادلة economy.repairCost — ضرر × ٢٠٠، رقم واحد في اللوحة والتوست
     const repairCost = parts >= 1 ? 0 : Math.round(damage * 200);
     const repairShort = !repairLocked && repairCost > money();
     const ups = UPGRADES.map((u) => {
