@@ -16,6 +16,22 @@ function onRoad(x, z) {
   }
   return false;
 }
+/* b582 (مينا): ٤ من ٢٦ مشّاي كانوا غرقانين 1.5 سنتي. السبب مش الهندسة (النعل محسوب
+   بالمللي) — السبب إن المشّاي اللي ماشي على حرف الرصيف كان بيتاخد له ارتفاع الأسفلت
+   (0.03) وهو واقف على الرصيف (0.06). بقى الارتفاع بيتحدد من موقع الرجل نفسها:
+   جوّه الأسفلت 0.03، وعلى الحرف/الرصيف 0.06. */
+function surfaceY(x, z) {
+  for (let k = 0; k < STREETS.length; k++) {
+    const s = STREETS[k];
+    const half = s.w / 2;
+    const along = s.axis === 'z' ? (z > s.from && z < s.to) : (x > s.from && x < s.to);
+    if (!along) continue;
+    const d = s.axis === 'z' ? Math.abs(x - s.c) : Math.abs(z - s.c);
+    if (d < half - 0.15) return 0.03;
+    if (d < half + 0.10) return 0.06;
+  }
+  return 0.06;
+}
 
 const SHIRTS = ['#2f5f8a', '#8a3a2f', '#3a6b46', '#6b5a8a', '#c9b48a', '#2a2f38', '#a8552f', '#e0e0d8', '#5a7a9a', '#8a7a3a', '#b23b32', '#2b6f7a'];
 const PANTS = ['#2a2f38', '#3a3f48', '#5a5248', '#26303a', '#6b6558', '#1f2833'];
@@ -215,7 +231,7 @@ export class Pedestrians {
 
       const heading = Math.atan2(pos.nx, pos.nz);
       const sinH = Math.sin(heading), cosH = Math.cos(heading);
-      const sc = p.scale, y0 = onRoad(pos.x, pos.z) ? 0.03 : 0.06;
+      const sc = p.scale, y0 = surfaceY(pos.x, pos.z);
       const put = (mesh, lx, ly, lz, rx, rz, sx, sy, sz) => {
         const wx = lx * cosH + lz * sinH;
         const wz = -lx * sinH + lz * cosH;

@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b581';
+const BUILD = 'b583';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -135,6 +135,16 @@ function startBootTicker(msg) {
       if (!el) return;
       const s = Math.round((performance.now() - bootTickerT0) / 1000);
       el.textContent = bootTickerMsg + ' ' + (s > 0 ? '(' + s + ' ث)' : '');
+      /* b582 (مينا): 3.7 ث صفر حركة في الشريط بعد «ابدأ». بقى بيزحف شوية كل تكة
+         (أقصى ٩٦٪) لحد ما المرحلة اللي بعدها تحدده — حركة مستمرة ومش بيعدي ١٠٠
+         غير لما اللعبة تبقى جاهزة فعلًا. */
+      try {
+        const b = document.getElementById('bar');
+        if (b) {
+          const cur = parseFloat(b.style.width) || 0;
+          if (cur < 96) b.style.width = Math.min(96, cur + 0.6) + '%';
+        }
+      } catch (e) {}
     } catch (e) {}
   }, 900);
 }
@@ -210,6 +220,7 @@ async function boot() {
      وهو مستني، واللوبي مكانش بيبان غير بعد 1.3 ميجا زيادة. */
   if (!QA_REQUESTED) {
     window.ct4BootPhase?.('await-start');
+    stopBootTicker();   // b583: العدّاد ميزحفش الشريط وهو مستني الضغط
     await new Promise((resolve) => {
       const b = document.getElementById('bootStart');
       const bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
@@ -228,6 +239,7 @@ async function boot() {
       b.addEventListener('click', () => { b.classList.remove('on'); resolve(); }, { once: true });
     });
     window.ct4BootPhase?.('world');
+    startBootTicker(t('بنحمّل المدينة…'));
   }
 
   await stage(0.22, 'رسم شوارع المدينة…');
