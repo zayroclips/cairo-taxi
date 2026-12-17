@@ -915,7 +915,8 @@ export function createJobs(scene, taxi, hud) {
     },
     /* b589 (مينا): العربية كانت بتفوت أول ٤٠ ثانية في لفة ١٨٠° لأنها بتبدأ عكس الراكب.
        main.js بيدي دالة تلف العربية ناحية هدف الاستلام أول ما المشوار يبدأ. */
-    setFaceTo(fn) { faceTo = fn; return true; },
+    setFaceTo(fn) { faceTo = fn; try { if (J.pick) fn(J.pick.x, J.pick.z); } catch (e) {} return true; },
+    facePickupNow() { if (faceTo && J.pick) { try { faceTo(J.pick.x, J.pick.z); return true; } catch (e) {} } return false; },
     startMission(spec) {
         walkAway = null; J.boardWatch = null; paxModel.hide();
       if(hud.setAbandonTimer)hud.setAbandonTimer(null);
