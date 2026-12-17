@@ -69,7 +69,11 @@ export class Taxi {
     this.body = world.createRigidBody(bodyDesc);
     // مركز الثقل أوطى: كان 0.16 فوق مركز الجسم فالعربية كانت بتميل وتتقلب في اللف
     const colDesc = RAPIER.ColliderDesc.cuboid(0.86, 0.42, 2.08)
-      .setMass(1250).setFriction(0.55).setRestitution(0.0)
+      /* b669 (المينا): العربية كانت بتلزق ميتة على حيطة (انزلاق ٠ م في ٥ ث عند ٥٥ كم/س).
+         الاحتكاك الجانبي للشاسيه نزل 0.55 → 0.12 وقاعدة الدمج Min، فالحيطة بتخليها تتزحلق
+         بدل ما تلزق. احتكاك العجل (الجر) بيتحسب في vehicle controller مش من الرقم ده. */
+      .setMass(1250).setFriction(0.12).setRestitution(0.0)
+      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
       .setTranslation(0, -0.26, 0);
     this.collider = world.createCollider(colDesc, this.body);
 

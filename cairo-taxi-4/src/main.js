@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b668';
+const BUILD = 'b671';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1078,7 +1078,10 @@ async function boot() {
     trackDrive: (seed, on) => {
       if (!qaActive()) return null;
       if (on === false) { window.__trackDrive = null; return null; }
-      const tr = buildTrackFromStreets(STREETS, seed || 1);
+      /* b669: من غير seed بنستخدم بذرة الحلبة النشطة — قبل كده كان 1 فالمسار مختلف
+         عن حلبة السباق والبوابات مش متطابقة والعدّاد مايتقدّمش. */
+      const useSeed = (typeof seed === 'number' && seed > 0) ? seed : ((race && race.seed) ? race.seed() : 1);
+      const tr = buildTrackFromStreets(STREETS, useSeed);
       if (!tr.ok) return tr;
       const pts = tr.pts;
       const start = pts[0];
