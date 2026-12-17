@@ -237,12 +237,13 @@ export class Pedestrians {
   /* b678 QA: المشّاة اللي ماشيين على الأسفلت (مش الرصيف) — للتجربة اللي بتختبر الاختراق فعلًا */
   roadPeds(limit) {
     const out = [];
+    /* b679: كان بيسكان أول ٤٠ بس — بقى بيسكان كل المشاة في المدينة (limit افتراضي ٤٠٠) */
     for (let i = 0; i < this.count; i++) {
       const d = this.pedById(i);
       if (!d || !d.onRoad) continue;
       const pos = this.peds[i].loop.at(this.peds[i].t);
       out.push(Object.assign(d, { nx: +pos.nx.toFixed(3), nz: +pos.nz.toFixed(3) }));
-      if (out.length >= (limit || 40)) break;
+      if (out.length >= (limit || 400)) break;
     }
     return out;
   }

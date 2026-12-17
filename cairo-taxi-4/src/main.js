@@ -620,7 +620,7 @@ async function boot() {
   const midan = createMidan(scene);
   try { window.__ct4midan = midan; } catch (e) {}
   try { window.__ct4pois = pois; } catch (e) {}
-  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, pois, onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
+  map = createMinimap({ taxi, jobs: mapJobs, eco, hud, pois, route: () => (race && race.circuitForMap ? race.circuitForMap() : null), onMainMenu: () => goMainMenu(), onOpen: (isBig) => {
     try {
       const narrow = !!(isBig && mapNarrow());
       if (hud && hud.setPaxLock) hud.setPaxLock(narrow);
@@ -1464,9 +1464,12 @@ async function boot() {
     /* b678 (مينا): مشّاي واحد بمعرّفه الثابت + وقوف العربية ورا مشّاي **على الطريق** */
     pedById: (i) => (qaActive() && peds && peds.pedById ? peds.pedById(i) : null),
     pedRoad: (back, kmh) => {
-      if (!qaActive() || !peds || !peds.roadPeds || !taxi) return null;
+      /* b679 (مينا): الأداة ممنوع ترجع null — بترجع دايمًا كائن، وبتدوّر على أقرب مشّاي على
+         الأسفلت في أي حتة في المدينة لو مفيش واحد قريب. */
+      if (!peds || !peds.roadPeds || !taxi) return { error: 'no peds/taxi', hint: 'the game must be running' };
+      if (!qaActive()) return { error: 'qa inactive', hint: 'add ?qa=1 to the URL' };
       const list = peds.roadPeds();
-      if (!list.length) return { none: true, roadPeds: 0 };
+      if (!list.length) return { error: 'no road peds', roadPeds: 0, count: peds.count || 0 };
       const c = taxi.root.position;
       list.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
       const t0 = list[0];

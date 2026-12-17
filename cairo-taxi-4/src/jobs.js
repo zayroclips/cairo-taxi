@@ -428,6 +428,10 @@ export function createJobs(scene, taxi, hud) {
     // الوجهة متقفلة بعد الركوب: أي كتابة على كائن الوقفة بترمي (مش بنستنى حرس يصلّح)
     for (const l of J.legs) { try { Object.freeze(l); } catch (e) {} }
     if (J.legs.length === 1) { try { Object.freeze(J.legs); } catch (e) {} }
+    /* b679 (المالك): الحلقة كانت بتفضل على نقطة الركوب، فسطر المهمة بيقول «وقف جوه الحلقة»
+       ومفيش دايرة عند الوجهة. بقت بتتحط على وجهة أول مرحلة (خضرا) أول ما الراكب يركب —
+       والمراحل اللي بعدها بتتحط في مكانها (markAt في تقدّم المرحلة). */
+    try { if (J.legs && J.legs[0]) markAt(J.legs[0], true); } catch (e) {}
     J.destLocked = { x: J.legs[0].x, z: J.legs[0].z, place: J.legs[0].place };
     J.announceUntil = 0;
     // الركوب بقى متحرك: الراكب بيمشي ناحية باب العربية، يقعد، ويختفي جواها

@@ -11,6 +11,18 @@ export function initQA(ctx, opts) {
   const errors = [];
   const qa = { active: test };
   window.__qa = qa;
+  /* b679 (مينا): نفس أدوات المشاة والبنزين موجودة على __qa كمان — المكان اللي أي حد بيدوّر فيه.
+     بتربط نفسها بعد ما __ct4 يتبني (مفيش ترتيب تحميل مضمون). */
+  try {
+    const link = () => {
+      const c = window.__ct4;
+      if (!c) { setTimeout(link, 250); return; }
+      for (const k of ['pedById', 'pedRoad', 'setFuel', 'pedsPos']) {
+        if (typeof c[k] === 'function' && typeof qa[k] !== 'function') qa[k] = (...a) => c[k](...a);
+      }
+    };
+    link();
+  } catch (e) {}
   // رينج بافر للتوستات: hud.toast بيضيف هنا، والهوكس ترجّعها في الـreturn
   qa.fuelWarnedReset = () => (ctx.eco && ctx.eco.qaFuelWarnReset ? ctx.eco.qaFuelWarnReset() : { error: 'no eco hook' });
   qa.__toasts = [];

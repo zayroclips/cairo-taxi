@@ -582,6 +582,31 @@ export function createMinimap(opts) {
 
   function drawDynamic() {
     const reserved=[];
+    /* b679 (المالك): وقت السباق الميني-ماب مكنش فيه مسار ولا بوابات — اللاعب مش عارف يروح فين
+       غير سهم عايم فوق المباني. بنرسم خط الحلبة + نقط البوابات فوق خريطة الشوارع. */
+    try {
+      const rt = opts && opts.route ? opts.route() : null;
+      if (rt && rt.pts && rt.pts.length > 2 && (rt.state === 'count' || rt.state === 'run')) {
+        g.save();
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        g.strokeStyle = 'rgba(6,12,20,.85)'; g.lineWidth = 5.5 * dpr;
+        g.beginPath();
+        for (let i = 0; i < rt.pts.length; i++) { const x = px(rt.pts[i].x), z = pz(rt.pts[i].z); if (i) g.lineTo(x, z); else g.moveTo(x, z); }
+        g.closePath(); g.stroke();
+        g.strokeStyle = 'rgba(126,224,255,.95)'; g.lineWidth = 3 * dpr;
+        g.beginPath();
+        for (let i = 0; i < rt.pts.length; i++) { const x = px(rt.pts[i].x), z = pz(rt.pts[i].z); if (i) g.lineTo(x, z); else g.moveTo(x, z); }
+        g.closePath(); g.stroke();
+        if (rt.gates) {
+          for (const q of rt.gates) {
+            const x = px(q.x), z = pz(q.z);
+            g.fillStyle = '#ffd166'; g.strokeStyle = 'rgba(6,12,20,.9)'; g.lineWidth = 1.6 * dpr;
+            g.beginPath(); g.arc(x, z, 3.6 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
+          }
+        }
+        g.restore();
+      }
+    } catch (e) {}
     // محطات البنزين: شارة «ب» حتى على الحافة، مش سهم زبون
     if (eco && eco.stations && eco.stations.length) {
       const p0 = taxi.root.position;
