@@ -1078,7 +1078,7 @@ function ct4Load() {
     if (btn) btn.textContent = 'جرّب تاني · Try again';
     /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
        زرار «ابدأ» وهو مش شغال ومش شايف «جرّب تاني». في الفشل الكارت بيتخفي خالص. */
-    ['intro', 'lobby'].forEach(function (id) {
+    ['intro', 'lobby', 'walletBox'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) { el.hidden = true; el.style.display = 'none'; }
     });

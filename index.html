@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b549" lang="ar" dir="rtl">
+<html data-build="b550" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -964,7 +964,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b549';
+  var B = 'b550';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1078,7 +1078,7 @@ function ct4Load() {
     if (btn) btn.textContent = 'جرّب تاني · Try again';
     /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
        زرار «ابدأ» وهو مش شغال ومش شايف «جرّب تاني». في الفشل الكارت بيتخفي خالص. */
-    ['intro', 'lobby'].forEach(function (id) {
+    ['intro', 'lobby', 'walletBox'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) { el.hidden = true; el.style.display = 'none'; }
     });
