@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b667';
+const BUILD = 'b668';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1015,7 +1015,10 @@ async function boot() {
         } catch (err) { return null; } })(),
         pos: (() => { try {
           const p2 = (taxi && taxi.root && taxi.root.position) ? taxi.root.position : null;
-          return p2 && isFinite(p2.x) ? { x: Math.round(p2.x * 10) / 10, z: Math.round(p2.z * 10) / 10 } : null;
+          /* b668: y كمان — بيبان منه طلوع الرصيف (الطريق 0.79، الرصيف ~1.2) */
+          let py = p2 ? p2.y : null;
+          try { const bt = taxi && taxi.body && taxi.body.translation ? taxi.body.translation() : null; if (bt && isFinite(bt.y)) py = bt.y; } catch (e) {}
+          return p2 && isFinite(p2.x) ? { x: Math.round(p2.x * 10) / 10, z: Math.round(p2.z * 10) / 10, y: py == null ? null : Math.round(py * 100) / 100 } : null;
         } catch (err) { return null; } })(),
         heading: (() => { try {
           let r2 = taxi && taxi.root ? taxi.root.rotation.y : null;

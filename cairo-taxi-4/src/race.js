@@ -231,7 +231,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
-  let ai = [], posEl = null, arrowBase = 'translateX(-50%) translateX(-64px) ', arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
+  let ai = [], posEl = null, arrowBase = 'translateX(-50%) translateX(-64px) ', arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
+       السبب بالرقم: متابع المسار المدمج (سواقة آلية مثالية) بيعمل متوسط ٦٢ كم/س، وكان أسرع خصم
+       ٦٢.٦ كم/س — يعني أسرع خصم = سواقة آلية مثالية، والسباق مستحيل على لاعب موبايل بإيده.
+       أسرع خصم بقى أقل من الآلي المثالي بحوالي ٧٪. */
+  aiSpeeds = [13.9, 15.0, 16.1];
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   /* b435 (خطة ٨٫٢): المركز بيتحسب كل ٠٫١ ث، وظهوره ما بيتغيّرش غير لو ثبت ٠٫٢٥ ث. */
