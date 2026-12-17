@@ -173,10 +173,9 @@ export function createMinimap(opts) {
     const ctrlTop = (() => { try { const c = document.querySelector('#controls'); const r = c && c.getBoundingClientRect(); return (r && r.height > 8) ? Math.round(r.top) : window.innerHeight - 16; } catch (e) { return window.innerHeight - 16; } })();
     const LEG_MIN = 200;
     const MAP_TOP_MIN = 200;   // b649: اللوحة متنزلش فوق بادج المشاوير في الهيدر
-    /* الأول بنطلّع اللوحة لفوق بدل ما نصغّرها؛ لو لسه مش داخلة نصغّر.
-       b662 (مينا): كل الحساب ده للخريطة الكبيرة بس — كان بيشتغل على الميني-ماب كمان،
-       و(Math.max(168, s-8)) كان بيرفع ١٣٢ لـ١٦٨ على ٣٦٠ فبيبلع الـHUD. */
+    /* الأول بنطلّع اللوحة لفوق بدل ما نصغّرها؛ لو لسه مش داخلة نصغّر. */
     let mapTop = Math.max(8, Math.round((window.innerHeight - s) / 2));
+    /* b662: الحساب ده للخريطة الكبيرة بس — كان بيرفع الميني-ماب من ١٣٢ لـ١٦٨ على ٣٦٠. */
     if (big) {
       mapTop = Math.max(8, Math.min(mapTop, ctrlTop - 16 - LEG_MIN - s));
       for (let i = 0; i < 10 && (mapTop + s + 8 + LEG_MIN > ctrlTop - 8 || mapTop < MAP_TOP_MIN); i++) { s = Math.max(168, s - 8); mapTop = Math.max(8, Math.min(Math.round((window.innerHeight - s) / 2), ctrlTop - 16 - LEG_MIN - s)); }

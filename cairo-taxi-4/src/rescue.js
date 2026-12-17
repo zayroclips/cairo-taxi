@@ -277,7 +277,10 @@ export function createRescue(opts) {
     const d1mv = refMv ? Math.hypot(p.x - refMv.x, p.z - refMv.z) : 0;
     const movingNow = d1mv >= 0.15 || sp >= 1.2;
     if (pressing && !movingNow) hardT += dt; else hardT = 0;
-    if (hardT >= 5) { hardT = 0; rescue('hard'); return; }
+    /* b667 (المينا): في السباق ٥ ثواني حشر = خسر السباق. المهلة بقت ١.٨ ث في السباق بس،
+       وبتتحسب من رصيد الإنقاذ التلقائي مش اليدوي عشان ماتستهلكش محاولات اللاعب. */
+    const racingNow = !!(opts.isRace && opts.isRace());
+    if (hardT >= (racingNow ? 1.8 : 5)) { hardT = 0; rescue(racingNow ? 'auto' : 'hard'); return; }
     // stuck = مدة بقاء الإزاحة الفعلية < ٠.٠٥م (نافذة ثانية واحدة من hist).
     // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.
     const ref1 = hist.length >= 4 ? hist[hist.length - 4] : null;

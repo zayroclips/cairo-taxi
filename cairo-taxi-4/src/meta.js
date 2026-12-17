@@ -34,7 +34,7 @@ export const VEHICLES = [
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
 const write = (k, v) => {
-  // b653: JSON.stringify(undefined) بيرجّع undefined وsetItem كانت بتخزّن الفاضي
+  // b639: JSON.stringify(undefined) بيرجّع undefined وsetItem كانت بتخزّن الفاضي
   if (v === undefined) return;
   try { const j = JSON.stringify(v); if (j == null || j === '') return; localStorage.setItem(k, j); } catch (e) {}
 };
@@ -148,7 +148,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-card .ph{position:relative;background:#141e28}.m-card .ph::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 22px 10px #141e28;pointer-events:none}
   .m-card .ph img{display:block;width:100%;height:auto}
   .m-card .body{padding:7px 9px 9px}
-  .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25;overflow-wrap:anywhere;hyphens:none}
+  .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25}
   .m-card .nm em{display:block;font-style:normal;font-size:9px;color:#8fa4b8;letter-spacing:.6px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .m-card .pr{font-size:12px;color:#ffd166;font-weight:800;margin-top:3px}
   .m-dots{display:flex;gap:3px;margin-top:4px}
@@ -301,6 +301,14 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
+        <div class="m-mode">
+          <b>${label('الحلبات', 'Tracks')}</b>
+          <small>${label('اضغط على حلبة تفتحها وتبدأ عليها — اللعبة بتعيد التحميل', 'Tap a track to open it and start there — the game reloads')}</small>
+          <div id="trackPick" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px"></div>
+        </div>
+      </div>
+      <div style="height:10px"></div>
+      <div class="m-grid" style="grid-template-columns:1fr">
         <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('ليفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
@@ -310,6 +318,29 @@ export function createMeta(jobs, taxi, opts) {
       <div style="height:8px"></div>
       <button class="m-btn" data-go="menu" style="background:#16202b;color:#e9f0f6;border:1px solid #2b3d4e">${label('القائمة الرئيسية', 'Main menu')}</button>
     </div>`;
+    /* b629 (المالك): شبكة ٢×٣ لاختيار الحلبة — اسم + أفضل زمن، والمختارة واضحة،
+       والضغط بيفتح الحلبة (reload) زي ما الخطة قالت. */
+    try {
+      const tp = root.querySelector('#trackPick');
+      const rc = opts && opts.race ? opts.race() : null;
+      if (tp && rc && rc.tracks) {
+        const cur = rc.trackId ? rc.trackId() : null;
+        const en = getLang() === 'en';
+        rc.tracks().forEach((t) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const best = rc.bestFor ? rc.bestFor(t.id) : null;
+          const sel = t.id === cur;
+          b.innerHTML = '<b style="display:block;font-size:13.5px;font-weight:800">' + (sel ? '✓ ' : '') + (en ? t.en : t.ar) + '</b>'
+            + '<i style="display:block;font-style:normal;font-size:12px;margin-top:2px;opacity:.9">' + (best == null ? '—' : (Math.round(best * 10) / 10) + (en ? ' s' : ' ث')) + '</i>';
+          b.style.cssText = 'display:block;width:100%;padding:8px 9px;border-radius:11px;text-align:center;font-family:Cairo,system-ui;cursor:pointer;min-height:52px;'
+            + (sel ? 'border:2px solid #39d98a;background:rgba(57,217,138,.18);color:#eafff4;' : 'border:1px solid rgba(140,200,255,.3);background:rgba(16,26,38,.92);color:#dbeaff;');
+          b.onclick = () => { try { rc.setTrack(t.id); } catch (e) {} try { location.reload(); } catch (e) {} };
+          tp.appendChild(b);
+        });
+      }
+    } catch (e) {}
+
     wire();
   }
 

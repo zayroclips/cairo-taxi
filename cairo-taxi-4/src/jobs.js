@@ -794,9 +794,7 @@ export function createJobs(scene, taxi, hud) {
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
       // فكان بيطلع فوق اللي هيتدفع لو اللاعب لف زيادة
       /* b521 (المالك): العداد الحي بقى على صافي التقدّم — السواقة بعيد بتحبسه/تنقّصه، مش بتزوّده. */
-      /* b657 (المينا): العداد كان بيقرا صافي التقدّم فبيوصل ٢٠ والكارت بيقول ٣١ — قفزة في الآخر
-         بتخلّي اللاعب حاسس إنه اتسرق. بقى بنفس معادلة finish() بالظبط: المسافة المخططة.
-         ومُعدّل الوقت لسه حي، فلو فات الوقت الرقم بينزل على طول مش في الآخر. */
+      /* b657: العداد = الأجرة المخططة النهائية من أول المشوار (نفس معادلة finish). */
       const _specCash = (J.spec && typeof J.spec.cash === 'number') ? J.spec.cash : null;
       J.fare = _specCash != null ? _specCash : Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * tripMult(((simMs - J.t0) / 1000) <= J.limit));
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
@@ -1102,8 +1100,7 @@ export function createJobs(scene, taxi, hud) {
     },
     // للفحص: يركّب الراكب على طول من غير سواقة
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
-    /* b656: توصيل فوري — بينادي نفس finish() اللي بتتنادى عند الوصول، فالأجرة والبقشيش
-       والحفظ بيمروا من نفس المسار الحقيقي. للفحص بس. */
+    /* b656: توصيل فوري عبر نفس finish() الحقيقية — للفحص بس. */
     qaDeliver() { const before = money; finish(true); return { paid: J.paid, money, gained: money - before, trips: J.trips, state: J.state }; },
     towCancel,
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },

@@ -16,6 +16,8 @@ import { isEn, num } from './i18n.js';
 const BEST_KEY = 'cairo-taxi4.race.best.v2';   // b354: v1 كان ساعة حيطة (متضخّم بالوقفات)
 
 export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
+  /* b666: فيزيا للخصوم — كوليدر kinematic بيتحرك مع الخصم فاللاعب بيخبط فيه فعلًا. */
+  const PH = opts.world || null, RAPIER = opts.RAPIER || null;
   const box = document.getElementById('race');
   const big = box && box.querySelector('.rbig');
   const sub = box && box.querySelector('.rsub');
@@ -70,14 +72,31 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   const TOTAL_CD = CNT.total;                  // ٤٫٢ ث حالة count كاملة
   const GO_CD = TOTAL_CD - GO_AT;              // قيمة cd عند GO (١٫٢)
   let tPress = -1, heldSince = -1, perfectStart = false, bogLeft = 0, lampEls = [], lastTickNum = 0, goShownAt = 0;
+  /* b633 (خطة كلود #3): Time Trial + ghost — سباق ضد نفسك. تسجيل ١٠ هرتز للفة،
+     وعربية شفافة واحدة بتعيد أفضل لفة على نفس الحلبة. */
+  let ttMode = false, rec = [], recAcc = 0, ghostMesh = null, ghostData = null, ghostIdx = 0;
+  const GHOST_KEY = () => BEST_KEY + '.ghost.' + ACTIVE_TRACK.id;
 
   /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
-  function trackKey() {
+  function trackKey() { return BEST_KEY + '.' + ACTIVE_TRACK.id; }
+  /* مفتاح النسخة القديمة (هندسي) — بيتقرا مرة واحدة للترحيل بس. */
+  function legacyTrackKey() {
     const p0 = CIRCUIT && CIRCUIT.pts && CIRCUIT.pts[0];
     return BEST_KEY + '.' + (CUM.len ? Math.round(CUM.len) : 0) + '.' + (p0 ? Math.round(p0.x) + 'x' + Math.round(p0.z) : '0');
   }
   function readBest() {
-    try { const saved = localStorage.getItem(saveKey(trackKey())); if (saved === null) return null; const n = Number(saved); return Number.isFinite(n) && n >= 0 ? n : null; } catch (e) { return null; }
+    try {
+      const saved = localStorage.getItem(saveKey(trackKey()));
+      if (saved !== null) { const n = Number(saved); return Number.isFinite(n) && n >= 0 ? n : null; }
+      /* b627: ترحيل — أفضل زمن محفوظ بالمفتاح الهندسي القديم بيتنقل لمعرّف الحلبة
+         الحالية مرة واحدة، فمحدش يفقد رقمه. */
+      const old = localStorage.getItem(saveKey(legacyTrackKey()));
+      if (old !== null) {
+        const n = Number(old);
+        if (Number.isFinite(n) && n >= 0) { try { localStorage.setItem(saveKey(trackKey()), String(n)); } catch (e) {} return n; }
+      }
+      return null;
+    } catch (e) { return null; }
   }
   function writeBest(v) { try { localStorage.setItem(saveKey(trackKey()), String(v)); } catch (e) {} }
   function ensureBest() { if (!bestLoaded) { best = readBest(); bestLoaded = true; } return best; }
@@ -148,7 +167,24 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return { pts, x0, x1, z0, z1, wNS, wEW };
   }
 
-  const TRACK_SEED = RACE_CFG.track.seeds || 6;
+  /* b627 (خطة كلود #2): ٦ حلبات بمعرّفات **ثابتة** — الاختيار بيتحفظ في localStorage
+     والحلبة بتتبني بنفس الـseed كل مرة، فمفتاح أفضل الزمن بيلزق بالمعرّف مش بالهندسة.
+     الحلبات هنا بيانات بس؛ شاشة الاختيار في اللوبي بند لوحده. */
+  const TRACKS = [
+    { id: 'tahrir',  seed: 6,  ar: 'التحرير',      en: 'Tahrir' },
+    { id: 'corniche', seed: 11, ar: 'الكورنيش',    en: 'Corniche' },
+    { id: 'downtown', seed: 17, ar: 'وسط البلد',   en: 'Downtown' },
+    { id: 'zamalek',  seed: 23, ar: 'الزمالك',     en: 'Zamalek' },
+    { id: 'abbasiya', seed: 31, ar: 'العباسية',    en: 'Abbasiya' },
+    { id: 'maadi',    seed: 41, ar: 'المعادي',     en: 'Maadi' }
+  ];
+  const TRACK_STORE = 'race.track';
+  function savedTrackId() {
+    try { const v = localStorage.getItem(TRACK_STORE); if (v && TRACKS.some((t) => t.id === v)) return v; } catch (e) {}
+    return TRACKS[0].id;
+  }
+  const ACTIVE_TRACK = TRACKS.find((t) => t.id === savedTrackId()) || TRACKS[0];
+  const TRACK_SEED = ACTIVE_TRACK.seed || RACE_CFG.track.seeds || 6;
   function roadWidthAt(x, z) {
     let best = RACE_CFG.track.defaultWidth, bd = Infinity;
     for (const st of STREETS) {
@@ -205,7 +241,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let missedAt = 0;       // b366: وقت ما اللاعب عدّى مستوى بوابة برّه الإطار
   /* b441: الأسماء كانت عربي متجمّد، فكانت بتطلع في كارت النتيجة الإنجليزي
      («. أنت ·»، «. الخصم ١»). بقت حسب اللغة. */
-  const NAMES_AR = { me: 'أنت', ai0: 'المنافس 1', ai1: 'المنافس 2', ai2: 'المنافس 3' };
+  /* b625 (المالك): أسماء الخصوم كانت فيها أرقام («المنافس 1») فتظهر «2. المنافس 3».
+     بقت أسماء من غير أي رقم. */
+  const NAMES_AR = { me: 'أنت', ai0: 'سامح', ai1: 'هدى', ai2: 'كريم' };
   const NAMES_EN = { me: 'You', ai0: 'Rival 1', ai1: 'Rival 2', ai2: 'Rival 3' };
   const nmOf = (id) => (isEn() ? NAMES_EN : NAMES_AR)[id] || id;
   const finishTimes = {};
@@ -241,7 +279,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
 
   function buildAI(n) {
-    for (const a of ai) { if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.mesh) a.mesh.dispose(); if (a.cabin) a.cabin.dispose(); }
+    for (const a of ai) { if (a.rb && PH) { try { PH.removeRigidBody(a.rb); } catch (e) {} a.rb = null; } if (a.mat) a.mat.dispose(); if (a.mat2) a.mat2.dispose(); if (a.mesh) a.mesh.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
     /* b348: الخصوم عربيات حقيقية من ميش المرور نفسه (instance = درو كول واحد زي أي عربية مرور)،
        مش مكعبات. تلات موديلات × تلات ألوان. */
@@ -269,7 +307,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
          (كاميرا مطاردة بدون مرايا). بقوا على الشبكة **قدّامه** — ١٢/٢٤/٣٦ م — ومسافة
          الفوز بتاعتهم بتزيد بنفس المقدار عشان أوقاتهم تفضل زي ما هي بالظبط. */
       const headStart = 12 + i * 12;
-      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], finished: false };
+      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], finished: false, lane: (i - 1) * 2.2 };
+      if (PH && RAPIER) {
+        try {
+          const rb = PH.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.75, 0));
+          PH.createCollider(RAPIER.ColliderDesc.cuboid(0.88, 0.62, 2.06).setFriction(0.7).setRestitution(0.12), rb);
+          rec.rb = rb;
+        } catch (e) { rec.rb = null; }
+      }
       ai.push(rec);
       placeAI(rec);
     }
@@ -282,10 +327,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const q = circuitPointAt(CUM.cum[startIdx] + a.total, a.seg);
     a.seg = q.i;
     const yaw = Math.atan2(q.dx, q.dz);
-    a.body.position.x = q.x; a.body.position.z = q.z;
+    /* b637 (خطة كلود #4): كل خصم بيمشي على خطه (±٢.٢ م من منتصف المسار) — مش كلهم
+       على نفس الخط بالظبط. الإزاحة عمودية على اتجاه المسار. */
+    const ln = a.lane || 0;
+    const px = q.x + q.dz * ln, pz = q.z - q.dx * ln;
+    a.body.position.x = px; a.body.position.z = pz;
     a.body.rotation.y = yaw;
+    if (a.rb) {
+      try {
+        a.rb.setNextKinematicTranslation({ x: px, y: 0.75, z: pz });
+        a.rb.setNextKinematicRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+      } catch (e) {}
+    }
     if (a.cabin) {                 // b348: الـtrim instance منفصل — لازم يتحرك مع البودي
-      a.cabin.position.x = q.x; a.cabin.position.z = q.z; a.cabin.rotation.y = yaw;
+      a.cabin.position.x = px; a.cabin.position.z = pz; a.cabin.rotation.y = yaw;
     }
   }
   function aiStep(dt) {
@@ -293,7 +348,16 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     for (let i = 0; i < ai.length; i++) {
       const a = ai[i];
       if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
-      a.total += a.speed * dt;
+      /* b637: شخصية لكل خصم — خط جانبي، معامل خطأ ثابت، وغَلطة كل ~٢٠ بوابة (١.٦ ث
+         سرعة ٨٥٪)، وrubber-band ±٨٪ حسب الفرق مع اللاعب. */
+      if (a.lane == null) a.lane = 0;
+      if (!a.err) { a.err = 0.97 + (i * 0.02); a.errUntil = 0; a.nextErrAt = 18 + i * 7; }
+      let mul = a.err;
+      if (a.total > a.nextErrAt) { a.nextErrAt += 20 + i * 5; a.errUntil = elapsed + 1.6; }
+      if (a.errUntil && elapsed < a.errUntil) mul *= 0.85;
+      const gap = (myTotal || 0) - a.total;
+      if (gap > 60) mul *= 1.08; else if (gap < -60) mul *= 0.92;
+      a.total += a.speed * mul * dt;
       placeAI(a);
       if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); if (!firstRivalAt) firstRivalAt = elapsed; }
     }
@@ -316,9 +380,6 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
      في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
   const iso = (s) => '<span class="nb">' + s + '</span>';
   function fmtTime(sec) {
-    /* b658 (مينا): عند 70.0 بالظبط كانت بتطلع «1:010.0» — الطرح 70-60 بيرجّع 9.999…
-       فالشرط s2<10 بيحطّ صفر زيادة وبعدها toFixed(1) بيقرّب لـ10.0. بنشتغل على الأعشار
-       كأرقام صحيحة فمفيش كسر عشري في المقارنة. */
     const tenths = Math.max(0, Math.round(sec * 10));
     const m = Math.floor(tenths / 600), s2 = (tenths - m * 600) / 10;
     return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
@@ -423,8 +484,25 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
       gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
     }
-    buildAI(3);
+    if (!ttMode) buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
+    rec = []; recAcc = 0; ghostIdx = 0;
+    ghostData = null;
+    if (ttMode) {
+      try { const raw = localStorage.getItem(saveKey(GHOST_KEY())); if (raw) ghostData = JSON.parse(raw); } catch (e) { ghostData = null; }
+      try {
+        if (!ghostMesh) {
+          ghostMesh = MeshBuilder.CreateBox('raceGhost', { width: 1.8, height: 1.15, depth: 4.1 }, scene);
+          const gm = new StandardMaterial('raceGhostMat', scene);
+          gm.emissiveColor = new Color3(0.35, 0.85, 1); gm.diffuseColor = new Color3(0, 0, 0);
+          gm.disableLighting = true; gm.alpha = 0.32; gm.__ct4OwnMat = true;
+          ghostMesh.material = gm; ghostMesh.isPickable = false;
+        }
+        ghostMesh.setEnabled(!!(ghostData && ghostData.s && ghostData.s.length > 1));
+      } catch (e) {}
+    } else {
+      try { if (ghostMesh) ghostMesh.setEnabled(false); } catch (e) {}
+    }
     if (!posEl) {
       posEl = document.createElement('div');
       posEl.id = 'racePos';
@@ -433,11 +511,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
       arrowEl = document.createElement('div');
       arrowEl.id = 'raceArrow';
-      /* b658 (مينا): السهم كان بيقعد فوق الميني-ماب (تداخل 42×62). على الشاشات الضيقة
-         بيتحط جنب الخريطة على اليمين تحت شرايط المركز/الوقت، وعلى الواسعة يفضل في النص. */
-      const arrowPos = (window.innerWidth || 0) < 600
-        ? 'top:160px;left:158px;'
-        : 'top:96px;left:50%;transform:translateX(-50%) translateX(-64px);';
+      const arrowPos = (window.innerWidth || 0) < 600 ? 'top:160px;left:158px;' : 'top:96px;left:50%;transform:translateX(-50%) translateX(-64px);';
       arrowBase = (window.innerWidth || 0) < 600 ? '' : 'translateX(-50%) translateX(-64px) ';
       arrowEl.style.cssText = 'position:fixed;' + arrowPos + 'z-index:23;' +
         'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);' +
@@ -490,7 +564,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     for (const m of meshes) { try { if (m.__ct4OwnMat && m.material) m.material.dispose(); } catch (e) {} try { m.dispose(); } catch (e) {} }
     meshes = []; gates = []; finishMesh = null; finishMat = null;
     if (barriers) { try { barriers.dispose(); } catch (e) {} barriers = null; }
-    for (const a of ai) { if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
+    for (const a of ai) { if (a.rb && PH) { try { PH.removeRigidBody(a.rb); } catch (e) {} a.rb = null; } if (a.body) a.body.dispose(); if (a.cabin) a.cabin.dispose(); }
     ai = [];
     /* b367: كان بيخفي شيب المركز بس — السهم والمؤقت كانوا بيفضلوا عايمين على الشاشة
        لو اللاعب قفل السباق من قايمة الوقفة (مفيش paintPos بعده). */
@@ -513,7 +587,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function syncAttempts() {
     try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), FULL_RACES); } catch (e) {}
   }
-  function start(nLaps) {
+  function start(nLaps, mode) {
     /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
     if (racesToday() >= FULL_RACES) {
       try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك الثلاثة — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
@@ -521,6 +595,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       return false;
     }
     clearTimeout(finishTimer);finishTimer=0;
+    ttMode = mode === 'tt';
     laps = nLaps || 2;
     finishOrder = [];
     for (const k of Object.keys(finishTimes)) delete finishTimes[k];
@@ -657,13 +732,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const newRecord = !dnf && !impossible && (prevBest === null || secs <= prevBest - RC.pbMinGapSec);
     const pbBonus = newRecord ? RC.pb : 0;
     const perfectBonus = (!dnf && perfectStart) ? RACE_CFG.rewards.perfectStart : 0;
-    const basePrize = (placePrize[Math.min(myIdx, 3)] || 40) + speedBonus + pbBonus + perfectBonus;
+    /* b636 (المالك): Time Trial مابيدفعش جايزة مركز ومابيدفعش بداية مثالية.
+       بيدفع: مكافأة رقم قياسي (مرة واحدة عند تحسّن حقيقي) + مكافأة سرعة **بس لو**
+       الزمن أفضل من أفضل زمنه هو على نفس الحلبة. كده TT تمرين مش ماكينة فلوس. */
+    const ttFaster = ttMode && !dnf && !impossible && (prevBest === null || secs < prevBest);
+    const placePart = ttMode ? 0 : (placePrize[Math.min(myIdx, 3)] || 40);
+    const speedPart = ttMode ? (ttFaster ? speedBonus : 0) : speedBonus;
+    const pbPart = ttMode ? (ttFaster ? RC.pb : 0) : pbBonus;
+    const perfPart = ttMode ? 0 : perfectBonus;
+    const basePrize = placePart + speedPart + pbPart + perfPart;
     const consolation = dnf ? consolationPrize(gatesCrossed) : 0;
     let prize = dnf ? consolation : basePrize;
     if (impossible) prize = 0;
     if (dnf) bumpFails();
-    /* b661: هوك الفحص بيقدر يمرّر جايزة حقيقية عشان نتحقق إن الفلوس بتتدفع فعلًا. */
-    if (flags && typeof flags.reward === 'number') prize = Math.max(0, Math.round(flags.reward));
+    if (flags && typeof flags.reward === 'number') prize = Math.max(0, Math.round(flags.reward));   // b661: جايزة من الفحص
     if (prize > 0) commitReward(jobs.addMoney, prize);
     /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد
        كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
@@ -695,11 +777,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
-    /* b661 (مينا): سطر المركز+الوقت كان بياخد عرض العنوان كله فالوحدة «ث» كانت بتنزل لوحدها
-       سطر تالت. بقى سطر تاني أصغر (0.62em) وnowrap، والوحدة مربوطة بالرقم بـnbsp. */
+    /* b625 (المالك): الوحدة كانت بتنزل سطر لوحدها — الوقت ووحدته بقوا كتلة واحدة مش بتنكسر. */
+    const nbw = (t) => '<span class="nb" style="white-space:nowrap">' + t + '</span>';
+    /* b661: سطر المركز+الوقت أصغر وnowrap، والوحدة مربوطة بالرقم — كانت بتنزل سطر لوحدها. */
     if (big) big.innerHTML = heading + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + (isEn()
-      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + '&nbsp;s')
-      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + '&nbsp;ث')) + '</span>';
+      ? (nbw('P' + myPlace + ' / ' + totalRacers) + ' · ' + nbw(secs.toFixed(1) + '&nbsp;s'))
+      : ('المركز ' + nbw(digits(myPlace)) + ' من ' + nbw(digits(totalRacers)) + ' · ' + nbw(digits(secs.toFixed(1)) + '&nbsp;ث'))) + '</span>';
     if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
     if (timeEl) timeEl.textContent = fmtTime(secs);
     if (arrowEl) arrowEl.style.display = 'none';
@@ -722,12 +805,49 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (failReason) lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
       /* b435 (المالك): العنوان «مفيش جايزة» + السبب + «ما خلّصتش السباق» = تلات جمل
          بيقولوا نفس الحاجة. الحالة بتتقال مرة واحدة، فالسطر الأخير بيتشال لما مفيش تعزية. */
-      const tail = dnf
-        ? (prize > 0
-          ? '<span style="color:#f0b45a;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP consolation' : ' ج.م تعزية') + '</span>'
-          : '')
-        : '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + (isEn() ? ' EGP' : ' ج.م') + '</span>';
-      sub.innerHTML = lines.join('<br>') + (tail ? '<br>' + tail : '');
+      /* b623 (خطة كلود #1): تفصيل الجايزة — كل مكوّن في سطر، والمجموع، والرصيد بيعدّ
+         من القديم للجديد في ٦٠٠ مللي. الأرقام كلها من اللي اتحسب فعلًا فوق. */
+      const EGP = isEn() ? ' EGP' : ' ج.م';
+      const rowHtml = (label, val, color) => '<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.5;color:#c9d6e2">'
+        + '<span>' + label + '</span><b style="color:' + color + ';font-weight:800"><span class="nb" style="white-space:nowrap">'
+        + (val >= 0 ? '+' : '-') + digits(Math.abs(val)) + '</span>' + EGP + '</b></div>';
+      const rows = [];
+      if (dnf) {
+        if (prize > 0) rows.push(rowHtml(isEn() ? 'Consolation' : 'تعزية', prize, '#f0b45a'));
+      } else if (!impossible) {
+        if (placePart > 0) rows.push(rowHtml(isEn() ? ('Position ' + iso(digits(Math.min(myIdx + 1, 4)))) : ('المركز ' + iso(digits(Math.min(myIdx + 1, 4)))), placePart, '#9fd0ff'));
+        if (speedPart > 0) rows.push(rowHtml(isEn() ? 'Speed bonus' : 'مكافأة السرعة', speedPart, '#9fd0ff'));
+        if (pbPart > 0) rows.push(rowHtml(isEn() ? 'New record' : 'رقم قياسي', pbPart, '#7ee0ff'));
+        if (perfPart > 0) rows.push(rowHtml(isEn() ? 'Perfect start' : 'بداية مثالية', perfPart, '#7ee0ff'));
+      }
+      let detail = '';
+      if (rows.length) {
+        detail = '<div style="margin-top:8px;padding-top:7px;border-top:1px solid rgba(140,200,255,.25)">'
+          + rows.join('')
+          + '<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;line-height:1.7;font-weight:800;color:#eaf2f5">'
+          + '<span>' + (isEn() ? 'Total' : 'المجموع') + '</span><b style="color:#4ade80"><span class="nb" style="white-space:nowrap">+' + digits(prize) + '</span>' + EGP + '</b></div>'
+          + '<div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.6;color:#9fb4c9">'
+          + '<span>' + (isEn() ? 'Wallet' : 'الرصيد') + '</span><b id="ct4wallet" style="color:#eaf2f5;font-weight:800">'
+          + digits(walletBefore) + '</b></div></div>';
+      }
+      const tail = (!rows.length && prize > 0)
+        ? '<span style="color:#4ade80;font-weight:800">+' + iso(digits(prize)) + EGP + '</span>'
+        : '';
+      sub.innerHTML = lines.join('<br>') + detail + (tail ? '<br>' + tail : '');
+      /* الرصيد بيكتب من القديم للجديد في ٦٠٠ مللي */
+      try {
+        const walEl = document.getElementById('ct4wallet');
+        if (walEl) {
+          const from = walletBefore, to = jobs.money(), t0 = performance.now();
+          const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / 600);
+            const v = Math.round(from + (to - from) * k);
+            try { walEl.textContent = digits(v); } catch (e) {}
+            if (k < 1 && walEl.isConnected) requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }
+      } catch (e) {}
     }
     /* b368: الشيب كان بيقول «سباق خلص · ٥٩.٩ ث» والـ«ث» بتنزل سطر لوحدها على الموبايل.
        بقى بصيغة الساعة (٠:٥٩.٩) — أقصر ومفيش كلمة معلّقة. */
@@ -738,11 +858,39 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (leave) leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة';
     if (menuBtn) menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
     if (actions) actions.hidden = false;
+    /* b633: أفضل لفة في Time Trial بتتحفظ كـghost (نقط كل ١٠٠ مللي) */
+    if (ttMode && !dnf && rec.length > 2 && (!ghostData || secs < (ghostData.t || 1e9))) {
+      try { localStorage.setItem(saveKey(GHOST_KEY()), JSON.stringify({ t: +secs.toFixed(2), s: rec })); } catch (e) {}
+    }
     return {seconds:secs,reward:prize,walletBefore,walletAfter:jobs.money(),best};
   }
 
   function update(dt) {
     if (state === 'idle') return;
+    /* b633: تسجيل ١٠ هرتز في وضع Time Trial + تحريك العربية الشفافة */
+    if (ttMode) {
+      try {
+        if (state === 'run') {
+          recAcc += dt;
+          if (recAcc >= 0.1) {
+            recAcc = 0;
+            const tp = taxi.body.translation();
+            rec.push([+elapsed.toFixed(2), +tp.x.toFixed(1), +tp.z.toFixed(1), +((taxi.root && taxi.root.rotation) ? taxi.root.rotation.y : 0).toFixed(2)]);
+            if (rec.length > 4000) rec.shift();
+          }
+        }
+        if (ghostMesh && ghostData && ghostData.s && ghostData.s.length > 1 && (state === 'run' || state === 'count')) {
+          const sArr = ghostData.s, t = state === 'count' ? 0 : elapsed;
+          while (ghostIdx < sArr.length - 2 && sArr[ghostIdx + 1][0] < t) ghostIdx++;
+          while (ghostIdx > 0 && sArr[ghostIdx][0] > t) ghostIdx--;
+          const a = sArr[ghostIdx], b2 = sArr[Math.min(ghostIdx + 1, sArr.length - 1)];
+          const span = Math.max(0.001, b2[0] - a[0]);
+          const k = Math.max(0, Math.min(1, (t - a[0]) / span));
+          ghostMesh.position.set(a[1] + (b2[1] - a[1]) * k, 0.62, a[2] + (b2[2] - a[2]) * k);
+          ghostMesh.rotation.y = a[3] + (b2[3] - a[3]) * k;
+        }
+      } catch (e) {}
+    }
     /* b356: أي بوابة الكاميرا بتعدّي جنبها أو تحتها بتخفي شفافيتها — الإطار الشفاف
        وهو قريب من العدسة كان بيلوّن نص الشاشة أزرق لحظة العبور. */
     const camP = scene.activeCamera ? scene.activeCamera.position : null;
@@ -866,7 +1014,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(FULL_RACES);
   }
   syncAttempts();   // b422: العدّاد يبان من أول فتحة، مش بعد أول سباق
-  return {start,stop,update,state:()=>state,best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
+  return {start,stop,update,state:()=>state,trackId:()=>ACTIVE_TRACK.id,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
@@ -875,12 +1023,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     cumLenForQA: () => Math.round(CUM.len * 10) / 10,
     lapsNowForQA: () => laps,
-    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; return { total: a.total, speed: a.speed }; },
+    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; if (o && typeof o.lane === 'number') { a.lane = o.lane; placeAI(a); } return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
     /* b435: فحص الترتيب (cadence + debounce) ولقطة الموضع وعدّاد إعادة المحاولة */
     posForQA: () => ({ shown: posShown, cand: posCand, candFor: +posCandFor.toFixed(2), tick: +posTick.toFixed(2), text: posEl ? posEl.textContent : null }),
     snapForQA: () => (preSnap ? { x: +preSnap.x.toFixed(2), z: +preSnap.z.toFixed(2) } : null),
     resetCountForQA: () => ({ manual: manualResets, auto: autoResets }),
+    /* b666: مواقع الخصوم في العالم — قراءة بس، للفحص والتحقق من التصادم. */
+    rivals: () => ai.map((a, i) => ({ i, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
     nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
     infoForQA: () => ({

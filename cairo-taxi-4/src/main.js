@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b665';
+const BUILD = 'b667';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -600,9 +600,9 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, clipRect: clipToStreets, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), clearance: (x, z) => clearanceAt(x, z), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), isRace: () => !!(race && race.state && race.state() !== 'idle'), clearance: (x, z) => clearanceAt(x, z), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });
-  meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onMainMenu: () => goMainMenu(), onClose: () => { if (metaFromLobby) { metaFromLobby = false; goLobby(); } }, onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
+  meta = createMeta(jobs, taxi, { race: () => race, daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onMainMenu: () => goMainMenu(), onClose: () => { if (metaFromLobby) { metaFromLobby = false; goLobby(); } }, onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
   // على الشاشات الضيقة الخريطة الكبيرة تغطّي البانل فبيقفل؛ على الواسعة بيفضلوا جانب لجانب
   const mapNarrow = () => (window.innerWidth || 0) < 600;
@@ -828,11 +828,6 @@ async function boot() {
     return bad.slice(0, 20);
   };
   clipAllStaticColliders();
-  /* b613: بعض المعالم (المتحف وغيره) بتتبني بعد ما اللوب يبدأ — بنعيد نفس الخطوة بعد
-     ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
-  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
-  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
-  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 20000);
   /* b630 (المالك/كلود): تجميد مصفوفة العالم لكل ميش ساكن — بيشيل حساب world matrix كل
      فريم من الـCPU. مابيلمسش المشية ولا المرور: اللي بيتحرك مستثنى بالاسم. */
   function freezeStaticMeshes() {
@@ -858,6 +853,9 @@ async function boot() {
      ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
   /* ?nofreeze=1 للفحص: نفس البناء من غير تجميد — A/B نضيف */
   if (QP.get('nofreeze') !== '1') setTimeout(() => { try { freezeStaticMeshes(); } catch (e) {} }, 1500);
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 20000);
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
@@ -881,9 +879,11 @@ async function boot() {
        ولا حفظ سحابي ومحدش يعرف. */
     else { try { console.warn('[ct4] CrazyGames SDK not available — ads/gameplayStart/cloud save are off'); } catch (e) {} }
   }).catch((e) => { try { console.warn('[ct4] initCg failed: ' + (e && e.message ? e.message : e)); } catch (e2) {} });
-  /* b653: أي كارت/ديالوج في #dlg لازم يقف فوق أزرار التحكم — بنحط ارتفاعها في متغير CSS. */
+  /* b640: أي كارت/ديالوج في #dlg لازم يقف فوق أزرار التحكم — بنحط ارتفاعها في متغير CSS. */
   const syncCtrlH = () => { try {
     const c = document.querySelector('#controls'); const r = c ? c.getBoundingClientRect() : null;
+    /* المسافة من آخر الشاشة لحد فوق بلوك التحكم + 8 مسافة أمان — مش ارتفاعه بس،
+       لأن تحته هامش وسيف-إيريا (بلوك 162 بيسيب 28 تحته). */
     const h = (r && r.height > 8) ? Math.round(window.innerHeight - r.top) + 8 : 0;
     document.documentElement.style.setProperty('--ct4-ctrlh', h + 'px');
   } catch (e) {} };
@@ -998,20 +998,16 @@ async function boot() {
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
-  /* b662 (مينا): قارئ حالة للقراءة فقط — شغال في نسخة اللعب العادية من غير ?qa.
-     مابيكتبش أي حاجة ومابيغيّرش أي حالة: بيقرا المحفظة والمشوار والعداد بس. */
+  /* b662: قارئ حالة للقراءة فقط — شغال في نسخة اللعب العادية من غير ?qa. */
   const peekFn = () => {
     try {
       const t = (jobs && jobs.state) ? jobs.state() : null;
       const r = (race && race.infoForQA) ? race.infoForQA() : null;
       const e = (eco && eco.state) ? eco.state() : null;
-      return {
-        build: BUILD,
-        money: (jobs && jobs.money) ? jobs.money() : null,
+      return { build: BUILD, money: (jobs && jobs.money) ? jobs.money() : null,
         trip: t ? { state: t.state, kind: t.kind, fare: t.fare, meters: t.meters, paid: t.paid, trips: t.trips, leg: t.leg, legs: t.legs } : null,
         race: r ? { state: r.state, lap: r.lap, laps: r.laps, gate: r.gate, gates: r.gates, elapsed: r.elapsed, position: r.position, racers: r.racers } : null,
         eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null,
-        /* b664: إحداثيات الهدف الحالي والعربية — قراءة بس، عشان نتأكد إن اللاعب وصل القبض. */
         goal: (() => { try {
           const inRace = !!(race && race.state && race.state() !== 'idle' && race.nextGate);
           const g = inRace ? race.nextGate() : (jobs && jobs.goal ? jobs.goal() : null);
@@ -1021,18 +1017,10 @@ async function boot() {
           const p2 = (taxi && taxi.root && taxi.root.position) ? taxi.root.position : null;
           return p2 && isFinite(p2.x) ? { x: Math.round(p2.x * 10) / 10, z: Math.round(p2.z * 10) / 10 } : null;
         } catch (err) { return null; } })(),
-        /* b665: زاوية العربية + إشارتها + اتجاهها كمتجه — عشان محدش يخمّن الاتفاقية.
-           heading راديان، مداها [0, 2π)، و0 = بتبص ناحية +z، والزيادة بتلف +z ناحية +x
-           (دوران موجب حول محور Y في Babylon = عكس عقارب الساعة لو بصّيت من فوق لتحت +y).
-           dir = (sin(h), cos(h)) = متجه الوحدة اللي العربية بتبص عليه في المستوى x/z. */
         heading: (() => { try {
-          /* b665: مصدر الزاوية هو كواتيرنيون جسم الفيزيا مش root.rotation.y — الأخير كان
-             بيرجّع 0 والعربية ماشية ناحية +x. yaw من الكواتيرنيون + متجه السرعة الفعلي. */
           let r2 = taxi && taxi.root ? taxi.root.rotation.y : null;
-          try {
-            const q = taxi && taxi.body && taxi.body.rotation ? taxi.body.rotation() : null;
-            if (q) r2 = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
-          } catch (e) {}
+          try { const q = taxi && taxi.body && taxi.body.rotation ? taxi.body.rotation() : null;
+            if (q) r2 = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)); } catch (e) {}
           if (!isFinite(r2)) return null;
           const h = ((r2 % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
           return { rad: Math.round(h * 1000) / 1000, deg: Math.round(h * 180 / Math.PI * 10) / 10,
@@ -1048,17 +1036,14 @@ async function boot() {
           return { rad: Math.round(b * 1000) / 1000, deg: Math.round(b * 180 / Math.PI * 10) / 10, dist: Math.round(Math.hypot(dx, dz) * 10) / 10 };
         } catch (err) { return null; } })(),
         speed: (() => { try { const v = taxi && typeof taxi.speed === 'number' ? taxi.speed : null; return v == null ? null : { mps: Math.round(v * 100) / 100, kmh: Math.round(v * 3.6) }; } catch (err) { return null; } })(),
-        /* اتجاه الحركة الفعلي (من سرعة الجسم) — مرجع أكيد لو حصل شك في اتفاقية heading */
         vel: (() => { try {
           const lv = taxi && taxi.body && taxi.body.linvel ? taxi.body.linvel() : null;
           if (!lv) return null;
           const m = Math.hypot(lv.x, lv.z);
           return m < 0.2 ? { dx: 0, dz: 0, mps: 0 } : { dx: Math.round(lv.x / m * 1000) / 1000, dz: Math.round(lv.z / m * 1000) / 1000, mps: Math.round(m * 100) / 100 };
-        } catch (err) { return null; } })()
-      };
+        } catch (err) { return null; } })() };
     } catch (err) { return { error: String(err && err.message) }; }
   };
-  try { window.__ct4Peek = peekFn; } catch (e) {}
   window.__ct4Peek = peekFn;
   window.__ct4=Object.freeze({build:BUILD, peek:peekFn});
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
@@ -1396,7 +1381,7 @@ async function boot() {
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     tripState: () => (jobs && jobs.state ? jobs.state() : null),
-    /* b658: إنهاء السباق من الفحص — بينادي finish() الحقيقية فشاشة النتيجة والجوايز بتظهر. */
+    rivals: () => (qaActive() && race && race.rivals ? race.rivals() : null),
     raceFinish: (secs, place, reward) => (qaActive() && race && race.finishForQA ? race.finishForQA(secs, place, (typeof reward === 'number' ? { reward } : undefined)) : null),
     forceDrop: () => (qaActive() && jobs && jobs.forceDrop ? jobs.forceDrop() : null),
     finishTrip: () => (qaActive() && jobs && jobs.qaDeliver ? jobs.qaDeliver() : null),
@@ -1472,6 +1457,11 @@ async function boot() {
     pedsPos: () => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA() : null),
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
     /* b618: عدّادات الفيزيك + عدد خطوات الفريم — عشان نعرف لو السبب عدد أجسام */
+    freezeNow: () => { try { return freezeStaticMeshes(); } catch (e) { return -1; } },
+    ttStart: (n) => (race && race.startTT ? race.startTT(n) : null),
+    ttInfo: () => (race ? { tt: race.ttMode ? race.ttMode() : null, ghostTime: race.ghostTime ? race.ghostTime() : null, recLen: race.recLen ? race.recLen() : 0, state: race.state ? race.state() : null } : null),
+    trackCheck: () => (race && race.seedCheck ? race.seedCheck() : null),
+    raceInfo: () => (race ? { id: (race.trackId ? race.trackId() : null), len: (race.trackLen ? race.trackLen() : 0), tracks: (race.tracks ? race.tracks() : null), state: (race.state ? race.state() : null) } : null),
     adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1) }),
     physInfo: () => {
       let bodies = null, colliders = null;
