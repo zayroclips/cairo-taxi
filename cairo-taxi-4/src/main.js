@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b622';
+const BUILD = 'b653';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -833,6 +833,31 @@ async function boot() {
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 20000);
+  /* b630 (المالك/كلود): تجميد مصفوفة العالم لكل ميش ساكن — بيشيل حساب world matrix كل
+     فريم من الـCPU. مابيلمسش المشية ولا المرور: اللي بيتحرك مستثنى بالاسم. */
+  function freezeStaticMeshes() {
+    const skip = /^(pTor|pTorLo|pHips|pNeck|pHead|pHeadLo|pHair|pUp|pFoL|pFoR|pHaL|pHaR|pThL|pThR|pShL|pShR|pFtL|pFtR|pSoL|pSoR|pProxy|pBlob|traffic|taxi|chase|gate|ring|pin|arrow|marker|jobRing|jobPin|wheel|steer)/i;
+    let n = 0, skipped = 0;
+    try {
+      for (const m of scene.meshes) {
+        try {
+          if (!m || m.isWorldMatrixFrozen) continue;
+          if (skip.test(m.name || '')) { skipped++; continue; }
+          if (m.instances && m.instances.length) { skipped++; continue; }
+          if (m.thinInstanceCount) { skipped++; continue; }
+          m.freezeWorldMatrix();
+          n++;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    try { console.warn('[FREEZE] frozen=' + n + ' skipped=' + skipped); } catch (e) {}
+    return n;
+  }
+
+  /* b613: بعض المعالم (المتحف وغيره) بتتبني بعد ما اللوب يبدأ — بنعيد نفس الخطوة بعد
+     ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
+  /* ?nofreeze=1 للفحص: نفس البناء من غير تجميد — A/B نضيف */
+  if (QP.get('nofreeze') !== '1') setTimeout(() => { try { freezeStaticMeshes(); } catch (e) {} }, 1500);
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
@@ -856,7 +881,14 @@ async function boot() {
        ولا حفظ سحابي ومحدش يعرف. */
     else { try { console.warn('[ct4] CrazyGames SDK not available — ads/gameplayStart/cloud save are off'); } catch (e) {} }
   }).catch((e) => { try { console.warn('[ct4] initCg failed: ' + (e && e.message ? e.message : e)); } catch (e2) {} });
-  addEventListener('resize', () => { engine.resize(); if (cam) { cam.fov = fovForViewport(engine); if (FEEL) { try { cam.fovMode = 1; } catch (e) {} } } });
+  /* b653: أي كارت/ديالوج في #dlg لازم يقف فوق أزرار التحكم — بنحط ارتفاعها في متغير CSS. */
+  const syncCtrlH = () => { try {
+    const c = document.querySelector('#controls'); const r = c ? c.getBoundingClientRect() : null;
+    const h = (r && r.height > 8) ? Math.round(window.innerHeight - r.top) + 8 : 0;
+    document.documentElement.style.setProperty('--ct4-ctrlh', h + 'px');
+  } catch (e) {} };
+  syncCtrlH(); setTimeout(syncCtrlH, 800); setTimeout(syncCtrlH, 2500);
+  addEventListener('resize', () => { syncCtrlH(); engine.resize(); if (cam) { cam.fov = fovForViewport(engine); if (FEEL) { try { cam.fovMode = 1; } catch (e) {} } } });
   // Only the QA bundle, loaded with qa=1, receives access to engine/game objects.
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
     initQA({

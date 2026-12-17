@@ -52,7 +52,12 @@ const shortStreet = (t) => String(t || '')
 const streetLabel = s => !s ? '' : isEn() ? shortStreet(toLatin(s.en || plc(s.ar))) : shortStreet(s.ar);
 
 const readMoney = () => { try { return Math.max(0, parseInt(localStorage.getItem(saveKey(KEY)) || '0', 10) || 0); } catch (e) { return 0; } };
-const writeMoney = (v) => { try { localStorage.setItem(saveKey(KEY), String(v)); } catch (e) {} };
+const writeMoney = (v) => {
+  // b639: ممنوع نكتب NaN/undefined/فاضي في المحفظة — ده اللي كان بيصفّر فلوس اللاعب.
+  const n = Number(v);
+  if (!isFinite(n)) return;
+  try { localStorage.setItem(saveKey(KEY), String(Math.max(0, Math.round(n)))); } catch (e) {}
+};
 // عدد المشاوير المكتملة بيتحفظ لوحده (مفتاح بإصدار): منه طول المشوار في TRIP_RANGES،
 // فمن غيره اللاعب اللي بيرجع بيلاقي المشوار الأول قصير تاني كل مرة.
 const TRIPS_KEY = 'ct4.trips.v1';

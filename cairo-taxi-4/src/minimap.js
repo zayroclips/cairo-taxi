@@ -69,7 +69,7 @@ export function createMinimap(opts) {
   const menuBtn = document.createElement('button');
   menuBtn.id = 'ct4mapmenu';
   menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
-  menuBtn.style.cssText = 'display:none;flex:1 1 auto;height:44px;border-radius:22px;pointer-events:auto;' +
+  menuBtn.style.cssText = 'display:none;flex:1 1 auto;height:40px;white-space:nowrap;font-size:11.5px;border-radius:22px;pointer-events:auto;' +
     'background:rgba(20,26,34,.96);border:1px solid rgba(255,255,255,.5);color:#fff;font:700 12.5px Cairo,system-ui;cursor:pointer';
   menuBtn.onclick = () => { toggle(false); try { if (opts.onMainMenu) opts.onMainMenu(); } catch (e) {} };
   document.body.appendChild(menuBtn);
@@ -79,7 +79,7 @@ export function createMinimap(opts) {
   const recenter = document.createElement('button');
   recenter.id = 'ct4maprec';
   recenter.textContent = isEn() ? 'Back to my car' : 'رجّعني لمكاني';
-  recenter.style.cssText = 'display:none;flex:1 1 auto;height:44px;border-radius:22px;pointer-events:auto;' +
+  recenter.style.cssText = 'display:none;flex:1 1 auto;height:40px;white-space:nowrap;font-size:11.5px;border-radius:22px;pointer-events:auto;' +
     'background:rgba(20,26,34,.96);border:1px solid rgba(120,190,255,.6);color:#dff0ff;' +
     'font:700 12.5px Cairo,system-ui;cursor:pointer';
   recenter.onclick = () => { viewX = null; viewZ = null; zoom = 1; stale = true; draw(true); };
@@ -92,15 +92,15 @@ export function createMinimap(opts) {
   legend.id = 'ct4maplegend';
   legend.style.cssText = 'position:fixed;z-index:23;display:none;box-sizing:border-box;' +
     'background:#081018;border:1px solid rgba(120,190,255,.35);border-radius:12px;padding:7px 10px 6px;display:flex;flex-direction:column;gap:0;overflow:hidden;' +
-    'color:#e6f2ff;font:600 11.5px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.15';
+    'color:#e6f2ff;font:600 11px Cairo,system-ui,Tahoma;direction:rtl;text-align:right;-webkit-overflow-scrolling:touch;line-height:1.08';
   document.body.appendChild(legend);
   const legendBody = document.createElement('div');
-  legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:6px';
+  legendBody.style.cssText = 'flex:1 1 0;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:4px';
   const legendFoot = document.createElement('div');
   /* b562 (مينا): الزرارين كانوا في مسار الصفحة تحت الكانفس و#top — باينين في الهيدر
      ومش بيستجيبوا للضغط (elementFromPoint كان بيرجّع #game و#top). بقوا مخفيين لحد ما
      الخريطة تتفتح، وساعتها بيقعدوا في فوتر ثابت فوق كل حاجة. */
-  legendFoot.style.cssText = 'position:fixed;z-index:60;display:flex;gap:8px;pointer-events:auto';
+  legendFoot.style.cssText = 'position:relative;z-index:2;margin-top:auto;flex:0 0 auto;display:flex;gap:8px;pointer-events:auto';
 
   function rowHTML(color, glyph, label, extra) {
     return '<span style="display:inline-flex;align-items:center;gap:5px">' +
@@ -116,14 +116,14 @@ export function createMinimap(opts) {
     const stN = (eco && eco.stations) ? eco.stations.length : 0;
     const goalOn = !!(jobs && jobs.goal && jobs.goal());
     let h = '';
-    h += '<div style="font:800 11.5px Cairo,system-ui;color:#9fd0f0;margin:0 0 3px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
+    h += '<div style="font:800 11px Cairo,system-ui;color:#9fd0f0;margin:0 0 2px">' + (EN ? 'On the road' : 'على الطريق') + '</div>';
     h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:1px 8px">';
     h += '<div>' + rowHTML('#ff5a3c', '▲', EN ? 'You · taxi' : 'أنت · التاكسي') + '</div>';
     h += '<div>' + rowHTML('#5ce1ff', '●', EN ? 'Passenger waiting' : 'راكب مستني', people) + '</div>';
     h += '<div>' + rowHTML('#FFC800', '◆', EN ? 'Trip target' : 'مكان المشوار', goalOn ? '✓' : '—') + '</div>';
     h += '<div>' + rowHTML('#1fbf6b', 'ب', EN ? 'Fuel station' : 'محطة بنزين', stN) + '</div>';
     /* b523 (صوفيا/المالك): الألوان الأربعة في صف واحد رفيع بدل ٤ صفوف — الدليل بقى يدخل كامل. */
-    h += '<div style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;font-size:10.5px;white-space:nowrap">';
+    h += '<div style="grid-column:1 / -1;display:flex;align-items:center;gap:7px;font-size:10px;white-space:nowrap">';
     h += swatch('rgba(32,183,176,.95)') + '<span>' + (EN ? 'Corniche' : 'الكورنيش') + '</span>';
     h += swatch('rgba(240,201,58,.95)') + '<span>' + (EN ? 'Main' : 'شارع رئيسي') + '</span>';
     h += swatch('rgba(168,148,104,.95)') + '<span>' + (EN ? 'Square' : 'ميدان') + '</span>';
@@ -167,14 +167,26 @@ export function createMinimap(opts) {
 
   function resize() {
     stale = true;
-    const s = sizeFor();
+    let s = sizeFor();
+    /* b640 (مينا): الدليل وأزراره كانوا بينزلوا على بلوك #controls ويغطّوا الفرامل/الكلاكس/التيربو.
+       بنقيس حد البلوك العلوي، ولو اللوحة + الدليل مش داخلين فوقه بنصغّر اللوحة. */
+    const ctrlTop = (() => { try { const c = document.querySelector('#controls'); const r = c && c.getBoundingClientRect(); return (r && r.height > 8) ? Math.round(r.top) : window.innerHeight - 16; } catch (e) { return window.innerHeight - 16; } })();
+    const LEG_MIN = 200;
+    const MAP_TOP_MIN = 200;   // b649: اللوحة متنزلش فوق بادج المشاوير في الهيدر
+    /* الأول بنطلّع اللوحة لفوق بدل ما نصغّرها؛ لو لسه مش داخلة نصغّر. */
+    let mapTop = Math.max(8, Math.round((window.innerHeight - s) / 2));
+    mapTop = Math.max(8, Math.min(mapTop, ctrlTop - 16 - LEG_MIN - s));
+    for (let i = 0; i < 10 && (mapTop + s + 8 + LEG_MIN > ctrlTop - 8 || mapTop < MAP_TOP_MIN); i++) { s = Math.max(168, s - 8); mapTop = Math.max(8, Math.min(Math.round((window.innerHeight - s) / 2), ctrlTop - 16 - LEG_MIN - s)); }
     dpr = Math.min(2.5, window.devicePixelRatio || 1);
     cv.width = Math.round(s * dpr); cv.height = Math.round(s * dpr);
     cv.style.width = s + 'px'; cv.style.height = s + 'px';
     if (big) {
       const vw = Math.min(window.innerWidth, window.innerHeight);
-      const top = Math.max(8, Math.round((window.innerHeight - s) / 2));
+      const top = mapTop;
       const left = Math.max(8, Math.round((window.innerWidth - s) / 2));
+      /* ارتفاع الدليل = كل المساحة لحد ما فوق #controls، بين 96 و200 بكسل */
+      const legH = Math.max(96, Math.min(210, (ctrlTop - 8) - (top + s + 8)));
+      const footTop = top + s + 8 + legH - 48;
       cv.style.top = top + 'px';
       cv.style.left = left + 'px';
       cv.style.pointerEvents = 'auto';       // اللمس على اللوحة نفسها ميقفلش
@@ -185,17 +197,20 @@ export function createMinimap(opts) {
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
       legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
       recenter.style.display = ''; menuBtn.style.display = '';
-      legendFoot.style.left = left + 'px';
-      legendFoot.style.width = s + 'px';
+      legendFoot.style.left = '';
+      legendFoot.style.width = '100%';
       /* b522: أزرار الدليل كانت نازلة على الشرايط (حدها السفلي ٤٠ بكسل من الحرف). بقت فوقها. */
-      legendFoot.style.top = (window.innerHeight - 124) + 'px';
+      legendFoot.style.top = '';
       buildLegend();
-      legend.style.display = 'block';
+      legend.style.display = 'flex';   // b647: كان block فكان بيبطّل الفليكس ويزقّ الأزرار بره الدليل
       legend.style.left = left + 'px';
       legend.style.top = (top + s + 8) + 'px';
       legend.style.width = s + 'px';
-      legend.style.height = Math.max(80, window.innerHeight - (top + s + 8) - 128) + 'px';
-      menuBtn.style.top = Math.min(window.innerHeight - 56, top + s + 12) + 'px';
+      /* b650: الدليل بيقف شمال «دوس ▲» — ميلامسوش (حدّه اليمين 316، ودوس بيبدأ 324). */
+      const gx = (() => { try { const g = document.getElementById('gashint'); if (!g || !g.classList.contains('on')) return 9999; const r = g.getBoundingClientRect(); return r.width ? Math.round(r.left) : 9999; } catch (e) { return 9999; } })();
+      legend.style.left = Math.max(8, Math.min(left, gx - 8 - s)) + 'px';
+      legend.style.height = legH + 'px';
+      menuBtn.style.top = '';
     } else {
       cv.style.pointerEvents = 'none';
       back.style.display = 'none';

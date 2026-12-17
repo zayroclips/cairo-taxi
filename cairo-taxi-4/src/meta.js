@@ -33,7 +33,11 @@ export const VEHICLES = [
 ];
 
 const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } };
-const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const write = (k, v) => {
+  // b653: JSON.stringify(undefined) بيرجّع undefined وsetItem كانت بتخزّن الفاضي
+  if (v === undefined) return;
+  try { const j = JSON.stringify(v); if (j == null || j === '') return; localStorage.setItem(k, j); } catch (e) {}
+};
 
 function state() {
   const s = read(META_KEY, null) || {};
@@ -144,7 +148,7 @@ export function createMeta(jobs, taxi, opts) {
   .m-card .ph{position:relative;background:#141e28}.m-card .ph::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 22px 10px #141e28;pointer-events:none}
   .m-card .ph img{display:block;width:100%;height:auto}
   .m-card .body{padding:7px 9px 9px}
-  .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25}
+  .m-card .nm{font-weight:800;font-size:13px;display:block;line-height:1.25;overflow-wrap:anywhere;hyphens:none}
   .m-card .nm em{display:block;font-style:normal;font-size:9px;color:#8fa4b8;letter-spacing:.6px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .m-card .pr{font-size:12px;color:#ffd166;font-weight:800;margin-top:3px}
   .m-dots{display:flex;gap:3px;margin-top:4px}
