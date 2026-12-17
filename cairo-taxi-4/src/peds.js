@@ -216,31 +216,42 @@ export class Pedestrians {
       };
       const ph = p.phase + time * p.gaitW;
       const s1 = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
-      /* b562 (مينا): الـbob (حتى 1.4 سنتي) كان بيتضاف على الورك فالرجل كلها بتطلع
-         والجزمة بتطفو فوق الرصيف 1.2–1.6 سنتي. الـbob بقى على الجزء العلوي بس،
-         وسلسلة الرجل بتتحسب من الورك الثابت فالنعل لامس الأرض. */
-      const bob = 0.014 * Math.abs(Math.cos(ph));
-      const hipY = HIP_Y, shY = SHOULDER_Y + bob;
+      /* b569 (مينا): بعد ما الـbob اتشال من الرجل في b562 ظهرت مشكلتين في القياس:
+         ١٣ مشّاي من ٧٦ نعله غاطس 1.8–3.0 سنتي، و٢٢ طافيين 1.1–1.4 سنتي، وواحد نعله
+         بينزل 3 سنتي تحت السطح في جزء من المشية. السببين:
+         (أ) الرجل بتقصر لما تتثني (cos) فالحوض الثابت بيخلّي النعل يطفو،
+         (ب) النعل بيتلف مع الرجل فكرفه بينزل تحت الأرض.
+         الحل: نحسب الرجلين الأول، ننزّل الحوض على أطول رجل ساندة (فأوطى نعل يلمس الأرض
+         بالظبط)، ونرفع الحذاء بقدر ميله عشان الكرف مينزلش تحت السطح. */
+      const legs = [0, 1].map((side) => {
+        const s = side ? s2 : s1;
+        const lph = side ? ph + Math.PI : ph;
+        const a1 = HIP_SWING * s;
+        const a2 = KNEE_BEND * Math.max(0, Math.sin(lph + 1.15));
+        const a12 = a1 + a2;
+        const reach = THIGH_L * Math.cos(a1) + SHIN_L * Math.cos(a12);
+        return { s, a1, a2, a12, reach };
+      });
+      const ANKLE_Y = HIP_Y - THIGH_L - SHIN_L;   // 0.09 — الارتفاع اللي بيخلّي باطن النعل على الأرض
+      const hipY = ANKLE_Y + Math.max(legs[0].reach, legs[1].reach);
+      const shY = SHOULDER_Y + (hipY - HIP_Y);
       const lean = 0.05 + 0.018 * Math.sin(ph * 2);
       const dirY = (a) => -Math.cos(a), dirZ = (a) => -Math.sin(a);
       for (const side of [0, 1]) {
         const sgn = side ? 1 : -1;
-        const s = side ? s2 : s1;
-        const lph = side ? ph + Math.PI : ph;
-        // --- رجل: فخد + سمانة (ركبة) + حذاء
-        const a1 = HIP_SWING * s;
-        const a2 = KNEE_BEND * Math.max(0, Math.sin(lph + 1.15));
+        const L = legs[side];
+        const s = L.s, a1 = L.a1, a2 = L.a2, a12 = L.a12;
         const tx = LEG_X * sgn;
         put(this.inst[side ? 'thighR' : 'thighL'][i], tx, hipY + (THIGH_L / 2) * dirY(a1), (THIGH_L / 2) * dirZ(a1), a1, 0, 1, 1, 1);
         const kY = hipY + THIGH_L * dirY(a1), kZ = THIGH_L * dirZ(a1);
-        const a12 = a1 + a2;
         put(this.inst[side ? 'shinR' : 'shinL'][i], tx, kY + (SHIN_L / 2) * dirY(a12), kZ + (SHIN_L / 2) * dirZ(a12), a12, 0, 1, 1, 1);
         const aY = kY + SHIN_L * dirY(a12), aZ = kZ + SHIN_L * dirZ(a12);
         const footTilt = a12 * 0.35;
-        /* b559: الحذاء بقى ملزوق في النعل (كان بينهم 12 مم فاصل فبيبان مقطوع في الهوا)
-           والإزاحة لقدام اتقللت من 45 لـ30 مم عشان الكاحل يفضل متوصل بالسمانة. */
-        put(this.inst[side ? 'footR' : 'footL'][i], tx, aY - 0.033, aZ + 0.030, footTilt, 0, 1, 1, 1);
-        put(this.inst[side ? 'soleR' : 'soleL'][i], tx, aY - 0.076, aZ + 0.034, footTilt, 0, 1, 1, 1);
+        /* b569: رفع بقدر ميل الحذاء — نص عمق النعل 0.0875 ونص سماكته 0.014 */
+        const soleLift = 0.014 * Math.cos(footTilt) + 0.0875 * Math.abs(Math.sin(footTilt)) - 0.014;
+        /* b559: الحذاء ملزوق في النعل، والإزاحة لقدام 30 مم عشان الكاحل يفضل متوصل بالسمانة. */
+        put(this.inst[side ? 'footR' : 'footL'][i], tx, aY - 0.033 + soleLift, aZ + 0.030, footTilt, 0, 1, 1, 1);
+        put(this.inst[side ? 'soleR' : 'soleL'][i], tx, aY - 0.076 + soleLift, aZ + 0.034, footTilt, 0, 1, 1, 1);
         // --- دراع: عضد + ساعد (كوع) + إيد
         const aA = -ARM_SWING * s;
         const aF = aA - ELBOW;
@@ -251,11 +262,11 @@ export class Pedestrians {
         const wY = eY + FORE_ARM * dirY(aF), wZ = eZ + FORE_ARM * dirZ(aF);
         put(this.inst[side ? 'handR' : 'handL'][i], ax, wY + 0.03 * dirY(aF), wZ + 0.03 * dirZ(aF), aF, 0, 1, 1, 1);
       }
-      put(this.inst.hips[i], 0, hipY + bob - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
-      put(this.inst.torso[i], 0, hipY + bob + 0.24, 0.004, lean, 0, p.build, 1, p.build);
-      put(this.inst.neck[i], 0, hipY + bob + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
-      put(this.inst.head[i], 0, hipY + bob + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
-      put(this.inst.hair[i], 0, hipY + bob + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hips[i], 0, hipY - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
+      put(this.inst.torso[i], 0, hipY + 0.24, 0.004, lean, 0, p.build, 1, p.build);
+      put(this.inst.neck[i], 0, hipY + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.head[i], 0, hipY + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hair[i], 0, hipY + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
       // الظل على السطح اللي واقف عليه (كان مدفون ١٫٥ سم تحت الرصيف)
       const bl = this.inst.blob[i];
       bl.position.set(pos.x, y0 + 0.008, pos.z);
