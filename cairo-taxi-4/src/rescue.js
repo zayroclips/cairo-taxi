@@ -31,6 +31,7 @@ export function createRescue(opts) {
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
+  let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -150,7 +151,7 @@ export function createRescue(opts) {
           const dNow = Math.hypot(p.x - g.x, p.z - g.z);
           const dSpot = Math.hypot(spot.x - g.x, spot.z - g.z);
           if (dSpot < dNow - 2) {
-            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0;
+            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0; creepT = 0; creepRef = null;
             lastPos = null; anchor = null;
             if (hud && hud.toast) hud.toast('مش هقرّبك من غير ما تسوق — لف وارجع للطريق', 3600, 'warn', 'rescue');
             return null;
@@ -223,7 +224,7 @@ export function createRescue(opts) {
     }
     // نقلة كبيرة في فريم واحد (إنقاذ/سباون/QA) = تاريخ المواضع القديم بقى كدب: نافذة الـ٥ ثواني
     // كانت بتحسب المسافة من مكان قبل النقلة (٣٣٩م في القياس) فالعدّاد بيفتكر إن العربية بتتقدّم.
-    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; }
+    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; creepRef = null; creepT = 0; }
     if (!lastPos) lastPos = { x: p.x, z: p.z };
     winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
     lastPos.x = p.x; lastPos.z = p.z;
@@ -277,6 +278,21 @@ export function createRescue(opts) {
     const d1mv = refMv ? Math.hypot(p.x - refMv.x, p.z - refMv.z) : 0;
     const movingNow = d1mv >= 0.15 || sp >= 1.2;
     if (pressing && !movingNow) hardT += dt; else hardT = 0;
+    /* b681 (المالك/مينا): كاشف التعليق كان بيشتغل على «سرعة صفر» بس، فعربية بتفرك في حيطة
+       بـ١–٥ كم/س كانت بتفضل محشورة للأبد. القاعدة: البنزين مضغوط + السرعة أقل من ٥ كم/س
+       (١٫٤ م/ث) + مفيش تقدّم حقيقي (أقل من ٦ م في ١٠ ثواني) → إنقاذ بعد ١٠ ثواني.
+       الواقف في إشارة باختياره مابيتأثرش: لازم يكون بيدوس. */
+    const creeping = pressing && sp < 1.4;
+    if (creeping) {
+      if (!creepRef) creepRef = { x: p.x, z: p.z, t: 0 };
+      creepRef.t += dt;
+      if (creepRef.t >= 10) {
+        const moved = Math.hypot(p.x - creepRef.x, p.z - creepRef.z);
+        creepRef = { x: p.x, z: p.z, t: 0 };
+        if (moved < 6) { creepT = 0; rescue('creep'); return; }
+      }
+    } else { creepRef = null; creepT = 0; }
+    dbg.creep = creepRef ? +creepRef.t.toFixed(1) : 0;
     /* b667 (المينا): في السباق ٥ ثواني حشر = خسر السباق. المهلة بقت ١.٨ ث في السباق بس،
        وبتتحسب من رصيد الإنقاذ التلقائي مش اليدوي عشان ماتستهلكش محاولات اللاعب. */
     const racingNow = !!(opts.isRace && opts.isRace());

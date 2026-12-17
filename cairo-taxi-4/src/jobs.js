@@ -393,6 +393,14 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function newJob() {
+    /* b681 (المالك): أي مشوار بينتهي لازم يطلع فيه نص. لو الطرف اللي أنهى المشوار مانسى
+       يعرض حاجة، الشبكة دي بتقول للاعب إن المشوار خلص واتلغى — صفر رسالة = صفر تفسير. */
+    try {
+      if (J.wasActive && !(J.paid > 0) && hud && hud.toast) {
+        hud.toast(isEn() ? 'Trip ended without a fare — cancelled' : 'المشوار خلص بدون تحصيل — اتلغى', 4200, 'danger');
+      }
+      J.wasActive = false;
+    } catch (e) {}
     syncWaitSlots();
     for (const w of waiting) if (w.id < activeWait() && !w.pick) restock(w, pos());
     J.state='idle'; J.pick=null; J.spec=null; J.slot=null; J.boardWatch=null; J.trainHint=false;
@@ -418,7 +426,7 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function board() {
-    J.state = 'drop'; J.leg = 0;
+    J.state = 'drop'; J.leg = 0; J.wasActive = true; J.paid = 0;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // العدّاد ميرجعش يظهر غير بعد ما العربية تتحرك بعد الركوب
     J.droveSinceBoard = false;
