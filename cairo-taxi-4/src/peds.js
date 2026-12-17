@@ -216,13 +216,13 @@ export class Pedestrians {
       const p = this.peds[i];
       if (!p.visible) continue;
       const pos = p.loop.at(p.t);
-      out.push({ x: Math.round(pos.x * 10) / 10, z: Math.round(pos.z * 10) / 10, scale: +(p.scale || 1).toFixed(2) });
+      out.push({ x: Math.round(pos.x * 10) / 10, z: Math.round(pos.z * 10) / 10, scale: +(p.scale || 1).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2) });
       if (out.length >= 20) break;
     }
     return out;
   }
 
-  update(dt, time, viewer) {
+  update(dt, time, viewer, car) {
     const _t0 = performance.now();
     let pxPerM = 900;
     try {
@@ -231,12 +231,24 @@ export class Pedestrians {
       const fov = (cam && cam.fov) ? cam.fov : 0.8;
       pxPerM = h / (2 * Math.tan(fov / 2));
     } catch (e) {}
-    let active = 0;
+    let active = 0, avoiding = 0;
+    /* b673 (المالك): المشّاي بيهدّي ويقف لما العربية تقرّب منه وهي ماشية. مش تصادم ومش
+       خصم — بس مش بيكمّل مشيه جوّه العربية. تهدية من ٨ متر، وقوف كامل عند ٣٫٥ متر،
+       ولما العربية تقف (أقل من ٥٫٤ كم/س) أو تبعد بيكمّل مشيه. */
+    const carOn = !!(car && car.speed > 1.5);
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
-      p.t += p.speed * dt;
+      const here = p.loop.at(p.t);
+      let slow = 1;
+      if (carOn) {
+        const cd = Math.hypot(here.x - car.x, here.z - car.z);
+        if (cd < 8) slow = cd <= 3.5 ? 0 : (cd - 3.5) / 4.5;
+      }
+      p.slow = slow;
+      if (slow < 1) avoiding++;
+      p.t += p.speed * slow * dt;
       if (p.t > p.loop.len) p.t -= p.loop.len;
-      const pos = p.loop.at(p.t);
+      const pos = slow === 0 ? here : p.loop.at(p.t);
       const d2 = viewer ? (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 : 0;
       const near = !viewer || d2 <= 70 ** 2;
       /* b572 (المالك): ميزانية المثلثات — من 20 متر وطالع المشّاي بيخسر القطع اللي مش
@@ -295,7 +307,10 @@ export class Pedestrians {
         if (blf) { blf.position.set(pos.x, y0 + 0.008, pos.z); blf.rotation.set(0, 0, 0); blf.scaling.set(sc, 1, sc); }
         continue;
       }
-      const ph = p.phase + time * p.gaitW;
+      /* b673: المشية بتتجمّد مع الوقوف (مع رعشة خفيفة ٣٠٪ بدل تمثال واقف) */
+      if (p.gph === undefined) p.gph = p.phase;
+      p.gph += p.gaitW * (slow < 0.3 ? 0.3 : slow) * dt;
+      const ph = p.gph;
       const s1 = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
       /* b569 (مينا): بعد ما الـbob اتشال من الرجل في b562 ظهرت مشكلتين في القياس:
          ١٣ مشّاي من ٧٦ نعله غاطس 1.8–3.0 سنتي، و٢٢ طافيين 1.1–1.4 سنتي، وواحد نعله
@@ -357,6 +372,7 @@ export class Pedestrians {
       bl.scaling.set(sc, 1, sc);
     }
     this.active = active;
+    this.avoiding = avoiding;
     if (!this._ms) this._ms = [];
     this._ms.push(performance.now() - _t0);
     if (this._ms.length >= 60) {
@@ -365,6 +381,10 @@ export class Pedestrians {
     }
   }
   /* متوسط تكلفة update على ٦٠ فريم بالمللي — للقياس مش للعب */
+  /* b673 QA: كم مشّاي واقف/مهدّي قدام العربية دلوقتي */
+  avoidStats() {
+    return { count: this.count, active: this.active || 0, avoiding: this.avoiding || 0 };
+  }
   costMs() {
     if (this.msAvg !== undefined) return +this.msAvg.toFixed(3);
     if (this._ms && this._ms.length) return { partial: +(this._ms.reduce((a, b) => a + b, 0) / this._ms.length).toFixed(3), n: this._ms.length };

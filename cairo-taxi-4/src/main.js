@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b672';
+const BUILD = 'b673';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1225,7 +1225,7 @@ async function boot() {
       } catch (e) {}
       return out;
     },   // b353 A/B للمشاة الواقعيين
-    pedsInfo: () => (peds ? { count: peds.count, actors: 0, active: peds.active || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    pedsInfo: () => (peds ? { count: peds.count, actors: 0, active: peds.active || 0, avoiding: peds.avoiding || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
@@ -2895,7 +2895,7 @@ function loop() {
   if (audio) upd('audio', () => audio.update(taxi, inp));
   if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
-  upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null));
+  upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null, (taxi && taxi.root) ? { x: taxi.root.position.x, z: taxi.root.position.z, speed: typeof taxi.speed === 'number' ? taxi.speed : 0 } : null));
   if (cam) {
     const base = fovForViewport(engine);
     const enabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;

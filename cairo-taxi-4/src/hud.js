@@ -396,16 +396,28 @@ export function createHUD(opts) {
         const el = TOASTS[i] && TOASTS[i].el; if (!el) continue;
         if (window.innerWidth <= 520) {
           el.style.left = '10px'; el.style.right = '10px'; el.style.maxWidth = 'none';
-          el.style.transform = 'none'; el.style.bottom = (toastBase() + i * 46) + 'px';
+          el.style.transform = 'none'; el.style.bottom = 'auto';
+          el.style.top = (toastTopBase() + i * 44) + 'px';
         } else {
           el.style.left = '50%'; el.style.right = 'auto'; el.style.maxWidth = '84vw';
-          el.style.transform = 'translateX(-50%)'; el.style.bottom = (250 + i * 54) + 'px';
+          el.style.transform = 'translateX(-50%)'; el.style.top = 'auto';
+          el.style.bottom = (250 + i * 54) + 'px';
         }
       }
     } catch (e) {}
   };
+  /* b673 (المالك): على الموبايل التوست كان قاعد في نص الشاشة تحت، وبيمرّ فوق الرصيف
+     والعربية اللي قدام اللاعب — عنصر ثابت بيغطي مجال الرؤية في لعبة سواقة. بقى شريط
+     فوق تحت الميني‑ماب على طول، ومش بينزل تحت نص الشاشة أبدًا. */
+  const toastTopBase = () => {
+    const H = window.innerHeight || 0;
+    const mp = document.getElementById('ct4map');
+    const mr = mp ? mp.getBoundingClientRect() : null;
+    const under = (mr && mr.height > 4 && mr.width > 4) ? Math.round(mr.bottom + 8) : 8;
+    return Math.max(8, Math.min(under, Math.round(H * 0.5)));
+  };
   const toastPos = (slot) => (window.innerWidth <= 520)
-    ? 'position:fixed;left:10px;right:10px;bottom:' + (toastBase() + slot * 46) + 'px;max-width:none;'
+    ? 'position:fixed;left:10px;right:10px;top:' + (toastTopBase() + slot * 44) + 'px;bottom:auto;max-width:none;'
     : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
   /* b309: أعلى كلستر الدواسات المقاس فعليًا، منشور على :root باسم --padTop.
      قبل كده الـCSS في الرأسي كان بيحط bottom ثابت (172 للتوست و236 للسطر) — أي
