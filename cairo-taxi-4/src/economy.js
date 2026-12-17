@@ -282,7 +282,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        61 كم/س جانبية طلعت 0٪ لأن dv كان تحت الحد. بقى المنحنى بيتغذّى بالسرعة اللي
        على العدّاد قبل الخبطة (before) — اللي اللاعب شايفه هو اللي بيتحسب. dv بيفضل
        احتياطي لو العربية كانت واقفة وأتخبطت من غيرها. */
-    const vIn = (h.before > 0.5) ? h.before : dvReal;
+    /* b584 (مينا): «خبطة! الضرر 11%» والعربية على 0.2 كم/س. السبب: الاحتياطي بتاع dv
+       كان بيحتسب أي نزعة فيزيائية والعربية واقفة (dv مش سرعة). الضرر بقى من السرعة
+       اللي العربية كانت ماشية بيها فعلًا وقت الخبطة، مش من التلامس. */
+    const vIn = h.before;
     const counted = vIn >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });

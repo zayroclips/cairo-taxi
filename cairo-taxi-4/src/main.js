@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b583';
+const BUILD = 'b584';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -377,10 +377,12 @@ async function boot() {
      متكررة. الرصيف بقى حاجز صلب للعربية: كولайдер منخفض (٠٫٦م) على حرف الرصيف
      لكل شارع، مقطوع عند التقاطعات عشان اللف يفضل مفتوح. المشاة مش بتتأثر —
      هم بيمشوا على مسارات مش فيزيا. */
-  /* b495: الحواجز دي جاهزة بس مش مفعّلة في اللعب لحد ما تتجرب بنفسي —
-     بتشتغل بـ?kerb=1 بس. */
+  /* b584 (مينا/المالك): الحواجز دي كانت بتشتغل بـ?kerb=1 بس. القياس على b583: العربية
+     بتطلع على الرصيف (0.79 → 0.85 → 0.89)، السرعة صفر، وبعد ~8 ث «رجّعتك للطريق».
+     8 مرات في جولة 216 ث — ده اللي كان بيوقف كل مشوار. الحواجز بقت شغالة افتراضيًا،
+     و?kerb=0 بيقفلها لو احتجنا نقارن. */
   try {
-    if (!/[?&]kerb=1/.test(location.search)) throw 0;
+    if (/[?&]kerb=0/.test(location.search)) throw 0;
     const KERB_H = 0.6, KERB_W = 0.4;
     for (const st of STREETS) {
       const cross = STREETS.filter((o) => o.axis !== st.axis).map((o) => ({ c: o.c, w: o.w })).sort((a, b) => a.c - b.c);
