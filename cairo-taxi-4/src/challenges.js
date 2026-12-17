@@ -9,14 +9,8 @@ import { getLang, isEn, t } from './i18n.js';
 
 const KEY = 'cairo-taxi4.chal.v1';
 
-export const CHALLENGES = [
-  { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '3 بوابات ورا بعض. كل ثانية بتفرق.' },
-  { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '4 بوابات في شوارع وسط البلد.' },
-  { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
-  { id: 'drift-night', kind: 'drift', night: true, name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
-  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية في الزحمة.' },
-  { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '5 بوابات على أطول شارع.' }
-];
+export { CHALLENGES } from './challenges-data.js';
+import { CHALLENGES } from './challenges-data.js';
 
 const readRec = () => { try { return JSON.parse(localStorage.getItem(saveKey(KEY)) || '{}') || {}; } catch (e) { return {}; } };
 // الجايزة بتتقبض مرة واحدة لكل تحدي — العلامة دي بتتعاش في نفس مساحة الحفظ (ct4.qa في وضع الفحص)
@@ -57,16 +51,7 @@ function tierOf(c, value) {
 const TIER_NAME = { bronze: 'برونز', silver: 'فضة', gold: 'ذهب' };
 const TIER_NAME_EN = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
 
-/* b390: قراءة حالة الميداليات من أي شاشة تانية (شاشة التحديات في الميتا) — نفس التخزين. */
-export function medalStateOf(id) {
-  const c = CHALLENGES.find((x) => x.id === id);
-  if (!c) return null;
-  const r = readRec()[id];
-  const best = c.kind === 'trial'
-    ? (Number.isFinite(r && r.seconds) && r.seconds > 0 ? r.seconds : null)
-    : (Number.isFinite(r) && r > 0 ? r : null);
-  return { medals: readMedals()[id] || {}, best, tiers: tiersFor(c), prize: c.prize, kind: c.kind };
-}
+export { medalStateOf } from './challenges-data.js';
 
 export function createChallenges(scene, taxi, hud, jobs, opts) {
   const box = document.getElementById('chals');

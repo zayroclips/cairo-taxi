@@ -4,7 +4,7 @@ import { CLASSIC_CARS, carById } from './cars-data.js';   // b578: بيانات 
 import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang, num, isEn } from './i18n.js';
 import { CHALLENGES } from './daily.js';
-import { CHALLENGES as PLAYABLE, medalStateOf } from './challenges.js';
+import { CHALLENGES as PLAYABLE, medalStateOf } from './challenges-data.js';   // b581: بيانات بس، من غير Babylon
 const label = (ar, en) => getLang() === 'en' ? en : ar;
 const vehicleName = v => label(v.ar, v.en);
 const speedCar = goal => CLASSIC_CARS.slice().sort((a,b)=>a.price-b.price).find(c => Math.round(100*c.speed) >= goal+2);
