@@ -71,7 +71,10 @@ export function createRescue(opts) {
 
   // أقرب نقطة فاضية على أي شارع جوّه مسافة maxD (وبعيدة عن مكان العربية بـ minD)
   function clearSpot(px, pz, maxD, minD) {
-    let best = null;
+    /* b606 (المالك): مش كفاية نبعد عن مكان الزنقة — لازم نختار أنضف نقطة.
+       بنقيّم كل نقطة على خط منتصف الشارع بعدد الكوليدرات حواليها (أقل = أنضف)،
+       وبعدين بالأقرب للاعب. */
+    let best = null, bestScore = -1e9;
     for (const s of STREETS) {
       const along = s.axis === 'z' ? pz : px;
       const lo = Math.max(s.from + 4, along - maxD), hi = Math.min(s.to - 4, along + maxD);
@@ -81,7 +84,9 @@ export function createRescue(opts) {
         const d = Math.hypot(x - px, z - pz);
         if (d > maxD || d < minD) continue;
         if (!inside(x, z) || !roadClear(x, z)) continue;
-        if (!best || d < best.d) best = { x, z, d, axis: s.axis, street: s.ar };
+        const cl = (opts.clearance ? opts.clearance(x, z) : 0);
+        const score = -cl * 1000 - d;
+        if (score > bestScore) { bestScore = score; best = { x, z, d, axis: s.axis, street: s.ar, cl }; }
       }
     }
     return best;

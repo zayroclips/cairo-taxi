@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b604';
+const BUILD = 'b607';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -367,8 +367,23 @@ async function boot() {
     // الميدان والمتحف والمجمع مش بلوكات سكنية: الميدان لازم يبقى مفتوح للعربية
     // (كان بيقف على حيطة مش ظاهرة عند حرفه)، والمتحف/المجمع لهم كولايدرز خاصة بيهم.
     if (b.skip) continue;
+    /* b606 (المالك/مينا): كوليدر البلوك كان لازق في حرف الشارع بالظبط، فأي ميل بسيط
+       بيرشّ العربية على العمارة (زنقة city block متكررة على خط واحد). بقى فيه هامش
+       ١.٥ م جوّه البلوك فوق عرض الرصيف، فمفيش كوليدر جوه الشارع. */
     const SW = 4;   // عرض الرصيف — لازم يطابق SW في city.js
-    const x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
+    let x0 = b.x0 + SW, x1 = b.x1 - SW, z0 = b.z0 + SW, z1 = b.z1 - SW;
+    /* b607 (المالك/مينا): زنقة «city block» متكررة على خط واحد = كوليدر بلوك جوّه الشارع.
+       بقى كل بلوك بيتقصّ على حدود ممرات الشوارع (STREETS) + هامش ٠.٦ م، فمستحيل يبقى
+       فيه كوليدر مبنى جوه الأسفلت. */
+    for (const st of STREETS) {
+      const half = st.w / 2 + 0.6;
+      const a = st.c - half, c2 = st.c + half;
+      if (st.axis === 'z') {
+        if (x1 > a && x0 < c2) { if (Math.abs(x0 - a) <= Math.abs(c2 - x1)) x1 = Math.min(x1, a); else x0 = Math.max(x0, c2); }
+      } else {
+        if (z1 > a && z0 < c2) { if (Math.abs(z0 - a) <= Math.abs(c2 - z1)) z1 = Math.min(z1, a); else z0 = Math.max(z0, c2); }
+      }
+    }
     const w = x1 - x0, d = z1 - z0;
     if (w < 2 || d < 2) continue;
     // b323: ارتفاع الحاجز ٣م بدل ١٨م — ٣م كفاية توقف أي عربية، و١٨م كان بيخلّي
@@ -544,7 +559,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), clearance: (x, z) => clearanceAt(x, z), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onMainMenu: () => goMainMenu(), onClose: () => { if (metaFromLobby) { metaFromLobby = false; goLobby(); } }, onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });
@@ -1108,6 +1123,26 @@ async function boot() {
     impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
     dmgLog: () => (eco && eco.dmgLog ? eco.dmgLog() : null),
     stallLog: () => stallLog.slice(),
+    /* b605: إيه اللي واخد مكان معيّن — كل كوليدر الـAABB بتاعه فيه، بالاسم والحجم */
+    blockers: (qx, qz, pad) => {
+      const out = [];
+      const P = pad || 0;
+      try {
+        world.forEachCollider((c) => {
+          try {
+            const t = c.translation();
+            let hx = null, hz = null;
+            try { const he = c.halfExtents ? c.halfExtents() : null; if (he) { hx = he.x; hz = he.z; } } catch (e) {}
+            if (hx == null) { const sh = c.shape; if (sh && sh.halfExtents) { hx = sh.halfExtents.x; hz = sh.halfExtents.z; } }
+            if (hx == null) return;
+            if (Math.abs(t.x - qx) <= hx + P && Math.abs(t.z - qz) <= hz + P) {
+              out.push({ name: colliderNames.get(c.handle) || 'unlabelled', x: +t.x.toFixed(2), z: +t.z.toFixed(2), hx: +hx.toFixed(2), hz: +hz.toFixed(2), sensor: !!c.isSensor() });
+            }
+          } catch (e) {}
+        });
+      } catch (e) {}
+      return out;
+    },
     stallPeak: () => +stallPeak.toFixed(2),
     /* كل اللي لامس العربية دلوقتي، بالاسم — عشان نعرف الحشر سببه إيه بالظبط */
     contacts: () => { const out = []; try { world.contactPairsWith(taxi.collider, (other) => { if (other.handle === groundColliderHandle) { out.push({ name: 'ground', impulse: 0, ny: 1 }); return; } let imp = 0, ny = 0; try { world.contactPair(taxi.collider, other, (mm) => { const n = mm.normal(); for (let i = 0; i < mm.numContacts(); i++) imp += Math.abs(mm.contactImpulse(i)) * Math.hypot(n.x, n.z); ny = n.y; }); } catch (err) {} out.push({ name: colliderNames.get(other.handle) || 'unlabelled', impulse: Math.round(imp), ny: +ny.toFixed(2) }); }); } catch (e) {} return out; },
@@ -2371,6 +2406,50 @@ function loop() {
     } catch (e) {}
     return out;
   }
+  /* b606: قد إيه المكان فاضي من الكوليدرات — بيرجع عدد الكوليدرات اللي حوافها جوّه ١.٤ م
+     من النقطة (من غير الأرض والـsensors). بيستخدمه الإنقاذ عشان يختار أنضف نقطة. */
+  function clearanceAt(x, z) {
+    let n = 0;
+    try {
+      world.forEachCollider((c) => {
+        try {
+          if (c.isSensor && c.isSensor()) return;
+          if (c.handle === groundColliderHandle) return;
+          const t = c.translation();
+          if (Math.abs(t.y) > 3) return;
+          let hx = null, hz = null;
+          const sh = c.shape;
+          if (sh && sh.halfExtents) { hx = sh.halfExtents.x; hz = sh.halfExtents.z; }
+          if (hx == null || hx > 60) return;   // الأرض والجدران الكبيرة مش عوائق للنقطة
+          if (Math.abs(t.x - x) <= hx + 1.4 && Math.abs(t.z - z) <= hz + 1.4) n++;
+        } catch (e) {}
+      });
+    } catch (e) {}
+    return n;
+  }
+  /* b606 (المالك): عربية مرور واقفة (kinematic) كانت بتحبس اللاعب ٨٠ ثانية — مش بتتحرك
+     ومش بتعدّي. لو العربية واقفة والبنزين مضغوط عليها أكتر من ٢ ث والعائق عربية مرور،
+     بنفكّ التصادم معاها ٢.٥ ث (بتعدّي) وبعدها بنرجّعه زي ما كان. */
+  const squeezeList = [];
+  let relaxT = 0;
+  function relaxTraffic(dt) {
+    try {
+      const nowMs = performance.now();
+      for (let i = squeezeList.length - 1; i >= 0; i--) {
+        if (nowMs > squeezeList[i].until) { try { squeezeList[i].c.setSensor(false); } catch (e) {} squeezeList.splice(i, 1); }
+      }
+      const v = Math.abs(taxi.speed || 0);
+      const gas = !!(input && ((input.gas || 0) > 0.1 || (input.throttle || 0) > 0.1));
+      if (!(v < 1.0 && gas)) { relaxT = 0; return; }
+      relaxT += dt;
+      if (relaxT < 2) return;
+      world.contactPairsWith(taxi.collider, (other) => {
+        const nm = colliderNames.get(other.handle) || '';
+        if (!/^trafficCar/i.test(nm)) return;
+        try { other.setSensor(true); squeezeList.push({ c: other, until: nowMs + 2500, name: nm }); } catch (e) {}
+      });
+    } catch (e) {}
+  }
   function noteStall(dt) {
     try {
       const v = Math.abs(taxi.speed || 0);
@@ -2574,6 +2653,7 @@ function loop() {
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   noteStall(dt);
+  relaxTraffic(dt);
   { const _th = performance.now(); hud.update(dt, taxi, engine); sysAdd('hud', performance.now() - _th); }
   if (eco) {
     const es = eco.state();
