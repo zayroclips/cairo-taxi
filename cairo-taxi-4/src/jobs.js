@@ -432,6 +432,10 @@ export function createJobs(scene, taxi, hud) {
     }
     const d0 = J.legs[0];
     markAt(d0, true);
+    /* b586 (مينا): الحلقة الأرضية كانت بتفضل باينة على نقطة الاستلام بعد الركوب، واللي
+       بيتنقل كان العمود بس — فاللاعب يشوف حلقة في المكان الغلط. بعد الركوب الحلقة
+       بتتشال ويبقى العمود الطويل هو الماركر. */
+    try { ring.setEnabled(false); } catch (e) {}
     J.t0 = simMs;
     let total = 0; let from = J.pick;
     for (const l of J.legs) { total += roadDist(from, l); from = l; }
@@ -867,7 +871,9 @@ export function createJobs(scene, taxi, hud) {
     // الهدف بيتقرأ من الوقفة المقفولة نفسها، مش من موضع الحلقة —
     // كده أي حاجة بتلعب في الحلقة ما تقدرش تغيّر وجهة المشوار في عين اللاعب
     goal() {
-      if (!ring.isEnabled()) return null;
+      /* b587: كان بيرجّع null لما الحلقة مقفولة — وبعد ما خفيت الحلقة بعد الركوب (b586)
+         الهدف بقى null والعمود/السهم/الملاحقة كلهم باظوا. الهدف بقى من حالة المشوار. */
+      if (!J || J.state === 'idle' || J.state === 'done') return null;
       // مرحلة الاستلام: الهدف هو الراكب نفسه مش الوجهة
       if (J.state === 'pickup') {
         const p = J.pick;

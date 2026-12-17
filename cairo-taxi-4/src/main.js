@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b585';
+const BUILD = 'b587';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1082,6 +1082,15 @@ async function boot() {
     camReset: () => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.camReset) ? window.__ct4.vehicle.camReset() : null,
     place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
+    /* b586 (مينا): هوك فحص يزوّد العربية لنقطة الهدف الحالية (استلام أو تسليم) — عشان
+       نقدر نتأكد إن الأجرة والبقشيش والمحفظة بيتحدّثوا قدام اللاعب. ?qa=1 بس. */
+    qaTeleportToGoal: () => {
+      if (!qaActive()) return null;
+      const g = jobs && jobs.goal ? jobs.goal() : null;
+      if (!g) return null;
+      try { taxi.body.setTranslation({ x: g.x, y: 1.2, z: g.z }, true); taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); taxi.syncVisual(); } catch (e) { return null; }
+      return { x: g.x, z: g.z, kind: g.kind };
+    },
     stalls: () => (jobs && jobs.stalls ? jobs.stalls() : null),
     choosePax: (id) => qaActive() && jobs && jobs.choose ? jobs.choose(id) : false,
     pax: () => ({ list: (jobs && jobs.candidates) ? jobs.candidates() : [], choose: (id) => (jobs && jobs.choose) ? jobs.choose(id) : false }),
