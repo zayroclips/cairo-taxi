@@ -794,7 +794,11 @@ export function createJobs(scene, taxi, hud) {
       // العداد الحي على مسافة الطريق المخططة (زي البانل) — كان على المتر المتحرك
       // فكان بيطلع فوق اللي هيتدفع لو اللاعب لف زيادة
       /* b521 (المالك): العداد الحي بقى على صافي التقدّم — السواقة بعيد بتحبسه/تنقّصه، مش بتزوّده. */
-      J.fare = Math.round((20 + Math.min(J.road || J.meters, J.prog || 0) * 0.045) * (J.fareMul || 1) * tripMult(((simMs - J.t0) / 1000) <= J.limit));
+      /* b657 (المينا): العداد كان بيقرا صافي التقدّم فبيوصل ٢٠ والكارت بيقول ٣١ — قفزة في الآخر
+         بتخلّي اللاعب حاسس إنه اتسرق. بقى بنفس معادلة finish() بالظبط: المسافة المخططة.
+         ومُعدّل الوقت لسه حي، فلو فات الوقت الرقم بينزل على طول مش في الآخر. */
+      const _specCash = (J.spec && typeof J.spec.cash === 'number') ? J.spec.cash : null;
+      J.fare = _specCash != null ? _specCash : Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * tripMult(((simMs - J.t0) / 1000) <= J.limit));
       // حرس الوجهة: أي تغيير في النقطة أو الاسم من غير إعلان بيترجّع فورًا
       if (J.legsCopy) {
         let bad = false;
