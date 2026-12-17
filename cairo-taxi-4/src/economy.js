@@ -419,8 +419,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     for (const th of [20, 10]) {
       if (E.fuel <= th && E.fuel > 0 && !fuelWarned[th]) {
         fuelWarned[th] = true;
-        if (hud && hud.toast) hud.toast(isEn() ? ('Fuel ' + th + '% — fill up at the nearest station') : ('البنزين ' + th + '% — فولّ من أقرب محطة'), 3800, 'warn');
-        say(isEn() ? ('Fuel ' + th + '% — fill up at the nearest station') : ('البنزين ' + th + ' في المية — فولّ من أقرب محطة'));
+        /* b679 (المالك): الرقم اللي في التوست كان عتبة (٢٠٪) والشيب بيعرض القيمة الحالية (١٧٪)
+           فالمستخدم بيشوف رقمين متناقضين في نفس اللحظة. التوست بقى بيقول العتبة كعتبة،
+           والشيب هو الوحيد اللي بيعرض النسبة الحالية + مسافة المحطة (تحذير واحد في أي لحظة). */
+        if (hud && hud.toast) hud.toast(isEn() ? ('Fuel below ' + th + '% — fill up at the nearest station') : ('البنزين قلّ عن ' + th + '٪ — فولّ من أقرب محطة'), 3800, 'warn', 'fuel');
+        say(isEn() ? ('Fuel below ' + th + '% — fill up at the nearest station') : ('البنزين قلّ عن ' + th + '٪ — فولّ من أقرب محطة'));
       }
     }
     if (E.fuel <= 0 && E.towT <= 0) {

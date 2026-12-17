@@ -925,7 +925,9 @@ export function createHUD(opts) {
         /* b430: النسبة معزولة بـLRI/PDI — من غير كده «100%» بتتقري «%100» في العربي */
         if (fuelLbl) {
           /* b454: تحت ٢٥٪ بيقول أقرب محطة فين — ٣ محطات في مدينة كبيرة واللاعب تايه */
-          const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0;
+          /* b679: مسافة المحطة مبتظهرش في الشيب والتوست ظاهر — تحذير واحد في أي لحظة */
+          const fuelToastOn = TOASTS.some((s) => s.group === 'fuel' && s.until > performance.now());
+          const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0 && !fuelToastOn;
           const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069' +
             (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + o.stationDist + ' م') : '');
           if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; }
