@@ -120,7 +120,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     stationSpots.push({ x, z, yaw });
   }
   const stationBuild = createStations(scene, stationSpots, {
-    RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames
+    RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames, clipRect: opts && opts.clipRect
   });
   solidN += stationBuild.solidN;
   const stations = stationBuild.list.map((s) => ({ x: s.x, z: s.z, yaw: s.yaw }));

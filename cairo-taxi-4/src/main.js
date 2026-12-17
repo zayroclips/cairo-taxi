@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b608';
+const BUILD = 'b609';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -71,6 +71,20 @@ const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
 const colliderNames = new Map();
 /* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
+/* b609: بيقصّ مستطيل (AABB) على ممرات الشوارع + هامش ٠.٦ م. بيرجع null لو مفيش حاجة تفضل. */
+function clipToStreets(x0, x1, z0, z1) {
+  for (const st of STREETS) {
+    const half = st.w / 2 + 0.6;
+    const a = st.c - half, c2 = st.c + half;
+    if (st.axis === 'z') {
+      if (x1 > a && x0 < c2) { if (Math.abs(x0 - a) <= Math.abs(c2 - x1)) x1 = Math.min(x1, a); else x0 = Math.max(x0, c2); }
+    } else {
+      if (z1 > a && z0 < c2) { if (Math.abs(z0 - a) <= Math.abs(c2 - z1)) z1 = Math.min(z1, a); else z0 = Math.max(z0, c2); }
+    }
+  }
+  if (x1 - x0 < 0.6 || z1 - z0 < 0.6) return null;
+  return [x0, x1, z0, z1];
+}
 const stallLog = [];
 let stallT = 0, stallRec = null, stallPeak = 0;
   /* b606: قد إيه المكان فاضي من الكوليدرات — بيرجع عدد الكوليدرات اللي حوافها جوّه ١.٤ م
@@ -397,15 +411,9 @@ async function boot() {
     /* b607 (المالك/مينا): زنقة «city block» متكررة على خط واحد = كوليدر بلوك جوّه الشارع.
        بقى كل بلوك بيتقصّ على حدود ممرات الشوارع (STREETS) + هامش ٠.٦ م، فمستحيل يبقى
        فيه كوليدر مبنى جوه الأسفلت. */
-    for (const st of STREETS) {
-      const half = st.w / 2 + 0.6;
-      const a = st.c - half, c2 = st.c + half;
-      if (st.axis === 'z') {
-        if (x1 > a && x0 < c2) { if (Math.abs(x0 - a) <= Math.abs(c2 - x1)) x1 = Math.min(x1, a); else x0 = Math.max(x0, c2); }
-      } else {
-        if (z1 > a && z0 < c2) { if (Math.abs(z0 - a) <= Math.abs(c2 - z1)) z1 = Math.min(z1, a); else z0 = Math.max(z0, c2); }
-      }
-    }
+    const cr = clipToStreets(x0, x1, z0, z1);
+    if (!cr) continue;
+    x0 = cr[0]; x1 = cr[1]; z0 = cr[2]; z1 = cr[3];
     const w = x1 - x0, d = z1 - z0;
     if (w < 2 || d < 2) continue;
     // b323: ارتفاع الحاجز ٣م بدل ١٨م — ٣م كفاية توقف أي عربية، و١٨م كان بيخلّي
@@ -579,7 +587,7 @@ async function boot() {
   /* b342: راديو الملفات. مفيش أي تحميل هنا — `load()` بيتنادى بعد أول فريم (شوف تحت). */
   radio = createRadio({ bus: () => (audio ? audio.bus() : null) });
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
-  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, blocks: city.BLOCKS,
+  eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, clipRect: clipToStreets, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), clearance: (x, z) => clearanceAt(x, z), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });

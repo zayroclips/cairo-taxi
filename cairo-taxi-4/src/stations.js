@@ -465,9 +465,19 @@ export function createStations(scene, spots, opts) {
       const wx = S.x + c[0] * cs + c[2] * sn;
       const wz = S.z - c[0] * sn + c[2] * cs;
       const hx = swap ? c[5] : c[3], hz = swap ? c[3] : c[5];
+      /* b609 (المالك/مينا): كوليدر المحطة كان داخل في الأسفلت والعربية بتتزنق فيه.
+         بقى بيتقصّ على ممرات الشوارع زي البلوكات؛ ولو مفيش حاجة تفضل منه، مش بيتعمل. */
+      let bx0 = wx - hx, bx1 = wx + hx, bz0 = wz - hz, bz1 = wz + hz;
+      if (opts.clipRect) {
+        const r = opts.clipRect(bx0, bx1, bz0, bz1);
+        if (!r) { continue; }
+        bx0 = r[0]; bx1 = r[1]; bz0 = r[2]; bz1 = r[3];
+      }
+      const chx = (bx1 - bx0) / 2, chz = (bz1 - bz0) / 2;
+      if (chx < 0.3 || chz < 0.3) continue;
       if (RAPIER && world) {
-        const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(wx, c[1], wz));
-        const col = world.createCollider(RAPIER.ColliderDesc.cuboid(hx, c[4], hz).setFriction(0.7), rb);
+        const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((bx0 + bx1) / 2, c[1], (bz0 + bz1) / 2));
+        const col = world.createCollider(RAPIER.ColliderDesc.cuboid(chx, c[4], chz).setFriction(0.7), rb);
         if (opts.colliderNames) opts.colliderNames.set(col.handle, 'fuel station ' + (i + 1));
       }
       solidN++;
