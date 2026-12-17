@@ -24,7 +24,10 @@ const HAIR = ['#1b1b1f', '#2e2119', '#3f2a1c', '#5a4632', '#0f0f12', '#6b5b4a'];
 const SHOES = ['#15171c', '#22262e', '#3a3f48', '#d8d5cc'];
 
 // نسب الجسم (متر) — نفسها لكل المشاة، والتنويع في المقاس واللبس
-const HIP_Y = 0.90, SHOULDER_Y = 1.33;
+/* b559 (مينا): الأرجل كانت بتغرق في الأرض 3.6 سنتي — الفخد 0.44 + السمانة 0.42 +
+   النعل (0.076 + نص سماكته 0.014) = 0.95 من الأرض، والورك كان على 0.90. الورك بقى 0.95
+   فباطن النعل بيلمس السطح بالظبط بدل ما يغرق. */
+const HIP_Y = 0.95, SHOULDER_Y = 1.38;
 const THIGH_L = 0.44, SHIN_L = 0.42;
 const UPPER_ARM = 0.26, FORE_ARM = 0.24, ELBOW = 0.30;
 const LEG_X = 0.095, ARM_X = 0.205;
@@ -80,8 +83,10 @@ export class Pedestrians {
       // حذاء: نعل مسطّح + جسم الحذاء فوقه (مش إسفين)
       footL: mk('pFtL', () => MeshBuilder.CreateBox('ftl', { width: 0.098, height: 0.058, depth: 0.155 }, scene), shoeMat),
       footR: mk('pFtR', () => MeshBuilder.CreateBox('ftr', { width: 0.098, height: 0.058, depth: 0.155 }, scene), shoeMat),
-      soleL: mk('pSoL', () => MeshBuilder.CreateBox('sol', { width: 0.104, height: 0.028, depth: 0.248 }, scene), shoeMat),
-      soleR: mk('pSoR', () => MeshBuilder.CreateBox('sor', { width: 0.104, height: 0.028, depth: 0.248 }, scene), shoeMat)
+      /* b559: النعل كان 24.8 سنتي — أطول من الحذاء نفسه بـ9 سنتي، فكان بيبان لوح طاير
+           قدام الرجل. بقى 17.5 سنتي، أطول من الحذاء 2 سنتي بس. */
+      soleL: mk('pSoL', () => MeshBuilder.CreateBox('sol', { width: 0.104, height: 0.028, depth: 0.175 }, scene), shoeMat),
+      soleR: mk('pSoR', () => MeshBuilder.CreateBox('sor', { width: 0.104, height: 0.028, depth: 0.175 }, scene), shoeMat)
     };
     // b334: ظل ملامس تحت كل ماشي — نفس الميش الأصلي لكل النسخ، draw call واحد
     const blobMat = blobShadowMaterial(scene, 'pedBlob', 0.5);
@@ -229,8 +234,10 @@ export class Pedestrians {
         put(this.inst[side ? 'shinR' : 'shinL'][i], tx, kY + (SHIN_L / 2) * dirY(a12), kZ + (SHIN_L / 2) * dirZ(a12), a12, 0, 1, 1, 1);
         const aY = kY + SHIN_L * dirY(a12), aZ = kZ + SHIN_L * dirZ(a12);
         const footTilt = a12 * 0.35;
-        put(this.inst[side ? 'footR' : 'footL'][i], tx, aY - 0.045, aZ + 0.045, footTilt, 0, 1, 1, 1);
-        put(this.inst[side ? 'soleR' : 'soleL'][i], tx, aY - 0.076, aZ + 0.052, footTilt, 0, 1, 1, 1);
+        /* b559: الحذاء بقى ملزوق في النعل (كان بينهم 12 مم فاصل فبيبان مقطوع في الهوا)
+           والإزاحة لقدام اتقللت من 45 لـ30 مم عشان الكاحل يفضل متوصل بالسمانة. */
+        put(this.inst[side ? 'footR' : 'footL'][i], tx, aY - 0.033, aZ + 0.030, footTilt, 0, 1, 1, 1);
+        put(this.inst[side ? 'soleR' : 'soleL'][i], tx, aY - 0.076, aZ + 0.034, footTilt, 0, 1, 1, 1);
         // --- دراع: عضد + ساعد (كوع) + إيد
         const aA = -ARM_SWING * s;
         const aF = aA - ELBOW;
