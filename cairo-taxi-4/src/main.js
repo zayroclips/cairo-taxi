@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b607';
+const BUILD = 'b608';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -73,6 +73,28 @@ const colliderNames = new Map();
 /* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
 const stallLog = [];
 let stallT = 0, stallRec = null, stallPeak = 0;
+  /* b606: قد إيه المكان فاضي من الكوليدرات — بيرجع عدد الكوليدرات اللي حوافها جوّه ١.٤ م
+   من النقطة (من غير الأرض والـsensors). بيستخدمه الإنقاذ عشان يختار أنضف نقطة. */
+function clearanceAt(x, z) {
+  let n = 0;
+  try {
+    world.forEachCollider((c) => {
+      try {
+        if (c.isSensor && c.isSensor()) return;
+        if (c.handle === groundColliderHandle) return;
+        const t = c.translation();
+        if (Math.abs(t.y) > 3) return;
+        let hx = null, hz = null;
+        const sh = c.shape;
+        if (sh && sh.halfExtents) { hx = sh.halfExtents.x; hz = sh.halfExtents.z; }
+        if (hx == null || hx > 60) return;   // الأرض والجدران الكبيرة مش عوائق للنقطة
+        if (Math.abs(t.x - x) <= hx + 1.4 && Math.abs(t.z - z) <= hz + 1.4) n++;
+      } catch (e) {}
+    });
+  } catch (e) {}
+  return n;
+}
+
 const boundaryWalls = [];
 const perf = { draws: 0, max: 0, triangles: 0, sdraws: 0, striangles: 0, inShadow: false };
 /* b335: عشان perf() تفرّق بين المشهد الأساسي وخريطة الضل، بنعلّم الفريم وقت ما
@@ -2405,27 +2427,6 @@ function loop() {
       });
     } catch (e) {}
     return out;
-  }
-  /* b606: قد إيه المكان فاضي من الكوليدرات — بيرجع عدد الكوليدرات اللي حوافها جوّه ١.٤ م
-     من النقطة (من غير الأرض والـsensors). بيستخدمه الإنقاذ عشان يختار أنضف نقطة. */
-  function clearanceAt(x, z) {
-    let n = 0;
-    try {
-      world.forEachCollider((c) => {
-        try {
-          if (c.isSensor && c.isSensor()) return;
-          if (c.handle === groundColliderHandle) return;
-          const t = c.translation();
-          if (Math.abs(t.y) > 3) return;
-          let hx = null, hz = null;
-          const sh = c.shape;
-          if (sh && sh.halfExtents) { hx = sh.halfExtents.x; hz = sh.halfExtents.z; }
-          if (hx == null || hx > 60) return;   // الأرض والجدران الكبيرة مش عوائق للنقطة
-          if (Math.abs(t.x - x) <= hx + 1.4 && Math.abs(t.z - z) <= hz + 1.4) n++;
-        } catch (e) {}
-      });
-    } catch (e) {}
-    return n;
   }
   /* b606 (المالك): عربية مرور واقفة (kinematic) كانت بتحبس اللاعب ٨٠ ثانية — مش بتتحرك
      ومش بتعدّي. لو العربية واقفة والبنزين مضغوط عليها أكتر من ٢ ث والعائق عربية مرور،
