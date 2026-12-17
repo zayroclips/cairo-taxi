@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b677';
+const BUILD = 'b678';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1460,7 +1460,26 @@ async function boot() {
     daily: () => daily,
     chalsObj: () => (qaActive() ? chals : null),
     /* b448 QA: مواقع المشاة النشطين — عشان نقدر نوقف الكاميرا جنب واحد ونقارن الراس قبل/بعد */
-    pedsPos: () => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA() : null),
+    pedsPos: (i) => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA(typeof i === 'number' ? i : undefined) : null),
+    /* b678 (مينا): مشّاي واحد بمعرّفه الثابت + وقوف العربية ورا مشّاي **على الطريق** */
+    pedById: (i) => (qaActive() && peds && peds.pedById ? peds.pedById(i) : null),
+    pedRoad: (back, kmh) => {
+      if (!qaActive() || !peds || !peds.roadPeds || !taxi) return null;
+      const list = peds.roadPeds();
+      if (!list.length) return { none: true, roadPeds: 0 };
+      const c = taxi.root.position;
+      list.sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z));
+      const t0 = list[0];
+      const back2 = Number(back) || 10, v = (Number(kmh) || 0) / 3.6;
+      const h = Math.atan2(t0.nx, t0.nz);
+      const px = t0.x - t0.nx * back2, pz = t0.z - t0.nz * back2;
+      taxi.body.setTranslation({ x: px, y: 0.9, z: pz }, true);
+      taxi.body.setRotation({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) }, true);
+      taxi.body.setLinvel({ x: Math.sin(h) * v, y: 0, z: Math.cos(h) * v }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      return { id: t0.id, ped: { x: +t0.x.toFixed(1), z: +t0.z.toFixed(1) }, car: { x: +px.toFixed(1), z: +pz.toFixed(1) }, dir: { x: t0.nx, z: t0.nz }, roadPeds: list.length, kmh: Number(kmh) || 0 };
+    },
+    setFuel: (n) => { try { if (eco && eco.qaSet) { eco.qaSet({ fuel: Number(n) }); return true; } } catch (e) {} return false; },
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
     /* b618: عدّادات الفيزيك + عدد خطوات الفريم — عشان نعرف لو السبب عدد أجسام */
     freezeNow: () => { try { return freezeStaticMeshes(); } catch (e) { return -1; } },

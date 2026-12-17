@@ -222,8 +222,33 @@ export class Pedestrians {
     return want;
   }
 
-  /* b448 QA: مواقع المشاة الظاهرين */
-  positionsForQA() {
+  /* b678 QA: مشّاي واحد بمعرّفه الثابت (i) — عشان القياس يتابع نفس الشخص ومكانه مايقفزش */
+  pedById(i) {
+    i = i | 0;
+    const p = this.peds[i];
+    if (!p) return null;
+    const pos = p.loop.at(p.t);
+    const ox = p.offX || 0, oz = p.offZ || 0;
+    const x = pos.x + ox, z = pos.z + oz;
+    return { id: i, x: +x.toFixed(2), z: +z.toFixed(2), pathX: +pos.x.toFixed(2), pathZ: +pos.z.toFixed(2),
+      off: +Math.hypot(ox, oz).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2),
+      dodging: !!p.dodging, onRoad: onRoad(x, z), visible: !!p.visible, scale: +(p.scale || 1).toFixed(2) };
+  }
+  /* b678 QA: المشّاة اللي ماشيين على الأسفلت (مش الرصيف) — للتجربة اللي بتختبر الاختراق فعلًا */
+  roadPeds(limit) {
+    const out = [];
+    for (let i = 0; i < this.count; i++) {
+      const d = this.pedById(i);
+      if (!d || !d.onRoad) continue;
+      const pos = this.peds[i].loop.at(this.peds[i].t);
+      out.push(Object.assign(d, { nx: +pos.nx.toFixed(3), nz: +pos.nz.toFixed(3) }));
+      if (out.length >= (limit || 40)) break;
+    }
+    return out;
+  }
+  /* b448 QA: مواقع المشاة الظاهرين — أو مشّاي واحد بالفهرس */
+  positionsForQA(only) {
+    if (typeof only === 'number') { const one = this.pedById(only); return one ? [one] : null; }
     const out = [];
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
@@ -232,7 +257,7 @@ export class Pedestrians {
       /* b676: الموقع اللي بيتقاس لازم يشمل خطوة التجنّب — قبل كده QA كان بيقرا موقع المسار
          والمشّاي متزحزح جانبًا، فالقياس يبان كأنه واقف في السكة. */
       const ox = p.offX || 0, oz = p.offZ || 0;
-      out.push({ x: Math.round((pos.x + ox) * 10) / 10, z: Math.round((pos.z + oz) * 10) / 10, off: +Math.hypot(ox, oz).toFixed(2), scale: +(p.scale || 1).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2) });
+      out.push({ id: i, x: Math.round((pos.x + ox) * 10) / 10, z: Math.round((pos.z + oz) * 10) / 10, off: +Math.hypot(ox, oz).toFixed(2), scale: +(p.scale || 1).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2) });
       if (out.length >= 20) break;
     }
     return out;
