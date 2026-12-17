@@ -273,9 +273,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     // b320: فرق السرعة الحقيقي (مش impulse/mass، اللي بيطلع كبير على أي تلامس
     // طويل) + لازم يبقى عدّى ١.٠ث من آخر خبطة محسوبة
     const dvReal = (h.realDv !== undefined && h.realDv !== null) ? h.realDv : h.dv;
-    const counted = dvReal >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
+    /* b558 (مينا + المالك): الضرر كان بيتحسب من dv = |v1 − v0|، فاللي على العدّاد
+       مكانش هو اللي في المعادلة: خبطة 42.9 كم/س ردّت العربية لورا فطلعت 45٪، وخبطة
+       61 كم/س جانبية طلعت 0٪ لأن dv كان تحت الحد. بقى المنحنى بيتغذّى بالسرعة اللي
+       على العدّاد قبل الخبطة (before) — اللي اللاعب شايفه هو اللي بيتحسب. dv بيفضل
+       احتياطي لو العربية كانت واقفة وأتخبطت من غيرها. */
+    const vIn = (h.before > 0.5) ? h.before : dvReal;
+    const counted = vIn >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
-    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
+    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
     if (!counted) return false;
     lastHitT = h.t;
@@ -292,7 +298,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
-    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0014), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0014), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow }); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
