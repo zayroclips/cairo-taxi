@@ -1,6 +1,6 @@
 // طبقة الميتا: المعرض + الورشة + الشاشة الرئيسية (عملات، ليفل، كؤوس)
 // بتقرا الفلوس من محفظة اللعبة (jobs) وبتخزّن المملوك والتطويرات في مفتاح واحد.
-import { CLASSIC_CARS, carById } from './cars-classic.js';
+import { CLASSIC_CARS, carById } from './cars-data.js';   // b578: بيانات بس، من غير Babylon
 import { CARS as GARAGE_CARS } from './garage.js';
 import { t as tr, getLang, num, isEn } from './i18n.js';
 import { CHALLENGES } from './daily.js';
