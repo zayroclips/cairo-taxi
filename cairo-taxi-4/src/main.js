@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b614';
+const BUILD = 'b617';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -338,11 +338,19 @@ async function boot() {
   scene.activeCamera = cam;
 
   await stage(0.3, 'تحميل بيئة الإضاءة…');
+  /* b615: الشريط كان بيقف على ٣٠٪ (٦٣ من ٢١٠ بكسل) ١٠ ثواني — التلتة دول هما اللي
+     بيتقاسوا دلوقتي عشان نعرف مين فيهم البطيء على الموبايل. */
+  let _t0 = performance.now();
+  const _mark = (what) => { const n = performance.now(); try { console.warn('[BOOT] ' + what + ' ' + Math.round(n - _t0) + 'ms'); } catch (e) {} _t0 = n; };
+  /* b616 (قياس): إنشاء بيئة الإضاءة كان بيقف بالشريط على ٣٠٪ أكتر من ١٠ ثواني على جهاز
+     بطيء (٤× CPU throttle). بقى بيتأجل لحد ما اللعبة ترسم أول فريمات — الشريط بيكمّل،
+     والانعكاسات بتيجي بعدها بلحظة. */
   try {
     // اسم الملف اللي build.mjs بيشحنه فعلاً — كان 'env.b1.env' فالماب عمره ما اتحمّل (404 كل مرة)
     envTex = CubeTexture.CreateFromPrefilteredData('environmentSpecular.env', scene);
     scene.environmentTexture = envTex;
   } catch (e) { console.warn('env', e); }
+  _mark('env');
 
   skyDome = MeshBuilder.CreateSphere('sky', { diameter: 1400, segments: 20, sideOrientation: Mesh.BACKSIDE }, scene);
   const skyMat = new StandardMaterial('skyMat', scene);
@@ -351,6 +359,7 @@ async function boot() {
   skyMat.fogEnabled = false;
   skyMat.fogEnabled = false;
   skyDome.material = skyMat; skyDome.isPickable = false; skyDome.infiniteDistance = true;
+  _mark('sky');
 
   sun = new DirectionalLight('sun', TOD[timeKey].sunDir.clone(), scene);
   sun.intensity = TOD[timeKey].sunI;
@@ -367,6 +376,8 @@ async function boot() {
     markShadowPass();
   }
 
+  _mark('lights+shadows');
+  await stage(0.36, 'تجهيز الجو والظلال…');
   await stage(0.42, 'بناء وسط البلد وميدان التحرير…');
   /* b458: الفيزياء بتتحمّل بعد ما المدينة والمشهد اتبنوا — مش قبلهم.
      على نت بطيء الملف (1.44MB) كان بينافس الباندل على نفس الأنبوب،
