@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b618';
+const BUILD = 'b619';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -2640,7 +2640,11 @@ function loop() {
   physAcc += dt;
   const _tp = performance.now();
   let steps = 0, driftMeters = 0;
-  while (physAcc >= FIXED && steps < 15) {
+  /* b619 (المالك): سقف ١٥ خطوة في الفريم كان بيدخل حلقة مغلقة — فريم بطيء ⇒ خطوات
+     أكتر ⇒ فريم أبطأ. القياس: phys 17.25 مللي/فريم وsteps=15 كل فريم. السقف بقى ٤
+     والـaccumulator بيتقصّ عند FIXED×4، فاللعبة تبقى slow-motion خفيف تحت ٢٤ fps
+     بدل ما تتجمّد. */
+  while (physAcc >= FIXED && steps < 4) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
     let driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
@@ -2713,7 +2717,7 @@ function loop() {
     physAcc -= FIXED; steps++;
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
-  if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
+  if (physAcc > FIXED * 4) physAcc = FIXED * 4;
   physStepsLast = steps;
   sysAdd('phys', performance.now() - _tp);
   // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
