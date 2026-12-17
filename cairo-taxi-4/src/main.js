@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b617';
+const BUILD = 'b618';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1372,6 +1372,13 @@ async function boot() {
     /* b448 QA: مواقع المشاة النشطين — عشان نقدر نوقف الكاميرا جنب واحد ونقارن الراس قبل/بعد */
     pedsPos: () => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA() : null),
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
+    /* b618: عدّادات الفيزيك + عدد خطوات الفريم — عشان نعرف لو السبب عدد أجسام */
+    physInfo: () => {
+      let bodies = null, colliders = null;
+      try { bodies = world.bodies ? world.bodies.len() : null; } catch (e) {}
+      try { colliders = world.colliders ? world.colliders.len() : null; } catch (e) {}
+      return { bodies, colliders, steps: physStepsLast, fps: +(fpsEma || 0).toFixed(1) };
+    },
     perfSystems: () => {
       const out = [];
       for (const k in SYS) out.push({ name: k, ema: +SYS[k].ema.toFixed(2), last: +SYS[k].last.toFixed(2), max: +SYS[k].max.toFixed(1) });
@@ -1943,6 +1950,7 @@ let padOn = false, padMesh = null;
    في الفريم) مقابل إننا نعرف مين اللي بياكل الوقت على تليفون حقيقي.
    الأرقام دي بتظهر في الشريط التشخيصي وبتتقري بـ__ct4.perfSystems(). */
 const SYS = Object.create(null);
+let physStepsLast = 0, fpsEma = 0;
 let sysFrameTop = '', sysFrameTopMs = 0;          // أكبر نظام في الفريم الحالي
 const HITCHES = [];                                // فريمات > 80ms: مين كان السبب
 let _heapPrev = 0;                                 // b445: حجم الـheap في الفريم اللي فات (كشف GC)
@@ -2706,6 +2714,7 @@ function loop() {
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
   if (steps >= 15 && physAcc > FIXED * 2) physAcc = 0;
+  physStepsLast = steps;
   sysAdd('phys', performance.now() - _tp);
   // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
   // بعد ١٫٥ ث من الوقوف فعليًا — مش أثناء نزولها من وضع السبون (ده كان بيغيّر التسارع)
