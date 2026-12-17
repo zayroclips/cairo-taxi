@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b575';
+const BUILD = 'b576';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -120,7 +120,25 @@ const progress = (p, msg) => {
 };
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
 const nextPaint = () => new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 80); });
-async function stage(p, msg) { window.ct4BootPhase?.(p === 0.12 ? 'wasm' : 'initializing', { progress:p, message:t(msg) }); progress(p, t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
+
+/* b576 (مينا): كان فيه وقف 7.5 ث على نفس الرقم والنص من غير أي حركة، فاللاعب يفتكرها
+   تعليق. عدّاد صغير بيحدّث النص كل ~ثانية بالثواني اللي فاتت، من غير ما يلمس الشريط
+   (الشريط بيقيس اللي اتحمّل فعلًا). */
+let bootTicker = 0, bootTickerMsg = '', bootTickerT0 = 0;
+function startBootTicker(msg) {
+  stopBootTicker();
+  bootTickerMsg = msg || '';
+  bootTickerT0 = performance.now();
+  bootTicker = setInterval(() => {
+    try {
+      const el = document.getElementById('bmsg');
+      if (!el) return;
+      const s = Math.round((performance.now() - bootTickerT0) / 1000);
+      el.textContent = bootTickerMsg + ' ' + (s > 0 ? '(' + s + ' ث)' : '');
+    } catch (e) {}
+  }, 900);
+}
+function stopBootTicker() { if (bootTicker) { clearInterval(bootTicker); bootTicker = 0; } }async function stage(p, msg) { window.ct4BootPhase?.(p === 0.12 ? 'wasm' : 'initializing', { progress:p, message:t(msg) }); progress(p, t(msg)); startBootTicker(t(msg)); await nextPaint(); }   // نصوص المراحل مفاتيح قاموس — كانت عربي في وضع en
 const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
@@ -714,7 +732,11 @@ async function boot() {
   window.ct4PaintIntroLanguage?.();
   window.ct4BootPhase?.('ready');
   window.__ct4Ready = true;   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
-  progress(1, t('جاهز'));
+  /* b576 (مينا): الشريط كان بيقف على ٥٩٪ والشاشة تتشال وهو ناقص. بقى بيكمّل لـ١٠٠٪
+     مع «جاهز!» ويستنى ٤٥٠ مللي قبل ما الغلاف يختفي. */
+  stopBootTicker();
+  progress(1, t('جاهز!'));
+  await new Promise((r) => setTimeout(r, 450));
   /* b574: غلاف التحميل كان بيفضل فوق اللوبي بعد ما اللعبة تجهز (z-index 999 من بوابة
      «ابدأ»). بيتشال هنا — الشاشة البيضا/الغلاف العالق ممنوعين. */
   try { const bo = document.getElementById('boot'); if (bo) { bo.style.display = 'none'; bo.style.zIndex = ''; bo.style.pointerEvents = ''; } } catch (e) {}
