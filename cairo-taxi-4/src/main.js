@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b663';
+const BUILD = 'b664';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1010,7 +1010,17 @@ async function boot() {
         money: (jobs && jobs.money) ? jobs.money() : null,
         trip: t ? { state: t.state, kind: t.kind, fare: t.fare, meters: t.meters, paid: t.paid, trips: t.trips, leg: t.leg, legs: t.legs } : null,
         race: r ? { state: r.state, lap: r.lap, laps: r.laps, gate: r.gate, gates: r.gates, elapsed: r.elapsed, position: r.position, racers: r.racers } : null,
-        eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null
+        eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null,
+        /* b664: إحداثيات الهدف الحالي والعربية — قراءة بس، عشان نتأكد إن اللاعب وصل القبض. */
+        goal: (() => { try {
+          const inRace = !!(race && race.state && race.state() !== 'idle' && race.nextGate);
+          const g = inRace ? race.nextGate() : (jobs && jobs.goal ? jobs.goal() : null);
+          return g && isFinite(g.x) && isFinite(g.z) ? { x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10 } : null;
+        } catch (err) { return null; } })(),
+        pos: (() => { try {
+          const p2 = (taxi && taxi.root && taxi.root.position) ? taxi.root.position : null;
+          return p2 && isFinite(p2.x) ? { x: Math.round(p2.x * 10) / 10, z: Math.round(p2.z * 10) / 10 } : null;
+        } catch (err) { return null; } })()
       };
     } catch (err) { return { error: String(err && err.message) }; }
   };
