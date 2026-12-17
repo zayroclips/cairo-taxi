@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b572';
+const BUILD = 'b573';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -183,6 +183,29 @@ async function boot() {
     // الخطوط مش شرط للعب: لو التحميل اتعلّق منكملش نستنى (كان ممكن يقف على «جاري التحميل» للأبد)
     await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
   } catch (e) { console.warn('font', e); }
+
+  /* b573 (المالك): تحميل المدينة (wasm 523 كيلو + env 264 + موديلات المشاة 488) مبقى
+     بيبدأ غير بعد ما اللاعب يدوس «ابدأ» على شاشة التحميل — قبل كده كان كله بيتحمّل
+     وهو مستني، واللوبي مكانش بيبان غير بعد 1.3 ميجا زيادة. */
+  if (!QA_REQUESTED) {
+    window.ct4BootPhase?.('await-start');
+    await new Promise((resolve) => {
+      const b = document.getElementById('bootStart');
+      const bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
+      /* b573: الغلاف لازم يبقى فوق كل حاجة وواضح وقت الزرار — كان بيتلمس عليه باد
+         الدريكسيون (elementFromPoint رجّع زرار «يمين» مكان «ابدأ»). */
+      try {
+        const bo = document.getElementById('boot');
+        if (bo) { bo.style.zIndex = '999'; bo.style.opacity = '1'; bo.style.display = 'flex'; bo.style.pointerEvents = 'auto'; }
+      } catch (e) {}
+      if (bar) bar.style.width = '30%';
+      if (msg) msg.textContent = t('دوس ابدأ ونحمّل المدينة');
+      if (!b) return resolve();
+      b.classList.add('on');
+      b.addEventListener('click', () => { b.classList.remove('on'); resolve(); }, { once: true });
+    });
+    window.ct4BootPhase?.('world');
+  }
 
   await stage(0.22, 'رسم شوارع المدينة…');
   // b303: stencil مش مستخدم في اللعبة — بنوفّر الـbuffer (كان true).
