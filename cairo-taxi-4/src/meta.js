@@ -122,7 +122,7 @@ export function createMeta(jobs, taxi, opts) {
   html[dir="ltr"] .m-logo span{letter-spacing:2px}
   html[dir="ltr"] .m-hd h2{text-align:left}
   html[dir="ltr"] .m-mode small{text-align:left}
-  .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 18px}
+  .meta-wrap{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px 12px 34px}
   /* ديسكتوب: عمود 760px في النص. موبايل: عرض الشاشة ناقص 24px (12px من كل ناحية). */
   @media (min-width:820px){.meta-wrap{padding-left:calc(50vw - 380px);padding-right:calc(50vw - 380px)}}
   .m-bar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -164,7 +164,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-hd h2{font-size:16px;margin:0;flex:1}
   .m-play{flex:0 0 auto;min-height:30px;padding:0 14px;border-radius:9px;border:1px solid #39d98a;background:rgba(57,217,138,.16);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
   .m-play:hover{background:rgba(57,217,138,.28)}
-  .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #39d98a;background:rgba(57,217,138,.14);color:#9ff3c6;font:800 12px Cairo,system-ui;cursor:pointer}
+  /* b677 (المالك): الزر الأخضر كان شكله تاب مختار والعنوان بيقول حاجة تانية — بقى زر محايد */
+  .m-hdbtn{flex:0 0 auto;min-height:34px;padding:0 14px;border-radius:10px;border:1px solid #35506b;background:#16222e;color:#cfe6ff;font:800 12px Cairo,system-ui;cursor:pointer}
   /* b472: زرار القائمة الرئيسية في كل هيدر — ٤٤×٤٤ زي زرار الرجوع */
   .m-hdhome{min-width:44px;height:44px;flex:0 0 auto;padding:0 12px;display:grid;place-items:center;font-size:13px;line-height:1;border-color:#2b3d4e;background:#16202b;color:#e9f0f6;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap}
   /* b343: ٤٤×٤٤ = أصغر هدف لمس مقبول على الموبايل (كان ٣٤×٣٤) */
@@ -187,7 +188,8 @@ export function createMeta(jobs, taxi, opts) {
   .m-up .pr{flex:0 0 auto;font-size:12px;font-weight:800;color:#ffd166;white-space:nowrap}
   .m-up .buy{flex:0 0 auto;margin:0}
   .m-up .buy button{width:110px;border:0;border-radius:10px;padding:8px 0;font:800 12px Cairo,system-ui;background:#ffd166;color:#2a1d00;cursor:pointer}
-  .m-up .buy button:disabled,.m-up .buy button.is-blocked{background:#1c2a36;color:#7d8f9f}
+  /* b677: كان بلوك رمادي واخد نص الصف — بقى شيب صغير */
+  .m-up .buy button:disabled,.m-up .buy button.is-blocked{background:#1c2a36;color:#9fb3c6;width:88px;padding:6px 4px;font-size:10.5px;line-height:1.2;white-space:normal}
   /* الإنجليزي: العملة بعد الرقم في كل مكان (كانت بتتقلب لـ«EGP 400» بسبب اتجاه السطر) */
   html[lang="en"] .m-pill b,html[lang="en"] .pr,html[lang="en"] .lock{unicode-bidi:isolate}
   html[lang="en"] .m-pill b,html[lang="en"] .pr{direction:ltr}
@@ -210,7 +212,8 @@ export function createMeta(jobs, taxi, opts) {
   .daily-card .buy button:disabled{background:#1c2a36;color:#9fb3c6;cursor:default}
   .m-veh{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:4px;margin-bottom:10px}
   /* موبايل: صفين ٣+٣ بدل ما النص يتكسر عشوائي */
-  @media (max-width:560px){.m-veh{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.m-veh button{width:100%}}
+  /* b677 (المالك): ٥ عربيات في شبكة ٣ أعمدة = صف تاني متزحزح وفراغ على الشمال — بقى سكرول أفقي */
+  @media (max-width:560px){.m-veh{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;padding-bottom:6px}.m-veh button{flex:0 0 auto;min-width:104px;width:auto}}
   .m-veh button{flex:0 0 auto;min-height:44px;border:1px solid #22303d;background:#141e28;color:#cfe0ee;border-radius:12px;padding:6px 14px;font:700 12.5px Cairo,system-ui;cursor:pointer;text-align:center}
   .m-veh button.on{border-color:#39d98a;color:#39d98a}
   .m-veh button small{display:block;color:#7d8f9f;font-size:9px;margin-top:2px}
@@ -439,7 +442,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2>${hdMenu()}</div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough in your wallet · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
+      ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? 'Not enough' : 'مش كفاية') : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
       ${ups}
     </div>`;
     wire();
@@ -464,6 +467,8 @@ export function createMeta(jobs, taxi, opts) {
         <div class="lvlrow"><div class="bar"><i style="width:${pct}%"></i></div><b dir="ltr" style="unicode-bidi:isolate">${num(pct)}%</b></div>
         <div style="font-size:11px;color:#9fb3c6;margin-top:4px">${tr('البونص:')} <b style="color:#ffd166">${num(ch.bonus)} ${label('ج.م', 'EGP')}</b>${giftTxt ? ' · ' + tr('هدية:') + ' <b style="color:#7ee0ff">' + giftTxt + '</b>' : ''}</div>
       </div>
+      <div style="font-size:11px;color:#9fb3c6;margin:6px 2px 0">${tr('التقدّم:')} <b dir="ltr" style="unicode-bidi:isolate;color:#7ee0ff">${num(st.progress)}/${num(tg)}</b> · ${tr('البونص بيتقبض أول ما تخلص الهدف.')}</div>
+      <div style="font-size:11px;color:#7d8f9f;margin:6px 2px">${tr('التحدي المجاني شغال دايمًا — الإعلان زيادة مش شرط.')}</div>
       ${ad ? `<div class="daily-card">
         <div class="top"><div class="tx"><b>${tr('تحدي إضافي بإعلان')}</b><small>${tr('بونص مضاعف + الهدية')}</small></div><div class="m-icon"><svg viewBox="0 0 16 16" width="15" height="15"><rect x="1.5" y="3.5" width="13" height="9" rx="1.6" fill="none" stroke="#ffd166" stroke-width="1.6"/><path d="M6.6 6.2l3.6 1.8-3.6 1.8z" fill="#ffd166"/></svg></div></div>
         <div style="font-size:11px;color:#9fb3c6;margin:6px 0">${tr('شوف إعلان تفتح بيه تحدي تاني النهاردة ببونص ×2')}</div>

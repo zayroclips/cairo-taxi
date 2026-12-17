@@ -42,7 +42,7 @@ export function createHUD(opts) {
     paxWasIdle = (st === 'idle');
     if (tog) {
       tog.style.display = 'block';   // '' كان بيرجّع display:none من الـCSS فالزرار ما كانش بيبان خالص
-      const want = paxCollapsed ? (isEn() ? (list.length + ' passengers nearby · tap') : (num(list.length) + ' ركاب قريبين · اضغط')) : '×';
+      const want = paxCollapsed ? (isEn() ? (list.length + ' passengers nearby · tap ⚙') : (num(list.length) + ' ركاب قريبين · اضغط ⚙')) : '×';
       if (tog.textContent !== want) tog.textContent = want;
     }
     syncPaxChip();
