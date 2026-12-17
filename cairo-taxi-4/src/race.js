@@ -195,7 +195,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
-  let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
+  let ai = [], posEl = null, arrowBase = 'translateX(-50%) translateX(-64px) ', arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, aiSpeeds = [15.0, 16.2, 17.4];   // b352: ٩٧/٩١/٨٥ ث للفّتين — لاعب شاطر (٨٢ ث) يكسبهم
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   /* b435 (خطة ٨٫٢): المركز بيتحسب كل ٠٫١ ث، وظهوره ما بيتغيّرش غير لو ثبت ٠٫٢٥ ث. */
@@ -316,7 +316,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
      في السياق العربي («٩٠.٠» كانت بتظهر «٠.٠٩»). */
   const iso = (s) => '<span class="nb">' + s + '</span>';
   function fmtTime(sec) {
-    const m = Math.floor(sec / 60), s2 = sec - m * 60;
+    /* b658 (مينا): عند 70.0 بالظبط كانت بتطلع «1:010.0» — الطرح 70-60 بيرجّع 9.999…
+       فالشرط s2<10 بيحطّ صفر زيادة وبعدها toFixed(1) بيقرّب لـ10.0. بنشتغل على الأعشار
+       كأرقام صحيحة فمفيش كسر عشري في المقارنة. */
+    const tenths = Math.max(0, Math.round(sec * 10));
+    const m = Math.floor(tenths / 600), s2 = (tenths - m * 600) / 10;
     return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
   }
   function paintPos(dt) {
@@ -352,7 +356,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const cross = fz * tx - fx * tz, dot = fx * tx + fz * tz;
       arrowDeg = Math.round(Math.atan2(cross, dot) * 180 / Math.PI);
       if (arrowEl) {
-        arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(' + arrowDeg + 'deg)';
+        arrowEl.style.transform = arrowBase + 'rotate(' + arrowDeg + 'deg)';
         arrowEl.title = Math.round(Math.hypot(tx, tz)) + ' m';
       }
     }
@@ -429,7 +433,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
       arrowEl = document.createElement('div');
       arrowEl.id = 'raceArrow';
-      arrowEl.style.cssText = 'position:fixed;top:96px;left:50%;transform:translateX(-50%) translateX(-64px);z-index:23;' +
+      /* b658 (مينا): السهم كان بيقعد فوق الميني-ماب (تداخل 42×62). على الشاشات الضيقة
+         بيتحط جنب الخريطة على اليمين تحت شرايط المركز/الوقت، وعلى الواسعة يفضل في النص. */
+      const arrowPos = (window.innerWidth || 0) < 600
+        ? 'top:160px;left:158px;'
+        : 'top:96px;left:50%;transform:translateX(-50%) translateX(-64px);';
+      arrowBase = (window.innerWidth || 0) < 600 ? '' : 'translateX(-50%) translateX(-64px) ';
+      arrowEl.style.cssText = 'position:fixed;' + arrowPos + 'z-index:23;' +
         'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);' +
         'display:none;place-items:center;color:#7ee0ff;font:800 20px Cairo,system-ui';
       arrowEl.textContent = '▲';
@@ -545,7 +555,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
        الأولى، فالقيمة الصح صفر من أول لحظة. */
     arrowDeg = 0;
-    if (arrowEl) { arrowEl.style.transform = 'translateX(-50%) translateX(-64px) rotate(0deg)'; arrowEl.title = ''; }
+    if (arrowEl) { arrowEl.style.transform = arrowBase + 'rotate(0deg)'; arrowEl.title = ''; }
     if (actions) actions.hidden = true;
     countdownText();
     if (box) box.hidden = false;
