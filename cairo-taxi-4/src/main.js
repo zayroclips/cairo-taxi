@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b609';
+const BUILD = 'b611';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1153,6 +1153,25 @@ async function boot() {
     impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
     dmgLog: () => (eco && eco.dmgLog ? eco.dmgLog() : null),
     stallLog: () => stallLog.slice(),
+    /* b610: كل كوليدر جوّه ٣ م من نقطة، بأي شكل (مش مستطيلات بس) — عشان الوقفات
+       اللي بتسجل c: [] نعرف سببها. */
+    near3: (qx, qz, r) => {
+      const out = []; const R = r || 3;
+      try {
+        world.forEachCollider((c) => {
+          try {
+            const t = c.translation();
+            if (Math.abs(t.y) > 4) return;
+            const d = Math.hypot(t.x - qx, t.z - qz);
+            if (d > R) return;
+            let he = null; try { const sh = c.shape; if (sh && sh.halfExtents) he = { x: +sh.halfExtents.x.toFixed(2), y: +sh.halfExtents.y.toFixed(2), z: +sh.halfExtents.z.toFixed(2) }; } catch (e) {}
+            out.push({ name: colliderNames.get(c.handle) || 'unlabelled', d: +d.toFixed(2), x: +t.x.toFixed(2), z: +t.z.toFixed(2), type: (c.shape && c.shape.type) || '?', he, sensor: !!(c.isSensor && c.isSensor()) });
+          } catch (e) {}
+        });
+      } catch (e) {}
+      out.sort((a, b) => a.d - b.d);
+      return out.slice(0, 8);
+    },
     /* b605: إيه اللي واخد مكان معيّن — كل كوليدر الـAABB بتاعه فيه، بالاسم والحجم */
     blockers: (qx, qz, pad) => {
       const out = [];
@@ -2468,7 +2487,12 @@ function loop() {
         if (stallT > stallPeak) stallPeak = stallT;
         if (stallT >= 4 && !stallRec) {
           const p = taxi.body.translation();
-          stallRec = { t: +(performance.now() / 1000).toFixed(1), x: +p.x.toFixed(1), z: +p.z.toFixed(1), secs: 4, c: contactSnapshot() };
+          /* b611: لما التلامس فاضي، لازم نعرف إيه تاني كان بيحصل: بنزين/فرامل/هاند،
+             ارتفاع العربية وميلها، والبنزين المتبقي. */
+          let tilt = 0;
+          try { const q = taxi.root.rotationQuaternion; if (q) { const up = 1 - 2 * (q.x * q.x + q.z * q.z); tilt = +(Math.acos(Math.max(-1, Math.min(1, up))) * 180 / Math.PI).toFixed(0); } } catch (e) {}
+          stallRec = { t: +(performance.now() / 1000).toFixed(1), x: +p.x.toFixed(1), z: +p.z.toFixed(1), y: +p.y.toFixed(2), secs: 4, c: contactSnapshot(),
+            thr: +(input && input.throttle || 0).toFixed(2), brk: +(input && input.brake || 0).toFixed(2), hand: +(input && input.handbrake || 0).toFixed(2), tilt };
           stallLog.push(stallRec);
           if (stallLog.length > 40) stallLog.shift();
           try { console.warn('[STALL]', JSON.stringify(stallRec)); } catch (e) {}
