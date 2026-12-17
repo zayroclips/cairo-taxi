@@ -32,7 +32,7 @@ cmp -s "$PUSH/index.html" "$IDX" || stop "index.html في نسخة الـpush م
 # ---- 3) commit + tag + push ----
 cd "$PUSH"
 git add -A
-git -c user.email=agent@instinct -c user.name=Instinct commit -qm "$MSG"
+git -c user.email=362095584+zayroclips@users.noreply.github.com -c user.name=zayroclips commit -qm "$MSG"
 git tag -a "$TAG" -m "$MSG"
 GIT_ASKPASS=$HOME/ap.sh GIT_TERMINAL_PROMPT=0 git push -q origin HEAD:main "$TAG"
 echo "PUSHED $(git rev-parse --short HEAD)"
