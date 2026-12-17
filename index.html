@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b547" lang="ar" dir="rtl">
+<html data-build="b548" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -964,7 +964,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b547';
+  var B = 'b548';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1030,6 +1030,8 @@ function ct4Load() {
         });
         if (!r.ok || !r.body || !r.body.getReader) {
           if (!attempt && r.ok) { window.ct4BootPhase('bundle-starting'); inject(); return; }
+          /* b548: 503 لحظي من Pages مش خطأ نهائي — بنعتبره قابل لإعادة المحاولة */
+          if (!r.ok && (r.status === 0 || r.status === 408 || r.status === 429 || r.status >= 500)) retryable = true;
           throw new Error('Bundle HTTP ' + r.status);
         }
         var reader = r.body.getReader(), chunks = [];
@@ -1054,12 +1056,16 @@ function ct4Load() {
         inject(new Blob(chunks, {type:'text/javascript'}));
       } catch (e) {
         record.error = idle ? 'idle' : (retryable ? 'interrupted' : 'request-error');
-        if (!attempt && (idle || retryable)) {
+        /* b548 (المالك): ٣ محاولات بفاصل قصير قبل ما نقول إن التحميل فشل —
+           الخادم بيرجّع 503 لحظي وبعدها 200، والمستخدم مكانش بيشوف غير شاشة فاضية. */
+        if (attempt < 2 && (idle || retryable)) {
           paint(0, L('بنعيد تحميل اللعبة…', 'Retrying the game download…'));
-          return download(1);
+          var next = attempt + 1;
+          setTimeout(function () { download(next); }, 600 + attempt * 600);
+          return;
         }
         window.ct4BootPhase('bundle-failed', { reason:record.error });
-        showRetry(L('تحميل اللعبة ما كملش. جرّب إعادة المحاولة.', 'The game download did not finish. Try again.'));
+        showRetry('تحميل اللعبة ما كملش — جرّب تاني · The game did not load — try again');
       } finally { clearTimeout(watchdog); }
     }
     download(0);
@@ -1068,6 +1074,8 @@ function ct4Load() {
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
   function showRetry(msg) {
     window.__ct4Failed = true;
+    var btn = document.getElementById('bootRetry');
+    if (btn) btn.textContent = 'جرّب تاني · Try again';
     var b = document.getElementById('boot'), r = document.getElementById('bootRetry'), n = document.getElementById('bootNote');
     if (b) { b.style.display = 'flex'; b.style.opacity = '1'; }
     if (n && msg) { n.textContent = msg; n.className = 'note on'; }
