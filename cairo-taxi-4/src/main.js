@@ -1,4 +1,3 @@
-// deploy check: fine-grained token (contents+workflows) 2026-12-17
 import { palmCameraIndex } from './camera-palms.js';
 // CAIRO TAXI 4.0 — النموذج التقني: المحرك والكاميرا والمشهد
 import { Engine } from '@babylonjs/core/Engines/engine';
