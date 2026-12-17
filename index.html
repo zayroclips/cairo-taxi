@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b671" lang="ar" dir="rtl">
+<html data-build="b672" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -989,7 +989,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b671';
+  var B = 'b672';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1034,7 +1034,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2913251, qa: 3023514 };
+    var bundleSizes = { normal: 2913268, qa: 3023531 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

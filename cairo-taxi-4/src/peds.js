@@ -73,7 +73,13 @@ export class Pedestrians {
     shoeMat.diffuseColor = new Color3(1, 1, 1); shoeMat.specularColor = new Color3(0.07, 0.07, 0.07);
 
     const mk = (name, builder, mat) => {
-      const m = builder(); m.material = mat; m.name = name; m.isVisible = false;
+      const m = builder(); m.material = mat; m.name = name;
+      /* b672 (المينا): `isVisible=false` على الميش الأب بيخفي **كل** الـinstances، لأن
+         Babylon بيعرّف InstancedMesh.isVisible = source.isVisible && own. فالمشاة كلهم
+         كانوا مختفيين مهما عملنا setEnabled على النسخ. الأب لازم يفضل isVisible=true،
+         وبنمنع رندر الأب نفسه بـsetEnabled(false) — النسخ مش بتتأثر بحالة enabled بتاعته. */
+      m.isVisible = true;
+      m.setEnabled(false);
       m.alwaysSelectAsActiveMesh = true;
       return m;
     };
