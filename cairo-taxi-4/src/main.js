@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b613';
+const BUILD = 'b614';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -758,9 +758,14 @@ async function boot() {
           const sh = c.shape;
           if (!sh || !sh.halfExtents) return;
           const he = sh.halfExtents;
-          if (!(he.x > 0) || he.x > 60 || he.z > 60) return;   // الأرض والجدران الكبيرة
+          if (!(he.x > 0) || he.x > 250 || he.z > 250) return;   // الأرض بس
           const t = c.translation();
-          if (Math.abs(t.y) > 6) return;
+          /* b614: القصّ كان بيعمل skip لأي كوليدر فوق ٦ م أو نص قطره أكبر من ٦٠ —
+             فالمباني الكبيرة (المجمّع، المتحف) كانت بتفلت. بقى المعيار: الكوليدر
+             بينزل للأرض ولا لأ (قاعدته تحت ٢.٥ م)؟ لو بينزل، بيتقصّ مهما كان كبير. */
+          if (t.y - he.y > 2.5) return;
+          const nm0 = colliderNames.get(c.handle) || '';
+          if (/^(ground|map perimeter)$/i.test(nm0)) return;
           const x0 = t.x - he.x, x1 = t.x + he.x, z0 = t.z - he.z, z1 = t.z + he.z;
           const r = clipToStreets(x0, x1, z0, z1);
           if (!r) { todo.push({ c, t, he, drop: true }); return; }
@@ -794,8 +799,11 @@ async function boot() {
           const body = c.parent ? c.parent() : null;
           if (!body || !body.isFixed || !body.isFixed()) return;
           const sh = c.shape; if (!sh || !sh.halfExtents) return;
-          const he = sh.halfExtents; if (!(he.x > 0) || he.x > 60 || he.z > 60) return;
+          const he = sh.halfExtents; if (!(he.x > 0) || he.x > 250 || he.z > 250) return;
           const t = c.translation();
+          if (t.y - he.y > 2.5) return;
+          const nm0 = colliderNames.get(c.handle) || '';
+          if (/^(ground|map perimeter)$/i.test(nm0)) return;
           for (const st of STREETS) {
             const half = st.w / 2 - 0.2;
             const a = st.c - half, c2 = st.c + half;
@@ -813,6 +821,7 @@ async function boot() {
      ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 20000);
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
