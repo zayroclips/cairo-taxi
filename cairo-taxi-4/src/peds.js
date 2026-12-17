@@ -27,8 +27,11 @@ function surfaceY(x, z) {
     const along = s.axis === 'z' ? (z > s.from && z < s.to) : (x > s.from && x < s.to);
     if (!along) continue;
     const d = s.axis === 'z' ? Math.abs(x - s.c) : Math.abs(z - s.c);
-    if (d < half - 0.15) return 0.03;
-    if (d < half + 0.10) return 0.06;
+    /* b588 (مينا): المشّاية بتمشي على الرصيف، والرصيف بيلزق في حرف الشارع. الخريطة
+       بتعطي ارتفاع الأسفلت لكل اللي جوّه عرض الشارع، فالمشّاية اللي على الرصيف كانت
+       بتاخد 0.03 وتغرق. بقى الأسفلت للنص بس (d < half-1.5)، والباقي رصيف 0.06. */
+    if (d < half - 1.5) return 0.03;
+    return 0.06;
   }
   return 0.06;
 }

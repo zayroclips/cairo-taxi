@@ -168,6 +168,7 @@ export function createJobs(scene, taxi, hud) {
   };
 
   // ---------- ماركر ----------
+  let faceTo = null;
   const ring = MeshBuilder.CreateTorus('jobRing', { diameter: 9, thickness: 0.5, tessellation: 24 }, scene);
   const ringMat = new StandardMaterial('jobRingMat', scene);
   ringMat.emissiveColor = new Color3(1, 0.78, 0.15); ringMat.diffuseColor = new Color3(0, 0, 0);
@@ -356,6 +357,8 @@ export function createJobs(scene, taxi, hud) {
     J.paxKind = kd ? kd.ar : 'عادي';
     J.pick = pickup || (test ? { x: p.x + 2, z: p.z + 2, s: STREETS[0] } : (spotOnStreet(p, 150, 600) || spotOnStreet(null, 0, 0)));
     if (!J.pick) { newJob(); return false; }   // مفيش نقطة صالحة: منكمّلش بمشوار ناقص
+    /* b589 (مينا): العربية تبدأ موجّهة ناحية الراكب — كانت بتفوت أول ٤٠ ثانية في لفة ١٨٠°. */
+    if (faceTo) { try { faceTo(J.pick.x, J.pick.z); } catch (e) {} }
     if (spec && spec.pickLabel) J.pick.s = { ar: spec.pickLabel };
     const n = kind === 'multi' ? 2 : 1;
     J.legs = [];
@@ -910,6 +913,9 @@ export function createJobs(scene, taxi, hud) {
       showWaiting();
       return waiting.filter((w) => w.pick).length;
     },
+    /* b589 (مينا): العربية كانت بتفوت أول ٤٠ ثانية في لفة ١٨٠° لأنها بتبدأ عكس الراكب.
+       main.js بيدي دالة تلف العربية ناحية هدف الاستلام أول ما المشوار يبدأ. */
+    setFaceTo(fn) { faceTo = fn; return true; },
     startMission(spec) {
         walkAway = null; J.boardWatch = null; paxModel.hide();
       if(hud.setAbandonTimer)hud.setAbandonTimer(null);

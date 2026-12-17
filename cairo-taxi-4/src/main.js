@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b587';
+const BUILD = 'b590';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -514,6 +514,16 @@ async function boot() {
   }
   hud.setQuality(qualityKey); hud.setTime(timeKey);
   jobs = createJobs(scene, taxi, hud);
+  /* b589: أول ما المشوار يبدأ، العربية تلف ناحية الراكب بدل ما تبدأ عكسه. */
+  try {
+    jobs.setFaceTo((x, z) => {
+      const p = taxi.root.position;
+      const yaw = Math.atan2(x - p.x, z - p.z);
+      taxi.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+      try { taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); } catch (e) {}
+      taxi.syncVisual();
+    });
+  } catch (e) {}
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
