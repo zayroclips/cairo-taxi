@@ -116,9 +116,13 @@ export function createRescue(opts) {
     // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
     // وسط المشوار: نرجّعه لآخر نقطة أسفلت كان عليها (أقرب لهدفه) مش نقطة عشوائية
     let spot = null;
+    /* b602 (المالك/مينا): الرجوع كان بيرجّعها لنفس نقطة الوقوف (آخر نقطة أسفلت) فبتتزنق
+       تاني بعد ثواني. الإنقاذ التلقائي بقى لازم يبعد ١٠ م على الأقل، والنقطة بتيجي من
+       خط منتصف الشارع (clearSpot) — يعني جوّه الطريق مش على الرصيف. */
+    const minAway = reason === 'manual' ? MIN_MOVE : Math.max(MIN_MOVE, 10);
     if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
-        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
-    if (!spot) spot = clearSpot(p.x, p.z, maxD, MIN_MOVE) || clearSpot(p.x, p.z, maxD, 4);
+        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
+    if (!spot) spot = clearSpot(p.x, p.z, maxD, minAway) || clearSpot(p.x, p.z, maxD, 4);
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
     /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b601" lang="ar" dir="rtl">
+<html data-build="b604" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -49,6 +49,16 @@
     #panel:not([hidden]) { opacity: 0; }
   }
   #lobby button:active, #intro button:active, #screen button:active, #chals button:active, #garage button:active, #dlg button:active { transform: scale(.97); transition: transform 80ms; }
+}
+
+/* b603 (المالك/مينا): شيت «اختار راكب» على الموبايل كان زرار الإغلاق × بيقع جوّه اللستة
+   فوق اسم الراكب التاني، والسطور مقصوصة. الزر بقى في هيدر الشيت على الشمال، والصفوف
+   بقى ليها ارتفاع يكفي ٣ سطور. */
+@media (max-width:520px){
+  body:has(#paxPanel.on) #paxToggle{position:fixed!important;left:auto!important;right:10px!important;top:auto!important;bottom:calc(40vh + 10px)!important;z-index:141!important;background:rgba(10,18,28,.94)!important;border:1px solid rgba(140,200,255,.38)!important;border-radius:10px!important;padding:1px 10px!important;font-size:15px!important;line-height:1.25!important;color:#eaf2f5!important;}
+  #paxPanel button{min-height:46px!important;padding:2px 6px!important;}
+  #paxPanel button b,#paxPanel button i,#paxPanel button s{line-height:1.25!important;}
+  #paxPanel .ph{padding-left:46px!important;line-height:1.4!important;}
 }
 </style>
 <meta name="ct4-rapier" content="rapier_wasm3d_bg-KBVMSLNY.wasm">
@@ -973,7 +983,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b601';
+  var B = 'b604';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1018,7 +1028,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2895335, qa: 3003317 };
+    var bundleSizes = { normal: 2895384, qa: 3003366 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

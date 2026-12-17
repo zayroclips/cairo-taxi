@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b601';
+const BUILD = 'b604';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -408,7 +408,10 @@ async function boot() {
           const hx = st.axis === 'z' ? KERB_W / 2 : len;
           const hz = st.axis === 'z' ? len : KERB_W / 2;
           const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, KERB_H / 2, cz));
-          colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hx, KERB_H / 2, hz).setFriction(0.8), rb).handle, 'kerb');
+          /* b602 (المالك/مينا): الرصيف كان كوليدر ثابت ٠.٦ م — يعني حيطة، والعربية بتتزنق عليه
+             (٩ وقفات كلهم kerb، ٧ منهم على نفس الخط). بقى sensor: مبيوقفش العربية خالص،
+             والتأثير الباقي (رجّة/تحذير) زي ما هو. */
+          colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hx, KERB_H / 2, hz).setFriction(0.8).setSensor(true), rb).handle, 'kerb');
         }
       }
     }
