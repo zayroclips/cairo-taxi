@@ -216,8 +216,11 @@ export class Pedestrians {
       };
       const ph = p.phase + time * p.gaitW;
       const s1 = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
+      /* b562 (مينا): الـbob (حتى 1.4 سنتي) كان بيتضاف على الورك فالرجل كلها بتطلع
+         والجزمة بتطفو فوق الرصيف 1.2–1.6 سنتي. الـbob بقى على الجزء العلوي بس،
+         وسلسلة الرجل بتتحسب من الورك الثابت فالنعل لامس الأرض. */
       const bob = 0.014 * Math.abs(Math.cos(ph));
-      const hipY = HIP_Y + bob, shY = SHOULDER_Y + bob;
+      const hipY = HIP_Y, shY = SHOULDER_Y + bob;
       const lean = 0.05 + 0.018 * Math.sin(ph * 2);
       const dirY = (a) => -Math.cos(a), dirZ = (a) => -Math.sin(a);
       for (const side of [0, 1]) {
@@ -248,11 +251,11 @@ export class Pedestrians {
         const wY = eY + FORE_ARM * dirY(aF), wZ = eZ + FORE_ARM * dirZ(aF);
         put(this.inst[side ? 'handR' : 'handL'][i], ax, wY + 0.03 * dirY(aF), wZ + 0.03 * dirZ(aF), aF, 0, 1, 1, 1);
       }
-      put(this.inst.hips[i], 0, hipY - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
-      put(this.inst.torso[i], 0, hipY + 0.24, 0.004, lean, 0, p.build, 1, p.build);
-      put(this.inst.neck[i], 0, hipY + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
-      put(this.inst.head[i], 0, hipY + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
-      put(this.inst.hair[i], 0, hipY + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hips[i], 0, hipY + bob - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
+      put(this.inst.torso[i], 0, hipY + bob + 0.24, 0.004, lean, 0, p.build, 1, p.build);
+      put(this.inst.neck[i], 0, hipY + bob + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.head[i], 0, hipY + bob + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hair[i], 0, hipY + bob + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
       // الظل على السطح اللي واقف عليه (كان مدفون ١٫٥ سم تحت الرصيف)
       const bl = this.inst.blob[i];
       bl.position.set(pos.x, y0 + 0.008, pos.z);

@@ -69,7 +69,7 @@ export function createMinimap(opts) {
   const menuBtn = document.createElement('button');
   menuBtn.id = 'ct4mapmenu';
   menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
-  menuBtn.style.cssText = 'flex:1 1 auto;height:40px;border-radius:20px;' +
+  menuBtn.style.cssText = 'display:none;flex:1 1 auto;height:44px;border-radius:22px;pointer-events:auto;' +
     'background:rgba(20,26,34,.96);border:1px solid rgba(255,255,255,.5);color:#fff;font:700 12.5px Cairo,system-ui;cursor:pointer';
   menuBtn.onclick = () => { toggle(false); try { if (opts.onMainMenu) opts.onMainMenu(); } catch (e) {} };
   document.body.appendChild(menuBtn);
@@ -79,7 +79,7 @@ export function createMinimap(opts) {
   const recenter = document.createElement('button');
   recenter.id = 'ct4maprec';
   recenter.textContent = isEn() ? 'Back to my car' : 'رجّعني لمكاني';
-  recenter.style.cssText = 'flex:1 1 auto;height:40px;border-radius:20px;' +
+  recenter.style.cssText = 'display:none;flex:1 1 auto;height:44px;border-radius:22px;pointer-events:auto;' +
     'background:rgba(20,26,34,.96);border:1px solid rgba(120,190,255,.6);color:#dff0ff;' +
     'font:700 12.5px Cairo,system-ui;cursor:pointer';
   recenter.onclick = () => { viewX = null; viewZ = null; zoom = 1; stale = true; draw(true); };
@@ -97,7 +97,10 @@ export function createMinimap(opts) {
   const legendBody = document.createElement('div');
   legendBody.style.cssText = 'flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:6px';
   const legendFoot = document.createElement('div');
-  legendFoot.style.cssText = 'position:fixed;z-index:24;display:flex;gap:8px';
+  /* b562 (مينا): الزرارين كانوا في مسار الصفحة تحت الكانفس و#top — باينين في الهيدر
+     ومش بيستجيبوا للضغط (elementFromPoint كان بيرجّع #game و#top). بقوا مخفيين لحد ما
+     الخريطة تتفتح، وساعتها بيقعدوا في فوتر ثابت فوق كل حاجة. */
+  legendFoot.style.cssText = 'position:fixed;z-index:60;display:flex;gap:8px;pointer-events:auto';
 
   function rowHTML(color, glyph, label, extra) {
     return '<span style="display:inline-flex;align-items:center;gap:5px">' +
@@ -181,6 +184,7 @@ export function createMinimap(opts) {
       closeX.style.top = (top + 8) + 'px';
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
       legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
+      recenter.style.display = ''; menuBtn.style.display = '';
       legendFoot.style.left = left + 'px';
       legendFoot.style.width = s + 'px';
       /* b522: أزرار الدليل كانت نازلة على الشرايط (حدها السفلي ٤٠ بكسل من الحرف). بقت فوقها. */
@@ -197,6 +201,7 @@ export function createMinimap(opts) {
       back.style.display = 'none';
       closeX.style.display = 'none';
       legend.style.display = 'none';
+      menuBtn.style.display = 'none'; recenter.style.display = 'none';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = '10px';
       btn.textContent = tr('خريطة');

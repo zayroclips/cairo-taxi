@@ -115,7 +115,11 @@ function placeGasHint() {
 /* b306: طريقة التحكم — إيماءات (الافتراضي، إيد واحدة) أو أزرار.
    في وضع الإيماءات الأزرار بتختفي من الشاشة (الكود زي ما هو) والمنطقة السفلية للسواقة. */
 const CTL_KEY = 'ct4.controls';
-export function getControlsScheme() { return input.controls || 'gestures'; }
+/* b562 (مينا/المالك): الافتراضي كان «إيماءات» فكل أزرار السواقة السبعة كانت مخفية
+   (body.gestures .pad{display:none}) والحاوية #controls ارتفاعها 0 — يعني مفيش بنزين
+   على الموبايل خالص، وكارت الشرح بيوعد بأزرار. الافتراضي بقى «أزرار»، والإيماءات
+   لسه شغالة في نفس الوقت لأنها على الكانفس مش على البادات. */
+export function getControlsScheme() { return input.controls || 'buttons'; }
 export function setControlsScheme(v) {
   input.controls = v === 'buttons' ? 'buttons' : 'gestures';
   try { localStorage.setItem(CTL_KEY, input.controls); } catch (e) {}
@@ -134,9 +138,9 @@ export function initInput(handlers = {}) {
     else if (qs === '0') input.lefthand = false;
     else input.lefthand = localStorage.getItem('ct4.lefthand') === '1';
     const cs = new URLSearchParams(location.search).get('ct4controls');
-    input.controls = cs === 'buttons' ? 'buttons' : cs === 'gestures' ? 'gestures' : (localStorage.getItem(CTL_KEY) === 'buttons' ? 'buttons' : 'gestures');
+    input.controls = cs === 'buttons' ? 'buttons' : cs === 'gestures' ? 'gestures' : (localStorage.getItem(CTL_KEY) === 'gestures' ? 'gestures' : 'buttons');
     applyControlsScheme();
-  } catch (e) { input.controls = 'gestures'; }
+  } catch (e) { input.controls = 'buttons'; }
   addEventListener('keydown', (e) => {
     const k = KEYMAP[e.code];
     if (!k) return;
@@ -182,7 +186,7 @@ export function initInput(handlers = {}) {
       };
       cv.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' || pid !== null) return;          // صباع تاني وقت السواقة = يتجاهل
-        if (getControlsScheme() !== 'gestures') return;                 // وضع الأزرار = الإيماءات مقفولة
+        // b562: الإيماءات شغالة في الوضعين — البادات بتاخد لمسها لنفسها والكانفس بيسوق بالسحب
         if (!inZone(e.clientX, e.clientY)) return;
         pid = e.pointerId; x0 = cx = e.clientX; y0 = e.clientY; t0 = performance.now(); maxMove = 0;
         lastY = e.clientY; lastT = t0; flickT = 0;

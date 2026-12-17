@@ -451,7 +451,9 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #controls{margin-bottom:24px;}
   /* b508 (صوفيا/المالك): الشرايط كانت ٣ بكسل من آخر الشاشة — على موبايل بشريط هوم بتقع تحته.
      ٢٤ بكسل فوق الحافة + الـsafe area. */
-  #eco{left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom));
+  /* b563 (مينا): شرايط البنزين/الضرر كانت قاعدة على صف الأزرار العريض (فرامل يد/كلاكس/
+     تربو/خريطة) بعد ما الأزرار رجعت للشاشة — بتمنع اللمس وبتتقص. بقت فوق البادات. */
+  #eco{left:50%;right:auto;top:auto;transform:translateX(-50%);bottom:calc(244px + env(safe-area-inset-bottom));
        width:auto;min-width:0;max-width:none;flex-direction:row;gap:6px;z-index:23;}
 }
 @media (max-height:430px) and (orientation:landscape){
@@ -484,7 +486,7 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 #menu button{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;
   background:rgba(10,17,26,.92);border-color:rgba(140,200,255,.42);box-shadow:0 4px 14px rgba(0,0,0,.45);}
 #menu #panelBtn{font-size:16px;line-height:1;padding:6px 10px;}
-#menu button{min-height:34px;min-width:34px;padding:4px 8px;font-size:11px;border-radius:9px;opacity:.92;}
+#menu button{min-height:44px;min-width:44px;padding:4px 8px;font-size:11px;border-radius:9px;opacity:.92;}  /* b562: كانت 34×34 — أصغر من 44 على الإصبع */
 
 #job{position:fixed;right:10px;left:auto;top:auto;bottom:calc(236px + env(safe-area-inset-bottom));max-width:54vw;width:auto;white-space:normal;text-align:right;z-index:22;padding:6px 11px;line-height:1.35;}
 #job .ar{max-width:none;white-space:normal;font-size:12.5px;}
@@ -517,7 +519,7 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
 
 #paxToggle{position:fixed;right:10px;top:64px;z-index:24;display:none;pointer-events:auto;
   border:1px solid rgba(120,190,255,.30);background:rgba(10,18,28,.88);color:#8fd3ff;
-  border-radius:9px;padding:4px 9px;font:800 11.5px 'Cairo',system-ui,Tahoma;min-height:26px;cursor:pointer;}
+  border-radius:9px;padding:4px 9px;font:800 11.5px 'Cairo',system-ui,Tahoma;min-height:44px;cursor:pointer;}  /* b562: كانت 26 بكسل ارتفاع */
 @media (max-width:520px){ #paxPanel{top:100px;} }
 /* على الموبايل: سطر التعليمات في الركن الشمال وبحجم أصغر — كان في النص وبيغطي الطريق */
 @media (max-width:520px){
