@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b597';
+const BUILD = 'b601';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -70,6 +70,9 @@ const barEl = document.getElementById('bar');
 const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
 const colliderNames = new Map();
+/* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
+const stallLog = [];
+let stallT = 0, stallRec = null, stallPeak = 0;
 const boundaryWalls = [];
 const perf = { draws: 0, max: 0, triangles: 0, sdraws: 0, striangles: 0, inShadow: false };
 /* b335: عشان perf() تفرّق بين المشهد الأساسي وخريطة الضل، بنعلّم الفريم وقت ما
@@ -1101,6 +1104,8 @@ async function boot() {
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
     dmgLog: () => (eco && eco.dmgLog ? eco.dmgLog() : null),
+    stallLog: () => stallLog.slice(),
+    stallPeak: () => +stallPeak.toFixed(2),
     /* كل اللي لامس العربية دلوقتي، بالاسم — عشان نعرف الحشر سببه إيه بالظبط */
     contacts: () => { const out = []; try { world.contactPairsWith(taxi.collider, (other) => { if (other.handle === groundColliderHandle) { out.push({ name: 'ground', impulse: 0, ny: 1 }); return; } let imp = 0, ny = 0; try { world.contactPair(taxi.collider, other, (mm) => { const n = mm.normal(); for (let i = 0; i < mm.numContacts(); i++) imp += Math.abs(mm.contactImpulse(i)) * Math.hypot(n.x, n.z); ny = n.y; }); } catch (err) {} out.push({ name: colliderNames.get(other.handle) || 'unlabelled', impulse: Math.round(imp), ny: +ny.toFixed(2) }); }); } catch (e) {} return out; },
     /* b592 (مينا): قياس ارتفاع جسم العربية — 0.79 على الأسفلت، وبيوصل 0.863 في لحظات. */
@@ -2348,6 +2353,38 @@ function loop() {
   // سقف الـdt كان 0.05 ث و٤ خطوات فيزيا كحد أقصى — على أي جهاز تحت ٢٠ إطار/ث
   // المحاكاة كانت بتمشي أبطأ من الوقت الحقيقي (تسارع ٠→١٠٠ كان بياخد ٣٤ ث بدل ٨).
   // دلوقتي بنسمح للمحاكاة تلحق الوقت الحقيقي لحد ٤ إطار/ث.
+  /* b598 (المالك/مينا): «٨٠ ثانية صفر حركة» من غير أي أثر. بقى أي وقفة ٤ ثواني
+     والبنزين مضغوط بتتسجل بالإحداثيات وكل اللي لامس العربية في اللحظة دي،
+     فلو حصلت تاني نعرف سببها من غير تخمين. */
+  function contactSnapshot() {
+    const out = [];
+    try {
+      world.contactPairsWith(taxi.collider, (other) => {
+        if (other.handle === groundColliderHandle) return;
+        let imp = 0, ny = 0;
+        try { world.contactPair(taxi.collider, other, (mm) => { const n = mm.normal(); for (let i = 0; i < mm.numContacts(); i++) imp += Math.abs(mm.contactImpulse(i)) * Math.hypot(n.x, n.z); ny = n.y; }); } catch (err) {}
+        out.push({ name: colliderNames.get(other.handle) || 'unlabelled', impulse: Math.round(imp), ny: +ny.toFixed(2) });
+      });
+    } catch (e) {}
+    return out;
+  }
+  function noteStall(dt) {
+    try {
+      const v = Math.abs(taxi.speed || 0);
+      const gas = (input && ((input.gas || 0) > 0.1 || (input.throttle || 0) > 0.1)) ? 1 : 0;
+      if (v < 0.6 && gas) {
+        stallT += dt;
+        if (stallT > stallPeak) stallPeak = stallT;
+        if (stallT >= 4 && !stallRec) {
+          const p = taxi.body.translation();
+          stallRec = { t: +(performance.now() / 1000).toFixed(1), x: +p.x.toFixed(1), z: +p.z.toFixed(1), secs: 4, c: contactSnapshot() };
+          stallLog.push(stallRec);
+          if (stallLog.length > 40) stallLog.shift();
+          try { console.warn('[STALL]', JSON.stringify(stallRec)); } catch (e) {}
+        } else if (stallRec) stallRec.secs = +stallT.toFixed(1);
+      } else { stallT = 0; stallRec = null; }
+    } catch (e) {}
+  }
   const dt = Math.min(0.25, engine.getDeltaTime() / 1000);
   perfRefreshTick(engine.getDeltaTime());
   glFrames++;
@@ -2533,6 +2570,7 @@ function loop() {
   }
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  noteStall(dt);
   { const _th = performance.now(); hud.update(dt, taxi, engine); sysAdd('hud', performance.now() - _th); }
   if (eco) {
     const es = eco.state();
