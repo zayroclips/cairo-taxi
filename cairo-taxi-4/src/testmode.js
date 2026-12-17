@@ -82,7 +82,7 @@ export function installTestMode(ctx) {
       };
       hold();
       const hud = ctx.hud();
-      if (hud && hud.toast) hud.toast('اختبار الغرق: y=0.3 — الحارس لازم يرجّعك في نص ثانية', 3000, 'info');
+      if (hud && hud.toast) hud.toast('اختبار الغرق: y=0.3 — الحارس لازم يرجّعك للطريق', 3000, 'info');
       return true;
     } catch (e) { return false; }
   };

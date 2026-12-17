@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b542';
+const BUILD = 'b545';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -628,11 +628,8 @@ async function boot() {
     const kick = () => { try { radio.load(); } catch (e) {} };
     if (window.requestIdleCallback) requestIdleCallback(kick, { timeout: 3000 }); else setTimeout(kick, 2000);
   } catch (e) {}
-  /* b353: المشاة الواقعيين — برّه أول فريم، وعدد محدود (سكيند = تكلفة CPU) */
-  try {
-    const pk = () => { try { peds.setActorCount(10); } catch (e) {} };
-    if (window.requestIdleCallback) requestIdleCallback(pk, { timeout: 4000 }); else setTimeout(pk, 2500);
-  } catch (e) {}
+  /* b543: مفيش موديلات GLB — المشاة بقوا جسم آدمي مبني من أجزاء (InstancedMesh).
+     setActorCount بقى no-op، فمفيش طلب ملف مش موجود على كل تحميل. */
   // CrazyGames SDK: لو مش موجود (موقعنا) كل حاجة no-op — اللعبة بتكمل عادي
   initCg({
     muteAudio: () => { try { if (audio) audio.setMute(true); } catch (e) {} },

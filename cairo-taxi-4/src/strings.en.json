@@ -889,8 +889,8 @@
   },
   {
    "key": "s0112",
-   "ar": "مفيش فلوس كفاية · التفويلة",
-   "en": "Not enough EGP · refuel",
+   "ar": "مش كفاية في المحفظة · التفويلة",
+   "en": "Not enough in your wallet · refuel",
    "where": [
     "src/economy.js"
    ]
@@ -921,8 +921,8 @@
   },
   {
    "key": "s0116",
-   "ar": "مفيش فلوس كفاية · التصليح",
-   "en": "Not enough EGP · repair",
+   "ar": "مش كفاية في المحفظة · التصليح",
+   "en": "Not enough in your wallet · repair",
    "where": [
     "src/economy.js"
    ]
@@ -4904,8 +4904,8 @@
   },
   {
    "key": "s0610",
-   "ar": "فلوسك مش كفاية",
-   "en": "Not enough EGP",
+   "ar": "مش كفاية في المحفظة",
+   "en": "Not enough in your wallet",
    "where": [
     "src/meta.js"
    ]

@@ -371,7 +371,7 @@ export function createMeta(jobs, taxi, opts) {
       const on = s.vehicle === v.id, owned = !v.price || !!s.vehOwned[v.id];
       const levelLocked = !owned && lvl < v.gate, short = !owned && money() < v.price;
       const requirement = v.price ? label(`ليفل ${num(v.gate)} · ${num(v.price)} ج.م`, `Level ${num(v.gate)} · ${num(v.price)} EGP`) : label('مجانًا','Free');
-      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('الليفل مش كفاية','Level too low') : short ? label('فلوسك مش كفاية','Not enough EGP') : ''}</small></button>`;
+      return `<button data-veh="${v.id}" class="${on ? 'on' : ''}" ${on || levelLocked || short ? 'disabled' : ''}>${vehicleName(v)}<small>${requirement}</small><small>${on ? label('مختارة','Selected') : owned ? label('مملوكة','Owned') : levelLocked ? label('الليفل مش كفاية','Level too low') : short ? label('مش كفاية في المحفظة','Not enough in your wallet') : ''}</small></button>`;
     }).join('');
     const parts = gems();
     const damage = opts?.damage?.() || 0;
@@ -395,7 +395,7 @@ export function createMeta(jobs, taxi, opts) {
         </div>
         <b class="pr amt">${num(cost)} ${tr('ج.م')}</b>
         <div class="buy">
-          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى ليفل') : (lock ? tr('مقفول') : money() < cost ? label('فلوسك مش كفاية','Not enough EGP') : tr('طوّر'))}</button>
+          <button data-up="${u.id}" ${maxed || lock || money() < cost ? 'disabled' : ''}>${maxed ? tr('أقصى ليفل') : (lock ? tr('مقفول') : money() < cost ? label('مش كفاية في المحفظة','Not enough in your wallet') : tr('طوّر'))}</button>
         </div>
       </div>`;
     }).join('');
@@ -403,7 +403,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${getLang() === 'en' ? label('الورشة', 'Workshop') : 'الورشة'}</h2>${hdMenu()}</div>
       <div class="m-lvl"><div class="row"><span>${tr('تطوير الورشة')}</span><span dir="ltr" style="unicode-bidi:isolate">${num(prog)}%</span></div><div class="m-prog"><i style="width:${prog}%"></i></div></div>
       <div class="m-veh">${veh}</div>${vehNote}
-      ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough EGP · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
+      ${repairLocked ? '' : `<div class="m-up m-repair"><div class="tx"><b>${repairInfo} · ${en ? 'Spare parts: ' : 'قطع غيار: '}${num(parts)}</b><div class="lock">${repairShort ? (en ? `Full repair · you have ${num(money())} EGP · need ${num(repairCost)} EGP` : `تصليح كامل · معاك ${num(money())} ج.م · محتاج ${num(repairCost)} ج.م`) : parts >= 1 ? (en ? 'Full repair · cheaper · free with 1 spare part' : 'تصليح كامل — أرخص · مجاني بقطعة غيار') : (en ? `Full repair · cheaper · ${num(repairCost)} EGP` : `تصليح كامل — أرخص · ${num(repairCost)} ج.م`)}</div><div class="lock"><button class="partbuy" data-buy-part>${en ? `Buy spare part · ${num(PART_PRICE)} EGP` : `اشتري قطعة غيار · ${num(PART_PRICE)} ج.م`}</button></div></div><div class="buy"><button data-workshop-repair ${repairShort ? 'disabled' : ''}>${repairShort ? (en ? `Not enough in your wallet · need ${num(repairCost)} EGP` : `فلوسك مش كافية — محتاج ${num(repairCost)} ج.م`) : (en ? 'Repair' : 'تصليح')}</button></div></div>`}
       ${ups}
     </div>`;
     wire();
@@ -479,7 +479,7 @@ export function createMeta(jobs, taxi, opts) {
   function confirmPurchase(trigger, item, cost, commit) {
     const en = getLang() === 'en';
     const balance = money();
-    if (!(cost > 0) || balance < cost) return toast(tr('فلوسك مش كفاية'));
+    if (!(cost > 0) || balance < cost) return toast(tr('مش كفاية في المحفظة'));
     if (root.querySelector('.m-confirm')) return;
     const amt = n => num(n) + (en ? ' EGP' : ' ج.م');
     const d = document.createElement('dialog');
@@ -488,7 +488,7 @@ export function createMeta(jobs, taxi, opts) {
     d.innerHTML = `<h2 id="m-confirm-title">${en ? 'Confirm purchase' : 'تأكيد الشراء'}</h2>
       <div class="item"></div>
       <dl><dt>${en ? 'Price' : 'السعر'}</dt><dd dir="ltr">${amt(cost)}</dd>
-      <dt>${en ? 'Balance after purchase' : 'الرصيد بعد الشراء'}</dt><dd dir="ltr">${amt(balance - cost)}</dd></dl>
+      <dt>${en ? 'Wallet after purchase' : 'المحفظة بعد الشراء'}</dt><dd dir="ltr">${amt(balance - cost)}</dd></dl>
       <div class="actions"><button autofocus type="button" data-cancel>${en ? 'Cancel' : 'إلغاء'}</button>
       <button type="button" data-confirm>${en ? 'Confirm purchase' : 'أكد الشراء'}</button></div>`;
     d.querySelector('.item').textContent = item;
@@ -523,7 +523,7 @@ export function createMeta(jobs, taxi, opts) {
       const cost = Math.round(dmg * 200);
       const bal = money();
       if (bal < cost) return toast(en ? `Need ${num(cost - bal)} more EGP for the repair` : `محتاج ${num(cost - bal)} ج.م كمان للتصليح`);
-      if (!jobs?.spend?.(cost)) return toast(en ? 'Not enough EGP for the repair' : 'فلوسك مش كفاية للتصليح');
+      if (!jobs?.spend?.(cost)) return toast(en ? 'Not enough in your wallet for the repair' : 'مش كفاية في المحفظة للتصليح');
       if (!opts?.workshopRepair?.()) { jobs?.addMoney?.(cost); return toast(en ? "Couldn't repair the car · nothing was charged" : 'مش قادر أصلّح العربية · مفيش حاجة اتخصمت'); }
       workshop();
       toast(en ? `Repaired · ${num(cost)} EGP charged` : `اتصلحت — خصم ${num(cost)} ج.م`);
@@ -533,7 +533,7 @@ export function createMeta(jobs, taxi, opts) {
       const en = getLang() === 'en';
       const bal = money();
       if (bal < PART_PRICE) return toast(en ? `Need ${num(PART_PRICE - bal)} more EGP for a spare part` : `محتاج ${num(PART_PRICE - bal)} ج.م كمان لقطعة غيار`);
-      if (!jobs?.spend?.(PART_PRICE)) return toast(en ? 'Not enough EGP for a spare part' : 'فلوسك مش كفاية لقطعة غيار');
+      if (!jobs?.spend?.(PART_PRICE)) return toast(en ? 'Not enough in your wallet for a spare part' : 'مش كفاية في المحفظة لقطعة غيار');
       addGems(1);
       workshop();
       toast(en ? `Bought 1 spare part · ${num(PART_PRICE)} EGP charged` : `اشتريت قطعة غيار — خصم ${num(PART_PRICE)} ج.م`);
@@ -558,7 +558,7 @@ export function createMeta(jobs, taxi, opts) {
       };
     });
     root.querySelectorAll('[data-try]').forEach((b) => {
-      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('فلوسك مش كفاية') + ' · ' + needMore(c)); };
+      b.onclick = () => { const c = carById(b.getAttribute('data-try')); toast(tr('مش كفاية في المحفظة') + ' · ' + needMore(c)); };
     });
     root.querySelectorAll('[data-buy]').forEach((b) => {
       b.onclick = () => {
@@ -567,7 +567,7 @@ export function createMeta(jobs, taxi, opts) {
         confirmPurchase(b, getLang() === 'en' ? c.en : c.ar, carPrice(c), cost => {
           const s = state();
           if (s.owned[id] || carPrice(c) !== cost) { showroom(); return; }
-          if (!jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          if (!jobs?.spend?.(cost)) return toast(tr('مش كفاية في المحفظة'));
           try { localStorage.removeItem('ct4.coupon.v1'); } catch (e) {}
           s.owned[id] = 1; s.car = id; save(s);
           addGems(1);
@@ -598,7 +598,7 @@ export function createMeta(jobs, taxi, opts) {
         confirmPurchase(b, `${getLang() === 'en' ? u.en : u.ar} · ${l + 1}`, upCost(u, l), cost => {
           const next = state();
           if ((next.upgrades[id] || 0) !== l) { workshop(); return; }
-          if (!jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          if (!jobs?.spend?.(cost)) return toast(tr('مش كفاية في المحفظة'));
           next.upgrades[id] = l + 1; save(next);
           applyEffects();
           toast(`${tr(u.ar)} · ${l + 1}`);
@@ -615,7 +615,7 @@ export function createMeta(jobs, taxi, opts) {
         const select = cost => {
           const next = state();
           if (cost && next.vehOwned[id]) { workshop(); return; }
-          if (cost && !jobs?.spend?.(cost)) return toast(tr('فلوسك مش كفاية'));
+          if (cost && !jobs?.spend?.(cost)) return toast(tr('مش كفاية في المحفظة'));
           if (cost) next.vehOwned[id] = 1;
           next.vehicle = id; save(next);
           applyEffects();

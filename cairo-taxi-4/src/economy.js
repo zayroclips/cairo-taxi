@@ -320,7 +320,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     }
     const cost = fuelCost();
     if (cost <= 0) return { ok: false, why: 'ممتلئ' };
-    if (!pay(cost)) { say(isEn() ? ('Not enough EGP · refuel ' + cost + ' EGP') : ('مفيش فلوس كفاية · التفويلة ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
+    if (!pay(cost)) { say(isEn() ? ('Not enough in your wallet · refuel ' + cost + ' EGP') : ('مش كفاية في المحفظة · التفويلة ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.fuel = 100; E.refuels++;
     say((isEn() ? 'Station · refuel · ' : 'محطة · تعبئة · ') + money(cost) + (isEn() ? ' · fuel 100%' : ' · بنزين 100%'));
     return { ok: true, paid: cost };
@@ -328,7 +328,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   function repairNow() {
     const cost = repairCost();
     if (cost <= 0) return { ok: false, why: 'سليمة' };
-    if (!pay(cost)) { say(isEn() ? ('Not enough EGP · repair ' + cost + ' EGP') : ('مفيش فلوس كفاية · التصليح ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
+    if (!pay(cost)) { say(isEn() ? ('Not enough in your wallet · repair ' + cost + ' EGP') : ('مش كفاية في المحفظة · التصليح ' + cost + ' ج.م')); return { ok: false, why: 'cash', cost }; }
     E.spent += cost; E.dmg = 0; E.repairs++; deadT = 0;
     say((isEn() ? 'Station · repair · ' : 'محطة · تصليح · ') + money(cost));
     return { ok: true, paid: cost };
