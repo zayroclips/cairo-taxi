@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b661';
+const BUILD = 'b662';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -998,7 +998,25 @@ async function boot() {
   const vehicles = [taxi];
   // أرض اختبار مستوية (لوضع الفحص بس): مربع مستوى 0 بعيد عن المدينة،
   // عشان قياس الثبات على 80 يبقى على أسفلت مستوي مش على ارتفاع الميدان.
-  window.__ct4=Object.freeze({build:BUILD});
+  /* b662 (مينا): قارئ حالة للقراءة فقط — شغال في نسخة اللعب العادية من غير ?qa.
+     مابيكتبش أي حاجة ومابيغيّرش أي حالة: بيقرا المحفظة والمشوار والعداد بس. */
+  const peekFn = () => {
+    try {
+      const t = (jobs && jobs.state) ? jobs.state() : null;
+      const r = (race && race.infoForQA) ? race.infoForQA() : null;
+      const e = (eco && eco.state) ? eco.state() : null;
+      return {
+        build: BUILD,
+        money: (jobs && jobs.money) ? jobs.money() : null,
+        trip: t ? { state: t.state, kind: t.kind, fare: t.fare, meters: t.meters, paid: t.paid, trips: t.trips, leg: t.leg, legs: t.legs } : null,
+        race: r ? { state: r.state, lap: r.lap, laps: r.laps, gate: r.gate, gates: r.gates, elapsed: r.elapsed, position: r.position, racers: r.racers } : null,
+        eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null
+      };
+    } catch (err) { return { error: String(err && err.message) }; }
+  };
+  try { window.__ct4Peek = peekFn; } catch (e) {}
+  window.__ct4Peek = peekFn;
+  window.__ct4=Object.freeze({build:BUILD, peek:peekFn});
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
   try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
   window.__ct4 = {
