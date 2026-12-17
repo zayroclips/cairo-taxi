@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b611';
+const BUILD = 'b613';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -743,6 +743,76 @@ async function boot() {
     setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 2500);
     setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 7000);
   }
+  /* b612 (المالك): بدل ما نلقط كل كوليدر داخل الشارع بالصدفة (blocks · fuel stations ·
+     museum · أي معلم جاي)، بنعمل خطوة واحدة بعد بناء الخريطة: أي كوليدر ساكن مستطيل
+     بيتداخل مع ممر شارع بيتشال ويتعمل مكانه كوليدر مقصوص على حدود الممر. */
+  function clipAllStaticColliders() {
+    const todo = [];
+    try {
+      world.forEachCollider((c) => {
+        try {
+          if (c.handle === groundColliderHandle) return;
+          if (c.isSensor && c.isSensor()) return;
+          const body = c.parent ? c.parent() : null;
+          if (!body || !body.isFixed || !body.isFixed()) return;
+          const sh = c.shape;
+          if (!sh || !sh.halfExtents) return;
+          const he = sh.halfExtents;
+          if (!(he.x > 0) || he.x > 60 || he.z > 60) return;   // الأرض والجدران الكبيرة
+          const t = c.translation();
+          if (Math.abs(t.y) > 6) return;
+          const x0 = t.x - he.x, x1 = t.x + he.x, z0 = t.z - he.z, z1 = t.z + he.z;
+          const r = clipToStreets(x0, x1, z0, z1);
+          if (!r) { todo.push({ c, t, he, drop: true }); return; }
+          if (Math.abs(r[0] - x0) > 0.01 || Math.abs(r[1] - x1) > 0.01 || Math.abs(r[2] - z0) > 0.01 || Math.abs(r[3] - z1) > 0.01) todo.push({ c, t, he, r });
+        } catch (e) {}
+      });
+    } catch (e) {}
+    let n = 0;
+    for (const f of todo) {
+      const nm = colliderNames.get(f.c.handle);
+      try { world.removeCollider(f.c, true); } catch (e) { continue; }
+      n++;
+      if (f.drop) continue;
+      try {
+        const [x0, x1, z0, z1] = f.r;
+        const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, f.t.y, (z0 + z1) / 2));
+        const nc = world.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, f.he.y, (z1 - z0) / 2), rb);
+        if (nm) colliderNames.set(nc.handle, nm);
+      } catch (e) {}
+    }
+    try { console.warn('[CLIP] static colliders clipped: ' + n); } catch (e) {}
+    return n;
+  }
+  window.__ct4StreetClear = () => {
+    const bad = [];
+    try {
+      world.forEachCollider((c) => {
+        try {
+          if (c.handle === groundColliderHandle) return;
+          if (c.isSensor && c.isSensor()) return;
+          const body = c.parent ? c.parent() : null;
+          if (!body || !body.isFixed || !body.isFixed()) return;
+          const sh = c.shape; if (!sh || !sh.halfExtents) return;
+          const he = sh.halfExtents; if (!(he.x > 0) || he.x > 60 || he.z > 60) return;
+          const t = c.translation();
+          for (const st of STREETS) {
+            const half = st.w / 2 - 0.2;
+            const a = st.c - half, c2 = st.c + half;
+            const inX = st.axis === 'z' ? (t.x + he.x > a && t.x - he.x < c2) : true;
+            const inZ = st.axis === 'x' ? (t.z + he.z > a && t.z - he.z < c2) : true;
+            if (inX && inZ) { bad.push({ name: colliderNames.get(c.handle) || 'unlabelled', x: +t.x.toFixed(1), z: +t.z.toFixed(1), street: st.ar }); break; }
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+    return bad.slice(0, 20);
+  };
+  clipAllStaticColliders();
+  /* b613: بعض المعالم (المتحف وغيره) بتتبني بعد ما اللوب يبدأ — بنعيد نفس الخطوة بعد
+     ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
+  setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
   engine.runRenderLoop(loop);
   /* b342: تحميل قائمة تراكات الراديو **بعد** أول فريم وبوقت الفراغ — مش قبل ظهور العربية.
      مفيش ملفات صوت في الـbuild، فالحمل الحقيقي دلوقتي = طلب JSON صغير واحد. */
