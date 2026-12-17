@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b573';
+const BUILD = 'b574';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -710,6 +710,9 @@ async function boot() {
   window.ct4BootPhase?.('ready');
   window.__ct4Ready = true;   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
   progress(1, t('جاهز'));
+  /* b574: غلاف التحميل كان بيفضل فوق اللوبي بعد ما اللعبة تجهز (z-index 999 من بوابة
+     «ابدأ»). بيتشال هنا — الشاشة البيضا/الغلاف العالق ممنوعين. */
+  try { const bo = document.getElementById('boot'); if (bo) { bo.style.display = 'none'; bo.style.zIndex = ''; bo.style.pointerEvents = ''; } } catch (e) {}
   if(lobby&&!QA_REQUESTED)lobby.open();
   /* b305: «ابدأ» في شاشة الشرح لازم تدخّل المدينة على طول — كانت بتخفي الشرح بس
      وترجع اللاعب للقائمة الرئيسية (مينا شافتها ٣ مرات على بروفايل نضيف).
