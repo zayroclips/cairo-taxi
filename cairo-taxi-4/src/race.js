@@ -662,6 +662,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     let prize = dnf ? consolation : basePrize;
     if (impossible) prize = 0;
     if (dnf) bumpFails();
+    /* b661: هوك الفحص بيقدر يمرّر جايزة حقيقية عشان نتحقق إن الفلوس بتتدفع فعلًا. */
+    if (flags && typeof flags.reward === 'number') prize = Math.max(0, Math.round(flags.reward));
     if (prize > 0) commitReward(jobs.addMoney, prize);
     /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد
        كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
@@ -693,9 +695,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
-    if (big) big.innerHTML = heading + '<br>' + (isEn()
-      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + ' s')
-      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + ' ث'));
+    /* b661 (مينا): سطر المركز+الوقت كان بياخد عرض العنوان كله فالوحدة «ث» كانت بتنزل لوحدها
+       سطر تالت. بقى سطر تاني أصغر (0.62em) وnowrap، والوحدة مربوطة بالرقم بـnbsp. */
+    if (big) big.innerHTML = heading + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + (isEn()
+      ? ('P' + iso(myPlace + ' / ' + totalRacers) + ' · ' + iso(secs.toFixed(1)) + '&nbsp;s')
+      : ('المركز ' + iso(digits(myPlace)) + ' من ' + iso(digits(totalRacers)) + ' · ' + iso(digits(secs.toFixed(1))) + '&nbsp;ث')) + '</span>';
     if (posEl) posEl.textContent = myPlace + '/' + totalRacers;
     if (timeEl) timeEl.textContent = fmtTime(secs);
     if (arrowEl) arrowEl.style.display = 'none';

@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b660';
+const BUILD = 'b661';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1334,7 +1334,7 @@ async function boot() {
     jobState: () => (jobs && jobs.debug ? jobs.debug().state : null),
     tripState: () => (jobs && jobs.state ? jobs.state() : null),
     /* b658: إنهاء السباق من الفحص — بينادي finish() الحقيقية فشاشة النتيجة والجوايز بتظهر. */
-    raceFinish: (secs, place) => (qaActive() && race && race.finishForQA ? race.finishForQA(secs, place) : null),
+    raceFinish: (secs, place, reward) => (qaActive() && race && race.finishForQA ? race.finishForQA(secs, place, (typeof reward === 'number' ? { reward } : undefined)) : null),
     forceDrop: () => (qaActive() && jobs && jobs.forceDrop ? jobs.forceDrop() : null),
     finishTrip: () => (qaActive() && jobs && jobs.qaDeliver ? jobs.qaDeliver() : null),
     // ?qa=1 بس: تغيير المحفظة الحقيقية (مش شاشة الكاش) عشان يتجرّب الشراء فعليًا
