@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b593';
+const BUILD = 'b595';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -2451,7 +2451,7 @@ function loop() {
         });
         if (best) {
           const dv = best.impulse / taxi.body.mass();
-          if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+          if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), shown: Math.abs(taxi.speed || 0), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
           // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
           try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
         }

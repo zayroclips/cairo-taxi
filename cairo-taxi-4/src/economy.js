@@ -285,10 +285,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b584 (مينا): «خبطة! الضرر 11%» والعربية على 0.2 كم/س. السبب: الاحتياطي بتاع dv
        كان بيحتسب أي نزعة فيزيائية والعربية واقفة (dv مش سرعة). الضرر بقى من السرعة
        اللي العربية كانت ماشية بيها فعلًا وقت الخبطة، مش من التلامس. */
-    const vIn = h.before;
+    /* b594 (المالك): قبل كده vIn = h.before = سرعة الجسم قبل خطوة الفيزيك، وده مش اللي
+       على العدّاد: العربية ملزوقة في حيطة والبنزين مضغوط، المحرك بيديها سرعة كل فريم
+       والسولفر بيصفّرها، فـbefore بيطلع ٣٠ كم/س والعدّاد ٠.٢ — والضرر بيتحسب من before.
+       بقى الضرر من أقل الاتنين: سرعة الجسم أو السرعة اللي اللاعب شايفها. */
+    const shownV = (h.shown !== undefined && h.shown !== null) ? h.shown : h.before;
+    const vIn = Math.min(h.before, shownV);
     const counted = vIn >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
-    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
+    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), shownKmh: +(shownV * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
     if (!counted) return false;
     lastHitT = h.t;
@@ -305,7 +310,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
-    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0014), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow }); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
@@ -313,7 +318,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     E.combo = Math.max(0, (E.combo || 0) - 1); violTrip = true;
     if (hud && hud.violTick) hud.violTick('خبطة');
     // إحساس فوري في لحظة الخبطة: رسالة قصيرة + نسبة الضرر (الصوت بيتشغل في main)
-    if (hud && hud.toast) hud.toast(isEn() ? ('Bump! Damage ' + Math.round(E.dmg * 100) + '%') : ('خبطة! الضرر ' + Math.round(E.dmg * 100) + '%'), 2200, 'danger');
+    /* b595 (المالك): الرسالة كانت بتظهر بعد ما العربية تقف، فاللاعب بيقرا «١٠٪» جنب عدّاد
+       ٠.٢ كم/س ويحس إنه اتظلم. بقيت بتقول السرعة اللي كانت قبل الخبطة والضرر معاها. */
+    const hitKmh = Math.round(vIn * 3.6), hitPct = Math.round(E.dmg * 100);
+    if (hud && hud.toast) hud.toast(isEn() ? ('Bump at ' + hitKmh + ' km/h - ' + hitPct + '%') : ('خبطة على ' + hitKmh + ' كم/س - ' + hitPct + '%'), 2200, 'danger');
     hitLog.push(lastHit);
     if (hitLog.length > 120) hitLog.shift();
     return true;
