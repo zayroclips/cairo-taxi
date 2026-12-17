@@ -57,7 +57,7 @@ const HIP_SWING = 0.22, KNEE_BEND = 0.55, ARM_SWING = 0.30;
 const LOD_DROP = new Set(['hair', 'neck', 'hips', 'handL', 'handR', 'foreL', 'foreR', 'soleL', 'soleR']);
 const PARTS = ['torso', 'hips', 'neck', 'head', 'hair',
   'upperL', 'upperR', 'foreL', 'foreR', 'handL', 'handR',
-  'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'soleL', 'soleR'];
+  'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'soleL', 'soleR', 'proxy', 'torsoLo', 'headLo'];
 
 export class Pedestrians {
   constructor(scene, maxCount, loops) {
@@ -107,7 +107,14 @@ export class Pedestrians {
       /* b559: النعل كان 24.8 سنتي — أطول من الحذاء نفسه بـ9 سنتي، فكان بيبان لوح طاير
            قدام الرجل. بقى 17.5 سنتي، أطول من الحذاء 2 سنتي بس. */
       soleL: mk('pSoL', () => MeshBuilder.CreateBox('sol', { width: 0.104, height: 0.028, depth: 0.175 }, scene), shoeMat),
-      soleR: mk('pSoR', () => MeshBuilder.CreateBox('sor', { width: 0.104, height: 0.028, depth: 0.175 }, scene), shoeMat)
+      soleR: mk('pSoR', () => MeshBuilder.CreateBox('sor', { width: 0.104, height: 0.028, depth: 0.175 }, scene), shoeMat),
+      /* b620 (المالك): بديل بسيط للمشّاي البعيد — صندوق واحد ١٢ مثلث بدل ٢١ جزء.
+         المشّاي البعيد مش بيتشاف منه غير الكتلة واللون. */
+      proxy: mk('pProxy', () => MeshBuilder.CreateBox('px', { width: 0.40, height: 0.95, depth: 0.26 }, scene), clothMat),
+      /* b622 (المالك): نسخ خفيفة للصدر والراس بتتستخدم في المستوى المتوسط بدل
+         الإليبسويدات (٤٠٠ مثلث لكل واحدة) — نفس الحجم واللون بـ٣٢ مثلث. */
+      torsoLo: mk('pTorLo', () => ellip('tl', 0.395, 0.52, 0.275, 4), clothMat),
+      headLo: mk('pHeadLo', () => MeshBuilder.CreateSphere('hl', { diameter: 0.222, segments: 4 }, scene), skinMat)
     };
     // b334: ظل ملامس تحت كل ماشي — نفس الميش الأصلي لكل النسخ، draw call واحد
     const blobMat = blobShadowMaterial(scene, 'pedBlob', 0.5);
@@ -168,6 +175,7 @@ export class Pedestrians {
     set('hips', pc); set('thighL', pc); set('thighR', pc); set('shinL', pc); set('shinR', pc);
     set('head', sk); set('neck', sk); set('handL', sk); set('handR', sk);
     set('hair', hc); set('footL', shc); set('footR', shc); set('soleL', shc); set('soleR', shc);
+    set('proxy', c); set('torsoLo', c); set('headLo', sk);
   }
 
   setActorCount() { return { actors: 0, active: 0 }; }
@@ -210,6 +218,13 @@ export class Pedestrians {
 
   update(dt, time, viewer) {
     const _t0 = performance.now();
+    let pxPerM = 900;
+    try {
+      const cam = this.scene.activeCamera, eng = this.scene.getEngine();
+      const h = eng.getRenderHeight() || 800;
+      const fov = (cam && cam.fov) ? cam.fov : 0.8;
+      pxPerM = h / (2 * Math.tan(fov / 2));
+    } catch (e) {}
     let active = 0;
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
@@ -221,12 +236,36 @@ export class Pedestrians {
       /* b572 (المالك): ميزانية المثلثات — من 20 متر وطالع المشّاي بيخسر القطع اللي مش
          بتتشاف على المسافة (شعر، رقبة، حوض، إيدين، سواعد، نعل). الشكل على البعد
          بيفضل مقروء (جسم + راس + فخدين + سمانتين + حذاء) والتكلفة بتقل. */
-      const lod = !viewer || d2 <= 20 * 20;
-      if (near !== p.visible || lod !== p.lod) {
-        p.visible = near; p.lod = lod;
+      /* b620 (المالك): تلات مستويات بدل اتنين.
+         0) لحد ١٤ م: الميش الكامل (٢١ جزء)
+         1) ١٤–٤٠ م: الجسم الأساسي بس (بدون شعر/رقبة/حوض/إيدين/سواعد/نعل)
+         2) أبعد من ٤٠ م: صندوق واحد ١٢ مثلث */
+      /* b622 (المالك): المستوى بيتحدد من حجم المشّاي على الشاشة بالبكسل (من الـfov
+         وارتفاع الرندر)، مش من رقم متر ثابت: >٩٠ بكسل كامل · ٨–٩٠ متوسط ·
+         أقل من ٨ بكسل صندوق. */
+      let tier = 0;
+      if (viewer) {
+        const px = pxPerM * 1.7 * p.scale / (Math.sqrt(d2) || 1);
+        tier = px > 90 ? 0 : (px > 8 ? 1 : 2);
+      }
+      if (near !== p.visible || tier !== p.lod) {
+        p.visible = near; p.lod = tier;
         for (const k in this.inst) {
           const inst = this.inst[k][i];
-          if (inst) inst.setEnabled(near && (lod || !LOD_DROP.has(k)));
+          if (!inst) continue;
+          let on = false;
+          if (near) {
+            if (k === 'blob') on = true;
+            else if (tier === 2) on = (k === 'proxy');
+            else if (tier === 1) {
+              if (k === 'torsoLo' || k === 'headLo') on = true;
+              else if (k === 'torso' || k === 'head' || k === 'proxy') on = false;
+              else on = !LOD_DROP.has(k);
+            } else {
+              on = (k !== 'proxy' && k !== 'torsoLo' && k !== 'headLo');
+            }
+          }
+          inst.setEnabled(on);
         }
       }
       if (!near) continue;
@@ -242,6 +281,14 @@ export class Pedestrians {
         mesh.rotation.set(rx, heading, rz || 0);
         mesh.scaling.set(sc * (sx || 1), sc * (sy || 1), sc * (sz || 1));
       };
+      if (p.lod === 2) {
+        // البعيد: صندوق واحد على مسار المشي + ظله — مفيش حساب أطراف
+        const px = this.inst.proxy[i];
+        if (px) { px.position.set(pos.x, y0 + 0.475 * sc, pos.z); px.rotation.set(0, heading, 0); px.scaling.set(sc, sc, sc); }
+        const blf = this.inst.blob[i];
+        if (blf) { blf.position.set(pos.x, y0 + 0.008, pos.z); blf.rotation.set(0, 0, 0); blf.scaling.set(sc, 1, sc); }
+        continue;
+      }
       const ph = p.phase + time * p.gaitW;
       const s1 = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
       /* b569 (مينا): بعد ما الـbob اتشال من الرجل في b562 ظهرت مشكلتين في القياس:
@@ -292,8 +339,10 @@ export class Pedestrians {
       }
       put(this.inst.hips[i], 0, hipY - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
       put(this.inst.torso[i], 0, hipY + 0.24, 0.004, lean, 0, p.build, 1, p.build);
+      put(this.inst.torsoLo[i], 0, hipY + 0.24, 0.004, lean, 0, p.build, 1, p.build);
       put(this.inst.neck[i], 0, hipY + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
       put(this.inst.head[i], 0, hipY + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.headLo[i], 0, hipY + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
       put(this.inst.hair[i], 0, hipY + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
       // الظل على السطح اللي واقف عليه (كان مدفون ١٫٥ سم تحت الرصيف)
       const bl = this.inst.blob[i];

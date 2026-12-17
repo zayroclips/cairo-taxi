@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b619';
+const BUILD = 'b622';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1373,6 +1373,7 @@ async function boot() {
     pedsPos: () => (qaActive() && peds && peds.positionsForQA ? peds.positionsForQA() : null),
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
     /* b618: عدّادات الفيزيك + عدد خطوات الفريم — عشان نعرف لو السبب عدد أجسام */
+    adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1) }),
     physInfo: () => {
       let bodies = null, colliders = null;
       try { bodies = world.bodies ? world.bodies.len() : null; } catch (e) {}
@@ -2242,11 +2243,36 @@ function applyRenderScale(eng, r) {
 function initialRenderScale() {
   const forced = QP.get('ct4scale');
   if (forced !== null) { const n = parseFloat(forced); if (isFinite(n) && n > 0) return Math.max(0.75, Math.min(1.5, n)); }
-  try { const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (isFinite(s) && s > 0) return Math.max(0.75, Math.min(1.5, s)); } catch (e) {}
+  try { const s = parseFloat(localStorage.getItem(SCALE_KEY)); if (isFinite(s) && s > 0) return Math.max(0.6, Math.min(1.5, s)); } catch (e) {}
   return 1.0;
 }
 function saveRenderScale() { try { localStorage.setItem(SCALE_KEY, String(Math.round(renderScale * 1000) / 1000)); } catch (e) {} }
+/* b622 (المالك): دقة تكيفية بدل رقم ثابت — بتبدأ من ١.٠ (دقة كاملة) وتتحرك في خطوات
+   ٠.٢٥ لحد ٢.٠ عشان تحافظ على ٥٠–٦٠ fps، بهيستيريسيس: لازم نافذتين (٢ ث لكل واحدة)
+   ورا بعض في نفس الاتجاه قبل أي تغيير، فمفيش oscillation. من غير أي UI. */
+const ADAPT = { level: 1.0, acc: 0, frames: 0, dir: 0, streak: 0 };
+function tuneAdaptive(dtMs) {
+  if (!engine || !q || q.key !== 'mobile') return;
+  if (QP.get('ct4scale') !== null) return;
+  try { if (elShown('lobby')) return; } catch (e) { return; }
+  ADAPT.acc += dtMs; ADAPT.frames++;
+  if (ADAPT.acc < 2000) return;
+  const fps = ADAPT.frames * 1000 / ADAPT.acc;
+  ADAPT.acc = 0; ADAPT.frames = 0;
+  const need = fps < 50 ? 1 : (fps > 58 ? -1 : 0);
+  if (!need) { ADAPT.dir = 0; ADAPT.streak = 0; return; }
+  if (ADAPT.dir !== need) { ADAPT.dir = need; ADAPT.streak = 0; }
+  if (++ADAPT.streak < 2) return;
+  ADAPT.streak = 0;
+  const next = Math.max(1.0, Math.min(2.0, ADAPT.level + need * 0.25));
+  if (next !== ADAPT.level) {
+    ADAPT.level = next;
+    try { engine.setHardwareScalingLevel(next); } catch (e) {}
+    try { console.log('[ct4perf] adaptive scaling=' + next + ' fps=' + fps.toFixed(1)); } catch (e) {}
+  }
+}
 function tuneRenderScale(dtMs) {
+  if (q && q.key === 'mobile') return;   // b622: الموبايل بقى عند tuneAdaptive
   if (TUNE.done || QP.get('ct4scale') !== null) return;
   if (!engine || !q || q.key !== 'mobile') return;
   try { if (elShown('lobby')) return; } catch (e) { return; }
@@ -2814,6 +2840,7 @@ function loop() {
     }
   }
   tuneRenderScale(engine.getDeltaTime());
+  tuneAdaptive(engine.getDeltaTime());
   perfSample(engine.getDeltaTime(), performance.now() - _t0);
   if (!LOD.length && !lodBuilt && performance.now() > 4000) { lodBuilt = true; try { lodBuild(); } catch (e) {} }
   /* b445: أي فريم > 80ms بيتسجل مع النظام اللي واخد أكبر وقت فيه — النطّات كانت
