@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b595';
+const BUILD = 'b597';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1100,6 +1100,9 @@ async function boot() {
     place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
+    dmgLog: () => (eco && eco.dmgLog ? eco.dmgLog() : null),
+    /* كل اللي لامس العربية دلوقتي، بالاسم — عشان نعرف الحشر سببه إيه بالظبط */
+    contacts: () => { const out = []; try { world.contactPairsWith(taxi.collider, (other) => { if (other.handle === groundColliderHandle) { out.push({ name: 'ground', impulse: 0, ny: 1 }); return; } let imp = 0, ny = 0; try { world.contactPair(taxi.collider, other, (mm) => { const n = mm.normal(); for (let i = 0; i < mm.numContacts(); i++) imp += Math.abs(mm.contactImpulse(i)) * Math.hypot(n.x, n.z); ny = n.y; }); } catch (err) {} out.push({ name: colliderNames.get(other.handle) || 'unlabelled', impulse: Math.round(imp), ny: +ny.toFixed(2) }); }); } catch (e) {} return out; },
     /* b592 (مينا): قياس ارتفاع جسم العربية — 0.79 على الأسفلت، وبيوصل 0.863 في لحظات. */
     taxiY: () => { try { const t = taxi.body.translation(); return { y: +t.y.toFixed(3), x: +t.x.toFixed(1), z: +t.z.toFixed(1), speed: +(taxi.speed || 0).toFixed(1) }; } catch (e) { return null; } },
     /* b586 (مينا): هوك فحص يزوّد العربية لنقطة الهدف الحالية (استلام أو تسليم) — عشان

@@ -272,6 +272,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   // b320: سجل تشخيصي لكل نداء impact — الخبطات اللي بتتحسب واللي بتترمي.
   // عشان نعرف الضرر بيزيد من إيه بالظبط (نوع الكوليدر + dv + فرق السرعة الحقيقي).
   const impactLog = [];
+  /* b596 (المالك/مينا): شريط الضرر ٣٨٪ والتوستات مجموعها ١٣٪. بقى كل زيادة في الضرر
+     بتتسجل بسطر: مصدرها، الجسم، السرعة، الكمية، والإجمالي بعدها. */
+  const dmgLog = [];
   function impact(h) {
     // ثانية كاملة بين الخبطات: عربية بتزحف على الحيطة كانت بتسجّل ٦ خبطات في ٣ ثواني
     // b320: فرق السرعة الحقيقي (مش impulse/mass، اللي بيطلع كبير على أي تلامس
@@ -312,6 +315,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
     const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow }); }
+    if (allow > 0) { dmgLog.push({ t: +h.t.toFixed(2), source: 'impact', body: h.body, kmh: +(vIn * 3.6).toFixed(1), add: +(allow * 100).toFixed(1), total: +(E.dmg * 100).toFixed(1) }); if (dmgLog.length > 200) dmgLog.shift(); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
     // المخالفة (لجنة/رادار) هي اللي بتصفّر بالكامل (تحت في مسار viols).
@@ -614,6 +618,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     hitCount: () => countedImpacts,
     hitThreshold: HIT_THRESHOLD,
     impactLog: () => impactLog.slice(),
+    dmgLog: () => dmgLog.slice(),
     clearHits: () => { hitLog.length = 0; impactLog.length = 0; },
     /* b593: سجل الخبطات للفحص — كل خبطة بالسرعة اللي كانت قبلها (beforeKmh) والضرر اللي خدته */
     impactLog: () => impactLog.slice(-20),

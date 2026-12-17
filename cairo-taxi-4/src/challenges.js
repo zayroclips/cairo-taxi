@@ -486,7 +486,7 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       }).join(' ');
       const goal=en?(c.kind==='drift'?`${c.target} pts in ${c.duration}s`:
         c.kind==='nodamage'?`${c.target} m without a scratch`:`${c.target} s`)
-        :(c.kind==='drift'?`${dg(c.target)} نقطة في ${dg(c.duration)} ث`:
+        :(c.kind==='drift'?`${dg(c.target)} سكور في ${dg(c.duration)} ث`:
         c.kind==='nodamage'?`${dg(c.target)} متر من غير خدش`:`${dg(c.target)} ث`);
       const nm=en?t(c.name):c.name, ds=en?t(c.desc):c.desc;
       return '<button class="crow" data-ch="'+c.id+'"><b>'+c.icon+' '+nm+'</b>'+

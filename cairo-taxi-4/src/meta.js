@@ -293,7 +293,7 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div class="m-grid">
         <div class="m-mode" data-go="daily" style="cursor:pointer"><b>${label('تحدي اليوم', 'Daily Challenge')}</b><small>${D() && D().label ? D().label() : ''}</small><button class="m-soon m-play" type="button" data-go="daily" style="color:#39d98a;border-color:#39d98a">${label('العب', 'Play')}</button></div>
-        <div class="m-mode"><b>${label('تحدي الزمن', 'Time Trial')}</b><small>${label('من قايمة الوقفة','From the pause menu')}</small></div>
+        <div class="m-mode"><b>${label('تحدي الزمن', 'Time Trial')}</b><small>${label('من قايمة الإيقاف المؤقت','From the pause menu')}</small></div>
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
@@ -376,7 +376,7 @@ export function createMeta(jobs, taxi, opts) {
     const parts = gems();
     const damage = opts?.damage?.() || 0;
     // التصليح: قطعة غيار لو معاه = مجاني، وإلا نسبة الضرر × ٢ ج.م من المحفظة (٥٠% = ١٠٠ ج.م)
-    const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${num(Math.round(damage * 100))}%`) : (en ? 'No damage' : 'العربية سليمة');
+    const repairInfo = damage > 0 ? (en ? `Damage: ${num(Math.round(damage * 100))}%` : `الضرر: ${Math.round(damage * 100)}%`) : (en ? 'No damage' : 'العربية سليمة');
     // الزرار بيفضل قابل للضغط حتى وهو مقفول، عشان اللاعب ياخد سبب واضح بدل ما الضغط يعدي ساكت
     const repairLocked = damage <= 0;
     // الزرار نفسه يتقفل ويقول السبب — نفس سلوك صفوف التطوير
@@ -463,7 +463,7 @@ export function createMeta(jobs, taxi, opts) {
         const col = got ? (tier === 'gold' ? '#f5c542' : tier === 'silver' ? '#cfd8e3' : '#c98a4b') : '#3a4653';
         return `<span style="color:${col};font-weight:800">${got ? '●' : '○'} ${mn[tier]}</span>`;
       }).join(' ');
-      const best = st.best == null ? (en2 ? 'no record' : '—') : (st.kind === 'trial' ? st.best.toFixed(1) + (en2 ? 's' : ' ث') : st.best + (en2 ? ' pts' : ' نقطة'));
+      const best = st.best == null ? (en2 ? 'no record' : '—') : (st.kind === 'trial' ? st.best.toFixed(1) + (en2 ? 's' : ' ث') : st.best + (en2 ? ' pts' : ' سكور'));
       return `<li class="m-up m-playable"><bdi dir="${label('rtl','ltr')}">${c.icon} ${label(c.name, tr(c.name))}</bdi>
       <small>${label(c.desc, tr(c.desc))}</small>
       <small style="display:block;margin-top:4px;font-size:11px">${chips} · ${en2 ? 'best result' : 'أفضل نتيجة'}: <b>${best}</b></small>
