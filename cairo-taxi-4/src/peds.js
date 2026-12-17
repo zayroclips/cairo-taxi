@@ -36,6 +36,19 @@ function surfaceY(x, z) {
   return 0.06;
 }
 
+/* b676: الناحية الأوسع — بعيد عن مركز أقرب شارع. المشّاي بيخطو ناحية الرصيف مش ناحية الحيطة. */
+function awayFromRoad(x, z) {
+  let best = null, bd = 1e9;
+  for (let k = 0; k < STREETS.length; k++) {
+    const s = STREETS[k];
+    const d = s.axis === 'z' ? Math.abs(x - s.c) : Math.abs(z - s.c);
+    if (d < bd) { bd = d; best = s; }
+  }
+  if (!best) return { x: 1, z: 0 };
+  if (best.axis === 'z') return { x: (x - best.c) >= 0 ? 1 : -1, z: 0 };
+  return { x: 0, z: (z - best.c) >= 0 ? 1 : -1 };
+}
+
 const SHIRTS = ['#2f5f8a', '#8a3a2f', '#3a6b46', '#6b5a8a', '#c9b48a', '#2a2f38', '#a8552f', '#e0e0d8', '#5a7a9a', '#8a7a3a', '#b23b32', '#2b6f7a'];
 const PANTS = ['#2a2f38', '#3a3f48', '#5a5248', '#26303a', '#6b6558', '#1f2833'];
 const SKIN = ['#c98d5e', '#a86b3f', '#e0b088', '#8a5a32', '#d9a878'];
@@ -216,7 +229,10 @@ export class Pedestrians {
       const p = this.peds[i];
       if (!p.visible) continue;
       const pos = p.loop.at(p.t);
-      out.push({ x: Math.round(pos.x * 10) / 10, z: Math.round(pos.z * 10) / 10, scale: +(p.scale || 1).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2) });
+      /* b676: الموقع اللي بيتقاس لازم يشمل خطوة التجنّب — قبل كده QA كان بيقرا موقع المسار
+         والمشّاي متزحزح جانبًا، فالقياس يبان كأنه واقف في السكة. */
+      const ox = p.offX || 0, oz = p.offZ || 0;
+      out.push({ x: Math.round((pos.x + ox) * 10) / 10, z: Math.round((pos.z + oz) * 10) / 10, off: +Math.hypot(ox, oz).toFixed(2), scale: +(p.scale || 1).toFixed(2), slow: p.slow === undefined ? 1 : +p.slow.toFixed(2) });
       if (out.length >= 20) break;
     }
     return out;
@@ -231,24 +247,58 @@ export class Pedestrians {
       const fov = (cam && cam.fov) ? cam.fov : 0.8;
       pxPerM = h / (2 * Math.tan(fov / 2));
     } catch (e) {}
-    let active = 0, avoiding = 0;
-    /* b673 (المالك): المشّاي بيهدّي ويقف لما العربية تقرّب منه وهي ماشية. مش تصادم ومش
-       خصم — بس مش بيكمّل مشيه جوّه العربية. تهدية من ٨ متر، وقوف كامل عند ٣٫٥ متر،
-       ولما العربية تقف (أقل من ٥٫٤ كم/س) أو تبعد بيكمّل مشيه. */
-    const carOn = !!(car && car.speed > 1.5);
+    let active = 0, avoiding = 0, dodging = 0;
+    /* b676 (المالك/مينا): b673 كان بيوقف المشّاي في السكة فالعربية بتعدّي من جواه — العكس
+       بالظبط. بقى المشّاي **بيخطو جانبًا** خارج عرض العربية (خطوة ~٢٫٦ م/ث، ١٫٧ م من خط
+       سيرها) وهو لسه بيمشي (٧٥٪ من سرعته) — مش بيتجمّد. الاتجاه بيختار الناحية الأوسع
+       (بعيد عن مركز الشارع) عشان مايخرجش جوّه حيطة. لو مفيش مشّاي في المسار مفيش أي
+       تأثير على العربية. الفرملة اللي في main.js مش تصادم: مفيش كوليدر ولا دفع ولا ضرر —
+       بس تخفيض سرعة لما حد يفضل جوّه مساحة العربية. */
+    const carOn = !!(car && car.speed > 1.0 && typeof car.hx === 'number');
+    this.inCar = null;
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
       const here = p.loop.at(p.t);
-      let slow = 1;
+      let slow = 1, isDodge = false;
+      let offX = p.offX || 0, offZ = p.offZ || 0;
       if (carOn) {
-        const cd = Math.hypot(here.x - car.x, here.z - car.z);
-        if (cd < 8) slow = cd <= 3.5 ? 0 : (cd - 3.5) / 4.5;
+        const rx = here.x + offX - car.x, rz = here.z + offZ - car.z;
+        const fwd = rx * car.hx + rz * car.hz;          // على خط سير العربية
+        const lat = -rx * car.hz + rz * car.hx;         // جانب خط السير
+        if (fwd > -2.6 && fwd < 9 && Math.abs(lat) < 2.8) {
+          const aw = awayFromRoad(here.x, here.z);
+          const awLat = -aw.x * car.hz + aw.z * car.hx;
+          const side = awLat >= 0 ? 1 : -1;
+          const target = side * 1.7;
+          if (Math.abs(lat) < Math.abs(target)) {
+            const need = target - lat;
+            const step = Math.min(Math.abs(need), 2.6 * dt) * (need >= 0 ? 1 : -1);
+            offX += -car.hz * step; offZ += car.hx * step;
+            isDodge = true; slow = 0.75;
+          }
+        }
+        // حد أدنى للمسافة بين مركز العربية ومركز المشّاي (بعد الإزاحة)
+        const ddx = here.x + offX - car.x, ddz = here.z + offZ - car.z;
+        const dd = Math.hypot(ddx, ddz);
+        if (dd < 2.6) {
+          const f2 = ddx * car.hx + ddz * car.hz, l2 = -ddx * car.hz + ddz * car.hx;
+          if (Math.abs(l2) < 1.1 && f2 > -2.4 && f2 < 2.4 && (!this.inCar || dd < this.inCar.d)) this.inCar = { d: dd, fwd: f2, lat: l2, i };
+        }
       }
-      p.slow = slow;
-      if (slow < 1) avoiding++;
+      if (!isDodge && (offX !== 0 || offZ !== 0)) {
+        const L = Math.hypot(offX, offZ), back = Math.min(L, 0.9 * dt);
+        offX -= (offX / L) * back; offZ -= (offZ / L) * back;
+        if (Math.abs(offX) < 1e-4) offX = 0;
+        if (Math.abs(offZ) < 1e-4) offZ = 0;
+      }
+      p.offX = offX; p.offZ = offZ; p.slow = slow; p.dodging = isDodge;
+      if (isDodge) dodging++;
+      /* b676: «بيتفادى» = بيتحرك فعلًا. الواقف مش بيتحسب. */
+      if (isDodge && Math.hypot(offX, offZ) > 0.002) avoiding++;
       p.t += p.speed * slow * dt;
       if (p.t > p.loop.len) p.t -= p.loop.len;
-      const pos = slow === 0 ? here : p.loop.at(p.t);
+      const pos = p.loop.at(p.t);
+      pos.x += offX; pos.z += offZ;
       const d2 = viewer ? (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 : 0;
       const near = !viewer || d2 <= 70 ** 2;
       /* b572 (المالك): ميزانية المثلثات — من 20 متر وطالع المشّاي بيخسر القطع اللي مش
@@ -373,6 +423,7 @@ export class Pedestrians {
     }
     this.active = active;
     this.avoiding = avoiding;
+    this.dodging = dodging;
     if (!this._ms) this._ms = [];
     this._ms.push(performance.now() - _t0);
     if (this._ms.length >= 60) {
@@ -381,10 +432,19 @@ export class Pedestrians {
     }
   }
   /* متوسط تكلفة update على ٦٠ فريم بالمللي — للقياس مش للعب */
-  /* b673 QA: كم مشّاي واقف/مهدّي قدام العربية دلوقتي */
+  /* b676 QA: حالات التجنّب + هل فيه حد جوّه مساحة العربية (للقياس مش للعب) */
   avoidStats() {
-    return { count: this.count, active: this.active || 0, avoiding: this.avoiding || 0 };
+    let maxOff = 0, dodgeN = 0;
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      const o = Math.hypot(p.offX || 0, p.offZ || 0);
+      if (o > maxOff) maxOff = o;
+      if (p.dodging) dodgeN++;
+    }
+    return { count: this.count, active: this.active || 0, avoiding: this.avoiding || 0, dodging: dodgeN, maxDodgeM: +maxOff.toFixed(2) };
   }
+  /* b676: أقرب مشّاي جوّه مساحة العربية (أو null) — main.js بيستخدمها للفرملة */
+  carHit() { return this.inCar || null; }
   costMs() {
     if (this.msAvg !== undefined) return +this.msAvg.toFixed(3);
     if (this._ms && this._ms.length) return { partial: +(this._ms.reduce((a, b) => a + b, 0) / this._ms.length).toFixed(3), n: this._ms.length };

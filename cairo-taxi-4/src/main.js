@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b675';
+const BUILD = 'b676';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1225,7 +1225,7 @@ async function boot() {
       } catch (e) {}
       return out;
     },   // b353 A/B للمشاة الواقعيين
-    pedsInfo: () => (peds ? { count: peds.count, actors: 0, active: peds.active || 0, avoiding: peds.avoiding || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    pedsInfo: () => (peds ? Object.assign({ count: peds.count, actors: 0, active: peds.active || 0, avoiding: peds.avoiding || 0, costMs: peds.costMs ? peds.costMs() : null }, (peds.avoidStats ? peds.avoidStats() : {}), { inCar: peds.carHit ? !!peds.carHit() : false }) : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },
@@ -2895,7 +2895,26 @@ function loop() {
   if (audio) upd('audio', () => audio.update(taxi, inp));
   if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
-  upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null, (taxi && taxi.root) ? { x: taxi.root.position.x, z: taxi.root.position.z, speed: typeof taxi.speed === 'number' ? taxi.speed : 0 } : null));
+  upd('peds', () => {
+    /* b676: اتجاه العربية من كواتيرنيون الفيزيا (مش root.rotation.y) */
+    let hx = 0, hz = 1;
+    try {
+      const qq = taxi.body.rotation();
+      const yaw = Math.atan2(2 * (qq.w * qq.y + qq.x * qq.z), 1 - 2 * (qq.y * qq.y + qq.z * qq.z));
+      hx = Math.sin(yaw); hz = Math.cos(yaw);
+    } catch (e) {}
+    peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null,
+      (taxi && taxi.root) ? { x: taxi.root.position.x, z: taxi.root.position.z, speed: typeof taxi.speed === 'number' ? taxi.speed : 0, hx, hz } : null);
+    /* b676 (المالك/مينا): مشّاي فضل جوّه مساحة العربية → العربية بتفرمل. **مش تصادم**:
+       مفيش كوليدر ولا دفع ولا ضرر — بس تخفيض سرعة لحد ما يفتح المسار. متشيلهاش وتقول دي زيادة. */
+    try {
+      if (peds && peds.carHit && peds.carHit()) {
+        const v = taxi.body.linvel();
+        const k = 0.80;
+        taxi.body.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, true);
+      }
+    } catch (e) {}
+  });
   if (cam) {
     const base = fovForViewport(engine);
     const enabled = CAMFX_ON && !CAMFX_CALM && camMode === 0;
