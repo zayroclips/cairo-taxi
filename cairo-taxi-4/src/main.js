@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b546';
+const BUILD = 'b547';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -913,7 +913,7 @@ async function boot() {
       } catch (e) {}
       return out;
     },   // b353 A/B للمشاة الواقعيين
-    pedsInfo: () => (peds ? { count: peds.count, actors: peds.actors ? peds.actors.length : 0, active: peds.actorOn || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
+    pedsInfo: () => (peds ? { count: peds.count, actors: 0, active: peds.active || 0, costMs: peds.costMs ? peds.costMs() : null } : null),   // b352: race/lap/gate/countdown/elapsed/arrow
     radio: () => (radio ? radio.state() : null),
     radioLoad: () => (radio ? radio.load().then((c) => ({ count: c.tracks.length, ms: radio.state().loadMs, error: radio.state().error })) : null),
     radioPlay: (i) => { const t = radio ? radio.play(i) : null; return t ? (t.title || '') : null; },

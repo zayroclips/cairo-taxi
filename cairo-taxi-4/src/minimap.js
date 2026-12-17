@@ -19,7 +19,7 @@ export function createMinimap(opts) {
   document.addEventListener('ct4:lang', () => {
     btn.textContent = tr(big ? 'قفل الخريطة' : 'خريطة');
     closeX.setAttribute('aria-label', tr('قفل الخريطة'));
-    menuBtn.textContent = tr('القائمة الرئيسية');
+    menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
     recenter.textContent = isEn() ? 'Back to my car' : 'رجّعني لمكاني';
     stale = true; draw(true);
   });
@@ -68,7 +68,7 @@ export function createMinimap(opts) {
      زرار تحت اللوحة، بيقفل الخريطة وبيفتح اللوبي. */
   const menuBtn = document.createElement('button');
   menuBtn.id = 'ct4mapmenu';
-  menuBtn.textContent = tr('القائمة الرئيسية');
+  menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية';
   menuBtn.style.cssText = 'flex:1 1 auto;height:40px;border-radius:20px;' +
     'background:rgba(20,26,34,.96);border:1px solid rgba(255,255,255,.5);color:#fff;font:700 12.5px Cairo,system-ui;cursor:pointer';
   menuBtn.onclick = () => { toggle(false); try { if (opts.onMainMenu) opts.onMainMenu(); } catch (e) {} };

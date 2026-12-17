@@ -1,5 +1,5 @@
-// مشاة: جسم آدمي بأجزاء (راس · رقبة · صدر · حوض · دراعات · فخد · سمانة · جزمة)
-// كل جزء InstancedMesh واحد — عدد الـdraw calls ثابت مهما كان عدد المشاة.
+// مشاة: جسم آدمي بأجزاء (راس · شعر · رقبة · صدر · حوض · دراع بكوع وإيد · فخد · سمانة بركبة · حذاء)
+// كل جزء InstancedMesh واحد — عدد الـdraw calls ثابت مهما كان عدد المشاة، والنسخ بتتعمل على قد العدد المطلوب.
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -24,14 +24,21 @@ const HAIR = ['#1b1b1f', '#2e2119', '#3f2a1c', '#5a4632', '#0f0f12', '#6b5b4a'];
 const SHOES = ['#15171c', '#22262e', '#3a3f48', '#d8d5cc'];
 
 // نسب الجسم (متر) — نفسها لكل المشاة، والتنويع في المقاس واللبس
-const HIP_Y = 0.90, SHOULDER_Y = 1.33, THIGH_L = 0.44, SHIN_L = 0.42, ARM_L = 0.54;
-const LEG_X = 0.095, ARM_X = 0.215;
+const HIP_Y = 0.90, SHOULDER_Y = 1.33;
+const THIGH_L = 0.44, SHIN_L = 0.42;
+const UPPER_ARM = 0.26, FORE_ARM = 0.24, ELBOW = 0.30;
+const LEG_X = 0.095, ARM_X = 0.205;
+// مشية: رفع الرجل ~١١ سنتي (كان ٢٧ — مارش عسكري)
+const HIP_SWING = 0.22, KNEE_BEND = 0.55, ARM_SWING = 0.30;
 
-const PARTS = ['torso', 'hips', 'neck', 'head', 'hair', 'armL', 'armR', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'];
+const PARTS = ['torso', 'hips', 'neck', 'head', 'hair',
+  'upperL', 'upperR', 'foreL', 'foreR', 'handL', 'handR',
+  'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'soleL', 'soleR'];
 
 export class Pedestrians {
   constructor(scene, maxCount, loops) {
-    this.scene = scene; this.loops = loops; this.count = maxCount;
+    this.scene = scene; this.loops = loops; this.max = maxCount; this.count = 0;
+    this.active = 0;
     const skinMat = new StandardMaterial('pedSkin', scene);
     skinMat.diffuseColor = new Color3(1, 1, 1); skinMat.specularColor = new Color3(0.05, 0.05, 0.05);
     const clothMat = new StandardMaterial('pedCloth', scene);
@@ -39,41 +46,42 @@ export class Pedestrians {
     const hairMat = new StandardMaterial('pedHair', scene);
     hairMat.diffuseColor = new Color3(1, 1, 1); hairMat.specularColor = new Color3(0.08, 0.08, 0.08);
     const shoeMat = new StandardMaterial('pedShoe', scene);
-    shoeMat.diffuseColor = new Color3(1, 1, 1); shoeMat.specularColor = new Color3(0.06, 0.06, 0.06);
+    shoeMat.diffuseColor = new Color3(1, 1, 1); shoeMat.specularColor = new Color3(0.07, 0.07, 0.07);
 
     const mk = (name, builder, mat) => {
       const m = builder(); m.material = mat; m.name = name; m.isVisible = false;
       m.alwaysSelectAsActiveMesh = true;
       return m;
     };
-    // صدر مدبّب (كتف أعرض من الوسط) ومقطع بيضاوي زي الإنسان مش مربع
-    const torso = MeshBuilder.CreateCylinder('pTor', { height: 0.44, diameterTop: 0.365, diameterBottom: 0.29, tessellation: 8 }, scene);
-    torso.scaling.z = 0.74; torso.bakeCurrentTransformIntoVertices();
-    const armG = (n) => {
-      const a = MeshBuilder.CreateCylinder(n, { height: ARM_L, diameterTop: 0.105, diameterBottom: 0.078, tessellation: 6 }, scene);
-      return a;
+    // صدر وحوض مجسمات بيضاوية (كرة مسطّحة) — مفيش حواف صندوق
+    const ellip = (n, sx, sy, sz, seg) => {
+      const s = MeshBuilder.CreateSphere(n, { diameter: 1, segments: seg || 8 }, scene);
+      s.scaling.set(sx, sy, sz); s.bakeCurrentTransformIntoVertices();
+      return s;
     };
-    const thighG = (n) => MeshBuilder.CreateCylinder(n, { height: THIGH_L, diameterTop: 0.172, diameterBottom: 0.136, tessellation: 6 }, scene);
-    const shinG = (n) => MeshBuilder.CreateCylinder(n, { height: SHIN_L, diameterTop: 0.132, diameterBottom: 0.096, tessellation: 6 }, scene);
-    const hairG = () => {
-      const h = MeshBuilder.CreateSphere('pHa', { diameter: 0.238, segments: 6 }, scene);
-      h.scaling.y = 0.66; h.bakeCurrentTransformIntoVertices();
-      return h;
-    };
+    const cyl = (n, h, dTop, dBot, tess) => MeshBuilder.CreateCylinder(n, { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess || 6 }, scene);
+
     this.master = {
-      torso: mk('pTor', () => torso, clothMat),
-      hips: mk('pHips', () => MeshBuilder.CreateBox('hp', { width: 0.29, height: 0.175, depth: 0.215 }, scene), clothMat),
-      neck: mk('pNeck', () => MeshBuilder.CreateCylinder('nk', { height: 0.09, diameter: 0.095, tessellation: 6 }, scene), skinMat),
-      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.221, segments: 6 }, scene), skinMat),
-      hair: mk('pHair', hairG, hairMat),
-      armL: mk('pArmL', () => armG('al'), clothMat),
-      armR: mk('pArmR', () => armG('ar'), clothMat),
-      thighL: mk('pThighL', () => thighG('tl'), clothMat),
-      thighR: mk('pThighR', () => thighG('tr'), clothMat),
-      shinL: mk('pShinL', () => shinG('sl'), clothMat),
-      shinR: mk('pShinR', () => shinG('sr'), clothMat),
-      footL: mk('pFootL', () => MeshBuilder.CreateBox('fl', { width: 0.105, height: 0.065, depth: 0.235 }, scene), shoeMat),
-      footR: mk('pFootR', () => MeshBuilder.CreateBox('fr', { width: 0.105, height: 0.065, depth: 0.235 }, scene), shoeMat)
+      torso: mk('pTor', () => ellip('t', 0.395, 0.52, 0.275), clothMat),
+      hips: mk('pHips', () => ellip('hp', 0.30, 0.26, 0.24), clothMat),
+      neck: mk('pNeck', () => cyl('nk', 0.09, 0.095, 0.105, 6), skinMat),
+      head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.222, segments: 8 }, scene), skinMat),
+      hair: mk('pHair', () => ellip('ha', 0.238, 0.175, 0.242, 8), hairMat),
+      upperL: mk('pUpL', () => cyl('ul', UPPER_ARM, 0.105, 0.088, 6), clothMat),
+      upperR: mk('pUpR', () => cyl('ur', UPPER_ARM, 0.105, 0.088, 6), clothMat),
+      foreL: mk('pFoL', () => cyl('fl', FORE_ARM, 0.086, 0.070, 6), clothMat),
+      foreR: mk('pFoR', () => cyl('fr', FORE_ARM, 0.086, 0.070, 6), clothMat),
+      handL: mk('pHaL', () => ellip('hl', 0.082, 0.105, 0.062, 6), skinMat),
+      handR: mk('pHaR', () => ellip('hr', 0.082, 0.105, 0.062, 6), skinMat),
+      thighL: mk('pThL', () => cyl('tl', THIGH_L, 0.172, 0.136, 6), clothMat),
+      thighR: mk('pThR', () => cyl('tr', THIGH_L, 0.172, 0.136, 6), clothMat),
+      shinL: mk('pShL', () => cyl('sl', SHIN_L, 0.132, 0.098, 6), clothMat),
+      shinR: mk('pShR', () => cyl('sr', SHIN_L, 0.132, 0.098, 6), clothMat),
+      // حذاء: نعل مسطّح + جسم الحذاء فوقه (مش إسفين)
+      footL: mk('pFtL', () => MeshBuilder.CreateBox('ftl', { width: 0.098, height: 0.058, depth: 0.155 }, scene), shoeMat),
+      footR: mk('pFtR', () => MeshBuilder.CreateBox('ftr', { width: 0.098, height: 0.058, depth: 0.155 }, scene), shoeMat),
+      soleL: mk('pSoL', () => MeshBuilder.CreateBox('sol', { width: 0.104, height: 0.028, depth: 0.248 }, scene), shoeMat),
+      soleR: mk('pSoR', () => MeshBuilder.CreateBox('sor', { width: 0.104, height: 0.028, depth: 0.248 }, scene), shoeMat)
     };
     // b334: ظل ملامس تحت كل ماشي — نفس الميش الأصلي لكل النسخ، draw call واحد
     const blobMat = blobShadowMaterial(scene, 'pedBlob', 0.5);
@@ -82,16 +90,11 @@ export class Pedestrians {
     blobMaster.alwaysSelectAsActiveMesh = true;
     this.master.blob = blobMaster;
     for (const k of PARTS) this.master[k].registerInstancedBuffer('color', 4);
+
+    // نسخ على الطلب: مش بنعمل ٤٠٠ مجسم ونقعد نطفي نصهم
     this.inst = {};
-    for (const k in this.master) {
-      this.inst[k] = [];
-      for (let i = 0; i < maxCount; i++) {
-        const inst = this.master[k].createInstance('i_' + k + '_' + i);
-        inst.isVisible = true; inst.alwaysSelectAsActiveMesh = true;
-        inst.rotationQuaternion = null;
-        this.inst[k].push(inst);
-      }
-    }
+    for (const k in this.master) this.inst[k] = [];
+
     const rand = rng(4242);
     this.peds = [];
     for (let i = 0; i < maxCount; i++) {
@@ -99,34 +102,46 @@ export class Pedestrians {
       const scale = 0.93 + rand() * 0.18;
       const p = {
         loop, t: rand() * loop.len, speed: (1.0 + rand() * 0.6) * scale, scale,
-        phase: rand() * 6.28, build: 0.92 + rand() * 0.2,
+        phase: rand() * 6.28, build: 0.94 + rand() * 0.14, visible: false,
         shirt: SHIRTS[(rand() * SHIRTS.length) | 0],
         pants: PANTS[(rand() * PANTS.length) | 0], skin: SKIN[(rand() * SKIN.length) | 0],
         hair: HAIR[(rand() * HAIR.length) | 0], shoe: SHOES[(rand() * SHOES.length) | 0]
       };
-      p.gaitW = 4.4 * p.speed;   // تردد الخطوة: أسرع = خطوات أسرع
+      p.gaitW = 4.4 * p.speed;
       this.peds.push(p);
-      const c = Color3.FromHexString(p.shirt), pc = Color3.FromHexString(p.pants);
-      const sc2 = Color3.FromHexString(p.skin), hc = Color3.FromHexString(p.hair), shc = Color3.FromHexString(p.shoe);
-      this.inst.torso[i].instancedBuffers.color = c;
-      this.inst.armL[i].instancedBuffers.color = c;
-      this.inst.armR[i].instancedBuffers.color = c;
-      this.inst.hips[i].instancedBuffers.color = pc;
-      this.inst.thighL[i].instancedBuffers.color = pc;
-      this.inst.thighR[i].instancedBuffers.color = pc;
-      this.inst.shinL[i].instancedBuffers.color = pc;
-      this.inst.shinR[i].instancedBuffers.color = pc;
-      this.inst.head[i].instancedBuffers.color = sc2;
-      this.inst.neck[i].instancedBuffers.color = sc2;
-      this.inst.hair[i].instancedBuffers.color = hc;
-      this.inst.footL[i].instancedBuffers.color = shc;
-      this.inst.footR[i].instancedBuffers.color = shc;
     }
-    this.max = maxCount;
     // b353 كان فيه طبقة موديلات GLB سكيند — الملف مش موجود في الريبو، فشيلناها.
-    // السطرين دول للتوافق مع أي كود لسه بينده على setActorCount.
     this.actors = [];
     this.actorOn = 0;
+  }
+
+  /* إنشاء نسخ الأجزاء لحد العدد المطلوب (مرة واحدة لكل رقم) */
+  ensure(n) {
+    if (n <= this._made) return;
+    for (const k in this.master) {
+      const arr = this.inst[k];
+      for (let i = arr.length; i < n; i++) {
+        const inst = this.master[k].createInstance('i_' + k + '_' + i);
+        inst.isVisible = true; inst.alwaysSelectAsActiveMesh = true;
+        inst.rotationQuaternion = null;
+        arr.push(inst);
+      }
+    }
+    this._made = n;
+    // ألوان النسخ الجديدة
+    for (let i = this._colored || 0; i < n; i++) this.paint(i);
+    this._colored = n;
+  }
+
+  paint(i) {
+    const p = this.peds[i]; if (!p) return;
+    const c = Color3.FromHexString(p.shirt), pc = Color3.FromHexString(p.pants);
+    const sk = Color3.FromHexString(p.skin), hc = Color3.FromHexString(p.hair), shc = Color3.FromHexString(p.shoe);
+    const set = (k, col) => { const inst = this.inst[k] && this.inst[k][i]; if (inst) inst.instancedBuffers.color = col; };
+    set('torso', c); set('upperL', c); set('upperR', c); set('foreL', c); set('foreR', c);
+    set('hips', pc); set('thighL', pc); set('thighR', pc); set('shinL', pc); set('shinR', pc);
+    set('head', sk); set('neck', sk); set('handL', sk); set('handR', sk);
+    set('hair', hc); set('footL', shc); set('footR', shc); set('soleL', shc); set('soleR', shc);
   }
 
   setActorCount() { return { actors: 0, active: 0 }; }
@@ -143,15 +158,18 @@ export class Pedestrians {
   }
 
   setCount(n) {
-    this.count = Math.max(0, Math.min(n, this.max));
-    for (let i = 0; i < this.max; i++) {
-      const on = i < this.count;
-      this.peds[i].visible = on;
-      for (const k in this.inst) this.inst[k][i].setEnabled(on);
+    const want = Math.max(0, Math.min(n | 0, this.max));
+    if (want > 0) this.ensure(want);
+    for (let i = 0; i < this._made || 0; i++) {
+      const on = i < want;
+      if (this.peds[i]) this.peds[i].visible = on;
+      for (const k in this.inst) { const inst = this.inst[k][i]; if (inst) inst.setEnabled(on); }
     }
+    this.count = want;
+    return want;
   }
 
-  /* b448 QA: مواقع المشاة الظاهرين — عشان نقدر نوقف الكاميرا جنب واحد ونقارن */
+  /* b448 QA: مواقع المشاة الظاهرين */
   positionsForQA() {
     const out = [];
     for (let i = 0; i < this.count; i++) {
@@ -166,6 +184,7 @@ export class Pedestrians {
 
   update(dt, time, viewer) {
     const _t0 = performance.now();
+    let active = 0;
     for (let i = 0; i < this.count; i++) {
       const p = this.peds[i];
       p.t += p.speed * dt;
@@ -175,12 +194,10 @@ export class Pedestrians {
       const near = !viewer || d2 <= 70 ** 2;
       if (near !== p.visible) {
         p.visible = near;
-        for (const k in this.inst) this.inst[k][i].setEnabled(near);
+        for (const k in this.inst) { const inst = this.inst[k][i]; if (inst) inst.setEnabled(near); }
       }
       if (!near) continue;
-      const full = d2 <= 45 * 45;   // قريب: شعر وجزم — بعيد: الجسم بس
-      const hairI = this.inst.hair[i], fl = this.inst.footL[i], fr = this.inst.footR[i];
-      if (hairI.isEnabled() !== full) { hairI.setEnabled(full); fl.setEnabled(full); fr.setEnabled(full); }
+      active++;
 
       const heading = Math.atan2(pos.nx, pos.nz);
       const sinH = Math.sin(heading), cosH = Math.cos(heading);
@@ -192,39 +209,50 @@ export class Pedestrians {
         mesh.rotation.set(rx, heading, rz || 0);
         mesh.scaling.set(sc * (sx || 1), sc * (sy || 1), sc * (sz || 1));
       };
-      // مشية: فخد بيتأرجح، سمانة بتثني من الركبة، دراع عكس الرجل
       const ph = p.phase + time * p.gaitW;
       const s1 = Math.sin(ph), s2 = Math.sin(ph + Math.PI);
-      const bob = 0.016 * Math.abs(Math.cos(ph));
+      const bob = 0.014 * Math.abs(Math.cos(ph));
       const hipY = HIP_Y + bob, shY = SHOULDER_Y + bob;
-      const lean = 0.05 + 0.02 * Math.sin(ph * 2);
+      const lean = 0.05 + 0.018 * Math.sin(ph * 2);
       const dirY = (a) => -Math.cos(a), dirZ = (a) => -Math.sin(a);
       for (const side of [0, 1]) {
         const sgn = side ? 1 : -1;
         const s = side ? s2 : s1;
-        const a1 = 0.40 * s;                                     // فخد: + ورا
-        const a2 = 0.95 * Math.max(0, Math.sin((side ? ph + Math.PI : ph) + 1.15)); // ركبة تثني لورا
+        const lph = side ? ph + Math.PI : ph;
+        // --- رجل: فخد + سمانة (ركبة) + حذاء
+        const a1 = HIP_SWING * s;
+        const a2 = KNEE_BEND * Math.max(0, Math.sin(lph + 1.15));
         const tx = LEG_X * sgn;
         put(this.inst[side ? 'thighR' : 'thighL'][i], tx, hipY + (THIGH_L / 2) * dirY(a1), (THIGH_L / 2) * dirZ(a1), a1, 0, 1, 1, 1);
         const kY = hipY + THIGH_L * dirY(a1), kZ = THIGH_L * dirZ(a1);
         const a12 = a1 + a2;
         put(this.inst[side ? 'shinR' : 'shinL'][i], tx, kY + (SHIN_L / 2) * dirY(a12), kZ + (SHIN_L / 2) * dirZ(a12), a12, 0, 1, 1, 1);
         const aY = kY + SHIN_L * dirY(a12), aZ = kZ + SHIN_L * dirZ(a12);
-        put(side ? fr : fl, tx, aY - 0.028, aZ + 0.055, a12 * 0.35, 0, 1, 1, 1);
-        // دراع عكس الرجل
-        const aA = -0.42 * s;
-        put(this.inst[side ? 'armR' : 'armL'][i], ARM_X * sgn, shY + (ARM_L / 2) * dirY(aA), (ARM_L / 2) * dirZ(aA), aA, -0.07 * sgn, 1, 1, 1);
+        const footTilt = a12 * 0.35;
+        put(this.inst[side ? 'footR' : 'footL'][i], tx, aY - 0.045, aZ + 0.045, footTilt, 0, 1, 1, 1);
+        put(this.inst[side ? 'soleR' : 'soleL'][i], tx, aY - 0.076, aZ + 0.052, footTilt, 0, 1, 1, 1);
+        // --- دراع: عضد + ساعد (كوع) + إيد
+        const aA = -ARM_SWING * s;
+        const aF = aA - ELBOW;
+        const ax = ARM_X * sgn;
+        put(this.inst[side ? 'upperR' : 'upperL'][i], ax, shY + (UPPER_ARM / 2) * dirY(aA), (UPPER_ARM / 2) * dirZ(aA), aA, -0.05 * sgn, 1, 1, 1);
+        const eY = shY + UPPER_ARM * dirY(aA), eZ = UPPER_ARM * dirZ(aA);
+        put(this.inst[side ? 'foreR' : 'foreL'][i], ax, eY + (FORE_ARM / 2) * dirY(aF), eZ + (FORE_ARM / 2) * dirZ(aF), aF, -0.03 * sgn, 1, 1, 1);
+        const wY = eY + FORE_ARM * dirY(aF), wZ = eZ + FORE_ARM * dirZ(aF);
+        put(this.inst[side ? 'handR' : 'handL'][i], ax, wY + 0.03 * dirY(aF), wZ + 0.03 * dirZ(aF), aF, 0, 1, 1, 1);
       }
-      put(this.inst.hips[i], 0, hipY - 0.02, 0, lean * 0.4, 0, p.build, 1, p.build);
-      put(this.inst.torso[i], 0, hipY + 0.235, 0.005, lean, 0, p.build, 1, p.build);
-      put(this.inst.neck[i], 0, hipY + 0.475, 0.005, lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hips[i], 0, hipY - 0.03, 0, lean * 0.4, 0, p.build, 1, p.build);
+      put(this.inst.torso[i], 0, hipY + 0.24, 0.004, lean, 0, p.build, 1, p.build);
+      put(this.inst.neck[i], 0, hipY + 0.475, 0.004, lean * 0.5, 0, 1, 1, 1);
       put(this.inst.head[i], 0, hipY + 0.585, 0.008, -lean * 0.5, 0, 1, 1, 1);
-      if (full) put(hairI, 0, hipY + 0.625, -0.012, -lean * 0.5, 0, 1, 1, 1);
+      put(this.inst.hair[i], 0, hipY + 0.60, -0.012, -lean * 0.5, 0, 1, 1, 1);
+      // الظل على السطح اللي واقف عليه (كان مدفون ١٫٥ سم تحت الرصيف)
       const bl = this.inst.blob[i];
-      bl.position.set(pos.x, 0.045, pos.z);
+      bl.position.set(pos.x, y0 + 0.008, pos.z);
       bl.rotation.set(0, 0, 0);
       bl.scaling.set(sc, 1, sc);
     }
+    this.active = active;
     if (!this._ms) this._ms = [];
     this._ms.push(performance.now() - _t0);
     if (this._ms.length >= 60) {
