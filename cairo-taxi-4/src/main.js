@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b574';
+const BUILD = 'b575';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -111,8 +111,11 @@ addEventListener('error', (ev) => fail(ev.error || ev.message));
 addEventListener('unhandledrejection', (ev) => fail(ev.reason));
 // شريط التحميل بالنسبة المئوية: الرقم ظاهر جنب اسم المرحلة، مش بس شريط بيتحرك
 const progress = (p, msg) => {
-  // The download bar measured bytes. Rendering phases are shown by name, not a guessed percent.
-  if (p >= 1) barEl.style.width = '100%';
+  /* b575 (مينا): الشريط مش بيرجع لورا أبدًا. التحميل خد أول ٢٥٪، بوابة «ابدأ» ٣٠٪،
+     ومراحل التجهيز بتكمل ٣٠→٩٩، والجاهز ١٠٠. */
+  const pct = p >= 1 ? 100 : Math.round(30 + Math.max(0, Math.min(1, p)) * 69);
+  const cur = parseFloat(barEl.style.width) || 0;
+  barEl.style.width = Math.max(cur, pct) + '%';
   if (msg) bmsgEl.textContent = msg;
 };
 // التحميل على مراحل: كل مرحلة بتسيب فريم للرسم، فالشريط بيتحرك والصفحة مش بتبان معلّقة
@@ -199,7 +202,9 @@ async function boot() {
         if (bo) { bo.style.zIndex = '999'; bo.style.opacity = '1'; bo.style.display = 'flex'; bo.style.pointerEvents = 'auto'; }
       } catch (e) {}
       if (bar) bar.style.width = '30%';
-      if (msg) msg.textContent = t('دوس ابدأ ونحمّل المدينة');
+      if (msg) msg.textContent = t('دوس «ابدأ» عشان نحمّل المدينة');
+      const note = document.getElementById('bootNote');
+      if (note) note.textContent = t('المدينة هتتحمّل بعد الضغط — التحميل بياخد ثواني على الشبكة البطيئة');
       if (!b) return resolve();
       b.classList.add('on');
       b.addEventListener('click', () => { b.classList.remove('on'); resolve(); }, { once: true });

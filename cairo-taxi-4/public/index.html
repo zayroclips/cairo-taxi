@@ -996,7 +996,9 @@ function ct4Load() {
     var src = bundleSrc();
     var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
     function paint(pct, text) {
-      if (bar) bar.style.width = pct + '%';
+      /* b575 (مينا): الشريط كان بيوصل 100٪ أول ما الباندل يخلص وبعدها يرجع 30٪ — قفزة
+         لورا. التحميل بقى بياخد أول ٢٥٪ بس من الشريط، والباقي لمراحل التجهيز. */
+      if (bar) bar.style.width = Math.round(pct * 0.25) + '%';
       if (msg) { msg.textContent = text; msg.dataset.ct4DownloadProgress = '1'; }
     }
     async function inject(blob) {
@@ -1060,7 +1062,7 @@ function ct4Load() {
         if (record.bytes !== total) { retryable = true; throw new Error('Incomplete bundle'); }
         record.complete = true;
         window.ct4BootPhase('bundle-starting');
-        if (bar) bar.style.width = '100%';
+        if (bar) bar.style.width = '26%';
         if (msg) msg.textContent = L('بنشغّل اللعبة…', 'Starting the game…');
         inject(new Blob(chunks, {type:'text/javascript'}));
       } catch (e) {
