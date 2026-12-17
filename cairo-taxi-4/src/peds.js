@@ -34,6 +34,8 @@ const LEG_X = 0.095, ARM_X = 0.205;
 // مشية: رفع الرجل ~١١ سنتي (كان ٢٧ — مارش عسكري)
 const HIP_SWING = 0.22, KNEE_BEND = 0.55, ARM_SWING = 0.30;
 
+/* b572: القطع اللي بتتشال من المشّاي البعيد (أبعد من 20 متر) */
+const LOD_DROP = new Set(['hair', 'neck', 'hips', 'handL', 'handR', 'foreL', 'foreR', 'soleL', 'soleR']);
 const PARTS = ['torso', 'hips', 'neck', 'head', 'hair',
   'upperL', 'upperR', 'foreL', 'foreR', 'handL', 'handR',
   'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'soleL', 'soleR'];
@@ -197,9 +199,16 @@ export class Pedestrians {
       const pos = p.loop.at(p.t);
       const d2 = viewer ? (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 : 0;
       const near = !viewer || d2 <= 70 ** 2;
-      if (near !== p.visible) {
-        p.visible = near;
-        for (const k in this.inst) { const inst = this.inst[k][i]; if (inst) inst.setEnabled(near); }
+      /* b572 (المالك): ميزانية المثلثات — من 20 متر وطالع المشّاي بيخسر القطع اللي مش
+         بتتشاف على المسافة (شعر، رقبة، حوض، إيدين، سواعد، نعل). الشكل على البعد
+         بيفضل مقروء (جسم + راس + فخدين + سمانتين + حذاء) والتكلفة بتقل. */
+      const lod = !viewer || d2 <= 20 * 20;
+      if (near !== p.visible || lod !== p.lod) {
+        p.visible = near; p.lod = lod;
+        for (const k in this.inst) {
+          const inst = this.inst[k][i];
+          if (inst) inst.setEnabled(near && (lod || !LOD_DROP.has(k)));
+        }
       }
       if (!near) continue;
       active++;
