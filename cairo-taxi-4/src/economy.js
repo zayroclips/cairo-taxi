@@ -607,6 +607,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     hitThreshold: HIT_THRESHOLD,
     impactLog: () => impactLog.slice(),
     clearHits: () => { hitLog.length = 0; impactLog.length = 0; },
+    /* b593: سجل الخبطات للفحص — كل خبطة بالسرعة اللي كانت قبلها (beforeKmh) والضرر اللي خدته */
+    impactLog: () => impactLog.slice(-20),
     qaSet: (o) => { if (o && typeof o.fuel === 'number') E.fuel = Math.max(0, Math.min(100, o.fuel)); if (o && typeof o.dmg === 'number') E.dmg = Math.max(0, Math.min(1, o.dmg)); if (o && typeof o.money === 'number') { const d = o.money - jobs.money(); if (jobs.addMoney) jobs.addMoney(d); } }
   };
 }

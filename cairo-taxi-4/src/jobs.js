@@ -915,7 +915,24 @@ export function createJobs(scene, taxi, hud) {
     },
     /* b589 (مينا): العربية كانت بتفوت أول ٤٠ ثانية في لفة ١٨٠° لأنها بتبدأ عكس الراكب.
        main.js بيدي دالة تلف العربية ناحية هدف الاستلام أول ما المشوار يبدأ. */
-    setFaceTo(fn) { faceTo = fn; try { if (J.pick) fn(J.pick.x, J.pick.z); } catch (e) {} return true; },
+    setFaceTo(fn) {
+      faceTo = fn;
+      try { if (J.pick) fn(J.pick.x, J.pick.z); else this.faceNearestWaiting(); } catch (e) {}
+      return true;
+    },
+    /* b593 (مينا): في مسار الشارع مفيش J.pick — اللاعب بيوقف جنب أي راكب. العربية كانت
+       بتفضل على اتجاه البداية والراكب وراها، فبقى بتلف ناحية أقرب راكب مستني. */
+    faceNearestWaiting() {
+      if (!faceTo) return false;
+      const p = pos(); let best = null, bd = 1e9;
+      for (const w of waiting) {
+        if (!w.pick) continue;
+        const d = Math.hypot(w.pick.x - p.x, w.pick.z - p.z);
+        if (d < bd) { bd = d; best = w; }
+      }
+      if (!best) return false;
+      try { faceTo(best.pick.x, best.pick.z); return true; } catch (e) { return false; }
+    },
     facePickupNow() { if (faceTo && J.pick) { try { faceTo(J.pick.x, J.pick.z); return true; } catch (e) {} } return false; },
     startMission(spec) {
         walkAway = null; J.boardWatch = null; paxModel.hide();

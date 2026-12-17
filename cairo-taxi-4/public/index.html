@@ -986,8 +986,10 @@ function ct4Load() {
 
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
   function bundleSrc() {
-    var qa = false;
-    try { qa = new URLSearchParams(location.search).get('qa') === '1'; } catch (e) {}
+    var qa = false, split = false;
+    try { var p = new URLSearchParams(location.search); qa = p.get('qa') === '1'; split = p.get('split') === '1'; } catch (e) {}
+    /* b593: بمسارات مقسومة، الأول بيجي باندل اللوبي الصغير (من غير Babylon) وبعده المدينة. */
+    if (split) return 'menu.' + B + '.js';
     return 'bundle.' + B + (qa ? '.qa' : '') + '.js';
   }
   function start() {

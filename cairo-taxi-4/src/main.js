@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b591';
+const BUILD = 'b593';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -610,7 +610,9 @@ async function boot() {
   lobby = createLobby({
     onScreen: (n) => { if (screens) screens.open(n); },
     screenOpen: () => !!(screens && screens.isOpen && screens.isOpen()),
-    onMode: (m) => {
+    onMode: (m) => applyLobbyMode(m)
+  });
+  function applyLobbyMode(m) {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
       else if (m === 'race') { setTimeout(() => startRace(2), 180); }
@@ -621,8 +623,7 @@ async function boot() {
       else if (m === 'story') startStoryMode();
       else if (m === 'map') openBigMap();
       // 'play' = اقفل اللوبي وكمّل من مكانك
-    }
-  });
+  }
   /* b379: النداء كان بـ{once:true} — يعني مرة واحدة في عمر الصفحة. أي وقفة من النظام
      (خروج من التطبيق/مكالمة/قفل شاشة) كانت بتسيب اللعبة صامتة للأبد. */
   const wakeAudio = () => { if (!audio) return; try { audio.start(); audio.resume && audio.resume(); } catch (e) {} };
@@ -764,7 +765,13 @@ async function boot() {
   /* b574: غلاف التحميل كان بيفضل فوق اللوبي بعد ما اللعبة تجهز (z-index 999 من بوابة
      «ابدأ»). بيتشال هنا — الشاشة البيضا/الغلاف العالق ممنوعين. */
   try { const bo = document.getElementById('boot'); if (bo) { bo.style.display = 'none'; bo.style.zIndex = ''; bo.style.pointerEvents = ''; } } catch (e) {}
-  if(lobby&&!QA_REQUESTED)lobby.open();
+  /* b593: لو الصفحة جاية من باندل اللوبي (?split=1)، اللاعب اختار وضعه خلاص — بننفّذه
+     بدل ما نفتح لوبي تاني فوقه. */
+  if (window.__ct4FromMenu) {
+    const m = window.__ct4Mode || 'play';
+    try { if (lobby) lobby.close(); } catch (e) {}
+    try { applyLobbyMode(m); } catch (e) {}
+  } else if(lobby&&!QA_REQUESTED)lobby.open();
   /* b305: «ابدأ» في شاشة الشرح لازم تدخّل المدينة على طول — كانت بتخفي الشرح بس
      وترجع اللاعب للقائمة الرئيسية (مينا شافتها ٣ مرات على بروفايل نضيف).
      زرار الشرح موجود قبل الباندل، فبيسيب علم على window واللوبي بينفذه أول ما يجهز. */
@@ -1092,6 +1099,9 @@ async function boot() {
     camReset: () => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.camReset) ? window.__ct4.vehicle.camReset() : null,
     place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
+    impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
+    /* b592 (مينا): قياس ارتفاع جسم العربية — 0.79 على الأسفلت، وبيوصل 0.863 في لحظات. */
+    taxiY: () => { try { const t = taxi.body.translation(); return { y: +t.y.toFixed(3), x: +t.x.toFixed(1), z: +t.z.toFixed(1), speed: +(taxi.speed || 0).toFixed(1) }; } catch (e) { return null; } },
     /* b586 (مينا): هوك فحص يزوّد العربية لنقطة الهدف الحالية (استلام أو تسليم) — عشان
        نقدر نتأكد إن الأجرة والبقشيش والمحفظة بيتحدّثوا قدام اللاعب. ?qa=1 بس. */
     qaTeleportToGoal: () => {
