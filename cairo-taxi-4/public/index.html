@@ -1076,6 +1076,12 @@ function ct4Load() {
     window.__ct4Failed = true;
     var btn = document.getElementById('bootRetry');
     if (btn) btn.textContent = 'جرّب تاني · Try again';
+    /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
+       زرار «ابدأ» وهو مش شغال ومش شايف «جرّب تاني». في الفشل الكارت بيتخفي خالص. */
+    ['intro', 'lobby'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { el.hidden = true; el.style.display = 'none'; }
+    });
     var b = document.getElementById('boot'), r = document.getElementById('bootRetry'), n = document.getElementById('bootNote');
     if (b) { b.style.display = 'flex'; b.style.opacity = '1'; }
     if (n && msg) { n.textContent = msg; n.className = 'note on'; }

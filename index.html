@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b548" lang="ar" dir="rtl">
+<html data-build="b549" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -964,7 +964,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b548';
+  var B = 'b549';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1005,7 +1005,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2888118, qa: 2995118 };
+    var bundleSizes = { normal: 2888650, qa: 2995650 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
@@ -1076,6 +1076,12 @@ function ct4Load() {
     window.__ct4Failed = true;
     var btn = document.getElementById('bootRetry');
     if (btn) btn.textContent = 'جرّب تاني · Try again';
+    /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
+       زرار «ابدأ» وهو مش شغال ومش شايف «جرّب تاني». في الفشل الكارت بيتخفي خالص. */
+    ['intro', 'lobby'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { el.hidden = true; el.style.display = 'none'; }
+    });
     var b = document.getElementById('boot'), r = document.getElementById('bootRetry'), n = document.getElementById('bootNote');
     if (b) { b.style.display = 'flex'; b.style.opacity = '1'; }
     if (n && msg) { n.textContent = msg; n.className = 'note on'; }

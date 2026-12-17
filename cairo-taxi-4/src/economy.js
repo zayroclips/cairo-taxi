@@ -254,7 +254,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
      مايجيش غير من الخبطات القوية. النافذة كانت بتسمح بـ٧٠٪ كل ١٠ ثواني.
      بقى: معامل الخبطة ٠٫٠٠١٦ → ٠٫٠٠١٠، وسقف النافذة ٠٫٧٠ → ٠٫٣٥.
      النتيجة على نفس المعادلة: ٥٫٥م/ث (الحد الأدنى) = ٣٪ · ١٠م/ث = ١٠٪ · ١٥م/ث = ٢٢٪. */
-  const DMG_HIT_CAP = 0.22, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.35;
+  /* b549 (مينا/المالك): السقف ٢٢٪ كان بيسطّح الفرق بين خبطة على ٢٨ كم/س وضربة على ٩٠.
+     بقى: ٢٠كم/س ≈ ٣٫٦٪ · ٣٦ ≈ ١٢٪ · ٥٤ ≈ ٢٧٪ · ٧٢ ≈ ٤٨٪ · ٩٠ = ٥٥٪ (سقف الضربة). */
+  const DMG_HIT_CAP = 0.55, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.70;
   const dmgWindow = [];
   const hitLog = [];
   let countedImpacts = 0;
@@ -284,7 +286,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
-    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0010), DMG_WIN_CAP - spentInWin));
+    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, dvReal * dvReal * 0.0012), DMG_WIN_CAP - spentInWin));
     if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
@@ -418,12 +420,19 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         say(msg);
       }
     }
-    if (E.dmg >= 1 && deadT <= 0) { deadT = 3; say(t('العربية باظت! استنى 3 ثواني')); }
+    /* b549 (مينا): العربية كانت بتقف ٣ ثواني وترجع بنص الضرر ببلاش (١٠٠٪ → ٥٠٪)
+       من غير ورشة ولا فلوس. الضرر ما بينزلش غير بالتصليح — العربية بترجع وهي باظة
+       وبتتحرك ببطء لحد ما تتصلّح. */
+    if (E.dmg >= 1 && deadT <= 0) {
+      deadT = 3;
+      say(isEn() ? 'The car broke down — only the workshop can fix it' : 'العربية باظت — الورشة هي اللي تصلّحها');
+      if (hud && hud.toast) hud.toast(isEn() ? 'The car broke down · damage stays 100% until repaired' : 'العربية باظت · الضرر ١٠٠٪ لحد ما تتصلّح', 3200, 'danger', 'dmgdead');
+    }
     if (deadT > 0) {
       deadT -= dt;
       if (deadT <= 0) {
-        deadT = 0; E.dmg = 0.5;
-        if (hud && hud.toast) hud.toast(isEn() ? 'The car runs again · damage 50%' : 'العربية اشتغلت · الضرر 50%', 2600, 'info');
+        deadT = 0;
+        if (hud && hud.toast) hud.toast(isEn() ? 'Limping · repair the car at the workshop' : 'العربية بتمشي بالعافية · صلّحها في الورشة', 2600, 'warn', 'dmgdead');
       }
     }
 
