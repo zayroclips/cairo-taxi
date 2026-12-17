@@ -413,7 +413,11 @@ export function createHUD(opts) {
     const H = window.innerHeight || 0;
     const mp = document.getElementById('ct4map');
     const mr = mp ? mp.getBoundingClientRect() : null;
-    const under = (mr && mr.height > 4 && mr.width > 4) ? Math.round(mr.bottom + 8) : 8;
+    let under = (mr && mr.height > 4 && mr.width > 4) ? Math.round(mr.bottom + 8) : 8;
+    /* b674: سطر المهمة بقى فوق تحت الميني-ماب، فالتوست لازم يقعد تحته مش فوقه */
+    const jb = document.getElementById('job');
+    const jr = jb ? jb.getBoundingClientRect() : null;
+    if (jr && jr.height > 4 && jr.bottom > 0 && jr.bottom < H * 0.6) under = Math.max(under, Math.round(jr.bottom + 6));
     return Math.max(8, Math.min(under, Math.round(H * 0.5)));
   };
   const toastPos = (slot) => (window.innerWidth <= 520)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b673" lang="ar" dir="rtl">
+<html data-build="b674" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -584,7 +584,10 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
      القاعدة القديمة كانت بتحط bottom ثابت فوق الدواسات، فالتوست كان يقع على شيب
      الفلوس والعداد وكارت الزباين — والقياس: ٦2×1٧ و٨٤×11 و11٧×1٤ بكسل. */
   #ct4toast{transform:none !important;}
-  #job{bottom:calc(var(--padBottom, 217px) + 92px) !important;}   /* b568: +70 كان بيدخّل سطر المهمة في شرايط البنزين (11 بكسل تراكب) */
+  /* b674 (المالك): سطر المهمة كان في نص الشاشة على الشمال وبيمرّ فوق الطريق اللي اللاعب
+     باصص عليه — بقى تحت الميني-ماب على طول، والتوست بيقعد تحته. */
+  /* b674: عريض على كامل الشاشة كان بيلمس شيب «3 مشاوير» — رجع ٤٦vw زي الأول */
+  #job{top:202px !important;bottom:auto !important;left:8px !important;right:auto !important;max-width:46vw !important;}
 }
 
 
@@ -989,7 +992,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b673';
+  var B = 'b674';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1034,7 +1037,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2913996, qa: 3024283 };
+    var bundleSizes = { normal: 2914156, qa: 3024443 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
