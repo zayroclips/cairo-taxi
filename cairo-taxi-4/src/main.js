@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b664';
+const BUILD = 'b665';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1020,6 +1020,40 @@ async function boot() {
         pos: (() => { try {
           const p2 = (taxi && taxi.root && taxi.root.position) ? taxi.root.position : null;
           return p2 && isFinite(p2.x) ? { x: Math.round(p2.x * 10) / 10, z: Math.round(p2.z * 10) / 10 } : null;
+        } catch (err) { return null; } })(),
+        /* b665: زاوية العربية + إشارتها + اتجاهها كمتجه — عشان محدش يخمّن الاتفاقية.
+           heading راديان، مداها [0, 2π)، و0 = بتبص ناحية +z، والزيادة بتلف +z ناحية +x
+           (دوران موجب حول محور Y في Babylon = عكس عقارب الساعة لو بصّيت من فوق لتحت +y).
+           dir = (sin(h), cos(h)) = متجه الوحدة اللي العربية بتبص عليه في المستوى x/z. */
+        heading: (() => { try {
+          /* b665: مصدر الزاوية هو كواتيرنيون جسم الفيزيا مش root.rotation.y — الأخير كان
+             بيرجّع 0 والعربية ماشية ناحية +x. yaw من الكواتيرنيون + متجه السرعة الفعلي. */
+          let r2 = taxi && taxi.root ? taxi.root.rotation.y : null;
+          try {
+            const q = taxi && taxi.body && taxi.body.rotation ? taxi.body.rotation() : null;
+            if (q) r2 = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+          } catch (e) {}
+          if (!isFinite(r2)) return null;
+          const h = ((r2 % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          return { rad: Math.round(h * 1000) / 1000, deg: Math.round(h * 180 / Math.PI * 10) / 10,
+                   dir: { dx: Math.round(Math.sin(h) * 1000) / 1000, dz: Math.round(Math.cos(h) * 1000) / 1000 },
+                   zero: '+z', positive: 'toward +x' };
+        } catch (err) { return null; } })(),
+        bearingGoal: (() => { try {
+          const g = (race && race.state && race.state() !== 'idle' && race.nextGate) ? race.nextGate() : (jobs && jobs.goal ? jobs.goal() : null);
+          const p3 = taxi && taxi.root ? taxi.root.position : null;
+          if (!g || !p3) return null;
+          const dx = g.x - p3.x, dz = g.z - p3.z;
+          const b = ((Math.atan2(dx, dz) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          return { rad: Math.round(b * 1000) / 1000, deg: Math.round(b * 180 / Math.PI * 10) / 10, dist: Math.round(Math.hypot(dx, dz) * 10) / 10 };
+        } catch (err) { return null; } })(),
+        speed: (() => { try { const v = taxi && typeof taxi.speed === 'number' ? taxi.speed : null; return v == null ? null : { mps: Math.round(v * 100) / 100, kmh: Math.round(v * 3.6) }; } catch (err) { return null; } })(),
+        /* اتجاه الحركة الفعلي (من سرعة الجسم) — مرجع أكيد لو حصل شك في اتفاقية heading */
+        vel: (() => { try {
+          const lv = taxi && taxi.body && taxi.body.linvel ? taxi.body.linvel() : null;
+          if (!lv) return null;
+          const m = Math.hypot(lv.x, lv.z);
+          return m < 0.2 ? { dx: 0, dz: 0, mps: 0 } : { dx: Math.round(lv.x / m * 1000) / 1000, dz: Math.round(lv.z / m * 1000) / 1000, mps: Math.round(m * 100) / 100 };
         } catch (err) { return null; } })()
       };
     } catch (err) { return { error: String(err && err.message) }; }
