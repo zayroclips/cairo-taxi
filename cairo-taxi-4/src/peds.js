@@ -331,7 +331,10 @@ export class Pedestrians {
         for (let i = 0; i < this.count; i++) {
           const p = this.peds[i];
           const h = p.loop.at(p.t);
-          if (Math.hypot(h.x - car.x, h.z - car.z) > 220) {
+          /* b796 (الإدارة): العتبة كانت ٢٢٠ م والمدى المرئي ٧٠ م — ففي السباق (خط بداية
+             بعيد عن مسارات المشاة) كان الشارع فاضي: ٢٠٠ متولّد و٠ ظاهر. العتبة بقت ١٢٠ م
+             فالمشاة بيتقرّبوا للعربية في كل الأوضاع. */
+          if (Math.hypot(h.x - car.x, h.z - car.z) > 120) {
             const useCross = nearCross.length && Math.random() < 0.6;
             p.loop = useCross ? nearCross[(Math.random() * nearCross.length) | 0] : near[(Math.random() * near.length) | 0];
             p.t = Math.random() * p.loop.len;
