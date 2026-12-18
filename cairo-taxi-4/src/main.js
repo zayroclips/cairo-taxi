@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b776';
+const BUILD = 'b777';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -601,7 +601,7 @@ async function boot() {
   } catch (e) {}
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, eco, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
   /* b531: وضع الفحص ?test=… لازم يشتغل على الإنتاج — النداء هنا بيشتغل في كل بيلد. */
   try { installTestMode({ jobs: () => jobs, taxi: () => taxi, hud: () => hud }); } catch (e) {}
   chals = createChallenges(scene, taxi, hud, jobs, { onNight: (on) => { try { if (on) { todBeforeNight = timeKey; applyTime('night'); } else applyTime(todBeforeNight || 'sunset'); } catch (e) {} }, canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم

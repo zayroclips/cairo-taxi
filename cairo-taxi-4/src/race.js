@@ -107,7 +107,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let elimMode = false, elimOut = [];
   /* b771 (خطة كلود #١٢): سباق بالراكب — الراكب معاك، وتقييمه من نعومة السواقة.
      الإكرامية مكافأة مستقلة (jobs.addMoney) ومش بتلمس معادلة الأجرة. */
-  let paxMode = false, paxDmg0 = 0;
+  let paxMode = false, paxDamage = 0, paxLastDamage = 0, paxResult = null;
+  const currentDamage = () => Math.max(0, Math.min(1, Number(opts.damage?.()) || 0));
+  function samplePaxDamage() {
+    const nowDamage = currentDamage();
+    paxDamage = Math.min(1, paxDamage + Math.max(0, nowDamage - paxLastDamage));
+    paxLastDamage = nowDamage;
+  }
+  const timeLimit = () => CUM.len * Math.max(1, laps) / RACE_CFG.parSpeed * RACE_CFG.hardLimitMul + 12;
   const PAX_TIP_PER_STAR = 12;
   const DRIFT_SEC = 60, DRIFT_K = 0.55, DRIFT_KEY = 'ct4.race.driftbest';
   const readDriftBest = () => { try { const v = Number(localStorage.getItem(DRIFT_KEY)); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
@@ -533,7 +540,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       arrowEl.style.transform = 'translate(-50%, -50%) rotate(' + arrowDeg + 'deg)';
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
     }
-    if (timeEl) { const tt = fmtTime(elapsed); if (timeEl.textContent !== tt) timeEl.textContent = tt; }   // b370: ٦٠ كتابة/ث ← عند التغيّر بس
+    if (timeEl) {
+      const left = timeLimit() - elapsed, warn = paxMode && left <= 30;
+      const tt = warn ? (isEn() ? `Time left ${fmtTime(Math.ceil(left))}` : `فاضل ${fmtTime(Math.ceil(left))}`) : fmtTime(elapsed);
+      if (timeEl.textContent !== tt) timeEl.textContent = tt;
+      timeEl.classList.toggle('race-time-warning', warn);
+    }
   }
 
   function build(n) {
@@ -740,7 +752,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     driftMode = mode === 'drift';
     elimMode = mode === 'elim';
     paxMode = mode === 'pax';
-    if (paxMode) { try { paxDmg0 = (opts.eco && opts.eco.state) ? (opts.eco.state().dmg || 0) : 0; } catch (e) { paxDmg0 = 0; } }
+    paxDamage = 0; paxLastDamage = paxMode ? currentDamage() : 0; paxResult = null;
     elimOut = [];
     if (elimMode) laps = Math.max(3, nLaps || 3);
     if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
@@ -784,6 +796,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (actions) actions.hidden = true;
     if (box) box.classList.remove('cardmode');
     try { document.body.classList.remove('cardup'); } catch (e) {}
+    if (sub) sub.style.whiteSpace = '';
     countdownText();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -892,18 +905,32 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       return { drift: sc, record: recD };
     }
     if (paxMode) {
-      /* b771: التقييم من الضرر اللي اتاخد خلال السباق بس (مش ضرر قديم)، والإكرامية
-         = نجوم × ١٢ ج.م. مفيش جايزة مركز في الوضع ده. */
-      let dmgNow = 0;
-      try { dmgNow = (opts.eco && opts.eco.state) ? (opts.eco.state().dmg || 0) : 0; } catch (e) {}
-      const dmgDelta = Math.max(0, dmgNow - paxDmg0);
-      const stars = Math.max(1, 5 - Math.round(dmgDelta * 10));
-      const tip = stars * PAX_TIP_PER_STAR;
+      // A race is complete only when every gate in every lap was crossed.
+      samplePaxDamage();
+      finishedSeconds = secs;
+      const required = gates.length * laps;
+      const progress = required ? Math.min(1, gatesCrossed / required) : 0;
+      const complete = !dnf && progress === 1;
+      const field = ai.length + 1;
+      const place = complete
+        ? (forcePlace || 1 + finishOrder.filter((id) => id !== 'me').length)
+        : (forcePlace || standings().findIndex((row) => row.you) + 1);
+      const cap = field > 1 && place === field ? 4 : 5;
+      const stars = Math.min(cap, Math.round(5 * progress * (1 - paxDamage)));
+      const tip = complete ? stars * PAX_TIP_PER_STAR : 0;
       if (tip > 0 && jobs && jobs.addMoney) commitReward(jobs.addMoney, tip);
       if (box) { box.hidden = false; box.classList.add('cardmode'); }
       const starsTxt = '★'.repeat(stars) + '☆'.repeat(5 - stars);
       if (big) { big.classList.remove('rnum'); big.style.direction = isEn() ? 'ltr' : 'rtl'; big.innerHTML = (isEn() ? 'Passenger rating' : 'تقييم الراكب') + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + starsTxt + '</span>'; }
-      if (sub) { sub.style.direction = isEn() ? 'ltr' : 'rtl'; sub.textContent = (isEn() ? 'Tip ' : 'إكرامية ') + digits(tip) + (isEn() ? ' EGP' : ' ج.م') + ' · ' + (isEn() ? 'damage ' : 'ضرر ') + digits(Math.round(dmgDelta * 100)) + '%'; }
+      if (sub) {
+        sub.style.direction = isEn() ? 'ltr' : 'rtl'; sub.style.whiteSpace = 'pre-line';
+        const status = complete ? '' : (isEn() ? 'Passenger unhappy · We didn’t arrive' : 'الراكب مش راضي · ما وصلناش');
+        const reason = flags.reason === 'timeout' ? (isEn() ? 'Time is up' : 'الوقت خلص') : '';
+        const checkpoint = (isEn() ? 'Gates ' : 'البوابات ') + digits(gatesCrossed) + '/' + digits(required);
+        const tipText = (isEn() ? 'Tip ' : 'إكرامية ') + digits(tip) + (isEn() ? ' EGP' : ' ج.م');
+        const damageText = (isEn() ? 'Race damage ' : 'ضرر السباق ') + digits(Math.round(paxDamage * 100)) + '%';
+        sub.textContent = [status, reason, checkpoint + ' · ' + damageText, tipText + (place > 0 ? (isEn() ? ' · Place ' : ' · المركز ') + digits(place) + '/' + digits(field) : '')].filter(Boolean).join('\n');
+      }
       if (posEl) { posEl.textContent = ''; posEl.style.display = 'none'; }
       if (timeEl) { timeEl.textContent = ''; timeEl.style.display = 'none'; }
       try { document.body.classList.add('cardup'); } catch (e) {}
@@ -912,7 +939,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (leave) { leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة'; leave.onclick = () => { try { stop(); } catch (e) {} }; }
       if (menuBtn) { menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية'; menuBtn.onclick = () => { try { stop(); opts.onMenu?.(); } catch (e) {} }; }
       if (actions) actions.hidden = false;
-      return { pax: true, stars, tip };
+      paxResult = { pax: true, stars, tip, complete, damage: paxDamage, place, gatesCrossed, required, reason: flags.reason || null };
+      return paxResult;
     }
     const walletBefore=jobs.money();
     finishedSeconds=secs;
@@ -1130,6 +1158,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       /* GO عند ٣٫٠ ث من بداية العد (cd = ١٫٢) — مش عند ٣٫٠ في قيمة cd */
       if (cd <= GO_CD && state === 'count') {
         state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = false;
+        if (paxMode) paxLastDamage = currentDamage();
         try { bumpRaces(); } catch (e) {}
         syncAttempts();
         goShownAt = now();
@@ -1150,15 +1179,15 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     if (state !== 'run') return;
     /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
-    const parSec = CUM.len ? CUM.len * Math.max(1, laps) / RACE_CFG.parSpeed : 0;
-    if (parSec > 0 && elapsed > parSec * RACE_CFG.hardLimitMul + 12) { fail('timeout'); return; }
-    if (firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
+    if (paxMode) samplePaxDamage();
+    if (CUM.len && elapsed >= timeLimit()) { fail('timeout'); return; }
+    if (!paxMode && firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
     if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
     if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
     /* b416: كان السباق بيفضل مفتوح للأبد لو اللاعب وقف مكانه — الخصوم بيخلصوا واللاعب
        بيقعد ينتظر نتيجة مفيش. دلوقتي أول ما الخصوم كلهم يخلصوا، السباق يقفل بخسارة
        وبنفس معادلة الجايزة بتاعة المركز اللي هو فيه. */
-    if (ai.length && CUM.len) {
+    if (!paxMode && ai.length && CUM.len) {
       /* b524 (مراجعة كلود، باج ١): كان بيقارن بطول **لفة واحدة** بينما الخصوم
          بيسجّلوا الخلاص عند laps×الطول — فالسباق كان بيقفل «خسارة» واللاعب لسه
          بيلعب اللفّة التانية. المقارنة بقت بإجمالي السباق. */
@@ -1338,7 +1367,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     cupState,
     startRush: (lapsN) => start(lapsN || 1, 'rush', true),
     paxMode: () => paxMode,
-    finishForQA: (place) => (state === 'run' ? finish(elapsed, place || 0, {}) : null),
+    paxResult: () => paxResult ? { ...paxResult } : null,
     elimMode: () => elimMode,
     elimOut: () => elimOut.slice(),
     eliminateForQA: () => { if (elimMode) { eliminateLast(); return elimOut.slice(); } return null; },
