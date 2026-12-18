@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b699';
+const BUILD = 'b700';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -2986,7 +2986,7 @@ function loop() {
   if (audio) upd('audio', () => {
     let aTaxi = taxi;
     try {
-      const rs = race && race.state ? race.state().state : null;
+      const rs = race && race.state ? race.state() : null;   // b700: نص مش أوبجكت
       if (rs === 'count') {
         const rev = 9 + 5 * Math.sin(performance.now() / 90);
         aTaxi = { speed: rev, boost: taxi.boost };
@@ -3031,7 +3031,8 @@ function loop() {
   }
   /* b699: GO = انتقال العد → الجري. النبضة مرة واحدة لكل بداية سباق. */
   try {
-    const rs = race && race.state ? race.state().state : null;
+    /* b700: race.state() بيرجّع نص، مش أوبجكت — `race.state().state` كان بيطلع undefined فالنبضة عمرها ما اشتغلت */
+    const rs = race && race.state ? race.state() : null;
     if (rs === 'run' && prevRaceState === 'count') fovPulseT = 0.4;
     prevRaceState = rs;
   } catch (e) {}
