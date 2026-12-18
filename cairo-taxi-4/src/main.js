@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b765';
+const BUILD = 'b768';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -693,6 +693,8 @@ async function boot() {
       else if (m === 'race') { setTimeout(() => startRace(1), 180); }
       // b762: تحدي الدريفت — ٦٠ ثانية نقط، من غير خصوم ومفيش فلوس
       else if (m === 'drift') { setTimeout(() => { if (race) race.start(1, 'drift', true); }, 180); }
+      // b766: Elimination — ٣ لفّات، آخر واحد بيطلع
+      else if (m === 'elim') { setTimeout(() => { if (race) race.start(3, 'elim', true); }, 180); }
       else if (m === 'chals') { metaFromLobby = true; if (meta) meta.open('challenges'); }
       else if (m === 'daily') { metaFromLobby = true; if (meta) meta.open('daily'); }
       else if (m === 'garage') { metaFromLobby = true; if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }

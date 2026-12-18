@@ -60,6 +60,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
       lamps(4);
     }
+    if (sub && elimMode) {
+      sub.textContent = isEn()
+        ? `Elimination · lap ${digits(Math.min(lap, laps))}/${digits(laps)} · last one is out · ${digits(ai.filter((a) => !a.out).length + 1)} left`
+        : `إقصاء · لفّة ${digits(Math.min(lap, laps))}/${digits(laps)} · آخر واحد بيطلع · فاضل ${digits(ai.filter((a) => !a.out).length + 1)}`;
+      return;
+    }
     if (sub && driftMode) {
       sub.textContent = isEn()
         ? `Drift Challenge · ${digits(Math.round(driftScore))} pts · ⏱ ${Math.max(0, driftT).toFixed(1)}s`
@@ -90,6 +96,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b762 (خطة كلود #٨): Drift Challenge — ٦٠ ثانية، النقط = زاوية الانزلاق × السرعة.
      مفيش خصوم ومفيش جايزة فلوس: تمرين مهارة بيسجّل أحسن نتيجة. */
   let driftMode = false, driftScore = 0, driftT = 0;
+  /* b766 (خطة كلود #١١): Elimination — آخر واحد في كل لفّة بيطلع، ٣ لفّات. */
+  let elimMode = false, elimOut = [];
   const DRIFT_SEC = 60, DRIFT_K = 0.55, DRIFT_KEY = 'ct4.race.driftbest';
   const readDriftBest = () => { try { const v = Number(localStorage.getItem(DRIFT_KEY)); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
   const writeDriftBest = (v) => { try { localStorage.setItem(DRIFT_KEY, String(Math.round(v))); } catch (e) {} };
@@ -406,7 +414,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const goal = laps * CUM.len;
     for (let i = 0; i < ai.length; i++) {
       const a = ai[i];
-      if (a.finished) continue;        // b352: اللي خلّص ميفضلش بيلف قدام اللاعب
+      if (a.finished || a.out) continue;   // b766: المُقصى مابيكملش
       /* b637: شخصية لكل خصم — خط جانبي، معامل خطأ ثابت، وغَلطة كل ~٢٠ بوابة (١.٦ ث
          سرعة ٨٥٪)، وrubber-band ±٨٪ حسب الفرق مع اللاعب. */
       if (a.lane == null) a.lane = 0;
@@ -437,7 +445,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* الترتيب: تنازلي بالمسافة الحقيقية على المسار. السرعة مش داخلة في الحساب. */
   function standings() {
     const rows = [{ id: 'me', total: myTotal, you: true }];
-    for (let i = 0; i < ai.length; i++) rows.push({ id: 'ai' + i, total: ai[i].total, speed: ai[i].speed });
+    for (let i = 0; i < ai.length; i++) { if (ai[i].out) continue; rows.push({ id: 'ai' + i, total: ai[i].total, speed: ai[i].speed }); }
     rows.sort((a, b) => b.total - a.total);
     return rows;
   }
@@ -679,6 +687,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     ttMode = mode === 'tt';
     rushMode = mode === 'rush';
     driftMode = mode === 'drift';
+    elimMode = mode === 'elim';
+    elimOut = [];
+    if (elimMode) laps = Math.max(3, nLaps || 3);
     if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
     rushT = rushMode ? RUSH_ADD : 0;
     laps = nLaps || 2;
@@ -781,6 +792,28 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (on && heldSince < 0) { heldSince = t; if (tPress < 0) tPress = t; }
     else if (!on) { heldSince = -1; }
   }
+  /* b766: آخر واحد في الترتيب بيطلع — لو اللاعب، السباق بيخلص بالخروج. */
+  function eliminateLast() {
+    const rows = standings();
+    const alive = rows.filter((r) => r.id === 'me' || !(ai[+String(r.id).slice(2)] || {}).out);
+    if (alive.length <= 2) return;
+    const last = alive[alive.length - 1];
+    if (last.id === 'me') {
+      try { if (hud && hud.toast) hud.toast(isEn() ? 'Eliminated — you were last' : 'خرجت — كنت آخر واحد', 4200, 'danger', 'elim'); } catch (e) {}
+      finish(elapsed, alive.length, { dnf: true, reason: 'elim' });   // b768: المركز = آخر واحد، مش ١
+      return;
+    }
+    const k = +String(last.id).slice(2);
+    const a = ai[k];
+    if (!a) return;
+    a.out = true;
+    try { if (a.body) a.body.setEnabled(false); } catch (e) {}
+    try { if (a.cabin) a.cabin.setEnabled(false); } catch (e) {}
+    try { if (a.rb) a.rb.setEnabled(false); } catch (e) {}
+    elimOut.push(k);
+    try { if (hud && hud.toast) hud.toast(isEn() ? ('Eliminated: rival ' + (k + 1)) : ('طلع خصم رقم ' + digits(k + 1)), 3200, 'warn', 'elim'); } catch (e) {}
+  }
+
   function finish(secs=elapsed, forcePlace=0, flags={}) {
     if(state!=='run')return null;
     /* b484 (مراجعة كلود): الحالة كانت بتتكتب 'done' بعد الدفع. لو أي حاجة في نص
@@ -884,8 +917,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const heading = dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
-      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck' }
-      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت' };
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء' };
     const failReason = dnf ? (REASON[flags.reason] || REASON.behind) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
@@ -1100,9 +1133,16 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         idx = 0;
         if (lap >= laps && !driftMode) { finish(elapsed); return; }
         lap++;
-        myLap = lap;   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
+        myLap = lap;
+        if (elimMode) eliminateLast();   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
       }
       highlight();
+    }
+    /* b766: سطر الإقصاء بيتحدّث مع كل طلعة — كان بيفضل على رقم البداية. */
+    if (elimMode && state === 'run' && sub) {
+      sub.textContent = isEn()
+        ? `Elimination · lap ${digits(Math.min(lap, laps))}/${digits(laps)} · last one is out · ${digits(ai.filter((a) => !a.out).length + 1)} left`
+        : `إقصاء · لفّة ${digits(Math.min(lap, laps))}/${digits(laps)} · آخر واحد بيطلع · فاضل ${digits(ai.filter((a) => !a.out).length + 1)}`;
     }
     /* b762: تحدي الدريفت — نقط من زاوية الانزلاق × السرعة، والوقت بيخلص = النتيجة. */
     if (driftMode && state === 'run') {
@@ -1213,6 +1253,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     startCup,
     cupState,
     startRush: (lapsN) => start(lapsN || 1, 'rush', true),
+    elimMode: () => elimMode,
+    elimOut: () => elimOut.slice(),
+    eliminateForQA: () => { if (elimMode) { eliminateLast(); return elimOut.slice(); } return null; },
     driftLeft: () => (driftMode ? +driftT.toFixed(1) : null),
     setDriftLeftForQA: (v) => { if (driftMode) driftT = Math.max(0.1, +v || 0.1); return driftT; },
     driftScore: () => (driftMode ? Math.round(driftScore) : null),
