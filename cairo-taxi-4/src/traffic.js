@@ -239,8 +239,35 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   // b329: عربيات واقفة على الكيرب — آخر عربيات الأسطول بتتقفل مكانها على حرف
   // الرصيف في الشوارع القريبة من اللاعب، بسرعة صفر ومش بتتحرك ولا بتتنقل.
-  const PARKED_COUNT = 12;
+  /* b730: العدد بقى نسبة من الأسطول — ٤–٦ لكل بلوك حوالين اللاعب */
+  const PARKED_COUNT = Math.max(12, Math.round(count * 0.35));
   const parkedCars = [];
+  /* b729 (المالك #٢): وضع عربية واقفة على الكيرب — دالة واحدة بتستخدم في الإنشاء
+     وفي إعادة التوزيع، عشان الواقفين يفضلوا حوالين اللاعب وهو بيتحرك. */
+  function parkAt(c, s0, along) {
+    c.parked = true; c.s = s0; c.axis = s0.axis;
+    const edge = s0.w / 2 - 1.55;
+    c.lane = s0.axis === 'z' ? -c.dir * edge : c.dir * edge;
+    const rng = tRange(s0);
+    let t = Math.max(rng.from, Math.min(rng.to, along));
+    for (let g = 0; g < 10; g++) {
+      let clash = false;
+      for (const o of parkedCars) { if (o !== c && o.s === s0 && Math.abs(o.t - t) < 7.6) { clash = true; break; } }
+      if (!clash) break;
+      t += 7.8;
+    }
+    c.t = Math.max(rng.from, Math.min(rng.to, t));
+    c.base = 0; c.speed = 0;
+    const pos = worldPos(c), ry = heading(c);
+    c.node.position.set(pos.x, 0, pos.z); c.node.rotation.y = ry;
+    if (c.trimNode) { c.trimNode.position.set(pos.x, 0, pos.z); c.trimNode.rotation.y = ry; }
+    if (c.rider) c.rider.setEnabled(false);
+    if (c.rb) {
+      const p3 = { x: pos.x, y: c.hy, z: pos.z }, rot = { x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) };
+      c.rb.setTranslation(p3, true); c.rb.setNextKinematicTranslation(p3);
+      c.rb.setRotation(rot, true); c.rb.setNextKinematicRotation(rot);
+    }
+  }
   {
     const p0 = taxi.root.position;
     const near4 = streetsNear(p0);
@@ -248,29 +275,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       const c = cars[count - 1 - k];
       if (!c) break;
       const s0 = near4[k % near4.length];
-      c.parked = true; c.s = s0; c.axis = s0.axis; c.dir = k % 2 ? 1 : -1;
-      const edge = s0.w / 2 - 1.55;           // على الكيرب، مش في الحارة
-      c.lane = s0.axis === 'z' ? -c.dir * edge : c.dir * edge;
-      const rng = tRange(s0);
+      c.dir = k % 2 ? 1 : -1;
       const along = s0.axis === 'z' ? p0.z : p0.x;
-      let t = Math.max(rng.from, Math.min(rng.to, along + (k - PARKED_COUNT / 2) * 9.5));
-      for (let g = 0; g < 10; g++) {
-        let clash = false;
-        for (const o of parkedCars) { if (o.s === s0 && Math.abs(o.t - t) < 7.6) { clash = true; break; } }
-        if (!clash) break;
-        t += 7.8;
-      }
-      c.t = Math.max(rng.from, Math.min(rng.to, t));
-      c.base = 0; c.speed = 0;
-      const pos = worldPos(c), ry = heading(c);
-      c.node.position.set(pos.x, 0, pos.z); c.node.rotation.y = ry;
-      if (c.trimNode) { c.trimNode.position.set(pos.x, 0, pos.z); c.trimNode.rotation.y = ry; }
-      if (c.rider) c.rider.setEnabled(false);
-      if (c.rb) {
-        const p3 = { x: pos.x, y: c.hy, z: pos.z }, rot = { x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) };
-        c.rb.setTranslation(p3, true); c.rb.setNextKinematicTranslation(p3);
-        c.rb.setRotation(rot, true); c.rb.setNextKinematicRotation(rot);
-      }
+      parkAt(c, s0, along + (k - PARKED_COUNT / 2) * 9.5);
       parkedCars.push(c);
     }
   }
@@ -389,8 +396,37 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     paused = false;
     for (const c of cars) { try { c.node.setEnabled(true); } catch (e) {} if (c.rb) { try { c.rb.setEnabled(true); } catch (e) {} } }
   }
+  let parkT = 0;
   function update(dt) {
     if (paused) return;
+    /* b729 (المالك #٢): الواقفين بيتبعوا اللاعب — أي عربية واقفة أبعد من ١٨٠م
+       بتتنقل لكيرب قريب منه. العدد زي ما هو (١٢) والكثافة حواليه بتزيد. */
+    parkT += dt;
+    if (parkT > 2 && parkedCars.length) {
+      parkT = 0;
+      try {
+        const p0 = taxi.root.position;
+        /* b730: أقرب شارعين للاعب بالمسافة العمودية — قبل كده كان بياخد أي شارع
+           «قريب» فالعربيات الواقفة كانت بتقع على ٥٩م+ (قياس: أقرب واحدة ٥٩م). */
+        const near4 = streetsNear(p0).slice().sort((a, b) => {
+          const da = a.axis === 'z' ? Math.abs(p0.x - a.c) : Math.abs(p0.z - a.c);
+          const db = b.axis === 'z' ? Math.abs(p0.x - b.c) : Math.abs(p0.z - b.c);
+          return da - db;
+        }).slice(0, 2);
+        if (near4.length) {
+          for (let k = 0; k < parkedCars.length; k++) {
+            const c = parkedCars[k];
+            const d = Math.hypot(c.node.position.x - p0.x, c.node.position.z - p0.z);
+            if (d > 140) {
+              const s0 = near4[k % near4.length];
+              c.dir = k % 2 ? 1 : -1;
+              const along = (s0.axis === 'z' ? p0.z : p0.x) + ((k % 5) - 2) * 9.5;
+              parkAt(c, s0, along);
+            }
+          }
+        }
+      } catch (e) {}
+    }
     signalNow += dt;
     const nsGreen = lightPhase(signalNow * 1000);
     if (first) {
