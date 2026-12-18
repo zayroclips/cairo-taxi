@@ -33,7 +33,10 @@ export function createRescue(opts) {
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
   let idleT2 = 0;                    // b685: واقف في نص مشوار من غير أي إدخال
+  let creepRef2 = null;              // b687: زحف مع إدخال — أقل من ٢م في ٨ ثواني
   let lastRescueAtMs = 0, rescueCount = 0;   // b686: حالة الإنقاذ للقراءة من برّه
+  let lastRescueFrom = null, lastRescueTo = null, lastRefused = null;   // b687
+  let lastRescueKind = null, sunkCount = 0;   // b689: سبب آخر نقلة حقيقية (مش من last اللي بيتكتب عليه)
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -73,11 +76,16 @@ export function createRescue(opts) {
   }
 
   // أقرب نقطة فاضية على أي شارع جوّه مسافة maxD (وبعيدة عن مكان العربية بـ minD)
-  function clearSpot(px, pz, maxD, minD) {
+  function clearSpot(px, pz, maxD, minD, goal) {
     /* b606 (المالك): مش كفاية نبعد عن مكان الزنقة — لازم نختار أنضف نقطة.
        بنقيّم كل نقطة على خط منتصف الشارع بعدد الكوليدرات حواليها (أقل = أنضف)،
        وبعدين بالأقرب للاعب. */
+    /* b688 (المالك): اختيار النقطة بقى واعي بالهدف — مش بس أنضف وأقرب نقطة.
+       كان بيرجّع العربية ورا نفسها (٤٥م من الهدف بقت ٦١م). دلوقتي: نقطة بعيدة
+       عن مكان الحشر minD على الأقل، ومش بتقرّب من الهدف أكتر من ٢٠ متر (حماية
+       من القفزة)، وبعد كده نفضّل اللي تقدّمها أحسن. */
     let best = null, bestScore = -1e9;
+    const dNow = goal ? Math.hypot(px - goal.x, pz - goal.z) : 0;
     for (const s of STREETS) {
       const along = s.axis === 'z' ? pz : px;
       const lo = Math.max(s.from + 4, along - maxD), hi = Math.min(s.to - 4, along + maxD);
@@ -88,8 +96,10 @@ export function createRescue(opts) {
         if (d > maxD || d < minD) continue;
         if (!inside(x, z) || !roadClear(x, z)) continue;
         const cl = (opts.clearance ? opts.clearance(x, z) : 0);
-        const score = -cl * 1000 - d;
-        if (score > bestScore) { bestScore = score; best = { x, z, d, axis: s.axis, street: s.ar, cl }; }
+        const dSpot = goal ? Math.hypot(x - goal.x, z - goal.z) : 0;
+        if (goal && dSpot < dNow - 20) continue;   // مفيش نقل بيقرّب أكتر من ٢٠م
+        const score = goal ? (-cl * 1000 - (d * 0.6 + dSpot * 0.4)) : (-cl * 1000 - d);
+        if (score > bestScore) { bestScore = score; best = { x, z, d, axis: s.axis, street: s.ar, cl, dSpot }; }
       }
     }
     return best;
@@ -120,18 +130,23 @@ export function createRescue(opts) {
     const p = taxi.root.position;
     const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
     const fareOn = !!(opts.inFare && opts.inFare());
+    const tripNow = !!(opts.inTrip ? opts.inTrip() : fareOn);   // b688: pickup + drop
+    let gpt = null;
+    try { gpt = (typeof goalPt === 'function') ? goalPt() : null; } catch (e) { gpt = null; }
+    if (gpt && !(isFinite(gpt.x) && isFinite(gpt.z))) gpt = null;
     // وسط المشوار منبعدش اللاعب: أقصى مسافة 45 م. برّه المشوار 80 م.
-    const maxD = fareOn ? 45 : 80;
+    const maxD = fareOn ? 45 : (tripNow ? 60 : 80);
     // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
     // وسط المشوار: نرجّعه لآخر نقطة أسفلت كان عليها (أقرب لهدفه) مش نقطة عشوائية
     let spot = null;
     /* b602 (المالك/مينا): الرجوع كان بيرجّعها لنفس نقطة الوقوف (آخر نقطة أسفلت) فبتتزنق
        تاني بعد ثواني. الإنقاذ التلقائي بقى لازم يبعد ١٠ م على الأقل، والنقطة بتيجي من
        خط منتصف الشارع (clearSpot) — يعني جوّه الطريق مش على الرصيف. */
-    const minAway = reason === 'manual' ? MIN_MOVE : Math.max(MIN_MOVE, 10);
+    /* b687 (المالك): الإنقاذ لازم يبعد العربية عن مكان الحشر ١٥ متر على الأقل */
+    const minAway = reason === 'manual' ? MIN_MOVE : Math.max(MIN_MOVE, 15);
     if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
-    if (!spot) spot = clearSpot(p.x, p.z, maxD, minAway) || clearSpot(p.x, p.z, maxD, 4);
+    if (!spot) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
     /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
@@ -153,9 +168,12 @@ export function createRescue(opts) {
         if (g && isFinite(g.x) && isFinite(g.z)) {
           const dNow = Math.hypot(p.x - g.x, p.z - g.z);
           const dSpot = Math.hypot(spot.x - g.x, spot.z - g.z);
-          if (dSpot < dNow - 2) {
+          /* b687: كان بيرفض أي نقطة أقرب للهدف — فالإنقاذ يرجع لنفس مكان الحشر ويبقى بلا فايدة.
+             بقى يسمح بالاقتراب لحد ٢٥ متر (حماية من القفز الكبير بس، مش من الإنقاذ نفسه). */
+          if (dSpot < dNow - 25) {
             stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0; creepT = 0; creepRef = null; idleT2 = 0;
             lastPos = null; anchor = null;
+            lastRefused = { reason: 'closer-to-goal', dNow: Math.round(dNow), dSpot: Math.round(dSpot), at: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now())) };
             if (hud && hud.toast) hud.toast('مش هقرّبك من غير ما تسوق — لف وارجع للطريق', 3600, 'warn', 'rescue');
             return null;
           }
@@ -163,10 +181,20 @@ export function createRescue(opts) {
       } catch (e) {}
     }
     missTries = 0;
-    const yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
+    let yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
+    /* b687: بعد الإنقاذ العربية بتتوجّه ناحية الهدف (لو فيه هدف) */
+    try {
+      const g = (typeof goalPt === 'function') ? goalPt() : null;
+      if (g && isFinite(g.x) && isFinite(g.z)) {
+        const dx = g.x - spot.x, dz = g.z - spot.z;
+        if (Math.hypot(dx, dz) > 1) yaw = Math.atan2(dx, dz);
+      }
+    } catch (e) {}
     place(spot.x, spot.z, yaw);
     count++;
     stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0; hist = []; histT = 0; nowT = 0;
+    lastRescueKind = reason;
+    lastRescueFrom = { x: from.x, z: from.z }; lastRescueTo = { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 };
     last = { from, to: { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 },
              moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
     log.push(last); if (log.length > 30) log.shift();
@@ -308,7 +336,19 @@ export function createRescue(opts) {
        برّه الطريق. عربية واقفة **جوّه الطريق** في نص مشوار من غير أي إدخال كانت بتقعد
        للأبد (٣٧٩ ثانية مقيسة عند مينا). القاعدة دي مالهاش شرط إدخال:
        مشوار شغّال + سرعة أقل من ١ كم/س + بعيد عن الهدف أكتر من ١٢ م → إنقاذ بعد ١٠ ثواني. */
-    const tripOn = !!(opts.inFare && opts.inFare());
+    /* b687 (المالك): كاشف الزحف — فيه إدخال + تقدّم أقل من ٢ متر في ٨ ثواني + بعيد عن الهدف */
+    const tripOn0 = !!(opts.inTrip ? opts.inTrip() : (opts.inFare && opts.inFare()));
+    if (tripOn0 && !nearGoal && trying) {
+      if (!creepRef2) creepRef2 = { x: p.x, z: p.z, t: 0 };
+      creepRef2.t += dt;
+      if (creepRef2.t >= 8) {
+        const mv = Math.hypot(p.x - creepRef2.x, p.z - creepRef2.z);
+        creepRef2 = { x: p.x, z: p.z, t: 0 };
+        if (mv < 2) { rescue('auto'); return; }
+      }
+      dbg.creep8 = +creepRef2.t.toFixed(1);
+    } else { creepRef2 = null; dbg.creep8 = 0; }
+    const tripOn = tripOn0;
     if (tripOn && !nearGoal) {
       if (sp < 0.28) idleT2 += dt; else idleT2 = 0;
       dbg.idleTrip = +idleT2.toFixed(1);
@@ -347,7 +387,7 @@ export function createRescue(opts) {
       const nr = nearestRoad(p.x, p.z);
       if (nr) {
         place(nr.x, nr.z, nr.axis === 'z' ? 0 : Math.PI / 2);
-        count++;
+        count++; sunkCount++; lastRescueKind = 'sunk';
         last = { from: { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 },
                  to: { x: Math.round(nr.x * 10) / 10, z: Math.round(nr.z * 10) / 10 },
                  moved: Math.round(Math.hypot(nr.x - p.x, nr.z - p.z)), street: nr.street, reason: 'sunk', fare: !!(opts.inFare && opts.inFare()) };
@@ -374,12 +414,19 @@ export function createRescue(opts) {
     /* b686 (المالك/مينا): حالة الإنقاذ الحقيقية بدل تخمين من نص في الـDOM */
     state: () => ({
       armed: !noAuto,
-      inTrip: !!(opts.inFare && opts.inFare()),
+      inTrip: !!(opts.inTrip ? opts.inTrip() : (opts.inFare && opts.inFare())),
+      phase: (() => { try { return opts.phase ? opts.phase() : null; } catch (e) { return null; } })(),
+      lastRescueReason: lastRescueKind,
+      sunkCount,
+      creep8: dbg.creep8 || 0,
       idleSeconds: +idleT2.toFixed(1),
       hardT: +hardT.toFixed(2),
       nearGoal: !!dbg.nearGoal,
       rescueCount,
       lastRescueAgoSec: lastRescueAtMs ? +((performance.now() - lastRescueAtMs) / 1000).toFixed(1) : null,
+      lastRescueFrom, lastRescueTo,
+      lastRescueMoved: (lastRescueFrom && lastRescueTo) ? Math.round(Math.hypot(lastRescueTo.x - lastRescueFrom.x, lastRescueTo.z - lastRescueFrom.z) * 10) / 10 : null,
+      lastRefused,
       threshold: 10
     }),
     noProgFor: () => Math.round(noProgT * 10) / 10,
