@@ -280,6 +280,38 @@ export class Pedestrians {
        (بعيد عن مركز الشارع) عشان مايخرجش جوّه حيطة. لو مفيش مشّاي في المسار مفيش أي
        تأثير على العربية. الفرملة اللي في main.js مش تصادم: مفيش كوليدر ولا دفع ولا ضرر —
        بس تخفيض سرعة لما حد يفضل جوّه مساحة العربية. */
+    /* b724 (الواقعية #١): الحشد بيتبع اللاعب — المشّاي البعيد (أكتر من ٢٢٠م) بيتنقل لمسار
+       قريب من العربية (٣٠–١٥٠م). العدد زي ما هو بالظبط، الكثافة بس بتزيد حيث اللاعب بيبص.
+       من غير أي أصول جديدة ولا زيادة في الباندل. */
+    this.relocT = (this.relocT || 0) + (dt || 0);
+    if (car && this.loops && this.loops.length && this.relocT > 1.5) {
+      this.relocT = 0;
+      const near = [];
+      for (let li = 0; li < this.loops.length; li++) {
+        const lp = this.loops[li];
+        if (!lp || !lp.len) continue;
+        const c = lp.at(lp.len * 0.5);
+        const d = Math.hypot(c.x - car.x, c.z - car.z);
+        /* b725: المسارات اللي قُدّام العربية بس — الكثافة كانت بتزيد حوالين اللاعب
+           لكن ولا واحد في مجال النظر (قياس: ٢٠ مشّاي حواليه، ٠ قدامه). */
+        const ahead = (typeof car.hx === 'number') ? ((c.x - car.x) * car.hx + (c.z - car.z) * car.hz) : d;
+        if (d > 30 && d < 150 && ahead > 5) near.push(lp);
+      }
+      if (near.length) {
+        let moved = 0;
+        for (let i = 0; i < this.count; i++) {
+          const p = this.peds[i];
+          const h = p.loop.at(p.t);
+          if (Math.hypot(h.x - car.x, h.z - car.z) > 220) {
+            p.loop = near[(Math.random() * near.length) | 0];
+            p.t = Math.random() * p.loop.len;
+            p.offX = 0; p.offZ = 0; p.dodging = false;
+            moved++;
+          }
+        }
+        this.relocated = moved;
+      }
+    }
     const carOn = !!(car && car.speed > 1.0 && typeof car.hx === 'number');
     this.inCar = null;
     for (let i = 0; i < this.count; i++) {
