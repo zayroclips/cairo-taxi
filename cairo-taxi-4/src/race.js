@@ -60,6 +60,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
       lamps(4);
     }
+    if (sub && paxMode) {
+      sub.textContent = isEn()
+        ? `Passenger race · the rider is aboard · drive smooth for a bigger tip`
+        : `سباق بالراكب · الراكب معاك · سوّق ناعم عشان الإكرامية تزيد`;
+      return;
+    }
     if (sub && elimMode) {
       sub.textContent = isEn()
         ? `Elimination · lap ${digits(Math.min(lap, laps))}/${digits(laps)} · last one is out · ${digits(ai.filter((a) => !a.out).length + 1)} left`
@@ -98,6 +104,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   let driftMode = false, driftScore = 0, driftT = 0;
   /* b766 (خطة كلود #١١): Elimination — آخر واحد في كل لفّة بيطلع، ٣ لفّات. */
   let elimMode = false, elimOut = [];
+  /* b771 (خطة كلود #١٢): سباق بالراكب — الراكب معاك، وتقييمه من نعومة السواقة.
+     الإكرامية مكافأة مستقلة (jobs.addMoney) ومش بتلمس معادلة الأجرة. */
+  let paxMode = false, paxDmg0 = 0;
+  const PAX_TIP_PER_STAR = 12;
   const DRIFT_SEC = 60, DRIFT_K = 0.55, DRIFT_KEY = 'ct4.race.driftbest';
   const readDriftBest = () => { try { const v = Number(localStorage.getItem(DRIFT_KEY)); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
   const writeDriftBest = (v) => { try { localStorage.setItem(DRIFT_KEY, String(Math.round(v))); } catch (e) {} };
@@ -688,6 +698,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     rushMode = mode === 'rush';
     driftMode = mode === 'drift';
     elimMode = mode === 'elim';
+    paxMode = mode === 'pax';
+    if (paxMode) { try { paxDmg0 = (opts.eco && opts.eco.state) ? (opts.eco.state().dmg || 0) : 0; } catch (e) { paxDmg0 = 0; } }
     elimOut = [];
     if (elimMode) laps = Math.max(3, nLaps || 3);
     if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
@@ -736,6 +748,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (arrowEl) { arrowEl.style.transform = arrowBase + 'rotate(0deg)'; arrowEl.title = ''; }
     if (actions) actions.hidden = true;
     if (box) box.classList.remove('cardmode');
+    try { document.body.classList.remove('cardup'); } catch (e) {}
     countdownText();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -766,6 +779,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try { opts.traffic && opts.traffic.resumeAll && opts.traffic.resumeAll(); } catch (e) {}
     try { document.body.classList.remove('racing'); } catch (e) {}
     if (box) { box.hidden = true; box.classList.remove('cardmode'); }
+    try { document.body.classList.remove('cardup'); } catch (e) {}
     if (actions) actions.hidden = true;
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
     /* b408: توست الاستعادة كان بيفضل ظاهر شوية بعد «ارجع للسواقة» — بيتشال مع الخروج. */
@@ -829,8 +843,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (box) box.hidden = false;
       if (big) { big.classList.remove('rnum'); big.style.direction = isEn() ? 'ltr' : 'rtl'; big.innerHTML = (isEn() ? 'Drift Challenge' : 'تحدي الدريفت') + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + digits(sc) + (isEn() ? ' pts' : ' نقطة') + '</span>'; }
       if (sub) { sub.style.direction = isEn() ? 'ltr' : 'rtl'; sub.textContent = (isEn() ? 'Best: ' : 'أحسن نتيجة: ') + digits(Math.max(prevD, sc)) + (recD ? (isEn() ? ' · new record' : ' · رقم جديد') : ''); }
-      if (posEl) posEl.textContent = '';
-      if (timeEl) timeEl.textContent = '';
+      if (posEl) { posEl.textContent = ''; posEl.style.display = 'none'; }
+      if (timeEl) { timeEl.textContent = ''; timeEl.style.display = 'none'; }
+      try { document.body.classList.add('cardup'); } catch (e) {}
       if (arrowEl) arrowEl.style.display = 'none';
       /* b765 (المالك): الأزرار كانت بتطلع مستطيلات فاضية — نصوصها بتتكتب في آخر finish()
          العادي، وإحنا بنرجع قبلها. بقت تتكتب هنا، وزرار الإعادة بيعيد الدريفت مش سباق عادي. */
@@ -840,6 +855,29 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (actions) actions.hidden = false;
       if (box) box.classList.add('cardmode');
       return { drift: sc, record: recD };
+    }
+    if (paxMode) {
+      /* b771: التقييم من الضرر اللي اتاخد خلال السباق بس (مش ضرر قديم)، والإكرامية
+         = نجوم × ١٢ ج.م. مفيش جايزة مركز في الوضع ده. */
+      let dmgNow = 0;
+      try { dmgNow = (opts.eco && opts.eco.state) ? (opts.eco.state().dmg || 0) : 0; } catch (e) {}
+      const dmgDelta = Math.max(0, dmgNow - paxDmg0);
+      const stars = Math.max(1, 5 - Math.round(dmgDelta * 10));
+      const tip = stars * PAX_TIP_PER_STAR;
+      if (tip > 0 && jobs && jobs.addMoney) commitReward(jobs.addMoney, tip);
+      if (box) { box.hidden = false; box.classList.add('cardmode'); }
+      const starsTxt = '★'.repeat(stars) + '☆'.repeat(5 - stars);
+      if (big) { big.classList.remove('rnum'); big.style.direction = isEn() ? 'ltr' : 'rtl'; big.innerHTML = (isEn() ? 'Passenger rating' : 'تقييم الراكب') + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + starsTxt + '</span>'; }
+      if (sub) { sub.style.direction = isEn() ? 'ltr' : 'rtl'; sub.textContent = (isEn() ? 'Tip ' : 'إكرامية ') + digits(tip) + (isEn() ? ' EGP' : ' ج.م') + ' · ' + (isEn() ? 'damage ' : 'ضرر ') + digits(Math.round(dmgDelta * 100)) + '%'; }
+      if (posEl) { posEl.textContent = ''; posEl.style.display = 'none'; }
+      if (timeEl) { timeEl.textContent = ''; timeEl.style.display = 'none'; }
+      try { document.body.classList.add('cardup'); } catch (e) {}
+      if (arrowEl) arrowEl.style.display = 'none';
+      if (retry) { retry.textContent = isEn() ? 'Race again' : 'السباق تاني'; retry.onclick = () => { try { start(laps, 'pax', true); } catch (e) {} }; }
+      if (leave) { leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة'; leave.onclick = () => { try { stop(); } catch (e) {} }; }
+      if (menuBtn) { menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية'; menuBtn.onclick = () => { try { stop(); opts.onMenu?.(); } catch (e) {} }; }
+      if (actions) actions.hidden = false;
+      return { pax: true, stars, tip };
     }
     const walletBefore=jobs.money();
     finishedSeconds=secs;
@@ -902,6 +940,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
     if (box) { box.hidden = false; box.classList.add('cardmode'); }   // b769: الكارت في نص الشاشة
+    try { document.body.classList.add('cardup'); } catch (e) {}
     const myPlace = myPlaceFixed || (finishOrder.indexOf('me') + 1);
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */
@@ -1255,6 +1294,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     startCup,
     cupState,
     startRush: (lapsN) => start(lapsN || 1, 'rush', true),
+    paxMode: () => paxMode,
     elimMode: () => elimMode,
     elimOut: () => elimOut.slice(),
     eliminateForQA: () => { if (elimMode) { eliminateLast(); return elimOut.slice(); } return null; },

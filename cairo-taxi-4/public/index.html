@@ -371,6 +371,9 @@ body:has(#gashint.on) #dlg{padding-right:102px;}
 #race[hidden], #race .race-actions[hidden]{display:none;}
 /* b769 (المالك): كارت النتيجة في نص الشاشة، مش تحت الهيدر */
 #race.cardmode{justify-content:center;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px);}
+/* b772 (المالك): تعطيل خلفي غامق ورا الكارت + أزرار السواقة متعطّلة وهو ظاهر */
+#race.cardmode{background:rgba(0,0,0,.45);pointer-events:auto;}
+body.cardup #controls{pointer-events:none;opacity:.4;}
 #race .race-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:92vw;pointer-events:auto;flex:0 0 auto;padding:4px 0 6px;}
 #race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
 #race [data-race=retry]{background:#277ed1;}
@@ -899,6 +902,7 @@ body.mapbig #ct4toast{display:none !important;}
           <button class="lsub-b" data-mode="race">سباق</button>
           <button class="lsub-b" data-mode="drift">دريفت</button>
           <button class="lsub-b" data-mode="elim">إقصاء</button>
+          <button class="lsub-b" data-mode="pax">بالراكب</button>
           <button class="lsub-b" data-mode="chals">تحديات</button>
           <button class="lsub-b" data-mode="daily">تحدي يومي</button>
           <button class="lsub-b" data-mode="workshop">الورشة</button>
