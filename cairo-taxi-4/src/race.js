@@ -883,6 +883,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        finish() رميت (دفع/كتابة أفضل زمن)، السباق يفضل 'run' والفريم اللي بعده
        بينادي finish تاني — يعني احتمال دفع مرتين. الحالة بتتقفل هنا فورًا. */
     state='done';
+    goShownAt = 0;
+    lamps(-1);
     /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
     const dnf = !!flags.dnf;
     if (driftMode) {
