@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b698" lang="ar" dir="rtl">
+<html data-build="b734" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -7,7 +7,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- معاينة المشاركة: واتساب/فيسبوك/إكس/تيليجرام -->
+<!-- معاينة المشاركة: واتساب/فيسبوك/إكس/تيليجرام (b717: اتنقلت من index.html المنشور للتمبلت عشان البيلد مايمسحهاش) -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="تاكسي القاهرة 4.0 — Cairo Taxi | ZAYRO CLIPS">
 <meta property="og:description" content="سوّق تاكسي في شوارع القاهرة: مشاوير، سباقات، تحديات، وورشة تعديل. العب في المتصفح على طول.">
@@ -21,7 +21,6 @@
 <meta name="twitter:title" content="تاكسي القاهرة 4.0 — Cairo Taxi | ZAYRO CLIPS">
 <meta name="twitter:description" content="سوّق تاكسي في شوارع القاهرة: مشاوير، سباقات، تحديات، وورشة تعديل. العب في المتصفح على طول.">
 <meta name="twitter:image" content="https://zayroclips.github.io/cairo-taxi/og-image.jpg">
-
 <script>
 /* اللغة قبل أول رسم: الغلاف الثابت (اللوبي/التحميل/شاشة الشرح) مكتوب عربي في الماركب،
    فلازم نقرا ?lang قبل ما المتصفح يرسم أي حاجة. مع ?lang=en بنخفي الصفحة لحد ما
@@ -1016,7 +1015,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b698';
+  var B = 'b734';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1061,7 +1060,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2925612, qa: 3039654 };
+    var bundleSizes = { normal: 2936835, qa: 3051399 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
