@@ -341,10 +341,21 @@ export class Pedestrians {
           /* b796 (الإدارة): العتبة كانت ٢٢٠ م والمدى المرئي ٧٠ م — ففي السباق (خط بداية
              بعيد عن مسارات المشاة) كان الشارع فاضي: ٢٠٠ متولّد و٠ ظاهر. العتبة بقت ١٢٠ م
              فالمشاة بيتقرّبوا للعربية في كل الأوضاع. */
-          if (Math.hypot(h.x - car.x, h.z - car.z) > 120) {
+          if (Math.hypot(h.x - car.x, h.z - car.z) > 85) {
             const useCross = nearCross.length && Math.random() < 0.6;
             p.loop = useCross ? nearCross[(Math.random() * nearCross.length) | 0] : near[(Math.random() * near.length) | 0];
-            p.t = Math.random() * p.loop.len;
+            /* b798 (الإدارة/مينا): التوزيع العشوائي على طول المسار كان بيرمي المشّاي على
+               ٧٠–٢٥٠ م، والمدى المرئي ٧٠ م — فالشارع قدام اللاعب فاضي. بقى المشّاي بيتحط
+               على أقرب نقطة في المسار للعربية + ٣٠–٦٥ م، فأغلبهم في الكادر فعلًا. */
+            let bestS = 0, bestD2 = 1e9;
+            const stepS = Math.max(2, p.loop.len / 24);
+            for (let s2 = 0; s2 < p.loop.len; s2 += stepS) {
+              const q2 = p.loop.at(s2);
+              const dd2 = (q2.x - car.x) * (q2.x - car.x) + (q2.z - car.z) * (q2.z - car.z);
+              if (dd2 < bestD2) { bestD2 = dd2; bestS = s2; }
+            }
+            const offM = 30 + Math.random() * 35;
+            p.t = (bestS + (Math.random() < 0.85 ? offM : -offM) + p.loop.len) % p.loop.len;
             p.offX = 0; p.offZ = 0; p.dodging = false;
             /* مشّاة المعبر بيمشوا أبطأ — اللي بيجري بيعدّي في ثانية ومش بيتشاف */
             if (useCross && p.speed) p.speed = Math.max(0.6, p.speed * 0.7);
@@ -421,9 +432,13 @@ export class Pedestrians {
       else if (viewer) {
         const px = pxPerM * 1.7 * p.scale / (Math.sqrt(d2) || 1);
         const prev = p.lod;
+        /* b799 (مينا/الإدارة): الصندوق (المستوى الخفيف) كان بيبدأ عند ~٦٢ م، فالمشّاي
+           اللي على ٦٢–٧٠ م كان بيبقى صندوق صغير مش بيتشاف — الشارع بيبان فاضي.
+           الصندوق بقى للحالات اللي بره المدى المرئي (px < 12 ≈ ١٢٤ م)، وجوّه الـ٧٠ م
+           المشّاي إما كامل أو متوسط. */
         if (prev === 0) tier = px > 88 ? 0 : 1;
-        else if (prev === 2) tier = px > 34 ? 1 : 2;
-        else tier = px > 118 ? 0 : (px > 24 ? 1 : 2);
+        else if (prev === 2) tier = px > 18 ? 1 : 2;
+        else tier = px > 118 ? 0 : (px > 12 ? 1 : 2);
       }
       if (near !== p.visible || tier !== p.lod) {
         p.visible = near; p.lod = tier;
