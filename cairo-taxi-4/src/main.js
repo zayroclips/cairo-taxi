@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b749';
+const BUILD = 'b752';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1283,10 +1283,9 @@ async function boot() {
       return camOverride;
     },
     camReset: () => { if (!qaActive()) return null; camOverride = null; camMode = 0; return true; },
-    /* b338: عرض سطر المشوار في الـQA — عشان اختبار المؤقت يبقى حتمي من غير سواقة */
-    setJob: (t, ms) => { if (!qaActive()) return null; if (hud && hud.setJob) hud.setJob(t, ms); return hud && hud.jobText ? hud.jobText() : null; },
-    /* b358: توست حقيقي من نفس مسار showToast — للقياس بس (?qa=1) */
-    toast: (t, ms, type) => { if (!qaActive()) return null; try { hud.toast(String(t || 'قيس'), ms || 4000, type || 'warn'); return true; } catch (e) { return null; } },
+    /* b752: اللي كان هنا (camMode/cam/camReset/place/toast) كانوا نسخ مكرّرة جوّه vehicle
+       — والنسخ دي كانت بتفوّض على __ct4.vehicle.* يعني على نفسها، فكانت بتلف على الفاضي.
+       النسخ الحقيقية فوق هي اللي شغالة، وtoast اتنقل بره vehicle (كان مدفون جوّاه). */
     place: (x, z) => {
       if (!qaActive()) return null;
       const px2 = Number(x), pz2 = Number(z);
@@ -1333,11 +1332,6 @@ async function boot() {
     audioProbe: () => (audio ? audio.probe() : null),
     drift: () => qaActive() ? ({ active: taxi.driftActive, angle: taxi.driftAngle, speed: taxi.driftSpeed }) : null,
     input: () => ({ throttle: input.throttle, brake: input.brake, steer: input.steer, handbrake: input.handbrake, turbo: input.turbo, keys: Object.keys(input.keys).filter((k) => input.keys[k]), g: { gas: input.gas || 0, brake: input.gbrake || 0, hand: input.ghand || 0, turbo: input.gturbo || 0, drag: input.drag || 0 }, ctl: getControlsScheme() }),
-    camMode: () => camMode,
-    // b314: نفس الهوكس دي متاحة من فوق كمان (كانت جوه vehicle) — QA بس
-    cam: (az, dist, h) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.cam) ? window.__ct4.vehicle.cam(az, dist, h) : null,
-    camReset: () => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.camReset) ? window.__ct4.vehicle.camReset() : null,
-    place: (x, z) => (window.__ct4 && window.__ct4.vehicle && window.__ct4.vehicle.place) ? window.__ct4.vehicle.place(x, z) : null,
     goal: () => (jobs && jobs.goal ? jobs.goal() : null),
     impacts: () => (eco && eco.impactLog ? eco.impactLog() : null),
     dmgLog: () => (eco && eco.dmgLog ? eco.dmgLog() : null),
@@ -1608,6 +1602,8 @@ async function boot() {
     lobbyClose: () => { if (lobby) lobby.close(); },
     nav: () => { const el = document.getElementById('ct4arrow'); return el ? { on: el.classList.contains('on'), deg: (el.querySelector('svg') || {}).style ? el.querySelector('svg').style.transform : '' } : null; },
     horn: () => doHorn(),
+    /* b358/b752: توست حقيقي من نفس مسار showToast — للقياس بس (?qa=1) */
+    toast: (t, ms, type) => { if (!qaActive()) return null; try { hud.toast(String(t || 'قيس'), ms || 4000, type || 'warn'); return true; } catch (e) { return null; } },
     say: (t) => (audio ? audio.say(t) : null),
     crash: (p) => (audio ? audio.crash(p) : null),
     weather: () => (weather ? weather.state() : null),
