@@ -56,6 +56,47 @@ export class Taxi {
       materials: { body: paint, glass, trim: dark, chrome, tyre: rubber, lamp: headMat, tail: tailMat }
     });
     this.meshes = this.taxi.meshes;
+
+    /* b735 (المالك): تفاصيل خلفية — لافتة تاكسي على السقف، لوحة نمرة، ستريب على
+       الصندوق، ونور خلفي بيلمع عند الفرملة. إضافة مش تعديل: الشكل من برّه زي ما هو. */
+    try {
+      const D = { length: 4.3, width: 1.7, height: 1.46 };
+      const roofY = D.height + 0.02;
+      const signMat = new StandardMaterial('taxiSignMat', scene);
+      signMat.diffuseColor = new Color3(1.0, 0.82, 0.12);
+      signMat.emissiveColor = new Color3(0.85, 0.62, 0.05);
+      const sign = MeshBuilder.CreateBox('taxiSign', { width: 0.62, height: 0.15, depth: 0.30 }, scene);
+      sign.parent = root; sign.position.set(0, roofY + 0.08, 0.12); sign.material = signMat; sign.isPickable = false;
+      const signBase = MeshBuilder.CreateBox('taxiSignBase', { width: 0.66, height: 0.03, depth: 0.34 }, scene);
+      signBase.parent = root; signBase.position.set(0, roofY, 0.12); signBase.material = dark; signBase.isPickable = false;
+      /* لوحة نمرة مصرية على المؤخرة */
+      const plateTex = new DynamicTexture('taxiPlateTex', { width: 256, height: 96 }, scene, false);
+      const pc = plateTex.getContext();
+      pc.fillStyle = '#f4f4ee'; pc.fillRect(0, 0, 256, 96);
+      pc.strokeStyle = '#1b1f24'; pc.lineWidth = 6; pc.strokeRect(4, 4, 248, 88);
+      pc.fillStyle = '#1b1f24'; pc.font = 'bold 52px sans-serif'; pc.textAlign = 'center'; pc.textBaseline = 'middle';
+      pc.fillText('7345', 150, 50);
+      pc.font = 'bold 22px sans-serif'; pc.fillText('CAIRO', 52, 50);
+      plateTex.update();
+      const plateMat = new StandardMaterial('taxiPlateMat', scene);
+      plateMat.diffuseTexture = plateTex; plateMat.specularColor = new Color3(0.1, 0.1, 0.1);
+      const plate = MeshBuilder.CreatePlane('taxiPlate', { width: 0.44, height: 0.16 }, scene);
+      plate.parent = root; plate.position.set(0, 0.60, -D.length / 2 - 0.005); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
+      /* ستريب على الصندوق — يكسر السطح الأبيض */
+      const stripeMat = new StandardMaterial('taxiStripeMat', scene);
+      stripeMat.diffuseColor = new Color3(0.10, 0.12, 0.14);
+      const stripe = MeshBuilder.CreateBox('taxiStripe', { width: 1.42, height: 0.035, depth: 0.02 }, scene);
+      stripe.parent = root; stripe.position.set(0, 0.92, -D.length / 2 + 0.02); stripe.material = stripeMat; stripe.isPickable = false;
+      /* نور خلفي إضافي بيلمع عند الفرملة */
+      this.brakeGlowMat = new StandardMaterial('taxiBrakeGlow', scene);
+      this.brakeGlowMat.diffuseColor = new Color3(0.75, 0.06, 0.05);
+      this.brakeGlowMat.emissiveColor = new Color3(0.35, 0.02, 0.02);
+      for (const sx of [-0.58, 0.58]) {
+        const g = MeshBuilder.CreateBox('taxiBrakeGlow', { width: 0.30, height: 0.13, depth: 0.03 }, scene);
+        g.parent = root; g.position.set(sx, 0.74, -D.length / 2 - 0.005); g.material = this.brakeGlowMat; g.isPickable = false;
+      }
+      this.rearDetails = [sign, signBase, plate, stripe];
+    } catch (e) {}
     this.headMat = headMat; this.tailMat = tailMat; this.paintMat = paint;
     this.wheels = this.taxi.wheels.map((node) => ({ node }));
 
@@ -136,6 +177,7 @@ export class Taxi {
   }
 
   update(dt, inp) {
+    this.braking = !!(inp && (inp.brake > 0 || inp.handbrake));
     const vc = this.vc;
     // السرعة من سرعة الجسم نفسها مسقطة على وش العربية (موجب = لقدام)
     const lv = this.body.linvel();
@@ -402,6 +444,13 @@ export class Taxi {
     }
     if (this.taxi && this.taxi.setWheelLocals) this.taxi.setWheelLocals(locals, steer, spin);
     this.tailMat.emissiveColor = new Color3(0.9, 0.05, 0.05).scale(this.speed > 0.5 ? 1 : 0.45);
+    /* b735: نور خلفي بيلمع عند الفرملة */
+    if (this.brakeGlowMat) {
+      /* b736: `inp` مش في نطاق syncVisual — الفرملة بتتخزن في update */
+      const braking = !!this.braking;
+      const k = braking ? 1 : 0.28;
+      this.brakeGlowMat.emissiveColor.set(0.35 + 0.6 * k, 0.02 + 0.08 * k, 0.02 + 0.06 * k);
+    }
   }
 
   reset() {
