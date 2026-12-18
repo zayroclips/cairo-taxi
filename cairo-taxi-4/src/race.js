@@ -617,9 +617,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function syncAttempts() {
     try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), FULL_RACES); } catch (e) {}
   }
-  function start(nLaps, mode) {
+  function start(nLaps, mode, force) {
     /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
-    if (racesToday() >= FULL_RACES) {
+    /* b704: تحدي الزمن مسموح بعد حد المحاولات — مابيدفعش جايزة مركز أصلًا (ttMode). */
+    if (!force && racesToday() >= FULL_RACES) {
       /* b699 (خطة كلود #6): بدل «تعال بعدين» — عدّاد للسباق الجاي + عرض تحدي الزمن بضغطة. */
       try {
         if (hud && hud.toast) {
@@ -627,7 +628,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
           const msg = isEn()
             ? ('Next race in ' + lbl + ' — tap for Time Trial')
             : ('سباق جاي بعد ' + lbl + ' — دوس هنا لتحدي الزمن');
-          hud.toast(msg, 6000, 'warn', 'racecap', () => { try { start(1, 'tt'); } catch (e) {} });
+          hud.toast(msg, 6000, 'warn', 'racecap', () => { try { start(1, 'tt', true); } catch (e) {} });
         }
       } catch (e) {}
       syncAttempts();
