@@ -6,7 +6,7 @@ License deed: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## Traffic models
 
-The following models were released by Mint under CC0 1.0 Universal. They are independent library assets, not extracted game geometry. Local GLBs are simplified, keep one compressed base-color texture and omit unused texture maps. The Thai tuk tuk is a visual stand-in, not a claim that it is an exact Cairo vehicle.
+The following models were released by Mint under CC0 1.0 Universal. They are independent library assets, not extracted game geometry. b756: the traffic GLBs were replaced with the FULL-quality versions of the same CC0 models (about 19k triangles each, three PBR maps: base colour, ORM, normal). They are simplified locally to ~45% of the triangles and the maps are re-encoded at 512px JPEG, so each car is 430-840KB instead of 1.6-2.2MB. The Thai tuk tuk is a visual stand-in, not a claim that it is an exact Cairo vehicle.
 
 - `1980s-boxy-sedan-lod.glb`: [model and license](https://mint.gg/free-3d-models/1980s-boxy-sedan); [original GLB](https://cdn.mint.gg/owned-artifacts/6dded84be505dbbd23abc4903f2f29f208f91e6af8d09ddb533382c1d571e8fb); original SHA-256 `b5964d0333eceb1c3388382fce8bc650c0cc7add3df2a7767340946fe75a04cb`.
 - `teal-compact-hatchback-lod.glb`: [model and license](https://mint.gg/free-3d-models/teal-compact-hatchback); [original GLB](https://cdn.mint.gg/owned-artifacts/dad48eff30179579d60783af77430167b8331effeb817a29acf9330d67e6f2c1); original SHA-256 `2c76a7b21e214308b4b941ce457a7cd5acee422e5bf0030657a0c7c5e064c62f`.
