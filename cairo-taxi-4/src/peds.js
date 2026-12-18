@@ -286,7 +286,7 @@ export class Pedestrians {
     this.relocT = (this.relocT || 0) + (dt || 0);
     if (car && this.loops && this.loops.length && this.relocT > 1.5) {
       this.relocT = 0;
-      const near = [];
+      const near = [], nearCross = [];
       for (let li = 0; li < this.loops.length; li++) {
         const lp = this.loops[li];
         if (!lp || !lp.len) continue;
@@ -295,7 +295,12 @@ export class Pedestrians {
         /* b725: المسارات اللي قُدّام العربية بس — الكثافة كانت بتزيد حوالين اللاعب
            لكن ولا واحد في مجال النظر (قياس: ٢٠ مشّاي حواليه، ٠ قدامه). */
         const ahead = (typeof car.hx === 'number') ? ((c.x - car.x) * car.hx + (c.z - car.z) * car.hz) : d;
-        if (d > 30 && d < 150 && ahead > 5) near.push(lp);
+        if (d > 30 && d < 150 && ahead > 5) {
+          near.push(lp);
+          /* b728 (المالك): المشّاي في المعبر بيقطع قدامك في وسط الكادر — واحد في
+             المعبر بيساوي عشرة على الرصيف. بنرجّحهم في النقل. */
+          if (lp.w && lp.d && Math.min(lp.w, lp.d) < 4) nearCross.push(lp);
+        }
       }
       if (near.length) {
         let moved = 0;
@@ -303,9 +308,12 @@ export class Pedestrians {
           const p = this.peds[i];
           const h = p.loop.at(p.t);
           if (Math.hypot(h.x - car.x, h.z - car.z) > 220) {
-            p.loop = near[(Math.random() * near.length) | 0];
+            const useCross = nearCross.length && Math.random() < 0.6;
+            p.loop = useCross ? nearCross[(Math.random() * nearCross.length) | 0] : near[(Math.random() * near.length) | 0];
             p.t = Math.random() * p.loop.len;
             p.offX = 0; p.offZ = 0; p.dodging = false;
+            /* مشّاة المعبر بيمشوا أبطأ — اللي بيجري بيعدّي في ثانية ومش بيتشاف */
+            if (useCross && p.speed) p.speed = Math.max(0.6, p.speed * 0.7);
             moved++;
           }
         }
@@ -520,6 +528,8 @@ export function makeLoop(x0, z0, x1, z1) {
   }
   return {
     len,
+    /* b728: أبعاد المستطيل — المعبر بيتعرف بإن أضلاعه ضيقة (٢.٦م) */
+    w: Math.abs(x1 - x0), d: Math.abs(z1 - z0),
     at(t) {
       t = ((t % len) + len) % len;
       for (const s of segs) {
