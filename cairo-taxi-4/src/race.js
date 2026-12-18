@@ -683,7 +683,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try {
       const q0 = CIRCUIT ? CIRCUIT.pts[startIdx] : null;
       if (q0 && taxi && taxi.body) {
-        const yaw0 = Math.atan2(q0.dx, q0.dz);
+        /* b723 (قياس): كانت بتبص على محور الشارع، والبوابة الأولى على ٢٧° يمين —
+           فأول حاجة اللاعب بيعملها لفّة، واللي بيسوق على طول بيخبط في مبنى.
+           العربية بقت تبدأ باصّة على البوابة الأولى. */
+        let yaw0 = Math.atan2(q0.dx, q0.dz);
+        try {
+          const g1 = gates && gates[0];
+          if (g1) { const gx = g1.x - q0.x, gz = g1.z - q0.z; if (Math.hypot(gx, gz) > 1) yaw0 = Math.atan2(gx, gz); }
+        } catch (e) {}
         taxi.body.setTranslation({ x: q0.x, y: 0.85, z: q0.z }, true);
         taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
