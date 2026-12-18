@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b685';
+const BUILD = 'b686';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1540,6 +1540,7 @@ async function boot() {
     }),
     /* b684: قراءة حياة المشوار الحقيقية + إجبار انتهاء الصبر (من jobs) */
     tripLife: () => (qaActive() && jobs && jobs.qaTripLife ? jobs.qaTripLife() : null),
+    rescueState: () => (rescue && rescue.state ? rescue.state() : null),
     expirePatience: () => (qaActive() && jobs && jobs.qaExpirePatience ? jobs.qaExpirePatience() : null),
     setFuel: (n) => { try { if (eco && eco.qaSet) { eco.qaSet({ fuel: Number(n) }); return true; } } catch (e) {} return false; },
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */

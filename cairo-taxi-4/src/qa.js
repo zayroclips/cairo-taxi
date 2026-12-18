@@ -14,7 +14,7 @@ export function initQA(ctx, opts) {
   /* b679 (مينا): نفس أدوات المشاة والبنزين موجودة على __qa كمان — المكان اللي أي حد بيدوّر فيه.
      بتربط نفسها بعد ما __ct4 يتبني (مفيش ترتيب تحميل مضمون). */
   try {
-    const want = ['pedById', 'pedRoad', 'setFuel', 'pedsPos', 'stuckTest', 'tripLife', 'expirePatience'];
+    const want = ['pedById', 'pedRoad', 'setFuel', 'pedsPos', 'stuckTest', 'tripLife', 'expirePatience', 'rescueState'];
     let tries = 0;
     const link = () => {
       const c = window.__ct4;

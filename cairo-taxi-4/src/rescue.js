@@ -33,6 +33,7 @@ export function createRescue(opts) {
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
   let idleT2 = 0;                    // b685: واقف في نص مشوار من غير أي إدخال
+  let lastRescueAtMs = 0, rescueCount = 0;   // b686: حالة الإنقاذ للقراءة من برّه
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -111,6 +112,7 @@ export function createRescue(opts) {
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
     if(reason==='auto'&&noAuto)return null;
+    lastRescueAtMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()); rescueCount++;
     if(reason==='auto'&&opts.isPaused?.())return null;
     /* b358: الـrescue التلقائي كان بيشتغل في العد التنازلي ويرجّع العربية للطريق
        قبل السباق ما يبدأ ويطلّع توست «كنت واقف مكانك». السباق مش مشوار. */
@@ -369,6 +371,17 @@ export function createRescue(opts) {
     tryNow: () => { const before = count; const r = rescue('manual'); return { moved: count !== before, last }; },
     stuckFor: () => Math.round(stuck * 10) / 10,
     debug: () => dbg,
+    /* b686 (المالك/مينا): حالة الإنقاذ الحقيقية بدل تخمين من نص في الـDOM */
+    state: () => ({
+      armed: !noAuto,
+      inTrip: !!(opts.inFare && opts.inFare()),
+      idleSeconds: +idleT2.toFixed(1),
+      hardT: +hardT.toFixed(2),
+      nearGoal: !!dbg.nearGoal,
+      rescueCount,
+      lastRescueAgoSec: lastRescueAtMs ? +((performance.now() - lastRescueAtMs) / 1000).toFixed(1) : null,
+      threshold: 10
+    }),
     noProgFor: () => Math.round(noProgT * 10) / 10,
     winFor: () => ({ t: Math.round(winT * 10) / 10, d: Math.round(winD * 100) / 100, gas: Math.round(gasT * 10) / 10 }),
     flipFor: () => Math.round(flipT * 10) / 10,
