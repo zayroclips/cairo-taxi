@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b681';
+const BUILD = 'b682';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1482,6 +1482,62 @@ async function boot() {
       taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
       return { id: t0.id, ped: { x: +t0.x.toFixed(1), z: +t0.z.toFixed(1) }, car: { x: +px.toFixed(1), z: +pz.toFixed(1) }, dir: { x: t0.nx, z: t0.nz }, roadPeds: list.length, kmh: Number(kmh) || 0 };
     },
+    /* b682 (المالك): أداة حشر حقيقية — تلزق العربية ٠٫٤م من وش مبنى وتدوس وتلف العجلة،
+       وترجع الأرقام بدل التخمين. لازم تتحل بـawait. */
+    stuckTest: (maxSec) => new Promise((resolve) => {
+      try {
+        if (!qaActive()) return resolve({ error: 'qa inactive', hint: 'add ?qa=1' });
+        const c = taxi.root.position;
+        const list = (window.__ct4 && window.__ct4.collidersNear ? window.__ct4.collidersNear(c.x, c.z, 40) : [])
+          .filter((o) => o.name !== 'ground' && o.half && o.half[1] < 8 && o.half[0] > 1.2 && o.half[2] > 1.2);
+        if (!list.length) return resolve({ error: 'no building nearby', hint: 'drive into the city first' });
+        const w = list[0];
+        const half = w.half;
+        /* المكان: على محيط المبنى من ناحية العربية نفسها + ٠٫٤م، والوشّ ناحيته.
+           (الصناديق في المدينة ملفوفة بزاوية، فمحور x مش مضمون — بنستخدم الاتجاه من المركز.) */
+        let dx = c.x - w.x, dz = c.z - w.z;
+        let L = Math.hypot(dx, dz);
+        if (L < 0.5) { dx = 1; dz = 0; L = 1; }
+        dx /= L; dz /= L;
+        const rad = Math.max(half[0], half[2]) + 0.4;
+        const px = w.x + dx * rad, pz = w.z + dz * rad;
+        const yaw = Math.atan2(-dx, -dz);   // ناحية المبنى
+        taxi.body.setTranslation({ x: px, y: 0.9, z: pz }, true);
+        taxi.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+        taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        const g0 = jobs && jobs.goal ? jobs.goal() : null;
+        const dGoal = g0 ? Math.round(Math.hypot(g0.x - px, g0.z - pz)) : null;
+        let t0 = 0;
+        let creepMax = 0, rescuedAt = null, messageShown = '';
+        let before = { x: px, z: pz };
+        const prevDrive = window.__qa ? window.__qa.__drive : null;
+        if (window.__qa) window.__qa.__drive = (inp) => { inp.throttle = 1; inp.brake = 0; inp.steer = 1; };
+        let started = false;
+        const iv = setInterval(() => {
+          const p = taxi.root.position;
+          /* b682: الأساس بياخد من الموضع الفعلي بعد ما الفيزيا تستقر، مش من الإحداثي المطلوب */
+          if (!started) { started = true; before = { x: p.x, z: p.z }; t0 = performance.now(); return; }
+          const dbg2 = (rescue && rescue.debug) ? rescue.debug() : {};
+          if (dbg2 && typeof dbg2.creep === 'number' && dbg2.creep > creepMax) creepMax = dbg2.creep;
+          let ts = [];
+          try { ts = window.__qa && window.__qa.toasts ? window.__qa.toasts() : []; } catch (e) {}
+          const msg = ts.length ? String(ts[ts.length - 1].txt || ts[ts.length - 1].text || '') : '';
+          if (!rescuedAt && msg && /رجّعتك|وقفت مكانك|طريق|stuck|back on/i.test(msg)) { rescuedAt = +((performance.now() - t0) / 1000).toFixed(1); messageShown = msg; }
+          const moved = Math.hypot(p.x - before.x, p.z - before.z);
+          const secs = (performance.now() - t0) / 1000;
+          if (rescuedAt || secs > (Number(maxSec) || 16) || moved > 12) {
+            clearInterval(iv);
+            if (window.__qa) window.__qa.__drive = prevDrive;
+            const p2 = taxi.root.position;
+            resolve({ creepSeconds: +creepMax.toFixed(1), rescuedAt, messageShown,
+              carMovedAfter: +Math.hypot(p2.x - px, p2.z - pz).toFixed(2),
+              distanceToGoalAtStart: dGoal, nearGoal: !!(dbg2 && dbg2.nearGoal),
+              wall: { x: w.x, z: w.z, name: w.name }, start: { x: +px.toFixed(1), z: +pz.toFixed(1) }, waitedSecs: +secs.toFixed(1) });
+          }
+        }, 150);
+      } catch (e) { resolve({ error: String(e && e.message) }); }
+    }),
     setFuel: (n) => { try { if (eco && eco.qaSet) { eco.qaSet({ fuel: Number(n) }); return true; } } catch (e) {} return false; },
     /* b445: أبطأ الأنظمة بالمللي ثانية + سجل النطّات + تكسير المثلثات */
     /* b618: عدّادات الفيزيك + عدد خطوات الفريم — عشان نعرف لو السبب عدد أجسام */

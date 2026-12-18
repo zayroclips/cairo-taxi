@@ -282,7 +282,15 @@ export function createRescue(opts) {
        بـ١–٥ كم/س كانت بتفضل محشورة للأبد. القاعدة: البنزين مضغوط + السرعة أقل من ٥ كم/س
        (١٫٤ م/ث) + مفيش تقدّم حقيقي (أقل من ٦ م في ١٠ ثواني) → إنقاذ بعد ١٠ ثواني.
        الواقف في إشارة باختياره مابيتأثرش: لازم يكون بيدوس. */
-    const creeping = pressing && sp < 1.4;
+    /* b682 (المالك): استثناء الهدف — الركن البطيء عند نقطة الركوب/النزول مش حشر.
+       مفيش إنقاذ زحف جوّه ١٢ متر من الهدف الحالي. */
+    let nearGoal = false;
+    try {
+      const g = opts.goal ? opts.goal() : null;
+      if (g) nearGoal = Math.hypot(g.x - p.x, g.z - p.z) < 12;
+    } catch (e) {}
+    dbg.nearGoal = nearGoal;
+    const creeping = pressing && sp < 1.4 && !nearGoal;
     if (creeping) {
       if (!creepRef) creepRef = { x: p.x, z: p.z, t: 0 };
       creepRef.t += dt;

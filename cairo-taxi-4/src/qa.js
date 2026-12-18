@@ -17,7 +17,7 @@ export function initQA(ctx, opts) {
     const link = () => {
       const c = window.__ct4;
       if (!c) { setTimeout(link, 250); return; }
-      for (const k of ['pedById', 'pedRoad', 'setFuel', 'pedsPos']) {
+      for (const k of ['pedById', 'pedRoad', 'setFuel', 'pedsPos', 'stuckTest']) {
         if (typeof c[k] === 'function' && typeof qa[k] !== 'function') qa[k] = (...a) => c[k](...a);
       }
     };
