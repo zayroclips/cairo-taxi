@@ -300,6 +300,7 @@ export function createHUD(opts) {
   if (sgrp && opts.onPause) {
     const bp = document.createElement('button');
     bp.textContent = '☰';
+    bp.style.marginTop = '6px';   // b737 (مينا): كان بينه وبين ⚙ ٦ بكسل — بقى ١٢
     bp.title = tr('وقفة وقايمة');
     bp.setAttribute('aria-label', tr('إيقاف مؤقت'));
     bp.onclick = () => { closePanel(); opts.onPause(); };

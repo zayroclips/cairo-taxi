@@ -733,7 +733,11 @@ export function buildCity(scene, q, opts = {}) {
   ARCH.forEach((a, ai) => {
     // كل archetype بياخد درجة لون مختلفة (بدون أي draw call زيادة) — التنويع
     // في الشارع جاي من هنا، مش من عدد الميشات
-    const t = facadeTex(scene, { seed: a.seed, floors: a.floors, bays: a.bays, px: facadePx, aspect: a.w / a.h, tone: ai % 15 });
+    /* b738 (المالك): الشبابيك كانت طالعة واحدة كبيرة مموّهة — الأراشيتايب كان باي ٢٦م/٥ =
+       ٥.٢م لكل شباك. البايات والدوار بيحسبوا من المقاس الحقيقي (٢.٨م للباى · ٣م للدور). */
+    const baysN = Math.max(3, Math.round(a.w / 2.8));
+    const floorsN = Math.max(3, Math.round(a.h / 3.0));
+    const t = facadeTex(scene, { seed: a.seed, floors: floorsN, bays: baysN, px: facadePx, aspect: a.w / a.h, tone: ai % 15 });
     t.anisotropicFilteringLevel = mobile ? 2 : 4;
     const material = mat('bm_' + a.id, scene, t, { roughness: 0.88 });
     const m = buildArchetype(scene, a, material, mobile);

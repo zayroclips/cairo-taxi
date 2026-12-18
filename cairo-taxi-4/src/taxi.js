@@ -81,7 +81,7 @@ export class Taxi {
       const plateMat = new StandardMaterial('taxiPlateMat', scene);
       plateMat.diffuseTexture = plateTex; plateMat.specularColor = new Color3(0.1, 0.1, 0.1);
       const plate = MeshBuilder.CreatePlane('taxiPlate', { width: 0.44, height: 0.16 }, scene);
-      plate.parent = root; plate.position.set(0, 0.60, -D.length / 2 - 0.005); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
+      plate.parent = root; plate.position.set(0, 0.72, -D.length / 2 - 0.02); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
       /* ستريب على الصندوق — يكسر السطح الأبيض */
       const stripeMat = new StandardMaterial('taxiStripeMat', scene);
       stripeMat.diffuseColor = new Color3(0.10, 0.12, 0.14);

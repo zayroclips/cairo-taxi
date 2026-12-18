@@ -494,7 +494,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
      شريط الركاب 221–265 (يمين) · سطر المهمة 273+ */
   #eco{left:10px;right:auto;top:auto;transform:none;bottom:calc(222px + env(safe-area-inset-bottom));
        width:auto;min-width:0;max-width:none;flex-direction:column;align-items:flex-start;gap:4px;z-index:23;}
-  #paxToggle{bottom:calc(221px + env(safe-area-inset-bottom)) !important;}
+  /* b737 (مينا): الزرار كان لامس ▲/▼ بـ١ بكسل — ١١ بكسل مسافة دلوقتي */
+  #paxToggle{bottom:calc(232px + env(safe-area-inset-bottom)) !important;}
 }
 @media (max-height:430px) and (orientation:landscape){
   /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
