@@ -312,7 +312,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
-  let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
+  let ai = [], posEl = null, arrowEl = null, arrowGlyph = null, arrowLabel = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
        السبب بالرقم: متابع المسار المدمج (سواقة آلية مثالية) بيعمل متوسط ٦٢ كم/س، وكان أسرع خصم
        ٦٢.٦ كم/س — يعني أسرع خصم = سواقة آلية مثالية، والسباق مستحيل على لاعب موبايل بإيده.
        أسرع خصم بقى أقل من الآلي المثالي بحوالي ٧٪. */
@@ -535,9 +535,16 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const rect = engine.getRenderingCanvas().getBoundingClientRect();
       const x = anchor.z >= 0 && anchor.z <= 1 ? rect.left + anchor.x / w * rect.width : rect.left + rect.width / 2;
       const y = anchor.z >= 0 && anchor.z <= 1 ? rect.top + anchor.y / h * rect.height : rect.top + rect.height * 0.45;
-      arrowEl.style.left = Math.round(Math.max(28, Math.min(innerWidth - 28, x))) + 'px';
+      const arrowX = Math.round(Math.max(28, Math.min(innerWidth - 28, x)));
+      arrowEl.style.left = arrowX + 'px';
       arrowEl.style.top = Math.round(Math.max(132, Math.min(innerHeight * .65, y - 23))) + 'px';
-      arrowEl.style.transform = 'translate(-50%, -50%) rotate(' + arrowDeg + 'deg)';
+      arrowGlyph.style.transform = 'rotate(' + arrowDeg + 'deg)';
+      arrowLabel.hidden = !guide.offRoute;
+      if (guide.offRoute) {
+        const label = isEn() ? 'Back to route' : 'ارجع للمسار';
+        if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
+        arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
+      }
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
     }
     if (timeEl) {
@@ -656,8 +663,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       arrowEl.id = 'raceArrow';
       arrowEl.style.cssText = 'position:fixed;z-index:23;pointer-events:none;' +
         'width:48px;height:48px;border-radius:50%;background:rgba(5,12,18,.86);border:2px solid currentColor;' +
-        'display:none;place-items:center;color:#51ffb1;font:900 32px system-ui;line-height:1;box-shadow:0 2px 12px #000';
-      arrowEl.textContent = '▲';
+        'display:none;place-items:center;transform:translate(-50%, -50%);color:#51ffb1;font:900 32px system-ui;line-height:1;box-shadow:0 2px 12px #000';
+      arrowGlyph = document.createElement('span');
+      arrowGlyph.textContent = '▲';
+      arrowGlyph.setAttribute('aria-hidden', 'true');
+      arrowLabel = document.createElement('span');
+      arrowLabel.className = 'race-guide-label';
+      arrowLabel.hidden = true;
+      arrowEl.append(arrowGlyph, arrowLabel);
       document.body.appendChild(arrowEl);
       timeEl = document.createElement('div');
       timeEl.id = 'raceTime';
@@ -792,7 +805,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
        الأولى، فالقيمة الصح صفر من أول لحظة. */
     arrowDeg = 0;
-    if (arrowEl) { arrowEl.style.transform = 'translate(-50%, -50%) rotate(0deg)'; arrowEl.title = ''; }
+    if (arrowEl) { arrowGlyph.style.transform = 'rotate(0deg)'; arrowLabel.hidden = true; }
     if (actions) actions.hidden = true;
     if (box) box.classList.remove('cardmode');
     try { document.body.classList.remove('cardup'); } catch (e) {}

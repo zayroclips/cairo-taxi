@@ -378,6 +378,8 @@ body.cardup #controls{pointer-events:none;opacity:.4;}
 #race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
 #race [data-race=retry]{background:#277ed1;}
 #race .race-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+#raceArrow .race-guide-label{position:absolute;top:50%;left:calc(100% + 6px);transform:translateY(-50%);font:800 14px/1.25 Cairo,system-ui;color:inherit;background:rgba(20,14,5,.94);padding:6px 8px;border:1px solid currentColor;border-radius:8px;white-space:nowrap;}
+#raceArrow.guide-label-left .race-guide-label{left:auto;right:calc(100% + 6px);}
 #raceTime.race-time-warning{left:auto!important;right:calc(10px + env(safe-area-inset-right,0px));transform:none!important;color:#ffe29a!important;border-color:#cc9339!important;background:rgba(48,30,8,.92)!important;white-space:nowrap;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
