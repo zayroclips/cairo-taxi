@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b761';
+const BUILD = 'b764';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -691,6 +691,8 @@ async function boot() {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
       else if (m === 'race') { setTimeout(() => startRace(1), 180); }
+      // b762: تحدي الدريفت — ٦٠ ثانية نقط، من غير خصوم ومفيش فلوس
+      else if (m === 'drift') { setTimeout(() => { if (race) race.start(1, 'drift', true); }, 180); }
       else if (m === 'chals') { metaFromLobby = true; if (meta) meta.open('challenges'); }
       else if (m === 'daily') { metaFromLobby = true; if (meta) meta.open('daily'); }
       else if (m === 'garage') { metaFromLobby = true; if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }

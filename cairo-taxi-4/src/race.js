@@ -60,6 +60,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
       lamps(4);
     }
+    if (sub && driftMode) {
+      sub.textContent = isEn()
+        ? `Drift Challenge · ${digits(Math.round(driftScore))} pts · ⏱ ${Math.max(0, driftT).toFixed(1)}s`
+        : `تحدي الدريفت · ${digits(Math.round(driftScore))} نقطة · ⏱ ${Math.max(0, driftT).toFixed(1)} ث`;
+      return;
+    }
     if (sub) sub.textContent = rushMode
       ? (isEn() ? `Checkpoint Rush · ⏱ ${Math.max(0, rushT).toFixed(1)}s · ${gates.length} gates · +${RUSH_ADD}s each`
                 : `Checkpoint Rush · ⏱ ${Math.max(0, rushT).toFixed(1)} ث · ${digits(gates.length)} بوابات · +${digits(RUSH_ADD)} ث لكل بوابة`)
@@ -81,6 +87,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b708 (خطة كلود #١٠): Checkpoint Rush — عدّاد بياخد ١٧ ث عند كل بوابة، ولو خلص الوقت السباق بيخلص.
      من غير خصوم (زي Time Trial) وفوق البوابات الموجودة. */
   let rushMode = false, rushT = 0;
+  /* b762 (خطة كلود #٨): Drift Challenge — ٦٠ ثانية، النقط = زاوية الانزلاق × السرعة.
+     مفيش خصوم ومفيش جايزة فلوس: تمرين مهارة بيسجّل أحسن نتيجة. */
+  let driftMode = false, driftScore = 0, driftT = 0;
+  const DRIFT_SEC = 60, DRIFT_K = 0.55, DRIFT_KEY = 'ct4.race.driftbest';
+  const readDriftBest = () => { try { const v = Number(localStorage.getItem(DRIFT_KEY)); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
+  const writeDriftBest = (v) => { try { localStorage.setItem(DRIFT_KEY, String(Math.round(v))); } catch (e) {} };
   /* b714 (خطة كلود #٧): كأس ٣ سباقات — نقاط 10/6/4/2 ومكافأة آخر الكأس.
      الحفظ مفتاح مستقل (ct4.race.cup) — الحفظ في اللعبة مفاتيح مش بلوب بإصدار،
      فإضافة مفتاح جديد بتقرا القديم صفر من غير أي ترحيل يكسر حساب حد. */
@@ -543,7 +555,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       }
       gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
     }
-    if (!ttMode) buildAI(3);
+    if (!ttMode && !driftMode) buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
     rec = []; recAcc = 0; ghostIdx = 0;
     ghostData = null;
@@ -666,6 +678,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     clearTimeout(finishTimer);finishTimer=0;
     ttMode = mode === 'tt';
     rushMode = mode === 'rush';
+    driftMode = mode === 'drift';
+    if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
     rushT = rushMode ? RUSH_ADD : 0;
     laps = nLaps || 2;
     finishOrder = [];
@@ -749,6 +763,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b426 (٨٫٢): الفشل له سبب — والسبب بيظهر في الكارت. */
   let firstRivalAt = 0, manualResets = 0, autoResets = 0;
   function fail(reason) {
+    if (driftMode) return;   // b762: تحدي الدريفت بيخلص بالوقت بس، مش بفشل سباق
     if (state !== 'run') return null;
     return finish(elapsed, 0, { dnf: true, reason });
   }
@@ -774,6 +789,18 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     state='done';
     /* b419 (خطة كلود — قسم ٩): حالة الفشل (DNF) = بدون جايزة وبدون مكافأة سرعة. */
     const dnf = !!flags.dnf;
+    if (driftMode) {
+      const sc = Math.round(driftScore), prevD = readDriftBest(), recD = sc > prevD;
+      if (recD) writeDriftBest(sc);
+      if (box) box.hidden = false;
+      if (big) { big.classList.remove('rnum'); big.style.direction = isEn() ? 'ltr' : 'rtl'; big.innerHTML = (isEn() ? 'Drift Challenge' : 'تحدي الدريفت') + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + digits(sc) + (isEn() ? ' pts' : ' نقطة') + '</span>'; }
+      if (sub) { sub.style.direction = isEn() ? 'ltr' : 'rtl'; sub.textContent = (isEn() ? 'Best: ' : 'أحسن نتيجة: ') + digits(Math.max(prevD, sc)) + (recD ? (isEn() ? ' · new record' : ' · رقم جديد') : ''); }
+      if (posEl) posEl.textContent = '';
+      if (timeEl) timeEl.textContent = '';
+      if (arrowEl) arrowEl.style.display = 'none';
+      if (actions) actions.hidden = false;   // b763: كارت الدريفت لازم يبقى فيه زرار خروج/إعادة
+      return { drift: sc, record: recD };
+    }
     const walletBefore=jobs.money();
     finishedSeconds=secs;
     recordFinish('me', secs);
@@ -1066,11 +1093,22 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       resetGateTracker();
       if (idx >= gates.length) {
         idx = 0;
-        if (lap >= laps) { finish(elapsed); return; }
+        if (lap >= laps && !driftMode) { finish(elapsed); return; }
         lap++;
         myLap = lap;   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
       }
       highlight();
+    }
+    /* b762: تحدي الدريفت — نقط من زاوية الانزلاق × السرعة، والوقت بيخلص = النتيجة. */
+    if (driftMode && state === 'run') {
+      const spD = Math.abs(taxi && typeof taxi.speed === 'number' ? taxi.speed : 0);
+      const angD = Math.abs((taxi && taxi.driftAngle) || 0);
+      if (taxi && taxi.driftActive && spD > 6 && angD > 0.15) driftScore += angD * 57.3 * spD * dt * DRIFT_K;
+      driftT -= dt;
+      if (sub) sub.textContent = isEn()
+        ? `Drift Challenge · ${digits(Math.round(driftScore))} pts · ⏱ ${Math.max(0, driftT).toFixed(1)}s`
+        : `تحدي الدريفت · ${digits(Math.round(driftScore))} نقطة · ⏱ ${Math.max(0, driftT).toFixed(1)} ث`;
+      if (driftT <= 0) { driftT = 0; finish(elapsed); return; }
     }
     /* b708: Checkpoint Rush — الوقت بيخلص = السباق خلص. */
     if (rushMode && state === 'run') {
@@ -1170,6 +1208,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     startCup,
     cupState,
     startRush: (lapsN) => start(lapsN || 1, 'rush', true),
+    driftLeft: () => (driftMode ? +driftT.toFixed(1) : null),
+    setDriftLeftForQA: (v) => { if (driftMode) driftT = Math.max(0.1, +v || 0.1); return driftT; },
+    driftScore: () => (driftMode ? Math.round(driftScore) : null),
+    driftMode: () => driftMode,
     rushLeft: () => (rushMode ? +rushT.toFixed(1) : null),
     rushMode: () => rushMode,
     nextRaceInMs,
