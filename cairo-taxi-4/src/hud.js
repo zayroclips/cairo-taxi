@@ -513,7 +513,7 @@ export function createHUD(opts) {
         const el = document.createElement('div');
         if (i === 0) el.id = 'ct4toast';
         el.style.cssText = toastPos(i) + toastLook() +
-          'z-index:9999;' +
+          'z-index:9999;font-feature-settings:"locl" 0;' +
           'box-shadow:0 6px 22px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;direction:inherit';
         document.body.appendChild(el);
         TOASTS.push({ el, until: 0, pri: -1, timer: 0 });
@@ -539,7 +539,7 @@ export function createHUD(opts) {
     s.el.style.pointerEvents = onTap ? 'auto' : 'none';
     s.el.style.cursor = onTap ? 'pointer' : 'default';
     s.el.style.cssText = toastPos(slot) + toastLook() +
-      'z-index:9999;' +
+      'z-index:9999;font-feature-settings:"locl" 0;' +
       'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
       /* b445: نص طويل (زي نتيجة تحدي: «الاسم · الزمن · ميدالية · مبلغ») كان بيتقصّر
          بـ«…». بقى بيلف سطرين بدل ما يتقطع. */
@@ -925,9 +925,11 @@ export function createHUD(opts) {
         /* b430: النسبة معزولة بـLRI/PDI — من غير كده «100%» بتتقري «%100» في العربي */
         if (fuelLbl) {
           /* b454: تحت ٢٥٪ بيقول أقرب محطة فين — ٣ محطات في مدينة كبيرة واللاعب تايه */
-          /* b679: مسافة المحطة مبتظهرش في الشيب والتوست ظاهر — تحذير واحد في أي لحظة */
-          const fuelToastOn = TOASTS.some((s) => s.group === 'fuel' && s.until > performance.now());
-          const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0 && !fuelToastOn;
+          /* b683 (المالك): مسافة المحطة مبتظهرش في الشيب لمدة ٤ ثواني بعد تحذير البنزين —
+             تحذير واحد في أي لحظة. الاعتماد على وقت التحذير نفسه (fuelWarnAt) مش على حالة
+             التوستات: التوست ممكن يتمدد أو يتلغى، وساعتها القاعدة القديمة كانت بتفشل. */
+          const warnFresh = typeof o.fuelWarnAt === 'number' && (performance.now() - o.fuelWarnAt) < 4000;
+          const low = fv < 25 && typeof o.stationDist === 'number' && o.stationDist >= 0 && !warnFresh;
           const nx = (isEn() ? 'Fuel ' : 'بنزين ') + '\u2066' + Math.round(fv) + '%\u2069' +
             (low ? ' · ' + (isEn() ? 'nearest ' + o.stationDist + ' m' : 'أقرب محطة ' + o.stationDist + ' م') : '');
           if (nx !== fuelTxt) { fuelTxt = nx; fuelLbl.textContent = nx; }

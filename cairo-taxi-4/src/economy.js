@@ -125,6 +125,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   solidN += stationBuild.solidN;
   const stations = stationBuild.list.map((s) => ({ x: s.x, z: s.z, yaw: s.yaw }));
   let nearestStationDist = null;   // b454: مسافة أقرب محطة — بيعرضها الهود لما البنزين يقل
+  /* b683 (المالك): وقت آخر تحذير بنزين. الهود بيستخدمه عشان يخفي «أقرب محطة» من الشيب
+     وقت التحذير بدل ما يعتمد على حالة التوستات (اللي بتفشل لو التوست اتلغى أو اتمدد). */
+  let lastFuelWarnAt = -1e9;
   // ---------- باعة الشارع + موتوسيكلات الدليفري ----------
   const vendorBuild = createVendors(scene, {
     RAPIER: opts && opts.RAPIER, world: opts && opts.world, colliderNames: opts && opts.colliderNames
@@ -422,7 +425,8 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
         /* b679 (المالك): الرقم اللي في التوست كان عتبة (٢٠٪) والشيب بيعرض القيمة الحالية (١٧٪)
            فالمستخدم بيشوف رقمين متناقضين في نفس اللحظة. التوست بقى بيقول العتبة كعتبة،
            والشيب هو الوحيد اللي بيعرض النسبة الحالية + مسافة المحطة (تحذير واحد في أي لحظة). */
-        if (hud && hud.toast) hud.toast(isEn() ? ('Fuel below ' + th + '% — fill up at the nearest station') : ('البنزين قلّ عن ' + th + '٪ — فولّ من أقرب محطة'), 3800, 'warn', 'fuel');
+        lastFuelWarnAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (hud && hud.toast) hud.toast(isEn() ? ('Fuel below ' + th + '% — fill up at the nearest station') : ('البنزين قلّ عن ' + th + '% — فولّ من أقرب محطة'), 3800, 'warn', 'fuel');
         say(isEn() ? ('Fuel below ' + th + '% — fill up at the nearest station') : ('البنزين قلّ عن ' + th + '٪ — فولّ من أقرب محطة'));
       }
     }
@@ -555,7 +559,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (E.fuel < 30 && !hintFuel) { hintFuel = true; say(t('البنزين قل. فيه محطة على الخريطة')); }
 
     hudAcc += dt;
-    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist }); }
+    if (hudAcc > 0.15) { hudAcc = 0; if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt }); }
     /* b371: saveEco كانت بتتنادى ~٧ مرات في الثانية طول السواقة (أعلى كتابة على
        localStorage في اللعبة). الحفظ بقى كل ٤ ثواني، والعمليات المهمة (تفويلة/تصليح/خبطة/
        نهاية مشوار) بتحفظ لوحدها في مكانها. */
@@ -563,11 +567,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     if (saveAcc > 4) { saveAcc = 0; saveEco(); }
   }
 
-  if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist });
+  if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt });
 
   return {
     update,
-    setFuel: (v) => { E.fuel = Math.max(0, Math.min(100, Number(v) || 0)); },
+    setFuel: (v) => {
+      E.fuel = Math.max(0, Math.min(100, Number(v) || 0));
+      /* b683: الدفع الفوري للهود — قبل كده أول قراءة للشيب كانت القيمة القديمة لمدة ~٢ ثانية */
+      try { if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt }); } catch (e) {}
+    },
     setFree: (v) => { E.freeDone = !!v; E.svc = 0; },
     free: () => ({ freeDone: E.freeDone, svc: Math.round(E.svc) }),
     // عدّاد المخالفات واحد بس: نفس عدّاد الـHUD اللي الكارت بيقرأ منه
@@ -606,7 +614,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
          التصليح بيكنسل التعطّل. */
       deadT = 0;
       E.dmg = 0; E.repairs++; saveEco();
-      if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist });
+      if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt });
       return true;
     },
     stationInfo: () => { const i = service(); return i ? { fuel: i.fuel, fuelCost: i.fuelCost, repairCost: i.repairCost } : null; },

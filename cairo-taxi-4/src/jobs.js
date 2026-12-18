@@ -426,7 +426,7 @@ export function createJobs(scene, taxi, hud) {
   }
 
   function board() {
-    J.state = 'drop'; J.leg = 0; J.wasActive = true; J.paid = 0;
+    J.state = 'drop'; J.leg = 0; J.wasActive = true; J.paid = 0; J.outcome = null;
     if(hud.setAbandonTimer)hud.setAbandonTimer(null);
     // العدّاد ميرجعش يظهر غير بعد ما العربية تتحرك بعد الركوب
     J.droveSinceBoard = false;
@@ -523,7 +523,7 @@ export function createJobs(scene, taxi, hud) {
       hud.tripResult({ grade: 'F', fare: 0, tip: 0, combo: 0, total: 0, meters, secs: Math.round((simMs - J.t0) / 1000),
         viols, violDetail, reason: isEn() ? 'Passenger got out — you drove away from the drop-off' : 'الراكب نزل — بعدت عن الوجهة' });
     }
-    J.state = 'done'; J.wait = 2.6; J.idleT = 0;
+    J.state = 'done'; J.wait = 2.6; J.idleT = 0; J.outcome = 'abandoned';   // b683: نهاية مختلفة عن «تم»
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
     const spec = J.spec; J.spec = null;
@@ -539,7 +539,7 @@ export function createJobs(scene, taxi, hud) {
     say(msg);
     try { leavePax(); } catch (e) {}
     const spec = J.spec; J.spec = null;
-    J.state = 'done'; J.wait = 1.6; J.idleT = 0; J.abandonWarned = false;
+    J.state = 'done'; J.wait = 1.6; J.idleT = 0; J.abandonWarned = false; J.outcome = 'towed';   // b683
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
     if (spec && typeof spec.onEnd === 'function') spec.onEnd({ ok: false, late: false, abandoned: true, fare: 0, tip: 0, total: 0 });
@@ -583,7 +583,7 @@ export function createJobs(scene, taxi, hud) {
           : 'خلص الوقت — ' + J.name + ' نزل ومشي من غير ما يدفع'
       });
     }
-    J.state = 'done'; J.wait = 2.6;
+    J.state = 'done'; J.wait = 2.6; J.outcome = 'patience';   // b683: نهاية الصبر مختلفة عن «تم»
     ring.setEnabled(false); pin.setEnabled(false);
     for (const m of chase) m.setEnabled(false);
     const spec = J.spec; J.spec = null;
@@ -623,7 +623,7 @@ export function createJobs(scene, taxi, hud) {
     let combo = 0;
     try { if (bonusHook) combo = Math.max(0, Math.round(bonusHook({ fare, tip, ok: ok !== false, inTime }) || 0)); } catch (e) {}
     const total = fare + tip + combo;
-    money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total;
+    money += total; writeMoney(money); J.trips++; writeTrips(J.trips); J.paid = total; J.outcome = ok === false ? 'failed' : 'delivered';   // b683
     J.lastCompleted = { kind: J.kind, inTime, tip, meters: Math.round(J.meters), ok: ok !== false };
     if (J.trips === 1) {
       // Keep the quoted destinations in sync with the longer range after the first ride.
@@ -888,7 +888,7 @@ export function createJobs(scene, taxi, hud) {
     update,
     money: () => money,
     upd: () => updN, wait: () => J.wait,   // تشخيص: هل الحلقة شغالة، وقيمة عدّاد الانتظار الحالية
-    state: () => ({ state: J.state, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg, lastCompleted: J.lastCompleted }),
+    state: () => ({ state: J.state, outcome: J.outcome || null, kind: J.kind, fare: J.fare, meters: Math.round(J.meters), paid: J.paid, trips: J.trips, money, legs: J.legs.length, leg: J.leg, lastCompleted: J.lastCompleted }),
     setAudio(a) { aud = a; return true; },
     // الهدف بيتقرأ من الوقفة المقفولة نفسها، مش من موضع الحلقة —
     // كده أي حاجة بتلعب في الحلقة ما تقدرش تغيّر وجهة المشوار في عين اللاعب
