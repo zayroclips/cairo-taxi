@@ -798,7 +798,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (posEl) posEl.textContent = '';
       if (timeEl) timeEl.textContent = '';
       if (arrowEl) arrowEl.style.display = 'none';
-      if (actions) actions.hidden = false;   // b763: كارت الدريفت لازم يبقى فيه زرار خروج/إعادة
+      /* b765 (المالك): الأزرار كانت بتطلع مستطيلات فاضية — نصوصها بتتكتب في آخر finish()
+         العادي، وإحنا بنرجع قبلها. بقت تتكتب هنا، وزرار الإعادة بيعيد الدريفت مش سباق عادي. */
+      if (retry) { retry.textContent = isEn() ? 'Drift again' : 'دريفت تاني'; retry.onclick = () => { try { start(1, 'drift', true); } catch (e) {} }; }
+      if (leave) { leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة'; leave.onclick = () => { try { stop(); } catch (e) {} }; }
+      if (menuBtn) { menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية'; menuBtn.onclick = () => { try { stop(); opts.onMenu?.(); } catch (e) {} }; }
+      if (actions) actions.hidden = false;
       return { drift: sc, record: recD };
     }
     const walletBefore=jobs.money();
