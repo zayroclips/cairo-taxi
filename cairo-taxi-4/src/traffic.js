@@ -203,9 +203,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
          كان فاضي دايمًا. بقى مسموح لو بعيد (٩٠م+) عشان تبان عربيات في الكادر
          من غير ما تقفز قدامك. */
       const aheadDot = fx ? (dx * fx.x + dz * fx.z) / d : -1;
-      if (fx && d < 90 && aheadDot > 0.2) continue;
+      if (fx && d < 70 && aheadDot > 0.2) continue;
       /* b734: لو قدام اللاعب وبعيد (٩٠م+) نقبله على طول — ده اللي بيملا الكادر */
-      if (fx && d >= 90 && aheadDot > 0.45) { c.t = Math.max(rng.from, Math.min(rng.to, t)); return c.t; }
+      if (fx && d >= 70 && aheadDot > 0.45) { c.t = Math.max(rng.from, Math.min(rng.to, t)); return c.t; }
       break;
     }
     // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس

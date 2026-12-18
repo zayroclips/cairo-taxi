@@ -795,6 +795,38 @@ export function buildTaxi(BABYLON, scene, opts = {}) {
     endBand.setVerticesData("uv", [0, 0, 0.5, 0, 0.5, 1, 0, 1]);
   }
 
+    /* b757 (المالك): التاكسي كان بيقرا «أبيض ملسا» من بعيد — ضفنا خطّين أسود على
+       الجناب فوق الشريط المتحرك، ورقم على الباب قدام. نفس أسلوب تاكسي القاهرة. */
+    const stripeMat = mk('taxi-stripe-mat', COLORS.trim);
+    stripeMat.backFaceCulling = false;   // b758: الـquad ممكن يتلف للداخل — من غير كده مش بيبان
+    for (const sd of [-1, 1]) {
+      // b757: الخطوط والرقم لازم يقعوا على سطح الجنب نفسه — قسنا نص عرض الجسم
+      // عند الارتفاع ده على طول العربية وخدنا أكبر قيمة + ٢٠مم برّه.
+      const sideX = (yMid) => {
+        let m = 0;
+        for (let z = -1.6; z <= 1.6; z += 0.1) { const v = bodySideX(z, yMid); if (v > m) m = v; }
+        return sd * (m + 0.022);
+      };
+      const xr = sideX(0.90);
+      for (const yy of [[0.815, 0.855], [0.875, 0.915]]) {
+        const yLo = yy[0], yHi = yy[1];
+        const cs = sd > 0
+          ? [{ x: xr, y: yLo, z: 1.66 }, { x: xr, y: yLo, z: -1.66 }, { x: xr, y: yHi, z: -1.66 }, { x: xr, y: yHi, z: 1.66 }]
+          : [{ x: xr, y: yLo, z: -1.66 }, { x: xr, y: yLo, z: 1.66 }, { x: xr, y: yHi, z: 1.66 }, { x: xr, y: yHi, z: -1.66 }];
+        attach(quad(BABYLON, 'taxi-stripe', cs, scene)).material = stripeMat;
+      }
+      const numMat = mk('taxi-doornum' + (sd > 0 ? 'L' : 'R'), '#ffffff');
+      numMat.diffuseTexture = textTexture(BABYLON, scene, 'doornum' + (sd > 0 ? 'L' : 'R'), opts.plate || '7345',
+        { w: 128, h: 96, bg: COLORS.plate, fg: '#141414', size: 58, hmirror: sd < 0 });
+      numMat.emissiveColor = new BABYLON.Color3(0.07, 0.07, 0.07);
+      numMat.backFaceCulling = false;
+      const xn = sideX(1.02), zA = 1.05, zB = 0.45;
+      const dc = sd > 0
+        ? [{ x: xn, y: 0.93, z: zA }, { x: xn, y: 0.93, z: zB }, { x: xn, y: 1.06, z: zB }, { x: xn, y: 1.06, z: zA }]
+        : [{ x: xn, y: 0.93, z: zB }, { x: xn, y: 0.93, z: zA }, { x: xn, y: 1.06, z: zA }, { x: xn, y: 1.06, z: zB }];
+      attach(quad(BABYLON, 'taxi-doornum', dc, scene)).material = numMat;
+    }
+
     // black rocker panel under the doors
     const rocker = attach(
       sideStrip(

@@ -161,7 +161,7 @@ export function createMinimap(opts) {
     const vw = Math.min(window.innerWidth, window.innerHeight);
     /* b468 (المالك): ٩٢ بكسل كانت بتعرض المدينة كلها في ٩٢ بكسل — مستحيل تبان خريطة.
        ١٣٢ على الموبايل و١٥٦ على الديسكتوب، والـdpr لحد ٢٫٥ عشان الخطوط تفضل حادة. */
-    const s = big ? Math.round(Math.min(vw * 0.70, window.innerHeight * 0.35)) : (window.innerWidth < 520 ? 132 : 156);
+    const s = big ? Math.round(Math.min(vw * 0.70, window.innerHeight * 0.35)) : (window.innerWidth < 520 ? 99 : 117);
     return s;
   }
 
