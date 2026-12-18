@@ -201,6 +201,13 @@ export class Pedestrians {
      المشاة في الإعداد ومفيش حاجة بتتغيّر فعلاً. بقت بتنادي setCount الحقيقي. */
   setActorCount(n) { return { actors: this.setCount(n), active: this.active || 0 }; }
 
+  /* b797: مسارات إضافية بعد البناء — بتستخدمها الحلبة عشان شارع السباق يبقى فيه ناس. */
+  addLoops(list) {
+    if (!list || !list.length) return this.loops ? this.loops.length : 0;
+    for (const l of list) if (l && l.len) this.loops.push(l);
+    return this.loops.length;
+  }
+
   /* b786 (فحص): تثبيت مستوى الـLOD لقياس تكلفة كل مستوى لوحده */
   forceTier(n) { this._forceTier = (n === null || n === undefined) ? null : (n | 0); return this._forceTier; }
 
@@ -319,7 +326,7 @@ export class Pedestrians {
         /* b725: المسارات اللي قُدّام العربية بس — الكثافة كانت بتزيد حوالين اللاعب
            لكن ولا واحد في مجال النظر (قياس: ٢٠ مشّاي حواليه، ٠ قدامه). */
         const ahead = (typeof car.hx === 'number') ? ((c.x - car.x) * car.hx + (c.z - car.z) * car.hz) : d;
-        if (d > 30 && d < 150 && ahead > 5) {
+        if (d > 25 && d < 250 && ahead > 5) {
           near.push(lp);
           /* b728 (المالك): المشّاي في المعبر بيقطع قدامك في وسط الكادر — واحد في
              المعبر بيساوي عشرة على الرصيف. بنرجّحهم في النقل. */

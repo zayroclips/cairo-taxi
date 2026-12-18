@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b796';
+const BUILD = 'b797';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -603,6 +603,27 @@ async function boot() {
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+
+  /* b797 (الإدارة): شارع الحلبة كان فاضي من المشاة — مسارات المشاة في المدينة مش على
+     طريق الحلبة. بنضيف مسارات على حافة طريق الحلبة نفسه (شريط ٢٫٦ م على الجانب)،
+     فالمشاة بيتوزّعوا عليه وقت السباق زي أي شارع. */
+  try {
+    const cm = race && race.circuitForMap ? race.circuitForMap() : null;
+    if (cm && cm.pts && cm.pts.length > 12 && peds && peds.addLoops) {
+      const made = [], P = cm.pts;
+      for (let i2 = 0; i2 + 8 < P.length; i2 += 8) {
+        const a = P[i2], b = P[i2 + 8];
+        if (!a || !b) continue;
+        const off = ((a.roadW || 14) / 2) + 1.8;
+        const ox = (a.dz || 0) * off, oz = -(a.dx || 0) * off;
+        const ax = a.x + ox, az = a.z + oz, bx = b.x + ox, bz = b.z + oz;
+        if (Math.abs(ax - bx) < 8 && Math.abs(az - bz) < 8) continue;
+        if (Math.abs(ax - bx) >= Math.abs(az - bz)) made.push(makeLoop(Math.min(ax, bx), az, Math.max(ax, bx), az + 2.6));
+        else made.push(makeLoop(ax, Math.min(az, bz), ax + 2.6, Math.max(az, bz)));
+      }
+      if (made.length) { peds.addLoops(made); try { console.log('[ct4] circuit ped loops=' + made.length); } catch (e) {} }
+    }
+  } catch (e) {}
   /* b531: وضع الفحص ?test=… لازم يشتغل على الإنتاج — النداء هنا بيشتغل في كل بيلد. */
   try { installTestMode({ jobs: () => jobs, taxi: () => taxi, hud: () => hud }); } catch (e) {}
   chals = createChallenges(scene, taxi, hud, jobs, { onNight: (on) => { try { if (on) { todBeforeNight = timeKey; applyTime('night'); } else applyTime(todBeforeNight || 'sunset'); } catch (e) {} }, canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
