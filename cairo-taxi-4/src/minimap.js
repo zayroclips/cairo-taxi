@@ -582,6 +582,7 @@ export function createMinimap(opts) {
 
   function drawDynamic() {
     const reserved=[];
+    let activeRaceGate = null;
     /* b679 (المالك): وقت السباق الميني-ماب مكنش فيه مسار ولا بوابات — اللاعب مش عارف يروح فين
        غير سهم عايم فوق المباني. بنرسم خط الحلبة + نقط البوابات فوق خريطة الشوارع. */
     try {
@@ -598,11 +599,13 @@ export function createMinimap(opts) {
         for (let i = 0; i < rt.pts.length; i++) { const x = px(rt.pts[i].x), z = pz(rt.pts[i].z); if (i) g.lineTo(x, z); else g.moveTo(x, z); }
         g.closePath(); g.stroke();
         if (rt.gates) {
-          for (const q of rt.gates) {
-            const x = px(q.x), z = pz(q.z);
+          for (let i = 0; i < rt.gates.length; i++) {
+            if (i === rt.activeGate) continue;
+            const q = rt.gates[i];
             g.fillStyle = '#ffd166'; g.strokeStyle = 'rgba(6,12,20,.9)'; g.lineWidth = 1.6 * dpr;
-            g.beginPath(); g.arc(x, z, 3.6 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.beginPath(); g.arc(px(q.x), pz(q.z), 3.6 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
           }
+          activeRaceGate = rt.gates[rt.activeGate];
         }
         g.restore();
       }
@@ -801,6 +804,13 @@ export function createMinimap(opts) {
       g.beginPath();g.arc(xx,yy,r,0,Math.PI*2);g.fill();g.stroke();
       g.fillStyle='#ffffff';
       g.beginPath();g.arc(xx,yy,r*0.34,0,Math.PI*2);g.fill();
+    }
+
+    const marker = activeRaceGate;
+    if (marker) {
+      const pad = 8 * dpr, x = Math.max(pad, Math.min(W - pad, px(marker.x))), z = Math.max(pad, Math.min(H - pad, pz(marker.z)));
+      g.fillStyle = '#51ffb1'; g.strokeStyle = '#071a16'; g.lineWidth = 2 * dpr;
+      g.beginPath(); g.arc(x, z, 5.5 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
     }
 
     // الاسم الحالي في الوضع الكبير

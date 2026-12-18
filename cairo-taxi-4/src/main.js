@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b773';
+const BUILD = 'b776';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -613,7 +613,7 @@ async function boot() {
   if (jobs && jobs.setAudio) jobs.setAudio(audio);
   eco = createEconomy(scene, taxi, hud, jobs, { RAPIER, world, colliderNames, clipRect: clipToStreets, blocks: city.BLOCKS,
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
-  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), inTrip: () => { try { const st = jobs && jobs.state ? jobs.state().state : ''; return st === 'pickup' || st === 'drop' || st === 'chase'; } catch (e) { return false; } }, phase: () => { try { return jobs.state().state; } catch (e) { return null; } }, isRace: () => !!(race && race.state && race.state() !== 'idle'), clearance: (x, z) => clearanceAt(x, z), goal: () => { try { return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
+  rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), inTrip: () => { try { const st = jobs && jobs.state ? jobs.state().state : ''; return st === 'pickup' || st === 'drop' || st === 'chase'; } catch (e) { return false; } }, phase: () => { try { return jobs.state().state; } catch (e) { return null; } }, isRace: () => !!(race && race.state && race.state() !== 'idle'), clearance: (x, z) => clearanceAt(x, z), goal: (position) => { try { if (race?.state() === 'run') return race.guideToGate(position); return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });
   meta = createMeta(jobs, taxi, { race: () => race, daily: () => daily, damage: () => eco.state().dmg, workshopRepair: () => eco.workshopRepair(), onOpen: () => hud.hideToastGroup('drive-tip'), onMainMenu: () => goMainMenu(), onClose: () => { if (metaFromLobby) { metaFromLobby = false; goLobby(); } }, onPlayChallenge: (id) => { if (chals && chals.start) chals.start(id); } });
   daily = createDaily({ jobs, eco, taxi, turbo, hud, onTap: () => (meta ? meta.open('challenges') : (chals && chals.open())) });

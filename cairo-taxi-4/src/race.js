@@ -1,3 +1,4 @@
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { saveKey } from './qa-mode.js';
 import { now } from './clock.js';
 // السباق: بوابات ولفّات وعدّاد وقت وأفضل زمن (من 3.1.0: game.js race)
@@ -304,7 +305,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
-  let ai = [], posEl = null, arrowBase = 'translateX(-50%) translateX(-64px) ', arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
+  let ai = [], posEl = null, arrowEl = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
        السبب بالرقم: متابع المسار المدمج (سواقة آلية مثالية) بيعمل متوسط ٦٢ كم/س، وكان أسرع خصم
        ٦٢.٦ كم/س — يعني أسرع خصم = سواقة آلية مثالية، والسباق مستحيل على لاعب موبايل بإيده.
        أسرع خصم بقى أقل من الآلي المثالي بحوالي ٧٪. */
@@ -339,7 +340,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const a = CIRCUIT.pts[i % n], b = CIRCUIT.pts[(i + 1) % n];
     const seg = Math.max(1e-6, CUM.cum[i + 1] - CUM.cum[i]);
     const f = (d - CUM.cum[i]) / seg;
-    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz, i };
+    return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, dx: a.dx, dz: a.dz, roadW: a.roadW, i };
   }
 
   /* مسافة العربية الحقيقية على المسار من خط البداية (مع اللفّات) */
@@ -473,7 +474,28 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const m = Math.floor(tenths / 600), s2 = (tenths - m * 600) / 10;
     return m + ':' + (s2 < 10 ? '0' : '') + s2.toFixed(1);   // b370: قاعدة i18n — الـHUD لاتيني دايمًا
   }
-  function paintPos(dt) {
+  // Project onto only the leg leading to the active gate. A straight bearing can point across buildings.
+  function guideToGate(p = taxi.root.position) {
+    const g = gates[idx];
+    if (!g || !CIRCUIT || !CUM.len) return null;
+    const start = CUM.cum[startIdx];
+    const from = start + (idx ? gates[idx - 1].lapDistance : 0), to = start + g.lapDistance;
+    let best = Infinity, at = from, closest = null;
+    const near = Math.hypot(g.x - p.x, g.z - p.z);
+    for (let d = from; d < to; d += 5) {
+      const end = Math.min(to, d + 5), a = circuitPointAt(d), b = circuitPointAt(end);
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const f = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const x = a.x + f * dx, z = a.z + f * dz, dist = (x - p.x) ** 2 + (z - p.z) ** 2;
+      if (dist < best) { best = dist; at = d + f * (end - d); closest = { x, z }; }
+    }
+    const offRoute = best > 12 ** 2;
+    const past = (p.x - g.x) * g.dx + (p.z - g.z) * g.dz >= 0;
+    const target = offRoute && closest ? closest : (past && to - at < 8 ? circuitPointAt(Math.max(from, to - 14)) : circuitPointAt(Math.min(to, at + 13)));
+    return { x: target.x, z: target.z, offRoute, near };
+  }
+
+  function paintPos(dt, guide) {
     if (!posEl) return;
     /* b435 (خطة ٨٫٢): كان المركز بيتحسب ويتكتب كل فريم — يوميض مع كل تقارب بين عربيتين.
        بقى: حساب كل ٠٫١ ث، وكتابة بس لما المركز الجديد يثبت ٠٫٢٥ ث. */
@@ -496,19 +518,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (arrowEl) arrowEl.style.display = running ? 'grid' : 'none';
     if (timeEl) timeEl.style.display = running ? 'block' : 'none';
     if (!running) return;
-    // سهم للبوابة الجاية: زاوية بين اتجاه العربية واتجاه البوابة + المسافة بالمتر
-    const g = gates[idx];
-    if (g && taxi && taxi.root) {
-      const p = taxi.root.position;
-      const tx = g.x - p.x, tz = g.z - p.z;
-      const f = taxi.root.forward;
-      const fx = f ? f.x : 0, fz = f ? f.z : 1;
-      const cross = fz * tx - fx * tz, dot = fx * tx + fz * tz;
-      arrowDeg = Math.round(Math.atan2(cross, dot) * 180 / Math.PI);
-      if (arrowEl) {
-        arrowEl.style.transform = arrowBase + 'rotate(' + arrowDeg + 'deg)';
-        arrowEl.title = Math.round(Math.hypot(tx, tz)) + ' m';
-      }
+    const camera = scene.activeCamera;
+    if (guide && arrowEl && camera) {
+      const p = taxi.root.position, f = camera.getForwardRay(1).direction, right = camera.getDirection(Vector3.Right());
+      const tx = guide.x - p.x, tz = guide.z - p.z;
+      arrowDeg = Math.round(Math.atan2(right.x * tx + right.z * tz, f.x * tx + f.z * tz) * 180 / Math.PI);
+      const engine = scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
+      const anchor = Vector3.Project(new Vector3(p.x, p.y + 2.45, p.z), Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
+      const rect = engine.getRenderingCanvas().getBoundingClientRect();
+      const x = anchor.z >= 0 && anchor.z <= 1 ? rect.left + anchor.x / w * rect.width : rect.left + rect.width / 2;
+      const y = anchor.z >= 0 && anchor.z <= 1 ? rect.top + anchor.y / h * rect.height : rect.top + rect.height * 0.45;
+      arrowEl.style.left = Math.round(Math.max(28, Math.min(innerWidth - 28, x))) + 'px';
+      arrowEl.style.top = Math.round(Math.max(132, Math.min(innerHeight * .65, y - 23))) + 'px';
+      arrowEl.style.transform = 'translate(-50%, -50%) rotate(' + arrowDeg + 'deg)';
+      arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
     }
     if (timeEl) { const tt = fmtTime(elapsed); if (timeEl.textContent !== tt) timeEl.textContent = tt; }   // b370: ٦٠ كتابة/ث ← عند التغيّر بس
   }
@@ -536,7 +559,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const GATE_FRACS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
     for (let i = 0; i < count; i++) {
       const frac = count === GATE_FRACS.length ? GATE_FRACS[i] : (i + 1) / count;
-      const q = CIRCUIT ? circuitPointAt(CUM.cum[startIdx] + frac * CUM.len) : { x: 0, z: 0 };
+      const at = CUM.cum[startIdx] + frac * CUM.len;
+      const q = CIRCUIT ? circuitPointAt(at) : { x: 0, z: 0, dx: 0, dz: 1 };
+      if (CIRCUIT) {
+        // At a turn, use both sides of the gate so its plane spans the path through the corner.
+        const a = circuitPointAt(at - 5), b = circuitPointAt(at + 5);
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len > 0.1) { q.dx = (b.x - a.x) / len; q.dz = (b.z - a.z) / len; }
+      }
       /* b355: البوابة كانت حلقة/عمود نور. بقت **إطار على عرض الطريق**: عمودين على
          حرف الأسفلت + عارضة فوق على ارتفاع ٥م، مدموجين في ميش واحد (درو كول واحد). */
       const gyaw = Math.atan2(q.dx, q.dz);
@@ -550,6 +580,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
          رجعنا نرسمها بإطار أبيض + اتساع الشرط لعرض الإطار نفسه. */
       const isFinishGate = (i === count - 1);
       const POST = 0.55, PH = 5.6, BAR_H = 0.6;
+      let landmark = null;
       let gateMesh = null, mat = null;
       {
         const parts = [];
@@ -570,8 +601,19 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         mat.emissiveColor = isFinishGate ? new Color3(0.95, 1, 0.95) : new Color3(0.2, 0.75, 1); mat.diffuseColor = new Color3(0, 0, 0);
         mat.disableLighting = true; mat.alpha = 0.85; gateMesh.material = mat; gateMesh.isPickable = false; gateMesh.__ct4OwnMat = true;
         meshes.push(gateMesh);
+        const ring = MeshBuilder.CreateTorus('raceGateMarker' + i, { diameter: 4.8, thickness: 0.5, tessellation: 24 }, scene);
+        ring.rotation.x = Math.PI / 2;
+        ring.rotation.y = gyaw;
+        ring.position.set(q.x, 8.3, q.z);
+        const mast = MeshBuilder.CreateBox('raceGateBeam' + i, { width: .46, height: 20, depth: .46 }, scene);
+        mast.position.set(q.x, 20.7, q.z);
+        const lm = new StandardMaterial('raceGuideMat' + i, scene);
+        lm.emissiveColor = new Color3(.17, 1, .46); lm.disableLighting = true;
+        ring.material = mast.material = lm; ring.__ct4OwnMat = true;
+        ring.isPickable = mast.isPickable = false;
+        landmark = [ring, mast]; meshes.push(ring, mast);
       }
-      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
+      gates.push({ x: q.x, z: q.z, ring: gateMesh, mat, landmark, dx: q.dx, dz: q.dz, halfW, lapDistance: frac * CUM.len });
     }
     if (!ttMode && !driftMode) buildAI(3);
     myTotal = 0; myLap = 1; lastP = 0;
@@ -600,11 +642,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         'padding:3px 12px;font:800 15px Cairo,system-ui;color:#eaf4ff;direction:ltr;display:none';
       arrowEl = document.createElement('div');
       arrowEl.id = 'raceArrow';
-      const arrowPos = (window.innerWidth || 0) < 600 ? 'top:160px;left:158px;' : 'top:96px;left:50%;transform:translateX(-50%) translateX(-64px);';
-      arrowBase = (window.innerWidth || 0) < 600 ? '' : 'translateX(-50%) translateX(-64px) ';
-      arrowEl.style.cssText = 'position:fixed;' + arrowPos + 'z-index:23;' +
-        'width:44px;height:44px;border-radius:50%;background:rgba(8,14,22,.78);border:1px solid rgba(120,190,255,.35);' +
-        'display:none;place-items:center;color:#7ee0ff;font:800 20px Cairo,system-ui';
+      arrowEl.style.cssText = 'position:fixed;z-index:23;pointer-events:none;' +
+        'width:48px;height:48px;border-radius:50%;background:rgba(5,12,18,.86);border:2px solid currentColor;' +
+        'display:none;place-items:center;color:#51ffb1;font:900 32px system-ui;line-height:1;box-shadow:0 2px 12px #000';
       arrowEl.textContent = '▲';
       document.body.appendChild(arrowEl);
       timeEl = document.createElement('div');
@@ -665,6 +705,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function resetGateTracker() { lastAlong = null; }
   function highlight() {
     for (let i = 0; i < gates.length; i++) {
+      for (const mesh of gates[i].landmark || []) mesh.setEnabled(i === idx);
       if (!gates[i].mat) continue;
       if (i === gates.length - 1) continue;   // بوابة النهاية بيفضل لونها الأبيض
       const on = i === idx;
@@ -720,14 +761,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     try {
       const q0 = CIRCUIT ? CIRCUIT.pts[startIdx] : null;
       if (q0 && taxi && taxi.body) {
-        /* b723 (قياس): كانت بتبص على محور الشارع، والبوابة الأولى على ٢٧° يمين —
-           فأول حاجة اللاعب بيعملها لفّة، واللي بيسوق على طول بيخبط في مبنى.
-           العربية بقت تبدأ باصّة على البوابة الأولى. */
-        let yaw0 = Math.atan2(q0.dx, q0.dz);
-        try {
-          const g1 = gates && gates[0];
-          if (g1) { const gx = g1.x - q0.x, gz = g1.z - q0.z; if (Math.hypot(gx, gz) > 1) yaw0 = Math.atan2(gx, gz); }
-        } catch (e) {}
+        const ahead = circuitPointAt(CUM.cum[startIdx] + 12);
+        const yaw0 = Math.atan2(ahead.x - q0.x, ahead.z - q0.z);
         taxi.body.setTranslation({ x: q0.x, y: 0.85, z: q0.z }, true);
         taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
         taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -745,7 +780,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        آخر قيمة من سباق قديم (‏-١٧٩°). العربية بتقف على خط البداية متّجهة للبوابة
        الأولى، فالقيمة الصح صفر من أول لحظة. */
     arrowDeg = 0;
-    if (arrowEl) { arrowEl.style.transform = arrowBase + 'rotate(0deg)'; arrowEl.title = ''; }
+    if (arrowEl) { arrowEl.style.transform = 'translate(-50%, -50%) rotate(0deg)'; arrowEl.title = ''; }
     if (actions) actions.hidden = true;
     if (box) box.classList.remove('cardmode');
     try { document.body.classList.remove('cardup'); } catch (e) {}
@@ -1115,8 +1150,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     if (state !== 'run') return;
     /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
-    const parSec = CUM.len ? CUM.len / RACE_CFG.parSpeed : 0;
-    if (parSec > 0 && elapsed > parSec * RACE_CFG.hardLimitMul) { fail('timeout'); return; }
+    const parSec = CUM.len ? CUM.len * Math.max(1, laps) / RACE_CFG.parSpeed : 0;
+    if (parSec > 0 && elapsed > parSec * RACE_CFG.hardLimitMul + 12) { fail('timeout'); return; }
     if (firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
     if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
     if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
@@ -1175,7 +1210,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         if (lap >= laps && !driftMode) { finish(elapsed); return; }
         lap++;
         myLap = lap;
-        if (elimMode) eliminateLast();   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
+        if (elimMode) {
+          myTotal = Math.max(myTotal, (lap - 1) * CUM.len);
+          eliminateLast();
+          if (state !== 'run') return;
+        }   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
       }
       highlight();
     }
@@ -1212,9 +1251,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        فمركزه يهتز وهو واقف. أقصى مسافة وصلها هي اللي بتحسب. */
     { const p = playerTotal(); if (p > myTotal) myTotal = p; }
     aiStep(dt);
-    paintPos(dt);
-    const secs = elapsed.toFixed(1);   // b354: عدّاد واحد بس — نفس اللي في الشيب، مش ساعة حيطة
-    if (hud.setJob) hud.setJob(isEn() ? ('Race · lap ' + lap + '/' + laps + ' · gate ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' s') : ('سباق · لفّة ' + lap + '/' + laps + ' · بوابة ' + (idx + 1) + '/' + gates.length + ' · ' + secs + ' ث'));
+    const guide = guideToGate();
+    paintPos(dt, guide);
+    if (hud.setJob) {
+      const d = Math.round(guide?.near || 0), n = idx + 1;
+      hud.setJob(isEn() ? `Gate ${n}/${gates.length} · ${d} m · ${guide?.offRoute ? 'Back to route' : `Lap ${lap}/${laps}`}`
+        : `البوابة ${n}/${gates.length} · ${d} م · ${guide?.offRoute ? 'ارجع لمسار البوابة' : `لفّة ${lap}/${laps}`}`);
+    }
   }
 
   /* b422: نص العدّاد اللي قايمة الوقفة بتقراه عند كل رسم. */
@@ -1228,10 +1271,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   const circuitForMap = () => {
     try {
       if (!CIRCUIT || !CIRCUIT.pts) return null;
-      return { state, pts: CIRCUIT.pts.map((p) => ({ x: p.x, z: p.z })), gates: gates.map((q) => ({ x: q.x, z: q.z })) };
+      return { state, activeGate: idx, pts: CIRCUIT.pts.map((p) => ({ x: p.x, z: p.z })), gates: gates.map((q) => ({ x: q.x, z: q.z })) };
     } catch (e) { return null; }
   };
-  return {start,stop,update,state:()=>state,circuitForMap,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
+  return {start,stop,update,state:()=>state,circuitForMap,guideToGate,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
@@ -1311,7 +1354,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
     nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
     infoForQA: () => ({
-      state, laps, lap: myLap, gate: idx + 1, gates: gates.length,
+      state, laps, lap: myLap, gate: state === 'done' && gatesCrossed === gates.length * laps ? gates.length : idx + 1, gates: gates.length, gatesCrossed,
       countdown: state === 'count' ? +Math.max(0, cd).toFixed(2) : 0,
       elapsed: state === 'run' ? +elapsed.toFixed(1) : state === 'done' ? +finishedSeconds.toFixed(1) : 0,
       arrowDeg, distanceToGate: gates[idx] ? Math.round(Math.hypot(gates[idx].x - taxi.root.position.x, gates[idx].z - taxi.root.position.z)) : null,

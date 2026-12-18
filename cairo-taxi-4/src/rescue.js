@@ -267,7 +267,7 @@ export function createRescue(opts) {
     let yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
     /* b687: بعد الإنقاذ العربية بتتوجّه ناحية الهدف (لو فيه هدف) */
     try {
-      const g = (typeof goalPt === 'function') ? goalPt() : null;
+      const g = (typeof goalPt === 'function') ? goalPt(spot) : null;
       if (g && isFinite(g.x) && isFinite(g.z)) {
         const dx = g.x - spot.x, dz = g.z - spot.z;
         if (Math.hypot(dx, dz) > 1) yaw = Math.atan2(dx, dz);
