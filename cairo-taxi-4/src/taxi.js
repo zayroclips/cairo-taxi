@@ -80,8 +80,8 @@ export class Taxi {
       plateTex.update();
       const plateMat = new StandardMaterial('taxiPlateMat', scene);
       plateMat.diffuseTexture = plateTex; plateMat.specularColor = new Color3(0.1, 0.1, 0.1);
-      const plate = MeshBuilder.CreatePlane('taxiPlate', { width: 0.44, height: 0.16 }, scene);
-      plate.parent = root; plate.position.set(0, 0.72, -D.length / 2 - 0.02); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
+      const plate = MeshBuilder.CreatePlane('taxiPlate', { width: 0.52, height: 0.19 }, scene);
+      plate.parent = root; plate.position.set(0, 0.82, -D.length / 2 - 0.03); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
       /* ستريب على الصندوق — يكسر السطح الأبيض */
       const stripeMat = new StandardMaterial('taxiStripeMat', scene);
       stripeMat.diffuseColor = new Color3(0.26, 0.28, 0.30);   // b739: كان غامق أوي — بقى خط تكسير مش بلوك أسود

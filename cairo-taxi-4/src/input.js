@@ -309,7 +309,9 @@ export function initInput(handlers = {}) {
   try { seen = localStorage.getItem('ct4.gasarmed') === '1'; } catch (e) {}
   // «شاف التلميح قبل كده» مش معناه «العربية تتسلّح لوحدها»: التسليح من أزرار
   // السواقة في الجلسة دي بس، وإلا اللاعب الراجع يدخل المدينة والعربية تجري
-  if (seen) { hintPlaced = true; input.armed = false; }
+  /* b743 (مينا): كان لو اللاعب دوّس الدواسة مرة في أي وقت، التلميح مبيظهرش تاني أبدًا
+     حتى لو مسح الفلاج. بقى التلميح بيظهر في أول جلسة دايمًا وبيختفي أول دوسة. */
+  if (seen) { input.armed = false; }
   else {
     const h = document.getElementById('gashint');
     const b = document.getElementById('bg');

@@ -495,7 +495,19 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #eco{left:10px;right:auto;top:auto;transform:none;bottom:calc(222px + env(safe-area-inset-bottom));
        width:auto;min-width:0;max-width:none;flex-direction:column;align-items:flex-start;gap:4px;z-index:23;}
   /* b737 (مينا): الزرار كان لامس ▲/▼ بـ١ بكسل — ١١ بكسل مسافة دلوقتي */
-  #paxToggle{bottom:calc(232px + env(safe-area-inset-bottom)) !important;}
+  /* b743 (مينا/المالك): العدّاد وصندوق الركاب كانوا فوق ضهر العربية وبيمسحوه.
+     العدّاد نزل تحت العربية في النص، والصندوق طلع فوق مساحة العربية. */
+  #paxToggle{bottom:calc(500px + env(safe-area-inset-bottom)) !important;}
+  /* b744: bottom كان بيتحسب لكن top بيفضل ٥٦٠ — الأب فيه transform فـfixed بيتحسب
+     بالنسبة له. بنحدد top صريح. */
+  /* b745: الأب فيه transform فـbottom بيتحسب بالنسبة له مش للشاشة (جربت 30 و26:
+     اتحرك ٤ بكسل بس). الحل: نخرجه من النص — على الشمال فوق البادات، بعيد عن العربية. */
+  #speedo{position:fixed !important;left:8px !important;transform:none !important;
+          bottom:calc(210px + env(safe-area-inset-bottom)) !important;
+          align-self:auto !important;padding:3px 10px 2px !important;opacity:.92;z-index:24;}
+  #speedo .num{font-size:26px !important;}
+  #speedo .u{white-space:nowrap !important;font-size:11px !important;}
+  #speedo{min-width:78px !important;}
 }
 @media (max-height:430px) and (orientation:landscape){
   /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
