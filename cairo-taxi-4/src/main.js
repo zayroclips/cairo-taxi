@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b700';
+const BUILD = 'b701';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -560,7 +560,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(2), raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(1), raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -679,7 +679,7 @@ async function boot() {
   function applyLobbyMode(m) {
       if (m === 'ride') { if (jobs) jobs.startMission({kind:'ride'}); }
       // السباق بيبدأ بعد ما اللوبي يقفل: البدء الفوري كان بيتلغي في نفس الإطار ويرجع Free Roam
-      else if (m === 'race') { setTimeout(() => startRace(2), 180); }
+      else if (m === 'race') { setTimeout(() => startRace(1), 180); }
       else if (m === 'chals') { metaFromLobby = true; if (meta) meta.open('challenges'); }
       else if (m === 'daily') { metaFromLobby = true; if (meta) meta.open('daily'); }
       else if (m === 'garage') { metaFromLobby = true; if (meta) meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom'); else if (garage) garage.open(); }
@@ -1607,7 +1607,7 @@ async function boot() {
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => openBigMap(), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
   if (new URLSearchParams(location.search).has('chals')) setTimeout(() => chals && chals.open(), 700);
-  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(2), 900);   // b348: لفّتين
+  if (new URLSearchParams(location.search).has('race')) setTimeout(() => race && race.start(1), 900);   // b701 (المالك): لفّة واحدة — لفّتين كانت ضعف مسافة «٤× المشوار»
   if (new URLSearchParams(location.search).has('garage')) setTimeout(() => garage && garage.open(), 700);
   const tq = new URLSearchParams(location.search).get('time');
   if (tq && TOD[tq]) setTimeout(() => applyTime(tq), 500);
@@ -1994,7 +1994,7 @@ function startRace(laps) {
       return false;
     }
   } catch (e) {}
-  if (race) race.start(laps || 2);
+  if (race) race.start(laps || 1);
   return true;
 }
 try {
