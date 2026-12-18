@@ -148,6 +148,8 @@ export class Taxi {
     this.tuning = { power: 1, grip: 1, speed: 1 };
     this.tmpV = new Vector3();
     this.prevSpeed = 0; this.dive = 0;
+    /* b740 (المالك): ارتداد بسيط عند الخبطة + رجّة كاميرا خفيفة */
+    this.impactShake = 0; this.lastImpact = null;
     this.handTime = 0; this.driftActive = false; this.driftAngle = 0; this.driftSigned = 0; this.driftSpeed = 0; this.driftLockout = 0;
   }
 
@@ -443,6 +445,23 @@ export class Taxi {
       locals.push(local); steer.push(this.vc.wheelSteering(i) || 0); spin.push(this.wheelRot[i] || 0);
     }
     if (this.taxi && this.taxi.setWheelLocals) this.taxi.setWheelLocals(locals, steer, spin);
+    /* b740: خبطة = هبوط مفاجئ في السرعة. دفع عكسي صغير (١.١ م/ث ≈ ٤ كم/س)
+       + رجّة كاميرا ٠.٠٤٥ تنطفي في ~٠.٣٥ ث. مش بترجّع العربية ورا مسافة محسوسة. */
+    try {
+      const sp = Math.abs(this.speed || 0);
+      /* b742: prevSpeed بيتحدّث في حساب التسارع فوق، فمينفعش يتقاس بيه هنا */
+      const drop = (this._lastSp || sp) - sp;
+      const nowMs = performance.now();
+      if (drop > 5 && sp < 12 && (!this._lastHit || nowMs - this._lastHit > 700)) {
+        this._lastHit = nowMs;
+        const fwd = this.root.forward;
+        const m = this.body.mass();
+        this.body.applyImpulse({ x: -fwd.x * m * 1.1, y: 0, z: -fwd.z * m * 1.1 }, true);
+        this.impactShake = 0.045;
+        this.lastImpact = { drop: +drop.toFixed(1), at: nowMs };
+      }
+      this._lastSp = sp;
+    } catch (e) {}
     this.tailMat.emissiveColor = new Color3(0.9, 0.05, 0.05).scale(this.speed > 0.5 ? 1 : 0.45);
     /* b735: نور خلفي بيلمع عند الفرملة */
     if (this.brakeGlowMat) {
