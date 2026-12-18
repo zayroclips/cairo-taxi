@@ -1295,6 +1295,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     cupState,
     startRush: (lapsN) => start(lapsN || 1, 'rush', true),
     paxMode: () => paxMode,
+    finishForQA: (place) => (state === 'run' ? finish(elapsed, place || 0, {}) : null),
     elimMode: () => elimMode,
     elimOut: () => elimOut.slice(),
     eliminateForQA: () => { if (elimMode) { eliminateLast(); return elimOut.slice(); } return null; },
