@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b698';
+const BUILD = 'b699';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -224,7 +224,9 @@ let shakeT = 0, rollCur = 0;   // b335: إحساس السرعة — اهتزاز
 const CAMFX_ON = (() => { try { return new URLSearchParams(location.search).get('ct4fx') !== '0'; } catch (e) { return true; } })();
 const CAMFX_CALM = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
 const CAMFX_AMP = { road: 0.016, plaza: 0.024, sidewalk: 0.035, curb: 0.05 };   // متر
-const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 1.7 * Math.PI / 180, CAMFX_ROLL_SIGN = -1;       // rad لكل م/ث²
+const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 1.7 * Math.PI / 180, CAMFX_ROLL_SIGN = -1;
+/* b699 (خطة كلود #5): نبضة FOV عند GO (+0.06 rad لـ400ms) + هابتيك الكيرب (vibrate 25 بحد 4/ث) */
+let fovPulseT = 0, prevRaceState = null, lastKerbVibAt = -1e9;       // rad لكل م/ث²
 const camFxState = { amp: 0, roll: 0, surface: 'road', fov: 0 };
 function camFxSurface(x, z) {
   if (SQUARE && x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1) return 'plaza';
@@ -1550,6 +1552,7 @@ async function boot() {
     ttInfo: () => (race ? { tt: race.ttMode ? race.ttMode() : null, ghostTime: race.ghostTime ? race.ghostTime() : null, recLen: race.recLen ? race.recLen() : 0, state: race.state ? race.state() : null } : null),
     trackCheck: () => (race && race.seedCheck ? race.seedCheck() : null),
     raceInfo: () => (race ? { id: (race.trackId ? race.trackId() : null), len: (race.trackLen ? race.trackLen() : 0), tracks: (race.tracks ? race.tracks() : null), state: (race.state ? race.state() : null) } : null),
+    raceFx: () => ({ fovPulse: +fovPulseT.toFixed(2), surface: camFxState.surface, fov: cam ? +cam.fov.toFixed(3) : null, base: cam ? +fovForViewport(engine).toFixed(3) : null, vib: +lastKerbVibAt.toFixed(0) }),
     adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1), max: ADAPT_MAX, minRes: ADAPT_MIN_RES, floorHit: ADAPT.floorHit, render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null }),
     physInfo: () => {
       let bodies = null, colliders = null;
@@ -2978,7 +2981,19 @@ function loop() {
   if (eco) upd('eco', () => eco.update(dt, inp));
   if (garage) upd('garage', () => garage.update());
   if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(dt, inp)); }
-  if (audio) upd('audio', () => audio.update(taxi, inp));
+  /* b699 (خطة كلود #5): الموتور بيعلى في العد التنازلي — بنمرّر سرعة افتراضية متذبذبة
+     لصوت الموتور (السرعة الحقيقية صفر في العد، فالصوت كان بيفضل على السلانسيه). */
+  if (audio) upd('audio', () => {
+    let aTaxi = taxi;
+    try {
+      const rs = race && race.state ? race.state().state : null;
+      if (rs === 'count') {
+        const rev = 9 + 5 * Math.sin(performance.now() / 90);
+        aTaxi = { speed: rev, boost: taxi.boost };
+      }
+    } catch (e) {}
+    audio.update(aTaxi, inp);
+  });
   if (chals) upd('chals', () => chals.update(dt, driftMeters));
   showDrift(taxi.driftActive);
   upd('peds', () => {
@@ -3008,10 +3023,25 @@ function loop() {
     const u = Math.max(0, Math.min(1, (speed - 5) / (26 - 5)));
     const portrait = engine.getRenderHeight() > engine.getRenderWidth();
     const boost = enabled && turbo?.state().active ? 0.14 : 0;
-    const extra = enabled ? Math.min(portrait ? 0.20 : 0.16, u * u * (portrait ? 0.09 : 0.06) + boost) : 0;
+    let extra = enabled ? Math.min(portrait ? 0.20 : 0.16, u * u * (portrait ? 0.09 : 0.06) + boost) : 0;
+    /* b699: نبضة البداية — بتضيف لحد ٠٫٠٦ rad وبتخبو خلال ٤٠٠ms */
+    if (fovPulseT > 0) { fovPulseT = Math.max(0, fovPulseT - dt); extra += 0.06 * (fovPulseT / 0.4); }
     const step = 0.15 * dt;
     cam.fov += Math.max(-step, Math.min(step, base + extra - cam.fov));
   }
+  /* b699: GO = انتقال العد → الجري. النبضة مرة واحدة لكل بداية سباق. */
+  try {
+    const rs = race && race.state ? race.state().state : null;
+    if (rs === 'run' && prevRaceState === 'count') fovPulseT = 0.4;
+    prevRaceState = rs;
+  } catch (e) {}
+  /* b699: هابتيك الكيرب — ٢٥ms بحد أقصى ٤ مرات في الثانية، وبس لما تكون بسرعة */
+  try {
+    if (cam && CAMFX_ON && !CAMFX_CALM && camMode === 0 && Math.abs(taxi.speed || 0) > 2 && camFxState.surface === 'curb') {
+      const nowMs = performance.now();
+      if (nowMs - lastKerbVibAt > 250) { lastKerbVibAt = nowMs; if (navigator.vibrate) navigator.vibrate(25); }
+    }
+  } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   noteStall(dt);

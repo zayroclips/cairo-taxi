@@ -361,6 +361,18 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (a.errUntil && elapsed < a.errUntil) mul *= 0.85;
       const gap = (myTotal || 0) - a.total;
       if (gap > 60) mul *= 1.08; else if (gap < -60) mul *= 0.92;
+      /* b699 (خطة كلود #4): دفاع — لو اللاعب قريب ورا (٠ لـ١٢م) الخصم بيقفل الخط ناحيته. */
+      if (a.laneBase == null) a.laneBase = a.lane || 0;
+      let laneWant = a.laneBase;
+      if (gap < 0 && gap > -12 && a.body && taxi && taxi.root) {
+        const dxp = taxi.root.position.x - a.body.position.x;
+        const dzp = taxi.root.position.z - a.body.position.z;
+        const yawA = a.body.rotation ? a.body.rotation.y : 0;
+        const side = Math.sign(dxp * Math.cos(yawA) - dzp * Math.sin(yawA)) || 1;
+        laneWant = Math.max(-3, Math.min(3, side * 1.6));
+        a.defending = true;
+      } else { a.defending = false; }
+      a.lane = a.lane + (laneWant - a.lane) * Math.min(1, dt * 3);
       a.total += a.speed * mul * dt;
       placeAI(a);
       if (!a.finished && goal > 0 && a.total >= goal + (a.headStart || 0)) { a.finished = true; recordFinish('ai' + i, elapsed); if (!firstRivalAt) firstRivalAt = elapsed; }
@@ -1041,7 +1053,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     snapForQA: () => (preSnap ? { x: +preSnap.x.toFixed(2), z: +preSnap.z.toFixed(2) } : null),
     resetCountForQA: () => ({ manual: manualResets, auto: autoResets }),
     /* b666: مواقع الخصوم في العالم — قراءة بس، للفحص والتحقق من التصادم. */
-    rivals: () => ai.map((a, i) => ({ i, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),
+    rivals: () => ai.map((a, i) => ({ i, lane: a.lane == null ? null : Math.round(a.lane * 100) / 100, defending: !!a.defending, nextErrAt: a.nextErrAt == null ? null : Math.round(a.nextErrAt), errUntil: a.errUntil == null ? null : Math.round(a.errUntil * 10) / 10, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
     nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
     infoForQA: () => ({
