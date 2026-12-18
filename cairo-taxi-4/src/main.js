@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b794';
+const BUILD = 'b795';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1310,7 +1310,7 @@ async function boot() {
     perf: () => ({
       fps: +fpsRingAvg().toFixed(1), fpsFrames: fpsRingN, fpsWindow: FPS_RING.length,
       tier: qTier, tierLabel: autoTierLabel(qTier), scale: renderScale, preset: q ? q.key : null,
-      autoTier: { done: AUTOT.done, picked: AUTOT.picked, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames },
+      autoTier: { done: AUTOT.done, picked: AUTOT.picked, level: AUTOT.level, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames },
       dc: perf.draws, triangles: Math.round(perf.triangles),
       dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
       dcTotal: perf.draws + perf.sdraws, trianglesTotal: Math.round(perf.triangles + perf.striangles),
@@ -2711,13 +2711,13 @@ function patchGLCounters() {
    مختلفين. بينزل درجة لوحده لو الـfps < ٢٥ لمدة ثانيتين، ومش بيرجع لفوق في نفس
    الجلسة (منع التذبذب). الدرجة بتغيّر دقة الرندر وعدد المشاة. */
 const QTIERS = [
-  { scale: 0.75, peds: 75, far: 0 },
-  { scale: 0.65, peds: 40, far: 0 },
-  { scale: 0.55, peds: 20, far: 0 },
-  { scale: 0.50, peds: 12, far: 0 },
+  { scale: 0.75, peds: 100, far: 0 },
+  { scale: 0.65, peds: 80, far: 0 },
+  { scale: 0.55, peds: 60, far: 0 },
+  { scale: 0.50, peds: 50, far: 0 },
   /* b467 (t4 «safe»): شبكة الأمان لأي جهاز مهما كان — مش بنعرف نوع الـGPU،
      فبنقيس وننزل. مشهد ١٨٠م + ٦ مشاة + سكيل ٠٫٤ + بدون ظلال/انعكاسات. */
-  { scale: 0.40, peds: 6, far: 180 }
+  { scale: 0.40, peds: 40, far: 180 }
 ];
 let qTier = 0, qBadMs = 0, qGoodMs = 0, qDrops = 0;
 function setTier(n) {
@@ -2741,20 +2741,29 @@ function setTier(n) {
    المتوسط بيختار درجة الجودة، والدرجة بتتخزن في localStorage فالجهاز بيفتح على
    مستواه بعد كده من غير ما يقيس تاني. ?autotier=0 بيقفلها، و?autotier=reset بيمسح المحفوظ. */
 const AUTOT_KEY = 'ct4.autoTier.v1';
-const AUTOT = { frames: 0, acc: 0, warm: 0, done: false, picked: null, fps: 0, saved: false, off: false };
-const AUTOT_LABEL = ['عالي', 'متوسط', 'متوسط-خفيف', 'خفيف', 'أخف'];
-function autoTierLabel(n) { return AUTOT_LABEL[n] || '؟'; }
+const AUTOT = { frames: 0, acc: 0, warm: 0, done: false, picked: null, fps: 0, saved: false, off: false, times: [], level: null };
+/* b795 (الإدارة): التدريج التلقائي ليه سلّمه الخاص — مش سلّم الطوارئ (QTIERS) اللي
+   بينزل لـ٦ مشاة. أول تجربة على b794 نزّلت الشارع من ٢٠٠ مشّاي لـ٦ (٣ ظاهرين)،
+   والمدينة بقت فاضية. السلّم ده بيحافظ على الشارع: ٢٠٠ / ١٤٠ / ٨٠ كحد أدنى. */
+const AUTO_LEVELS = [
+  { key: 'high', label: 'عالي', peds: 200, scale: 1.0 },
+  { key: 'medium', label: 'متوسط', peds: 140, scale: 0.9 },
+  { key: 'light', label: 'خفيف', peds: 80, scale: 0.78 }
+];
+function autoTierLabel(n) { return (AUTO_LEVELS[n] || {}).label || '؟'; }
 function autoTierPick(fps) {
-  if (fps >= 50) return 0;
-  if (fps >= 34) return 1;
-  if (fps >= 22) return 2;
-  if (fps >= 14) return 3;
-  return QTIERS.length - 1;
+  if (fps >= 45) return 0;
+  if (fps >= 25) return 1;
+  return 2;
 }
 function autoTierApply(n, why) {
-  AUTOT.picked = n; AUTOT.done = true;
-  try { setTier(n); } catch (e) {}
-  try { console.log('[ct4perf] autoTier=' + n + ' (' + autoTierLabel(n) + ') fps=' + AUTOT.fps.toFixed(1) + ' ' + why); } catch (e) {}
+  const L = AUTO_LEVELS[n] || AUTO_LEVELS[2];
+  AUTOT.picked = n; AUTOT.done = true; AUTOT.level = L.key;
+  try { qTier = 0; } catch (e) {}
+  try { renderScale = L.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / L.scale)); } catch (e) {}
+  try { if (peds && peds.setActorCount) peds.setActorCount(L.peds); } catch (e) {}
+  try { if (scene && scene.activeCamera) scene.activeCamera.maxZ = (q && q.key === 'mobile') ? 260 : 320; } catch (e) {}
+  try { console.log('[ct4perf] autoTier=' + L.key + ' peds=' + L.peds + ' scale=' + L.scale + ' fps=' + AUTOT.fps.toFixed(1) + ' ' + why); } catch (e) {}
 }
 function autoTierBoot() {
   try {
@@ -2773,10 +2782,14 @@ function autoTierTick(dtMs) {
   if (AUTOT.off || AUTOT.done) return;
   if (!(dtMs > 0) || dtMs > 500) return;
   try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) return; } catch (e) { return; }
-  if (AUTOT.warm < 30) { AUTOT.warm++; return; }
-  AUTOT.frames++; AUTOT.acc += dtMs;
+  if (AUTOT.warm < 60) { AUTOT.warm++; return; }
+  AUTOT.frames++; AUTOT.acc += dtMs; AUTOT.times.push(dtMs);
   if (AUTOT.frames < 90) return;
-  AUTOT.fps = AUTOT.frames * 1000 / AUTOT.acc;
+  /* b795: المتوسط كان بيتأثر بفريمات التحميل الطويلة فنزل بالجهاز لأخف درجة.
+     المقياس بقى الوسيط (median) — أعداد قليلة من الفريمات البطيئة مش بتقلبه. */
+  const sortedT = AUTOT.times.slice().sort((a, b) => a - b);
+  const medMs = sortedT[sortedT.length >> 1] || (AUTOT.acc / AUTOT.frames);
+  AUTOT.fps = medMs > 0 ? 1000 / medMs : 0;
   const n = autoTierPick(AUTOT.fps);
   autoTierApply(n, '(90 measured frames)');
   try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +AUTOT.fps.toFixed(1), v: 1 })); } catch (e) {}
