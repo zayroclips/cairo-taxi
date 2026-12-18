@@ -335,6 +335,15 @@ export function createMeta(jobs, taxi, opts) {
       </div>
       <div style="height:10px"></div>
       <div class="m-grid" style="grid-template-columns:1fr">
+        <div class="m-mode">
+          <b>${label('كأس المدينة','City Cup')}</b>
+          <small>${label('٣ سباقات · نقاط 10/6/4/2 · مكافأة 200 في الآخر','3 races · 10/6/4/2 points · 200 bonus at the end')}</small>
+          <div id="cupLine" style="font-size:12px;opacity:.9;margin:6px 0 4px"></div>
+          <button class="m-play" type="button" id="cupBtn" style="color:#ffd75a;border-color:#ffd75a;min-height:44px">${label('ابدأ / كمّل الكأس','Start / continue cup')}</button>
+        </div>
+      </div>
+      <div style="height:10px"></div>
+      <div class="m-grid" style="grid-template-columns:1fr">
         <div class="m-mode"><b>${getLang() === 'en' ? carById(s.car).en : `<span dir="rtl" style="unicode-bidi:isolate">${carById(s.car).ar}</span>`}</b><small>${tr('عربيتك دلوقتي')} · ${label('ليفل', 'Level')} <span dir="ltr" style="unicode-bidi:isolate">${num(lvl)}</span></small><span class="m-soon">${VEHICLES.find((v) => v.id === s.vehicle) ? vehicleName(VEHICLES.find((v) => v.id === s.vehicle)) : ''}</span></div>
       </div>
       <div style="height:10px"></div>
@@ -349,6 +358,13 @@ export function createMeta(jobs, taxi, opts) {
     try {
       const tp = root.querySelector('#trackPick');
       const rc = opts && opts.race ? opts.race() : null;
+      /* b714 (خطة كلود #٧): كارت الكأس — الجولة والنقاط وزرار البدء/الإكمال */
+      try {
+        const cl = root.querySelector('#cupLine'), cb = root.querySelector('#cupBtn');
+        const cs = rc && rc.cupState ? rc.cupState() : null;
+        if (cl) cl.textContent = cs ? (getLang() === 'en' ? ('Round ' + Math.min(cs.round + 1, cs.rounds) + '/' + cs.rounds + ' · ' + cs.total + ' pts') : ('الجولة ' + Math.min(cs.round + 1, cs.rounds) + '/' + cs.rounds + ' · ' + cs.total + ' نقطة')) : (getLang() === 'en' ? 'Not started' : 'مش متبدأ');
+        if (cb && rc && rc.startCup) cb.onclick = () => { try { close(); rc.startCup(); } catch (e) {} };
+      } catch (e) {}
       if (tp && rc && rc.tracks) {
         const cur = rc.trackId ? rc.trackId() : null;
         const en = getLang() === 'en';

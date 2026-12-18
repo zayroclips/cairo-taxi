@@ -60,9 +60,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (big) { big.textContent = isEn() ? 'GO!' : 'انطلق!'; big.classList.add('rnum'); }
       lamps(4);
     }
-    if (sub) sub.textContent = isEn()
-      ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
-      : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`;
+    if (sub) sub.textContent = rushMode
+      ? (isEn() ? `Checkpoint Rush · ⏱ ${Math.max(0, rushT).toFixed(1)}s · ${gates.length} gates · +${RUSH_ADD}s each`
+                : `Checkpoint Rush · ⏱ ${Math.max(0, rushT).toFixed(1)} ث · ${digits(gates.length)} بوابات · +${digits(RUSH_ADD)} ث لكل بوابة`)
+      : (isEn()
+        ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
+        : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`);
   }
   let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false;
   /* b426 (خطة ٨٫١/٨٫٢): العد التنازلي ٤٫٢ ث وGO عند ٣٫٠، بداية صاروخ/بداية بدري،
@@ -75,6 +78,29 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b633 (خطة كلود #3): Time Trial + ghost — سباق ضد نفسك. تسجيل ١٠ هرتز للفة،
      وعربية شفافة واحدة بتعيد أفضل لفة على نفس الحلبة. */
   let ttMode = false, rec = [], recAcc = 0, ghostMesh = null, ghostData = null, ghostIdx = 0;
+  /* b708 (خطة كلود #١٠): Checkpoint Rush — عدّاد بياخد ١٧ ث عند كل بوابة، ولو خلص الوقت السباق بيخلص.
+     من غير خصوم (زي Time Trial) وفوق البوابات الموجودة. */
+  let rushMode = false, rushT = 0;
+  /* b714 (خطة كلود #٧): كأس ٣ سباقات — نقاط 10/6/4/2 ومكافأة آخر الكأس.
+     الحفظ مفتاح مستقل (ct4.race.cup) — الحفظ في اللعبة مفاتيح مش بلوب بإصدار،
+     فإضافة مفتاح جديد بتقرا القديم صفر من غير أي ترحيل يكسر حساب حد. */
+  const CUP_KEY = 'ct4.race.cup', CUP_ROUNDS = 3, CUP_POINTS = [10, 6, 4, 2], CUP_BONUS = 200;
+  let cup = null;   // { round, points: [], done }
+  function readCup() { try { const o = JSON.parse(localStorage.getItem(CUP_KEY) || 'null'); if (o && typeof o.round === 'number') return o; } catch (e) {} return null; }
+  function writeCup(c) { try { localStorage.setItem(CUP_KEY, JSON.stringify(c)); } catch (e) {} }
+  function cupState() { if (cup == null) cup = readCup(); return cup ? { round: cup.round, rounds: CUP_ROUNDS, points: cup.points.slice(), total: cup.points.reduce((a, b) => a + b, 0), done: !!cup.done } : null; }
+  function startCup() { cup = { round: 0, points: [], done: false }; writeCup(cup); return start(1, null, true); }
+  function cupAfterRace(place) {
+    if (!cup || cup.done) return null;
+    const p = Math.max(0, Math.min(3, (place || 4) - 1));
+    cup.points.push(CUP_POINTS[p]);
+    cup.round++;
+    let bonus = 0;
+    if (cup.round >= CUP_ROUNDS) { cup.done = true; bonus = CUP_BONUS; if (bonus > 0) commitReward(jobs.addMoney, bonus); }
+    writeCup(cup);
+    return { place, points: CUP_POINTS[p], round: cup.round, rounds: CUP_ROUNDS, total: cup.points.reduce((a, b) => a + b, 0), bonus, done: cup.done };
+  }
+  const RUSH_ADD = 17, RUSH_CAP = 60;
   const GHOST_KEY = () => BEST_KEY + '.ghost.' + ACTIVE_TRACK.id;
 
   /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
@@ -636,6 +662,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     clearTimeout(finishTimer);finishTimer=0;
     ttMode = mode === 'tt';
+    rushMode = mode === 'rush';
+    rushT = rushMode ? RUSH_ADD : 0;
     laps = nLaps || 2;
     finishOrder = [];
     for (const k of Object.keys(finishTimes)) delete finishTimes[k];
@@ -787,6 +815,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (dnf) bumpFails();
     if (flags && typeof flags.reward === 'number') prize = Math.max(0, Math.round(flags.reward));   // b661: جايزة من الفحص
     if (prize > 0) commitReward(jobs.addMoney, prize);
+    let cupRes = null;
+    try { if (cup && !cup.done && !dnf && !impossible) cupRes = cupAfterRace(myIdx + 1); } catch (e) { cupRes = null; }
     /* b422: bumpRaces() هنا كان بيسجّل محاولة تانية عند خط النهاية — السباق الواحد
        كان بياكل محاولتين (مينا شافت ٤ طوابع لسباقين). العدّ بقى عند GO بس. */
     const isBest = newRecord;
@@ -1022,6 +1052,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       missedAt = 0;
       gatesCrossed++;
       idx++;
+      if (rushMode) rushT = Math.min(RUSH_CAP, rushT + RUSH_ADD);   // b708: +١٧ ث لكل بوابة
       resetGateTracker();
       if (idx >= gates.length) {
         idx = 0;
@@ -1030,6 +1061,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         myLap = lap;   // b382: كان ثابت على ١، فمجموع اللاعب ماكانش بيشمل اللفّة اللي خلّصها — المركز يبان غلط في اللفّة التانية
       }
       highlight();
+    }
+    /* b708: Checkpoint Rush — الوقت بيخلص = السباق خلص. */
+    if (rushMode && state === 'run') {
+      rushT -= dt;
+      if (rushT <= 0) { rushT = 0; try { if (hud && hud.toast) hud.toast(isEn() ? 'Time up — Checkpoint Rush failed' : 'خلص الوقت — Checkpoint Rush خلص', 4200, 'warn', 'rush'); } catch (e) {} fail('rush'); return; }
     }
     /* b432 (مينا): العدّاد كان بياخد الوقت الحقيقي (rawDt) والخصوم بيمشوا بـdt المتقصّص —
        فسباق ١٠٫٥ فريم/ث كان بيطلع ١٢٤ ث و٢٫٨ فريم/ث ١٦٣ ث لنفس الحلبة. الاتنين بقوا على
@@ -1079,6 +1115,53 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b666: مواقع الخصوم في العالم — قراءة بس، للفحص والتحقق من التصادم. */
     /* b707: للقياس بس — بيحط مسافة خصم ورا/قُدّام اللاعب عشان يتقاس منطق الدفاع */
     qaForceGap: (i, gap) => { const a = ai[i]; if (!a) return null; a.total = (myTotal || 0) - gap; a.finished = false; return { i, total: Math.round(a.total * 10) / 10, myTotal: Math.round((myTotal || 0) * 10) / 10 }; },
+    /* b709 (خطة كلود #٩): سليبستريم — خصم على بعد أقل من ١٢م قُدّامك وفي نفس الخط (±٣م). */
+    slipstream: () => {
+      if (state !== 'run' || !taxi || !taxi.root || ttMode || rushMode) return false;
+      try {
+        /* b713: موضع الجسم مش الـroot — الـroot بيتأخر فريم عن الفيزيا، فالسليبستريم
+           ما كانش بيتفعّل في نفس اللحظة اللي بنقيس فيها. */
+        let p = taxi.root.position;
+        try { const bt = taxi.body.translation(); p = { x: bt.x, z: bt.z }; } catch (e) {}
+        /* b710: الاتجاه من سرعة العربية الفعلية — `root.forward` في Babylon ممكن يطلع عكس
+           اتجاه السواقة، فالسليبستريم ما كانش بيتفعّل. */
+        let fx = taxi.root.forward.x, fz = taxi.root.forward.z;
+        try { const v = taxi.body.linvel(); const vn = Math.hypot(v.x, v.z); if (vn > 1) { fx = v.x / vn; fz = v.z / vn; } } catch (e) {}
+        const f = { x: fx, z: fz };
+        for (let i = 0; i < ai.length; i++) {
+          const a = ai[i]; if (!a.body || a.finished) continue;
+          const dx = a.body.position.x - p.x, dz = a.body.position.z - p.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 1 || d > 12) continue;
+          const ahead = dx * f.x + dz * f.z;
+          if (ahead < 0.7 * d) continue;                  // لازم يكون قُدّامك
+          const lateral = Math.abs(dx * f.z - dz * f.x);
+          if (lateral < 4.5) return true;   // b711: ٣م كانت أضيق من خطوط الخصوم (±2.2)
+        }
+      } catch (e) {}
+      return false;
+    },
+    slipDebug: () => {
+      const out = { state, ttMode, rushMode, haveTaxi: !!(taxi && taxi.root), rivals: [] };
+      try {
+        const p = taxi.root.position;
+        let fx = taxi.root.forward.x, fz = taxi.root.forward.z;
+        const v = taxi.body.linvel(); const vn = Math.hypot(v.x, v.z); if (vn > 1) { fx = v.x / vn; fz = v.z / vn; }
+        out.fwd = [+fx.toFixed(2), +fz.toFixed(2)];
+        for (let i = 0; i < ai.length; i++) {
+          const a = ai[i]; if (!a.body) continue;
+          const dx = a.body.position.x - p.x, dz = a.body.position.z - p.z;
+          const d = Math.hypot(dx, dz);
+          out.rivals.push({ i, d: +d.toFixed(1), ahead: +(dx * fx + dz * fz).toFixed(1), lateral: +Math.abs(dx * fz - dz * fx).toFixed(1), finished: !!a.finished });
+        }
+      } catch (e) { out.err = String(e); }
+      return out;
+    },
+    startCup,
+    cupState,
+    startRush: (lapsN) => start(lapsN || 1, 'rush', true),
+    rushLeft: () => (rushMode ? +rushT.toFixed(1) : null),
+    rushMode: () => rushMode,
     nextRaceInMs,
     nextRaceLabel,
     rivals: () => ai.map((a, i) => ({ i, lane: a.lane == null ? null : Math.round(a.lane * 100) / 100, defending: !!a.defending, nextErrAt: a.nextErrAt == null ? null : Math.round(a.nextErrAt), errUntil: a.errUntil == null ? null : Math.round(a.errUntil * 10) / 10, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),

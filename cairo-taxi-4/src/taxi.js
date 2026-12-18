@@ -151,7 +151,8 @@ export class Taxi {
       this.dive += (want - (this.dive || 0)) * Math.min(1, dt * 12);
     }
     // التربو بيرفع السقف نفسه شوية (مش بس القوة) — وإلا كان بيوصل لنفس السرعة بس أسرع
-    const maxS = Math.min(ABSOLUTE_MAX_SPEED, this.maxSpeed * (this.boostCeil || 1));
+    /* b709 (خطة كلود #٩): slipstream — سقف سرعة أعلى ٤٪ وانت ورا خصم. */
+    const maxS = Math.min(ABSOLUTE_MAX_SPEED, this.maxSpeed * Math.max(this.boostCeil || 1, this.slipCeil || 1));
     const forward = Math.max(0, Math.min(1, speed / maxS));
     // محرك: قوة بتقل مع السرعة وبتوصل صفر عند السقف — قبل كده كانت بتنزل 60% بس
     // فالعربية كانت تفضل تسرّع لحد 409 كم/س.

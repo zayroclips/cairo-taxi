@@ -132,7 +132,7 @@ export function createAudio() {
     if (oscB) oscB.frequency.setTargetAtTime(freq * 0.5, ctx.currentTime, 0.08);
     const thr = inp && inp.throttle ? inp.throttle : 0;
     if (engGain) engGain.gain.setTargetAtTime((0.035 + thr * 0.09 + f * 0.05) * S.engine, ctx.currentTime, 0.1);
-    if (windGain) windGain.gain.setTargetAtTime(Math.min(0.09, f * f * 0.1) * S.engine, ctx.currentTime, 0.15);
+    if (windGain) windGain.gain.setTargetAtTime((Math.min(0.09, f * f * 0.1) + (inp && inp.slip ? 0.02 : 0)) * S.engine, ctx.currentTime, 0.15);   // b709: صوت هوا في السليبستريم
     const squeal = (inp && inp.handbrake ? 0.06 : 0) + (f > 0.55 && inp && inp.brake ? 0.05 : 0) + (spinOn ? 0.10 : 0);
     if (squealGain) squealGain.gain.setTargetAtTime(squeal, ctx.currentTime, 0.06);
   }
