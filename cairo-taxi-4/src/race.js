@@ -1077,6 +1077,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     snapForQA: () => (preSnap ? { x: +preSnap.x.toFixed(2), z: +preSnap.z.toFixed(2) } : null),
     resetCountForQA: () => ({ manual: manualResets, auto: autoResets }),
     /* b666: مواقع الخصوم في العالم — قراءة بس، للفحص والتحقق من التصادم. */
+    /* b707: للقياس بس — بيحط مسافة خصم ورا/قُدّام اللاعب عشان يتقاس منطق الدفاع */
+    qaForceGap: (i, gap) => { const a = ai[i]; if (!a) return null; a.total = (myTotal || 0) - gap; a.finished = false; return { i, total: Math.round(a.total * 10) / 10, myTotal: Math.round((myTotal || 0) * 10) / 10 }; },
     nextRaceInMs,
     nextRaceLabel,
     rivals: () => ai.map((a, i) => ({ i, lane: a.lane == null ? null : Math.round(a.lane * 100) / 100, defending: !!a.defending, nextErrAt: a.nextErrAt == null ? null : Math.round(a.nextErrAt), errUntil: a.errUntil == null ? null : Math.round(a.errUntil * 10) / 10, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),
