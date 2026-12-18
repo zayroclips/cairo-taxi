@@ -133,6 +133,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return Math.min(c.consolationMax, Math.max(0, gates) * c.consolationPerGate);
   }
 
+  /* b699 (خطة كلود #6): كام ثانية فاضلة لحد ما تفتح محاولة جديدة — أقدم طابع في النافذة + ٦ ساعات. */
+  function nextRaceInMs() {
+    const now = Date.now();
+    const ts = readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS).sort((a, b) => a - b);
+    if (ts.length < FULL_RACES) return 0;
+    const openAt = ts[ts.length - FULL_RACES] + WINDOW_MS;
+    return Math.max(0, openAt - now);
+  }
+  function nextRaceLabel() {
+    const ms = nextRaceInMs();
+    const m = Math.ceil(ms / 60000);
+    return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+  }
+
   function bumpRaces() {
     const now = Date.now();
     const keep = readDay().filter((t) => typeof t === 'number' && (now - t) < WINDOW_MS * 4).concat([now]).slice(-KEEP_STAMPS);
@@ -606,7 +620,16 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   function start(nLaps, mode) {
     /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
     if (racesToday() >= FULL_RACES) {
-      try { if (hud && hud.toast) hud.toast(isEn() ? 'Out of race attempts (3/3) — come back later' : 'خلصت محاولاتك الثلاثة — تعال بعدين', 4200, 'warn', 'racecap'); } catch (e) {}
+      /* b699 (خطة كلود #6): بدل «تعال بعدين» — عدّاد للسباق الجاي + عرض تحدي الزمن بضغطة. */
+      try {
+        if (hud && hud.toast) {
+          const lbl = nextRaceLabel();
+          const msg = isEn()
+            ? ('Next race in ' + lbl + ' — tap for Time Trial')
+            : ('سباق جاي بعد ' + lbl + ' — دوس هنا لتحدي الزمن');
+          hud.toast(msg, 6000, 'warn', 'racecap', () => { try { start(1, 'tt'); } catch (e) {} });
+        }
+      } catch (e) {}
       syncAttempts();
       return false;
     }
@@ -1053,6 +1076,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     snapForQA: () => (preSnap ? { x: +preSnap.x.toFixed(2), z: +preSnap.z.toFixed(2) } : null),
     resetCountForQA: () => ({ manual: manualResets, auto: autoResets }),
     /* b666: مواقع الخصوم في العالم — قراءة بس، للفحص والتحقق من التصادم. */
+    nextRaceInMs,
+    nextRaceLabel,
     rivals: () => ai.map((a, i) => ({ i, lane: a.lane == null ? null : Math.round(a.lane * 100) / 100, defending: !!a.defending, nextErrAt: a.nextErrAt == null ? null : Math.round(a.nextErrAt), errUntil: a.errUntil == null ? null : Math.round(a.errUntil * 10) / 10, x: a.body ? Math.round(a.body.position.x * 10) / 10 : null, z: a.body ? Math.round(a.body.position.z * 10) / 10 : null, total: Math.round(a.total * 10) / 10, speed: a.speed, finished: !!a.finished, hasBody: !!a.rb })),
     gatesForQA: () => gates.map((g, i) => ({ i, x: Math.round(g.x * 10) / 10, z: Math.round(g.z * 10) / 10, dx: +g.dx.toFixed(3), dz: +g.dz.toFixed(3) })),
     nextGate: () => (gates[idx] ? { x: gates[idx].x, z: gates[idx].z } : null),
