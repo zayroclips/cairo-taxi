@@ -139,6 +139,28 @@ export function createRescue(opts) {
     if (hintEl && hintEl.style.display !== 'none') hintEl.style.display = 'none';
   }
 
+  /* b692 (المالك): بعد السقف النقل بيروح **لورا** — أبعد نقطة أسفلت نضيفة عن الهدف
+     على بعد MIN_MOVE على الأقل. القياس على b691: النقل كان بيطلع ٠ متر (نفس النقطة). */
+  function clearSpotBack(px, pz, maxD, minD, goal) {
+    let best = null, bestScore = -1e9;
+    for (const s of STREETS) {
+      const along = s.axis === 'z' ? pz : px;
+      const lo = Math.max(s.from + 4, along - maxD), hi = Math.min(s.to - 4, along + maxD);
+      for (let t = Math.round(lo / 3) * 3; t <= hi; t += 3) {
+        const x = s.axis === 'z' ? s.c : t;
+        const z = s.axis === 'z' ? t : s.c;
+        const d = Math.hypot(x - px, z - pz);
+        if (d > maxD || d < minD) continue;
+        if (!inside(x, z) || !roadClear(x, z)) continue;
+        const cl = (opts.clearance ? opts.clearance(x, z) : 0);
+        const dSpot = goal ? Math.abs(x - goal.x) + Math.abs(z - goal.z) : 0;
+        const score = -cl * 1000 + dSpot - d * 0.3;
+        if (score > bestScore) { bestScore = score; best = { x, z, d, axis: s.axis, street: s.ar, cl, dSpot }; }
+      }
+    }
+    return best;
+  }
+
   function place(x, z, yaw, y) {
     const q = Quaternion.RotationAxis(new Vector3(0, 1, 0), yaw);
     const b = taxi.body;
@@ -186,8 +208,8 @@ export function createRescue(opts) {
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
     if (!spot && !capped) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
     if (capped) {
-      spot = (lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z))
-        ? lastValid : (clearSpot(p.x, p.z, maxD, MIN_MOVE) || nearestRoad(p.x, p.z));
+      spot = clearSpotBack(p.x, p.z, maxD, MIN_MOVE, gpt)
+        || ((lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)) ? lastValid : nearestRoad(p.x, p.z));
       cappedMoves++;
     }
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
