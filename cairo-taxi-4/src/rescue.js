@@ -208,7 +208,8 @@ export function createRescue(opts) {
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
     if (!spot && !capped) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
     if (capped) {
-      spot = clearSpotBack(p.x, p.z, maxD, MIN_MOVE, gpt)
+      /* b693 (المالك): النقل لورا أقصى ٢٠ متر — ٤٢٫٨م كانت عقوبة مش إنقاذ */
+      spot = clearSpotBack(p.x, p.z, Math.min(20, maxD), MIN_MOVE, gpt)
         || ((lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)) ? lastValid : nearestRoad(p.x, p.z));
       cappedMoves++;
     }
