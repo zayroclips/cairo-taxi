@@ -172,7 +172,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
 
   function relocate(c) {
     const p = taxi.root.position;
-    const pool = routes(c,Math.random() < 0.50 ? streetsNear(p) : STREETS);
+    /* b734: الشوارع القريبة من اللاعب دايمًا — قبل كده نص المرات كان بياخد شوارع
+       في أي حتة في المدينة، فالمرور يفضل بعيد (قياس: ٠ في مجال النظر). */
+    const pool = routes(c, streetsNear(p));
     const s = pool[(Math.random() * pool.length) | 0];
     c.s = s; c.axis = s.axis;
     c.dir = Math.random() < 0.5 ? 1 : -1;
@@ -200,7 +202,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       /* b731 (المالك): كان «قدام اللاعب = ممنوع» تمامًا — فالطريق اللي بتبص عليه
          كان فاضي دايمًا. بقى مسموح لو بعيد (٩٠م+) عشان تبان عربيات في الكادر
          من غير ما تقفز قدامك. */
-      if (fx && d < 90 && (dx * fx.x + dz * fx.z) / d > 0.2) continue;
+      const aheadDot = fx ? (dx * fx.x + dz * fx.z) / d : -1;
+      if (fx && d < 90 && aheadDot > 0.2) continue;
+      /* b734: لو قدام اللاعب وبعيد (٩٠م+) نقبله على طول — ده اللي بيملا الكادر */
+      if (fx && d >= 90 && aheadDot > 0.45) { c.t = Math.max(rng.from, Math.min(rng.to, t)); return c.t; }
       break;
     }
     // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
@@ -399,7 +404,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     paused = false;
     for (const c of cars) { try { c.node.setEnabled(true); } catch (e) {} if (c.rb) { try { c.rb.setEnabled(true); } catch (e) {} } }
   }
-  let parkT = 0;
+  let parkT = 0, moveT = 0;
   function update(dt) {
     if (paused) return;
     /* b729 (المالك #٢): الواقفين بيتبعوا اللاعب — أي عربية واقفة أبعد من ١٨٠م
@@ -427,6 +432,22 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
               parkAt(c, s0, along);
             }
           }
+        }
+      } catch (e) {}
+    }
+    /* b732 (المالك): المرور المتحرك بيتبع اللاعب زي الواقفين — كل ٢.٥ ث أي عربية
+       متحركة أبعد من ١٥٠م بتتنقل لشارع قريب منه. قبل كده كانت بتتنقل مرة واحدة عند
+       البداية وبس، فالمرور كله كان بيفضل حوالين نقطة البداية (قياس: ٥ من ٣١ شغالة). */
+    moveT += dt;
+    if (moveT > 2.5) {
+      moveT = 0;
+      try {
+        const p0 = taxi.root.position;
+        for (let k = 0; k < cars.length; k++) {
+          const c = cars[k];
+          if (c.parked) continue;
+          const d = Math.hypot(c.node.position.x - p0.x, c.node.position.z - p0.z);
+          if (d > 150) relocate(c);
         }
       } catch (e) {}
     }

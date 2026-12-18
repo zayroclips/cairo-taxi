@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b731';
+const BUILD = 'b734';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1299,7 +1299,7 @@ async function boot() {
       return { x: px2, z: pz2 };
     },
     },
-    stats: () => ({ cars: vehicles.length, parked: (traffic && typeof traffic.parkedCount === 'number') ? traffic.parkedCount : 0, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
+    stats: () => ({ cars: (traffic && typeof traffic.count === 'number') ? traffic.count : vehicles.length, parked: (traffic && typeof traffic.parkedCount === 'number') ? traffic.parkedCount : 0, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({
       dc: perf.draws, triangles: Math.round(perf.triangles),
