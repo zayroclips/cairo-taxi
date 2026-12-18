@@ -331,7 +331,18 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b748 (مينا/المالك): كان بيطلع توستين لنفس الخبطة — «خبطة على X - Y%» و
        «العربية اتضررت · الورشة تصلّحها بـZ». بقوا توست واحد بس لما الضرر يعدّي حد
        التنبيه، والتنبيه المنفصل بيتقفل عشان مايتكررش. */
-    let hitTxt = isEn() ? ('Bump at ' + hitKmh + ' km/h · ' + hitPct + '% dmg') : ('خبطة على ' + hitKmh + ' كم/س · ' + hitPct + '% ضرر');
+    /* b756 (المالك): «بخبط في الهواء» — لما يكون الخصم عربية مرور، الرسالة تقول هي إيه
+       بدل ما تقول «خبطة على سرعة» وبس، فاللاعب يفهم إن فيه حاجة حقيقية اتخبطت. */
+    const HIT_NAME = { fiat: 'عربية ملاكي', lada: 'عربية ملاكي', hatch: 'هاتشباك', taxi: 'تاكسي', taxired: 'تاكسي', micro: 'ميكروباص', tuk: 'توك توك', bus: 'أتوبيس', truck: 'عربية نقل', deliverybike: 'موتوسيكل' };
+    const HIT_NAME_EN = { fiat: 'car', lada: 'car', hatch: 'hatchback', taxi: 'taxi', taxired: 'taxi', micro: 'microbus', tuk: 'tuk tuk', bus: 'bus', truck: 'truck', deliverybike: 'motorbike' };
+    const otherModel = (() => {
+      const m = /^[^(]*\(([^)]+)\)/.exec(String(h.body || ''));
+      return m ? m[1].trim() : null;
+    })();
+    const otherName = otherModel ? (isEn() ? HIT_NAME_EN[otherModel] : HIT_NAME[otherModel]) : null;
+    let hitTxt = otherName
+      ? (isEn() ? ('Bump with a ' + otherName + ' · ' + hitKmh + ' km/h · ' + hitPct + '% dmg') : ('خبطة مع ' + otherName + ' · ' + hitKmh + ' كم/س · ' + hitPct + '% ضرر'))
+      : (isEn() ? ('Bump at ' + hitKmh + ' km/h · ' + hitPct + '% dmg') : ('خبطة على ' + hitKmh + ' كم/س · ' + hitPct + '% ضرر'));
     if (hitPct >= 25 && !hintDmg) {
       const rcH = repairCost();
       hitTxt += isEn() ? (' · workshop fix ' + rcH + ' EGP') : (' · الورشة تصلّحها بـ' + rcH + ' ج.م');

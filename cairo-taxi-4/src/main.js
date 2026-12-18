@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b752';
+const BUILD = 'b756';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1604,6 +1604,101 @@ async function boot() {
     horn: () => doHorn(),
     /* b358/b752: توست حقيقي من نفس مسار showToast — للقياس بس (?qa=1) */
     toast: (t, ms, type) => { if (!qaActive()) return null; try { hud.toast(String(t || 'قيس'), ms || 4000, type || 'warn'); return true; } catch (e) { return null; } },
+    /* b753: فحص الميش/الترانسفورم في المشهد — لازم لتشخيص «شخصية ملزوقة في العربية»
+       وللتأكد إن موديل معيّن اتحمّل بتكستشرته. QA بس. */
+    sceneProbe: (re) => {
+      if (!qaActive()) return null;
+      try {
+        const rx = new RegExp(re || 'humanActor|pax|officer|walkAway', 'i');
+        const t = taxi && taxi.root ? taxi.root.position : { x: 0, z: 0 };
+        const out = [];
+        const push = (n, kind) => {
+          if (!rx.test(n.name)) return;
+          const p2 = n.getAbsolutePosition ? n.getAbsolutePosition() : null;
+          if (!p2) return;
+          let mat = null, tex = false, verts = null;
+          try { if (n.material) { mat = n.material.name; tex = !!(n.material.albedoTexture || n.material.diffuseTexture); } } catch (e) {}
+          try { verts = n.getTotalVertices ? n.getTotalVertices() : null; } catch (e) {}
+          out.push({ kind, name: n.name.slice(0, 34), parent: n.parent ? n.parent.name.slice(0, 24) : null, en: n.isEnabled ? n.isEnabled() : null, vis: n.isVisible === undefined ? null : n.isVisible, x: +p2.x.toFixed(1), y: +p2.y.toFixed(1), z: +p2.z.toFixed(1), d: +Math.hypot(p2.x - t.x, p2.z - t.z).toFixed(1), mat, tex, verts });
+        };
+        scene.transformNodes.forEach((n) => push(n, 'tn'));
+        scene.meshes.forEach((n) => push(n, 'mesh'));
+        out.sort((a, b) => a.d - b.d);
+        return { n: out.length, near: out.slice(0, 18) };
+      } catch (e) { return { error: String(e && e.message).slice(0, 120) }; }
+    },
+    /* b754: تشخيص «بخبط في الهواء» — كوليدر قريب من التاكسي + هل فيه ميش ظاهر في نفس المكان */
+    ghostProbe: (r) => {
+      if (!qaActive()) return null;
+      const R = Number(r) || 8;
+      const t = taxi && taxi.root ? taxi.root.position : { x: 0, z: 0 };
+      const out = [];
+      try {
+        world.forEachCollider((c) => {
+          try {
+            const p3 = c.translation();
+            const d = Math.hypot(p3.x - t.x, p3.z - t.z);
+            if (d > R) return;
+            if (taxi && taxi.collider && c.handle === taxi.collider.handle) return;
+            const body = c.parent ? c.parent() : null;
+            const he = c.shape && c.shape.halfExtents ? [ +c.shape.halfExtents.x.toFixed(2), +c.shape.halfExtents.y.toFixed(2), +c.shape.halfExtents.z.toFixed(2) ] : null;
+            let meshAt = null;
+            for (const m of scene.meshes) {
+              if (!m.isEnabled() || m.isVisible === false) continue;
+              if (!m.getTotalVertices || !m.getTotalVertices()) continue;
+              const mp = m.getAbsolutePosition();
+              if (Math.hypot(mp.x - p3.x, mp.z - p3.z) < 2.2 && Math.abs(mp.y - p3.y) < 2.5) { meshAt = m.name.slice(0, 30); break; }
+            }
+            out.push({ name: colliderNames.get(c.handle) || 'unlabelled', d: +d.toFixed(2), x: +p3.x.toFixed(1), z: +p3.z.toFixed(1), he, dyn: !!(body && body.isDynamic && body.isDynamic()), fixed: !!(body && body.isFixed && body.isFixed()), sensor: !!(c.isSensor && c.isSensor()), meshAt });
+          } catch (e) {}
+        });
+      } catch (e) { return { error: String(e && e.message).slice(0, 120) }; }
+      out.sort((a, b) => a.d - b.d);
+      return out.slice(0, 14);
+    },
+    trafficProbe: () => (traffic && traffic.cars ? traffic.cars.map((c, i) => ({ i, model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), en: !!(c.node.isEnabled && c.node.isEnabled()), rb: !!(c.rb && c.rb.isEnabled && c.rb.isEnabled()), parked: !!c.parked })) : null),
+    /* b755: تدقيق الكوليدرات ضد الميش — كل كوليدر (مش sensor) ليه footprint في
+       المستوى ومالوش ميش ظاهر فوقه = «بخبط في الهواء». بيرجّع القائمة بالأسماء. */
+    colliderAudit: (lim) => {
+      if (!qaActive()) return null;
+      const tol = 0.6, out = [];
+      const meshes = [];
+      for (const m of scene.meshes) {
+        try {
+          if (!m.isEnabled() || m.isVisible === false || !m.getTotalVertices || !m.getTotalVertices()) continue;
+          const bb = m.getBoundingInfo().boundingBox;
+          meshes.push({ name: m.name, minx: bb.minimumWorld.x, maxx: bb.maximumWorld.x, minz: bb.minimumWorld.z, maxz: bb.maximumWorld.z, miny: bb.minimumWorld.y, maxy: bb.maximumWorld.y });
+        } catch (e) {}
+      }
+      let checked = 0;
+      try {
+        world.forEachCollider((c) => {
+          try {
+            if (c.isSensor && c.isSensor()) return;
+            if (taxi && taxi.collider && c.handle === taxi.collider.handle) return;
+            const sh = c.shape;
+            if (!sh || !sh.halfExtents) return;
+            const he = sh.halfExtents;
+            if (!(he.x > 0) || he.x > 250 || he.z > 250) return;
+            const nm = colliderNames.get(c.handle) || 'unlabelled';
+            if (/^(ground|map perimeter)$/i.test(nm)) return;
+            const t = c.translation();
+            if (t.y - he.y > 2.5) return;
+            checked++;
+            const x0 = t.x - he.x - tol, x1 = t.x + he.x + tol, z0 = t.z - he.z - tol, z1 = t.z + he.z + tol;
+            let hitMesh = null, best = 1e9;
+            for (const m of meshes) {
+              if (m.minx > x1 || m.maxx < x0 || m.minz > z1 || m.maxz < z0) continue;
+              const dx = Math.max(m.minx - t.x, 0, t.x - m.maxx), dz = Math.max(m.minz - t.z, 0, t.z - m.maxz);
+              const d = Math.hypot(dx, dz);
+              if (d < best) { best = d; hitMesh = m.name; }
+            }
+            if (hitMesh === null) out.push({ name: nm, x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), he: [ +he.x.toFixed(2), +he.y.toFixed(2), +he.z.toFixed(2) ] });
+          } catch (e) {}
+        });
+      } catch (e) { return { error: String(e && e.message).slice(0, 120) }; }
+      return { checked, meshes: meshes.length, ghosts: out.length, list: out.slice(0, Number(lim) || 40) };
+    },
     say: (t) => (audio ? audio.say(t) : null),
     crash: (p) => (audio ? audio.crash(p) : null),
     weather: () => (weather ? weather.state() : null),
