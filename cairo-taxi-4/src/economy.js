@@ -349,6 +349,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       hintDmg = true;
     }
     if (hud && hud.toast) hud.toast(hitTxt, 3200, 'danger');
+    /* b760 (المالك): تلميح «محتاجة تصليح» بيفضل شغال ٥ ثواني، فلو خبطة حصلت في
+       وسطهم كانوا بيطلعوا توستين فوق بعض. أي خبطة بتقفل تلميح الضرر فورًا. */
+    if (hud && hud.hideToastGroup) { try { hud.hideToastGroup('dmghint'); } catch (e) {} }
     hitLog.push(lastHit);
     if (hitLog.length > 120) hitLog.shift();
     return true;
