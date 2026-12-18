@@ -550,7 +550,9 @@ export function createHUD(opts) {
     s.el.style.cursor = onTap ? 'pointer' : 'default';
     s.el.style.cssText = toastPos(slot) + toastLook() +
       'z-index:9999;font-feature-settings:"locl" 0;' +
-      'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:none;direction:inherit;' +
+      /* b703: cssText ده كان بيرجّع pointer-events:none ويكلّي اللي فوقه — فكل توست
+         فيه onTap كان مش بيتداس. القيمة بقت حسب onTap. */
+      'box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .25s;pointer-events:' + (onTap ? 'auto' : 'none') + ';cursor:' + (onTap ? 'pointer' : 'default') + ';direction:inherit;' +
       /* b445: نص طويل (زي نتيجة تحدي: «الاسم · الزمن · ميدالية · مبلغ») كان بيتقصّر
          بـ«…». بقى بيلف سطرين بدل ما يتقطع. */
       (txt.length > 44 ? 'white-space:normal;overflow:visible;text-overflow:clip;' : '') +
@@ -961,7 +963,7 @@ export function createHUD(opts) {
       try { localStorage.setItem(HKEY, JSON.stringify(hints)); } catch (e) {}
       showToast(txt, ms, undefined, group); return true;
     },
-    toast(txt,ms,type,group){return showToast(txt,ms,type,group);},   // b445: بيرجّع هل ظهر فعلًا
+    toast(txt,ms,type,group,onTap){return showToast(txt,ms,type,group,onTap);},   // b702: onTap كان بيضيع — عرض «تحدي الزمن» مكانش بيتداس   // b445: بيرجّع هل ظهر فعلًا
     hideToastGroup(group){
       for(const s of TOASTS)if(s.group===group&&s.until){
         clearTimeout(s.timer);s.until=0;s.pri=-1;s.el.style.opacity='0';
