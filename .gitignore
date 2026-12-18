@@ -15,3 +15,4 @@ node_modules/
 # build output / stale copies — version.json at the root is the only one that counts
 cairo-taxi-4/dist/
 cairo-taxi-4/version.json
+!cairo-taxi-4/version.json
