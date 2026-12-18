@@ -195,6 +195,29 @@ export function createMeta(jobs, taxi, opts) {
   html[lang="en"] .m-pill b,html[lang="en"] .pr{direction:ltr}
   .m-up.m-repair{max-height:none}
   /* ديسكتوب: الجراج وقايمة التحديات على عمودين ≥١٠٢٤ وثلاثة ≥١٤٤٠ (الموبايل زي ما هو) */
+  /* b705 (مينا): في الأفقي (٣٩٠ ارتفاع) كارت الحلبات كان بيبدأ عند y=450 — تحت الطيّة.
+     تخطيط مضغوط: لوجو أصغر، صفوف ٣ أعمدة، وشبكة الحلبات ٣×٢ عشان تطلع فوق. */
+  @media (max-height:430px){
+    .meta-wrap{padding:6px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-content:start}
+    .meta-wrap > *{min-width:0}
+    .meta-wrap > .m-logo{grid-column:1 / -1}
+    .meta-wrap > .m-round{grid-column:1 / -1}
+    .meta-wrap > .m-bar,.meta-wrap > .m-lvl{grid-column:1 / -1;grid-row:1}
+    .meta-wrap > .m-logo{grid-row:2}
+    .meta-wrap > .m-round{grid-row:3}
+    .meta-wrap > .m-grid:nth-of-type(1){grid-row:4;grid-column:1}
+    .meta-wrap > .m-grid:has(#trackPick){grid-row:4;grid-column:2}
+    .meta-wrap > .m-grid:has(#trackPick) small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+    .meta-wrap .m-logo h1{font-size:20px;line-height:1.05;margin:0}
+    .meta-wrap .m-logo{margin:0 0 4px}
+    .meta-wrap .m-round{margin:0 0 4px}
+    .meta-wrap .m-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+    .meta-wrap .m-grid[style*="grid-template-columns:1fr"]{grid-template-columns:1fr}
+    #trackPick{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:6px !important}
+    #trackPick button{min-height:44px !important;padding:5px 6px !important}
+    #trackPick button b{font-size:12.5px !important}
+    #trackPick button i{font-size:11.5px !important}
+  }
   @media (min-width:1024px){.meta-wrap .m-grid{grid-template-columns:repeat(2,1fr)}.m-challenge-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.m-challenge-list li{margin:0}}
   @media (min-width:1440px){.meta-wrap .m-grid{grid-template-columns:repeat(3,1fr)}.m-challenge-list{grid-template-columns:1fr 1fr 1fr}}
   .m-up.m-repair .lock{white-space:normal;overflow:visible}

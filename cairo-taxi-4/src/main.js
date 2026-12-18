@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b704';
+const BUILD = 'b706';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -226,7 +226,18 @@ const CAMFX_CALM = (() => { try { return matchMedia('(prefers-reduced-motion: re
 const CAMFX_AMP = { road: 0.016, plaza: 0.024, sidewalk: 0.035, curb: 0.05 };   // متر
 const CAMFX_ROLL_K = 0.0045, CAMFX_ROLL_MAX = 1.7 * Math.PI / 180, CAMFX_ROLL_SIGN = -1;
 /* b699 (خطة كلود #5): نبضة FOV عند GO (+0.06 rad لـ400ms) + هابتيك الكيرب (vibrate 25 بحد 4/ث) */
-let fovPulseT = 0, prevRaceState = null, lastKerbVibAt = -1e9;       // rad لكل م/ث²
+let fovPulseT = 0, prevRaceState = null, lastKerbVibAt = -1e9, vibCount = 0;
+/* b705: هابتيك الكيرب في دالة لوحدها عشان تتقاس (QA) من غير ما نحتاج كيرب حقيقي */
+function kerbHaptic(surf, speed) {
+  if (!CAMFX_ON || CAMFX_CALM || camMode !== 0) return false;
+  if (surf !== 'curb') return false;
+  if (Math.abs(speed || 0) <= 2) return false;
+  const nowMs = performance.now();
+  if (nowMs - lastKerbVibAt <= 250) return false;
+  lastKerbVibAt = nowMs; vibCount++;
+  try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+  return true;
+}       // rad لكل م/ث²
 const camFxState = { amp: 0, roll: 0, surface: 'road', fov: 0 };
 function camFxSurface(x, z) {
   if (SQUARE && x > SQUARE.x0 && x < SQUARE.x1 && z > SQUARE.z0 && z < SQUARE.z1) return 'plaza';
@@ -1552,7 +1563,8 @@ async function boot() {
     ttInfo: () => (race ? { tt: race.ttMode ? race.ttMode() : null, ghostTime: race.ghostTime ? race.ghostTime() : null, recLen: race.recLen ? race.recLen() : 0, state: race.state ? race.state() : null } : null),
     trackCheck: () => (race && race.seedCheck ? race.seedCheck() : null),
     raceInfo: () => (race ? { id: (race.trackId ? race.trackId() : null), len: (race.trackLen ? race.trackLen() : 0), tracks: (race.tracks ? race.tracks() : null), state: (race.state ? race.state() : null) } : null),
-    raceFx: () => ({ fovPulse: +fovPulseT.toFixed(2), surface: camFxState.surface, fov: cam ? +cam.fov.toFixed(3) : null, base: cam ? +fovForViewport(engine).toFixed(3) : null, vib: +lastKerbVibAt.toFixed(0) }),
+    kerbHaptic: (surf) => (qaActive() ? kerbHaptic(surf || 'curb', 10) : null),
+    raceFx: () => ({ vibCount, engineGain: (() => { try { const a = audio && audio.state ? audio.state() : null; return a && a.categories ? a.categories.engine : null; } catch (e) { return null; } })(), fovPulse: +fovPulseT.toFixed(2), surface: camFxState.surface, fov: cam ? +cam.fov.toFixed(3) : null, base: cam ? +fovForViewport(engine).toFixed(3) : null, vib: +lastKerbVibAt.toFixed(0) }),
     adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1), max: ADAPT_MAX, minRes: ADAPT_MIN_RES, floorHit: ADAPT.floorHit, render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null }),
     physInfo: () => {
       let bodies = null, colliders = null;
@@ -3036,13 +3048,8 @@ function loop() {
     if (rs === 'run' && prevRaceState === 'count') fovPulseT = 0.4;
     prevRaceState = rs;
   } catch (e) {}
-  /* b699: هابتيك الكيرب — ٢٥ms بحد أقصى ٤ مرات في الثانية، وبس لما تكون بسرعة */
-  try {
-    if (cam && CAMFX_ON && !CAMFX_CALM && camMode === 0 && Math.abs(taxi.speed || 0) > 2 && camFxState.surface === 'curb') {
-      const nowMs = performance.now();
-      if (nowMs - lastKerbVibAt > 250) { lastKerbVibAt = nowMs; if (navigator.vibrate) navigator.vibrate(25); }
-    }
-  } catch (e) {}
+  /* b699/b705: هابتيك الكيرب — ٢٥ms بحد أقصى ٤ مرات في الثانية، وبس لما تكون بسرعة */
+  try { kerbHaptic(camFxState.surface, taxi.speed); } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   noteStall(dt);
