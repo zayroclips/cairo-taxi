@@ -197,7 +197,26 @@ export class Pedestrians {
     set('proxy', c); set('torsoLo', c); set('headLo', sk);
   }
 
-  setActorCount() { return { actors: 0, active: 0 }; }
+  /* b786: الدالة دي كانت stub بيرجّع صفر — يعني سلّم الجودة b439 كان بيغيّر عدد
+     المشاة في الإعداد ومفيش حاجة بتتغيّر فعلاً. بقت بتنادي setCount الحقيقي. */
+  setActorCount(n) { return { actors: this.setCount(n), active: this.active || 0 }; }
+
+  /* b786 (فحص): تثبيت مستوى الـLOD لقياس تكلفة كل مستوى لوحده */
+  forceTier(n) { this._forceTier = (n === null || n === undefined) ? null : (n | 0); return this._forceTier; }
+
+  /* b786 (فحص): تكلفة كل جزء بالمثلث — أساس قرار الميزانية */
+  partCost() {
+    const out = {};
+    for (const k in this.master) {
+      const m = this.master[k];
+      let tri = 0;
+      try { tri = Math.round((m.getTotalIndices ? m.getTotalIndices() : 0) / 3); } catch (e) {}
+      let live = 0;
+      try { for (const inst of (this.inst[k] || [])) if (inst && inst.isEnabled && inst.isEnabled()) live++; } catch (e) {}
+      out[k] = { tri, live, total: tri * live };
+    }
+    return out;
+  }
 
   // عدد المشاة القريبين من نقطة (لرد الفعل على الكلاكس)
   near(x, z, r) {
@@ -219,6 +238,11 @@ export class Pedestrians {
       for (const k in this.inst) { const inst = this.inst[k][i]; if (inst) inst.setEnabled(on); }
     }
     this.count = want;
+    /* b788: setCount بيفتح كل الأجزاء لكل المشاة (عشان العربية تبدأ كاملة)، وبلوك
+       الـLOD بيعيد التطبيق بس لما المستوى يتغيّر — فالمشّاي اللي مستواه ما اتغيّرش
+       كان بيفضل على التفاصيل الكاملة. القياس كان بيطلع ٣٥٤ ألف مثلث بدل ١٤٧ ألف.
+       lod = -1 بيجبر إعادة التطبيق في أول فريم. */
+    for (let i = 0; i < this.count; i++) { const p = this.peds[i]; if (p) p.lod = -1; }
     return want;
   }
 
@@ -377,10 +401,19 @@ export class Pedestrians {
       /* b622 (المالك): المستوى بيتحدد من حجم المشّاي على الشاشة بالبكسل (من الـfov
          وارتفاع الرندر)، مش من رقم متر ثابت: >٩٠ بكسل كامل · ٨–٩٠ متوسط ·
          أقل من ٨ بكسل صندوق. */
+      /* b787: العتبات كانت ٩٠ و٨ بكسل — والمستوى الخفيف (صندوق) محتاج ٨ بكسل يعني
+         ~١٣٩م، والمدى المرئي ٧٠م بس، فالصندوق كان مستحيل يظهر أصلاً وكل المشاة
+         المرئيين (٨٢ مشّاي) كانوا على المستوى المتوسط (٤٦٢ مثلث للمشّاي).
+         العتبات بقت على اللي بيتشاف فعلاً: كامل لحد ~١٠م، متوسط لحد ~٣٧م، صندوق بعدها.
+         وفيه هيتيريسيس ٢٥٪ عشان المشّاي مايرفرفش بين مستويين وهو بيتحرك. */
       let tier = 0;
-      if (viewer) {
+      if (this._forceTier != null) { tier = this._forceTier; }
+      else if (viewer) {
         const px = pxPerM * 1.7 * p.scale / (Math.sqrt(d2) || 1);
-        tier = px > 90 ? 0 : (px > 8 ? 1 : 2);
+        const prev = p.lod;
+        if (prev === 0) tier = px > 88 ? 0 : 1;
+        else if (prev === 2) tier = px > 34 ? 1 : 2;
+        else tier = px > 118 ? 0 : (px > 24 ? 1 : 2);
       }
       if (near !== p.visible || tier !== p.lod) {
         p.visible = near; p.lod = tier;

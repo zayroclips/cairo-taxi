@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b784';
+const BUILD = 'b794';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -539,6 +539,7 @@ async function boot() {
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 64 : 112));
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
+  try { autoTierBoot(); } catch (e) {}
   peds = new Pedestrians(scene, 400, loops);
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
   await stage(0.8, 'تجهيز الإضاءة والجو…');
@@ -601,7 +602,7 @@ async function boot() {
   } catch (e) {}
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
   /* b531: وضع الفحص ?test=… لازم يشتغل على الإنتاج — النداء هنا بيشتغل في كل بيلد. */
   try { installTestMode({ jobs: () => jobs, taxi: () => taxi, hud: () => hud }); } catch (e) {}
   chals = createChallenges(scene, taxi, hud, jobs, { onNight: (on) => { try { if (on) { todBeforeNight = timeKey; applyTime('night'); } else applyTime(todBeforeNight || 'sunset'); } catch (e) {} }, canStart: () => !(race && (race.state() === 'count' || race.state() === 'run')) && !(jobs && jobs.state && jobs.state().state !== 'idle'), audio: () => audio, hitCount: () => eco?.hitCount() ?? 0, hitThreshold: () => eco?.hitThreshold ?? null });   // b398: عدّاد الخدوش من نظام التصادم
@@ -1307,11 +1308,21 @@ async function boot() {
     stats: () => ({ cars: (traffic && typeof traffic.count === 'number') ? traffic.count : vehicles.length, parked: (traffic && typeof traffic.parkedCount === 'number') ? traffic.parkedCount : 0, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({
+      fps: +fpsRingAvg().toFixed(1), fpsFrames: fpsRingN, fpsWindow: FPS_RING.length,
+      tier: qTier, tierLabel: autoTierLabel(qTier), scale: renderScale, preset: q ? q.key : null,
+      autoTier: { done: AUTOT.done, picked: AUTOT.picked, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames },
       dc: perf.draws, triangles: Math.round(perf.triangles),
       dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
       dcTotal: perf.draws + perf.sdraws, trianglesTotal: Math.round(perf.triangles + perf.striangles),
       max: perf.max, active: scene.getActiveMeshes().length
     }),
+    pedsForceTier: (n) => (peds && peds.forceTier ? peds.forceTier(n === undefined ? null : n) : null),
+    pedsParts: () => (peds && peds.partCost ? peds.partCost() : null),
+    pedsTiers: () => {
+      const t = [0, 0, 0, 0]; let vis = 0;
+      try { for (const p of peds.peds) { if (p.visible) { t[p.lod || 0]++; vis++; } } } catch (e) {}
+      return { count: peds.count, visible: vis, tiers: t };
+    },
     eco: () => eco.state(),
     /* b451 (مينا): احداثيات محطات البنزين + كائنات الاقتصاد والمشاوير للفحص.
        المحطة ميش واحد مدمج (اسمه مش station) — عشان كده مالقتهاش بالاسم. */
@@ -2725,6 +2736,65 @@ function setTier(n) {
   qBadMs = 0; qGoodMs = 0;
   return { tier: qTier, scale: T.scale, peds: T.peds };
 }
+/* b785 (الإدارة): تدريج تلقائي بالقياس بدل سؤال المالك عن موبايله.
+   بنسيب ٣٠ فريم تسخين (تحميل/كومبايل)، وبعدهم ٩٠ فريم لعب حقيقية بتتقاس،
+   المتوسط بيختار درجة الجودة، والدرجة بتتخزن في localStorage فالجهاز بيفتح على
+   مستواه بعد كده من غير ما يقيس تاني. ?autotier=0 بيقفلها، و?autotier=reset بيمسح المحفوظ. */
+const AUTOT_KEY = 'ct4.autoTier.v1';
+const AUTOT = { frames: 0, acc: 0, warm: 0, done: false, picked: null, fps: 0, saved: false, off: false };
+const AUTOT_LABEL = ['عالي', 'متوسط', 'متوسط-خفيف', 'خفيف', 'أخف'];
+function autoTierLabel(n) { return AUTOT_LABEL[n] || '؟'; }
+function autoTierPick(fps) {
+  if (fps >= 50) return 0;
+  if (fps >= 34) return 1;
+  if (fps >= 22) return 2;
+  if (fps >= 14) return 3;
+  return QTIERS.length - 1;
+}
+function autoTierApply(n, why) {
+  AUTOT.picked = n; AUTOT.done = true;
+  try { setTier(n); } catch (e) {}
+  try { console.log('[ct4perf] autoTier=' + n + ' (' + autoTierLabel(n) + ') fps=' + AUTOT.fps.toFixed(1) + ' ' + why); } catch (e) {}
+}
+function autoTierBoot() {
+  try {
+    if (/[?&]autotier=0/.test(location.search)) { AUTOT.off = true; return; }
+    if (/[?&]autotier=reset/.test(location.search)) { localStorage.removeItem(AUTOT_KEY); return; }
+    const raw = localStorage.getItem(AUTOT_KEY);
+    if (!raw) return;
+    const v = JSON.parse(raw);
+    if (v && typeof v.tier === 'number' && v.tier >= 0 && v.tier < QTIERS.length) {
+      AUTOT.fps = v.fps || 0; AUTOT.saved = true;
+      autoTierApply(v.tier, '(saved)');
+    }
+  } catch (e) {}
+}
+function autoTierTick(dtMs) {
+  if (AUTOT.off || AUTOT.done) return;
+  if (!(dtMs > 0) || dtMs > 500) return;
+  try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) return; } catch (e) { return; }
+  if (AUTOT.warm < 30) { AUTOT.warm++; return; }
+  AUTOT.frames++; AUTOT.acc += dtMs;
+  if (AUTOT.frames < 90) return;
+  AUTOT.fps = AUTOT.frames * 1000 / AUTOT.acc;
+  const n = autoTierPick(AUTOT.fps);
+  autoTierApply(n, '(90 measured frames)');
+  try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +AUTOT.fps.toFixed(1), v: 1 })); } catch (e) {}
+}
+/* نافذة fps لآخر ١٢٠ فريم — الرقم اللي __ct4.perf() بيرجّعه، مش تقدير. */
+const FPS_RING = new Float32Array(120);
+let fpsRingI = 0, fpsRingN = 0;
+function fpsRingAdd(dtMs) {
+  if (!(dtMs > 0) || dtMs > 1000) return;
+  FPS_RING[fpsRingI] = dtMs; fpsRingI = (fpsRingI + 1) % FPS_RING.length;
+  if (fpsRingN < FPS_RING.length) fpsRingN++;
+}
+function fpsRingAvg() {
+  if (!fpsRingN) return 0;
+  let sum = 0;
+  for (let i = 0; i < fpsRingN; i++) sum += FPS_RING[i];
+  return sum > 0 ? fpsRingN * 1000 / sum : 0;
+}
 /* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
    بيرندر بالسوفتوير ومفيش قصّ هندسة هينفع. بيقرا مرة واحدة وبعدين بيتخزن. */
 let glRendererName = null;
@@ -2922,6 +2992,7 @@ function loop() {
   perfRefreshTick(engine.getDeltaTime());
   glFrames++;
   fpsChipTick(engine.getDeltaTime());   // b436/b439: شيب التشخيص
+  fpsRingAdd(engine.getDeltaTime()); autoTierTick(engine.getDeltaTime());   // b785: نافذة fps + التدريج التلقائي
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت

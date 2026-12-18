@@ -310,6 +310,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     return best;
   }
 
+  let rivalHits = 0, lastRivalHit = -9, paceRef = 0, paceDone = false, paceMark = null;
   let startIdx = 0, finishMesh = null, finishMat = null, barriers = null;
   let gatesCrossed = 0;
   let ai = [], posEl = null, arrowEl = null, arrowGlyph = null, arrowLabel = null, timeEl = null, arrowDeg = 0, myTotal = 0, myLap = 1, lastP = 0, /* b668 (المينا): السرعات نزلت من 15/16.2/17.4 م/س (54/58/63 كم/س) لـ13.9/15/16.1 (50/54/58).
@@ -317,6 +318,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        ٦٢.٦ كم/س — يعني أسرع خصم = سواقة آلية مثالية، والسباق مستحيل على لاعب موبايل بإيده.
        أسرع خصم بقى أقل من الآلي المثالي بحوالي ٧٪. */
   aiSpeeds = [13.9, 15.0, 16.1];
+  /* b791 (الإدارة): سقف ثابت لسرعة الخصم — اللاعب السريع لازم يقدر يسبق فعلاً،
+     والمعايرة بتخلّي المتصدّر أبطأ من سرعة اللاعب النضيفة بـ٢٪ (٢–٣ ث في اللفة). */
+  const RIVAL_MAX = 16.4;
   let finishOrder = [], elapsed = 0, lastTick = 0;
   let lastAlong = null;   // b351: المسافة الطولية للبوابة الحالية في الفريم اللي فات
   /* b435 (خطة ٨٫٢): المركز بيتحسب كل ٠٫١ ث، وظهوره ما بيتغيّرش غير لو ثبت ٠٫٢٥ ث. */
@@ -392,11 +396,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
          (كاميرا مطاردة بدون مرايا). بقوا على الشبكة **قدّامه** — ١٢/٢٤/٣٦ م — ومسافة
          الفوز بتاعتهم بتزيد بنفس المقدار عشان أوقاتهم تفضل زي ما هي بالظبط. */
       const headStart = 12 + i * 12;
-      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], finished: false, lane: (i - 1) * 2.2 };
+      const rec = { body: root, cabin: trim, total: headStart, headStart, speed: aiSpeeds[i % aiSpeeds.length], baseSpeed: aiSpeeds[i % aiSpeeds.length], speedTarget: aiSpeeds[i % aiSpeeds.length], finished: false, lane: (i - 1) * 2.2 };
       if (PH && RAPIER) {
         try {
           const rb = PH.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.75, 0));
-          PH.createCollider(RAPIER.ColliderDesc.cuboid(0.88, 0.62, 2.06).setFriction(0.7).setRestitution(0.12), rb);
+          const _ac = PH.createCollider(RAPIER.ColliderDesc.cuboid(0.88, 0.62, 2.06).setFriction(0.7).setRestitution(0.12), rb);
+          /* b789: الكولايدر باسمه عشان التلامس مع اللاعب يبان في __ct4.contacts() بالاسم */
+          try { opts.colliderNames && opts.colliderNames.set(_ac.handle, 'race rival ' + i); } catch (e) {}
           rec.rb = rb;
         } catch (e) { rec.rb = null; }
       }
@@ -440,8 +446,40 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       let mul = a.err;
       if (a.total > a.nextErrAt) { a.nextErrAt += 20 + i * 5; a.errUntil = elapsed + 1.6; }
       if (a.errUntil && elapsed < a.errUntil) mul *= 0.85;
+      /* b789: تلامس حقيقي مع اللاعب — الخصم بيبطّأ لحظة، وبُعده عن خط اللاعب بيزيد،
+         ومفيش نيّة إنه يعدّي من جوه العربية. الفيزياء (kinematic ضد dynamic) هي اللي
+         بتمنع الاختراق؛ ده رد الفعل اللي بعدها. */
+      if (a.slowUntil && elapsed < a.slowUntil) mul *= (a.slowMul || 0.85);
+      if (taxi && taxi.root) {
+        const dxp2 = taxi.root.position.x - a.body.position.x, dzp2 = taxi.root.position.z - a.body.position.z;
+        const d2p = dxp2 * dxp2 + dzp2 * dzp2;
+        if (d2p < 26) {
+          const yawA2 = a.body.rotation ? a.body.rotation.y : 0;
+          const hxA = Math.sin(yawA2), hzA = Math.cos(yawA2);
+          const fwdP = dxp2 * hxA + dzp2 * hzA, latP = -dxp2 * hzA + dzp2 * hxA;
+          if (Math.abs(fwdP) < 4.4 && Math.abs(latP) < 2.0) {
+            a.slowUntil = elapsed + 1.2; a.slowMul = 0.84;
+            a.laneBase = Math.max(-3, Math.min(3, (a.laneBase || 0) + (latP >= 0 ? -0.9 : 0.9)));
+            if (elapsed - lastRivalHit > 0.7) {
+              lastRivalHit = elapsed; rivalHits++;
+              /* دفعة للاعب: فقدان ~١٢٪ من السرعة مرة واحدة لكل تلامس — الإحساس بالخبطة */
+              try {
+                const lv = taxi.body.linvel(); const k = 0.88;
+                taxi.body.setLinvel({ x: lv.x * k, y: lv.y, z: lv.z * k }, true);
+              } catch (e) {}
+            }
+          }
+        }
+      }
+      /* b791 (الإدارة): مفيش تعديل سرعة في نفس الفريم. الخصم بيمشي ناحية سرعته
+         المستهدفة بمعدل ١٫٢ م/ث في الثانية — يعني فرق ٣ م/ث بيتاخد ~٢٫٥ ث.
+         والسقف RIVAL_MAX ثابت، فلاعب سريع بيسبق بجد. */
       const gap = (myTotal || 0) - a.total;
-      if (gap > 60) mul *= 1.08; else if (gap < -60) mul *= 0.92;
+      const band = gap > 60 ? 1.06 : (gap < -60 ? 0.94 : 1);
+      const tgt = Math.min(RIVAL_MAX, (a.speedTarget || a.baseSpeed || a.speed) * band);
+      const step = 1.2 * dt;
+      if (a.speed < tgt) a.speed = Math.min(tgt, a.speed + step);
+      else if (a.speed > tgt) a.speed = Math.max(tgt, a.speed - step);
       /* b699 (خطة كلود #4): دفاع — لو اللاعب قريب ورا (٠ لـ١٢م) الخصم بيقفل الخط ناحيته. */
       if (a.laneBase == null) a.laneBase = a.lane || 0;
       let laneWant = a.laneBase;
@@ -767,6 +805,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     paxMode = mode === 'pax';
     paxDamage = 0; paxLastDamage = paxMode ? currentDamage() : 0; paxResult = null;
     elimOut = []; elimHistory = []; elimFinal = null; elimPlayerOut = false;
+    rivalHits = 0; lastRivalHit = -9; paceRef = 0; paceDone = false; paceMark = null;
     if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
     rushT = rushMode ? RUSH_ADD : 0;
     laps = elimMode ? 3 : (nLaps || 2);
@@ -870,6 +909,26 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (on && heldSince < 0) { heldSince = t; if (tPress < 0) tPress = t; }
     else if (!on) { heldSince = -1; }
   }
+  /* b789/b793 (الإدارة): معايرة سرعات الخصوم على سرعة اللاعب نفسه — مرة واحدة في السباق.
+     بنقيس إيقاع اللاعب الحقيقي (مسافة على المسار ÷ زمن) من الثانية ٨ للثانية ٣٠ —
+     من غير لحظة الانطلاق — والمتصدّر بيمشي أبطأ من الإيقاع ده ٢٪ (٢–٣ ث في اللفة لصالح
+     اللاعب)، والتاني والتالت أبطأ. فيه سقف ثابت RIVAL_MAX فلاعب سريع بيسبق بجد،
+     والتغيير بيتم على ٢–٣ ث مش في فريم. اللاعب الواقف مش بيعاير فالإقصاء بيفضل في وقته. */
+  function calibratePace() {
+    if (paceDone || !CUM.len || !ai.length) return;
+    if (!paceMark) { if (elapsed >= 8) paceMark = { t: elapsed, d: myTotal }; return; }
+    if (elapsed - paceMark.t < 22) return;
+    const v = (myTotal - paceMark.d) / (elapsed - paceMark.t);
+    if (!(v > 4)) { paceMark = null; return; }          // واقف/بطيء جدًا: نجرب بعدين
+    paceDone = true;
+    paceRef = v;
+    for (let i = 0; i < ai.length; i++) {
+      const a = ai[i];
+      const want = Math.min(RIVAL_MAX, v * (0.98 - i * 0.03));
+      a.speedTarget = Math.max(6.5, want);
+    }
+  }
+
   // Every lap is resolved when the first active racer crosses its line, whichever racer it is.
   function resolveElimination() {
     if (!elimMode || state !== 'run' || !CUM.len || !gates.length) return;
@@ -1311,6 +1370,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const confirmed = Math.floor(gatesCrossed / gates.length) * CUM.len + (idx > 0 ? gates[idx - 1].lapDistance : 0);
       myTotal = full ? laps * CUM.len : guide.offRoute ? Math.max(confirmed, myTotal) : (myLap - 1) * CUM.len + Math.max(0, guide.progress);
     } else { const p = playerTotal(); if (p > myTotal) myTotal = p; }
+    calibratePace();
     aiStep(dt);
     resolveElimination();
     if (state !== 'run') return;
@@ -1344,7 +1404,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     standingsForQA: () => standings().map((r, i) => ({ pos: i + 1, id: r.id, total: Math.round(r.total * 10) / 10, speed: r.speed || null, you: !!r.you })),
     cumLenForQA: () => Math.round(CUM.len * 10) / 10,
     lapsNowForQA: () => laps,
-    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') a.speed = o.speed; if (o && typeof o.lane === 'number') { a.lane = o.lane; placeAI(a); } return { total: a.total, speed: a.speed }; },
+    setAIForQA: (i, o) => { const a = ai[i]; if (!a) return null; if (o && typeof o.total === 'number') a.total = o.total; if (o && typeof o.speed === 'number') { a.speed = o.speed; a.speedTarget = o.speed; } if (o && typeof o.lane === 'number') { a.lane = o.lane; placeAI(a); } return { total: a.total, speed: a.speed }; },
     playerTotalForQA: () => Math.round(myTotal * 10) / 10,
     /* b435: فحص الترتيب (cadence + debounce) ولقطة الموضع وعدّاد إعادة المحاولة */
     posForQA: () => ({ shown: posShown, cand: posCand, candFor: +posCandFor.toFixed(2), tick: +posTick.toFixed(2), text: posEl ? posEl.textContent : null }),
@@ -1404,6 +1464,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     elimOut: () => elimOut.slice(),
     elimHistory: () => elimHistory.map((entry) => ({ ...entry })),
     elimOrder: () => elimFinal?.slice() || null,
+    rivalHits: () => rivalHits,
+    pace: () => ({ ref: +paceRef.toFixed(2), done: paceDone, speeds: ai.map((a) => +(a.speed || 0).toFixed(2)), target: ai.map((a) => +(a.speedTarget || 0).toFixed(2)), base: ai.map((a) => +(a.baseSpeed || 0).toFixed(2)), cap: RIVAL_MAX, slowUntil: ai.map((a) => +(a.slowUntil || 0).toFixed(1)) }),
     driftLeft: () => (driftMode ? +driftT.toFixed(1) : null),
     setDriftLeftForQA: (v) => { if (driftMode) driftT = Math.max(0.1, +v || 0.1); return driftT; },
     driftScore: () => (driftMode ? Math.round(driftScore) : null),
@@ -1424,6 +1486,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       racers: elimMode ? standings().length : ai.length + 1
     }),
     idxForQA: () => idx,
+    myTotalForQA: () => +myTotal.toFixed(1),
     lapForQA: () => myLap,
     finishForQA:finish,
     snapshot:()=>({active:state==='count'||state==='run',lap:state==='idle'?null:lap,
