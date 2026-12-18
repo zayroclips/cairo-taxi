@@ -130,7 +130,7 @@ button.k.nudge::after{content:'';position:absolute;inset:-4px;border-radius:inhe
 /* b455: الـHUD بيتلاشى بدل ما يختفي فجأة */
 #hud,#bottom,#controls,#ct4arrow,#ct4map{transition:opacity 160ms ease;}
 body.inmenu #hud,body.inmenu #bottom,body.inmenu #controls,body.inmenu #ct4arrow,body.inmenu #ct4map{opacity:0;pointer-events:none;transition:opacity 140ms ease;}
-#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));}
+#hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left,0px));}
 .row{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}
 .badge{background:rgba(8,14,22,.62);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:7px 11px;font-size:13px;line-height:1.25;box-shadow:0 6px 20px rgba(0,0,0,.35);}
 .badge b{font-weight:700;color:#8fd3ff;display:block;font-size:15px;}
@@ -483,7 +483,7 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
   #controls{gap:10px;}
   /* b694 (المالك): الأزرار كانت بتصغر لـ٤٤×٤٤ في الأفقي وأزرار الكلام ٩٢×٤٢ — ممنوع تصغير. */
-  .pad{gap:10px;}
+  .pad{gap:12px;}
   .pad.left,.pad.right{grid-template-columns:repeat(2,52px);}
   button.k{width:52px;height:52px;border-radius:13px;font-size:19px;}
   button.k.wide{height:44px;font-size:12px;}
@@ -492,7 +492,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #paxPanel{top:46px;right:12px;width:34vw;max-width:190px;max-height:calc(100vh - 96px);}
   /* b451 (مينا): clientHeight 33 مقابل scrollHeight 40 = السطر التاني بيتقطع.
      مفيش سقف ارتفاع ولا قص — السطر بيلف كامل. */
-  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:hidden;text-overflow:clip;font-size:12px;line-height:1.3;max-height:none;min-height:2.6em;max-width:calc(100vw - 24px);}
+  /* b696 (مينا): النص كان بيتقص جوّه الزرار. بيلتف سطرين والزرار بيكبر — مفيش قص. */
+  #job{bottom:calc(104px + env(safe-area-inset-bottom));left:8px;right:8px;white-space:normal;overflow:visible;text-overflow:clip;font-size:12px;line-height:1.3;max-height:none;min-height:0;height:auto;max-width:calc(100vw - 24px);}
   /* b695 (المالك): السطر كان بيطلع بره البانر لحد حد الشاشة ويتقص. بيلتف سطرين جوه البانر. */
   #job .ar,#job .jline,#job .jtail{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;overflow-wrap:normal;word-break:keep-all;}
   /* لو البانل مفتوح، سطر المهمة ميمرّش تحته */
@@ -507,13 +508,13 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   max-width:none;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   text-align:center;z-index:22;padding:6px 12px;}
 #job .ar{max-width:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;}
-#menu{position:fixed;left:10px;top:152px;flex-direction:column;align-items:flex-start;gap:6px;z-index:23;max-width:160px;}
+#menu{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:152px;flex-direction:column;align-items:flex-start;gap:6px;z-index:23;max-width:160px;}
 #menu button{white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis;
   background:rgba(10,17,26,.92);border-color:rgba(140,200,255,.42);box-shadow:0 4px 14px rgba(0,0,0,.45);}
 #menu #panelBtn{font-size:16px;line-height:1;padding:6px 10px;}
 #menu button{min-height:44px;min-width:44px;padding:4px 8px;font-size:11px;border-radius:9px;opacity:.92;}  /* b562: كانت 34×34 — أصغر من 44 على الإصبع */
 
-#job{position:fixed;right:10px;left:auto;top:auto;bottom:calc(236px + env(safe-area-inset-bottom));max-width:54vw;width:auto;white-space:normal;text-align:right;z-index:22;padding:6px 11px;line-height:1.35;}
+#job{position:fixed;right:10px;left:auto;top:auto;bottom:calc(236px + env(safe-area-inset-bottom));max-width:54vw;width:auto;white-space:normal;overflow:visible;text-align:right;z-index:22;padding:6px 11px;line-height:1.35;}
 #job .ar{max-width:none;white-space:normal;font-size:12.5px;}
 #paxPanel{position:fixed;right:10px;top:64px;width:46vw;max-width:200px;max-height:min(45vh,calc(100vh - 268px));overflow-y:auto;display:none;flex-direction:column;gap:2px;z-index:23;pointer-events:auto;background:rgba(8,14,22,.86);border:1px solid rgba(120,190,255,.28);border-radius:12px;padding:5px 5px 6px;box-shadow:0 8px 22px rgba(0,0,0,.45);}
 #paxPanel.on{display:flex;}
@@ -551,7 +552,7 @@ html[lang="en"] #paxPanel button b em{flex:0 0 64px;min-width:64px;font-size:10.
   /* سطر الإرشاد فوق كلستر الأزرار بمسافة: الكلستر بقى 213px بعد ما البارات دخلت جوّه،
      وكان على 1٧٦ فبقى فوق بارات البنزين/الضرر/التربو بالظبط */
   #job{right:auto;left:8px;max-width:46vw;padding:5px 9px;bottom:calc(233px + env(safe-area-inset-bottom));}
-  #job .ar{font-size:11.5px;}
+  #job .ar{font-size:12px;}
   #ct4guide{font-size:11px !important;}
 }
 /* ---- أفقي: أوامر البانل بعد القواعد الأساسية عشان تكسبها ---- */

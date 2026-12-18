@@ -141,9 +141,9 @@ export function createChallenges(ctx) {
     const nm = title();
     hudEl.style.direction = getLang() === 'en' ? 'ltr' : 'rtl';
     const driftText = ch.kind === 'driftSec' && !st.done ? (getLang() === 'en' ? (driftActive ? 'Drifting' : 'Drift not counting') : (driftActive ? 'الدريفت بيتحسب' : 'الدريفت مش بيتحسب')) : '';
-    hudEl.innerHTML = '<div style="opacity:.9;font-size:10px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +
+    hudEl.innerHTML = '<div style="opacity:.9;font-size:12px;margin-bottom:3px">' + dot + '<bdi dir="' + (getLang() === 'en' ? 'ltr' : 'rtl') + '">' + nm + '</bdi></div>' +
       '<div style="height:5px;background:#0c141c;border-radius:99px;overflow:hidden;border:1px solid #1d2a37"><i style="display:block;height:100%;width:' + progressPct() + '%;background:' + (st.done ? '#39d98a' : '#7ee0ff') + '"></i></div>' +
-      '<div style="opacity:.8;font-size:10px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>' + (driftText ? `<div style="color:${driftActive ? '#39d98a' : '#bdd5e6'}">${driftText}</div>` : '');
+      '<div style="opacity:.8;font-size:12px;margin-top:3px"><span dir="ltr" style="unicode-bidi:isolate">' + label + '</span>' + (st.done ? ' · ' + tr('خلص') : '') + '</div>' + (driftText ? `<div style="color:${driftActive ? '#39d98a' : '#bdd5e6'}">${driftText}</div>` : '');
   }
 
   function grant(gift) {
