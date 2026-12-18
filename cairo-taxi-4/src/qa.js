@@ -14,12 +14,17 @@ export function initQA(ctx, opts) {
   /* b679 (مينا): نفس أدوات المشاة والبنزين موجودة على __qa كمان — المكان اللي أي حد بيدوّر فيه.
      بتربط نفسها بعد ما __ct4 يتبني (مفيش ترتيب تحميل مضمون). */
   try {
+    const want = ['pedById', 'pedRoad', 'setFuel', 'pedsPos', 'stuckTest', 'tripLife', 'expirePatience'];
+    let tries = 0;
     const link = () => {
       const c = window.__ct4;
-      if (!c) { setTimeout(link, 250); return; }
-      for (const k of ['pedById', 'pedRoad', 'setFuel', 'pedsPos', 'stuckTest']) {
-        if (typeof c[k] === 'function' && typeof qa[k] !== 'function') qa[k] = (...a) => c[k](...a);
+      tries++;
+      if (c) {
+        for (const k of want) if (typeof c[k] === 'function') qa[k] = (...a) => c[k](...a);
       }
+      /* b684: الربط كان بيقف أول ما __ct4 يظهر، فمفاتيح لسه ماكانتش اتحطت (expirePatience) */
+      const missing = want.filter((k) => typeof qa[k] !== 'function');
+      if (missing.length && tries < 40) setTimeout(link, 250);
     };
     link();
   } catch (e) {}
@@ -190,7 +195,8 @@ export function initQA(ctx, opts) {
       build: (window.__ct4 && window.__ct4.build) || null,
       x: r2(p.x), z: r2(p.z), speed: r2(Math.abs(t.speed) * 3.6), heading: r2(yawOf()),
       job: j ? j.state : null, kind: j ? j.kind : null, trips: j ? j.trips : 0, money: j ? j.money : 0,
-      meters: j ? j.meters : 0, fare: j ? j.fare : 0,
+      meters: j ? j.meters : 0, fare: j ? j.fare : 0, outcome: j ? (j.outcome || null) : null,
+      paid: j ? j.paid : 0, distToTarget: (() => { try { const g = ctx.jobs && ctx.jobs.goal ? ctx.jobs.goal() : null; return g ? r2(Math.hypot(g.x - p.x, g.z - p.z)) : null; } catch (e) { return null; } })(),
       fuel: e ? e.fuel : null, dmg: e ? e.dmg : null, combo: e ? e.combo : null, viols: e ? e.viols : null,
       paused: ctx.isPaused(), errors: errors.length
     };
@@ -1751,7 +1757,7 @@ export function initQA(ctx, opts) {
   };
 
   // دورة حياة المشوار: إشعار ركوب + عدّاد وقت + سيبان المشوار في النص
-  qa.tripLife = () => {
+  qa.missionFlowTest = () => {
     const st = () => ctx.jobs.state().state;
     ctx.jobs.startMission({ kind: 'ride' });
     qa.step(4, 16.7);
@@ -2732,7 +2738,7 @@ export function initQA(ctx, opts) {
           if (new URLSearchParams(location.search).has('fineprobe')) out.fine = qa.fineProbe(Number(new URLSearchParams(location.search).get('fineprobe')));
           if (new URLSearchParams(location.search).has('islandprobe')) out.island = qa.islandProbe(Number(new URLSearchParams(location.search).get('islandprobe')) || 50, 90, 90, Number(new URLSearchParams(location.search).get('ikmh')) || 100);
           if (new URLSearchParams(location.search).has('destlog')) out.destLog = qa.destLog();
-          if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.tripLife();
+          if (new URLSearchParams(location.search).has('triplife')) out.tripLife = qa.missionFlowTest();
           if (new URLSearchParams(location.search).has('slowkerb')) out.slowKerb = qa.slowKerb(Number(new URLSearchParams(location.search).get('slowkerb')) || 10);
           if (new URLSearchParams(location.search).has('crashprobe')) out.crash = qa.crashProbe();
           if (new URLSearchParams(location.search).has('pavement')) out.pavement = qa.pavementProbe(Number(new URLSearchParams(location.search).get('pavement')) || 25);

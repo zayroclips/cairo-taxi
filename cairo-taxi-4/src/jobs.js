@@ -1114,6 +1114,26 @@ export function createJobs(scene, taxi, hud) {
     forceDrop() { board(); return { state: J.state, legs: J.legs.length, limit: J.limit }; },
     /* b656: توصيل فوري عبر نفس finish() الحقيقية — للفحص بس. */
     qaDeliver() { const before = money; finish(true); return { paid: J.paid, money, gained: money - before, trips: J.trips, state: J.state }; },
+    /* b684 (مينا): تثبيت سبب النهاية — مش استنتاج. بيرجّع المؤقّت والمسافة للهدف والحالة. */
+    qaTripLife() {
+      let dTarget = null;
+      try {
+        const leg = J.legs && J.legs[J.leg] ? J.legs[J.leg] : null;
+        if (leg) dTarget = Math.round(dist(leg));
+      } catch (e) {}
+      return {
+        outcome: J.outcome || null, phase: J.state, kind: J.kind,
+        patienceTotal: J.limit || 0,
+        patienceLeft: J.state === 'drop' ? Math.max(0, Math.round((J.limit || 0) - (simMs - J.t0) / 1000)) : null,
+        distToTarget: dTarget, paid: J.paid, fare: Math.round(J.fare || 0), trips: J.trips, money
+      };
+    },
+    /* b684 (مينا): تخلّي مؤقّت الصبر يخلص فورًا — عشان كارت النتيجة يتصوّر في ثانية. */
+    qaExpirePatience() {
+      if (J.state !== 'drop') return { error: 'not in drop phase', phase: J.state };
+      J.t0 = simMs - ((J.limit || 0) * 1000 + 2000);
+      return { ok: true, patienceTotal: J.limit || 0 };
+    },
     towCancel,
     debugReroute() { if (J.legs && J.legs[0]) { J.legs[0].x += 400; J.legs[0].place = 'مكان تاني'; } return true; },
     gradeFor,
