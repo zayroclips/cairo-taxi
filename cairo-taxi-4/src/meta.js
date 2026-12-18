@@ -218,6 +218,8 @@ export function createMeta(jobs, taxi, opts) {
     #trackPick button b{font-size:12.5px !important}
     #trackPick button i{font-size:11.5px !important}
   }
+  /* b721: زرار Rush كان ٥٦×٣٠ — أصغر من حد اللمس */
+  #rushPlay{min-height:44px;min-width:64px}
   @media (min-width:1024px){.meta-wrap .m-grid{grid-template-columns:repeat(2,1fr)}.m-challenge-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}.m-challenge-list li{margin:0}}
   @media (min-width:1440px){.meta-wrap .m-grid{grid-template-columns:repeat(3,1fr)}.m-challenge-list{grid-template-columns:1fr 1fr 1fr}}
   .m-up.m-repair .lock{white-space:normal;overflow:visible}
@@ -358,6 +360,11 @@ export function createMeta(jobs, taxi, opts) {
     try {
       const tp = root.querySelector('#trackPick');
       const rc = opts && opts.race ? opts.race() : null;
+      /* b718: مدخل Checkpoint Rush */
+      try {
+        const rb = root.querySelector('#rushPlay');
+        if (rb) rb.onclick = () => { try { close(); rc.startRush(1); } catch (e) {} };
+      } catch (e) {}
       /* b714 (خطة كلود #٧): كارت الكأس — الجولة والنقاط وزرار البدء/الإكمال */
       try {
         const cl = root.querySelector('#cupLine'), cb = root.querySelector('#cupBtn');
@@ -533,6 +540,11 @@ export function createMeta(jobs, taxi, opts) {
     // الـ٣٠ اللي تحت تعريفات أهداف اليوم مش تحدي بيتلعب، فمكانهاش زرار «العب».
     /* b390: الشاشة دي كان فيها زرار «العب» وبس — مفيش ميداليات ولا أفضل زمن، فمينا يقبض
        دهب ويرجع يلاقي الكارت زي ما هو. بقت بتقرا نفس الحالة من موديول التحديات. */
+    /* b718 (مينا): #١٠ كان مبني ومفيش مدخل ليه في الواجهة. بقى أول صف في «كل التحديات». */
+    const rushRow = `<li class="m-up m-playable" id="rushRow"><bdi dir="${label('rtl','ltr')}">⏱ ${label('سباق البوابات','Checkpoint Rush')}</bdi>
+      <small>${label('عدّاد ١٧ ث لكل بوابة — لو الوقت خلص، السباق خلص','17s per gate — run out of time and the race ends')}</small>
+      <small style="display:block;margin-top:4px;font-size:11px">${label('٨ بوابات · من غير خصوم · تحدي زمني','8 gates · no rivals · against the clock')}</small>
+      <button class="m-play" type="button" id="rushPlay">${label('العب','Play')}</button></li>`;
     const playRows = PLAYABLE.map((c) => {
       const st = medalStateOf(c.id) || { medals: {}, best: null };
       const en2 = getLang() === 'en';
@@ -551,9 +563,15 @@ export function createMeta(jobs, taxi, opts) {
     root.innerHTML = `<div class="meta-wrap">${bar()}<div class="m-hd"><button class="m-back" data-go="home">→</button><h2>${label('كل التحديات','All challenges')}</h2>${hdMenu()}</div>
       <p>${label('التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ30 هدف، والمكافأة لتحدي اليوم بس.','Playable right now — hit Play on any of them. Below is the list of the 30 challenge goals; only the daily challenge earns a reward.')}</p>
       <button class="m-btn" data-go="daily">${label('افتح تحدي اليوم','Open today’s challenge')}</button>
-      <ol class="m-challenge-list m-play-list">${playRows}</ol>
+      <ol class="m-challenge-list m-play-list">${rushRow}${playRows}</ol>
       <ol class="m-challenge-list">${rows}</ol></div>`;
     wire();
+    /* b718: الزرار بيتربط هنا لأن wire() بتاعة البيت مش شاشة التحديات */
+    try {
+      const rb = root.querySelector('#rushPlay');
+      const rc2 = opts && opts.race ? opts.race() : null;
+      if (rb && rc2 && rc2.startRush) rb.onclick = () => { try { close(); rc2.startRush(1); } catch (e) {} };
+    } catch (e) {}
   }
 
   function confirmPurchase(trigger, item, cost, commit) {
