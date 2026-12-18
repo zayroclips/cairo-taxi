@@ -36,7 +36,8 @@ export function createRescue(opts) {
   let creepRef2 = null;              // b687: زحف مع إدخال — أقل من ٢م في ٨ ثواني
   let lastRescueAtMs = 0, rescueCount = 0;   // b686: حالة الإنقاذ للقراءة من برّه
   let lastRescueFrom = null, lastRescueTo = null, lastRefused = null;   // b687
-  let lastRescueKind = null, sunkCount = 0;   // b689: سبب آخر نقلة حقيقية (مش من last اللي بيتكتب عليه)
+  let lastRescueKind = null, sunkCount = 0;
+  let tripRescues = 0, lastTripOn = false, cappedMoves = 0;   // b691: سقف ٣ إنقاذات في المشوار   // b689: سبب آخر نقلة حقيقية (مش من last اللي بيتكتب عليه)
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -177,10 +178,18 @@ export function createRescue(opts) {
        تاني بعد ثواني. الإنقاذ التلقائي بقى لازم يبعد ١٠ م على الأقل، والنقطة بتيجي من
        خط منتصف الشارع (clearSpot) — يعني جوّه الطريق مش على الرصيف. */
     /* b687 (المالك): الإنقاذ لازم يبعد العربية عن مكان الحشر ١٥ متر على الأقل */
-    const minAway = Math.max(MIN_MOVE, 15);   // b690: اليدوي كمان ١٥م — ١٠م كانت بتسيب العربية في نفس الحشر
+    /* b691 (المالك): بعد ٣ إنقاذات في المشوار، النقل بيرجع لآخر نقطة أسفلت عدّت عليها
+       (مش نقطة أقرب للهدف) — اللاعب المحشور بيتحل، واللي بيستغل مش بيكسب متر. */
+    const capped = tripRescues >= 3;
+    const minAway = capped ? MIN_MOVE : Math.max(MIN_MOVE, 15);   // b690: اليدوي كمان ١٥م — ١٠م كانت بتسيب العربية في نفس الحشر
     if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
-    if (!spot) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
+    if (!spot && !capped) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
+    if (capped) {
+      spot = (lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z))
+        ? lastValid : (clearSpot(p.x, p.z, maxD, MIN_MOVE) || nearestRoad(p.x, p.z));
+      cappedMoves++;
+    }
     if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
         && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
     /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
@@ -196,7 +205,7 @@ export function createRescue(opts) {
     /* b523 (المالك/مينا): الإنقاذ كان بينقل العربية ناحية الوجهة — ١٠٥م في ثانية والعربية واقفة.
        دلوقتي: وسط المشوار، لو النقطة المختارة أقرب للهدف من مكانه الحالي، مننقلوش.
        بنصفّر العدّادات وبنقوله يلف — التقدّم في العداد مش بيتحسب لنقلة أكبر من ٢٥م برضه. */
-    if (fareOn && typeof goalPt === 'function') {
+    if (!capped && fareOn && typeof goalPt === 'function') {
       try {
         const g = goalPt();
         if (g && isFinite(g.x) && isFinite(g.z)) {
@@ -225,7 +234,7 @@ export function createRescue(opts) {
       }
     } catch (e) {}
     place(spot.x, spot.z, yaw);
-    count++;
+    count++; tripRescues++;
     stuck = 0; winT = 0; winD = 0; gasT = 0; lastPos = null; offT = 0; flipT = 0; anchor = null; noProgT = 0; hist = []; histT = 0; nowT = 0;
     idleT2 = 0; creepRef2 = null;   // b690: من غير كده التلميح كان بيرجع يظهر فورًا بعد الإنقاذ
     lastRescueKind = reason;
@@ -249,6 +258,9 @@ export function createRescue(opts) {
   }
 
   function update(dt, inp) {
+    const tripNow0 = !!(opts.inTrip ? opts.inTrip() : (opts.inFare && opts.inFare()));
+    if (tripNow0 && !lastTripOn) { tripRescues = 0; cappedMoves = 0; }
+    lastTripOn = tripNow0;
     if(opts.isPaused?.())return;
     if(opts.isCountdown?.())return;   // b360: الإنقاذ التلقائي مقفول في العد التنازلي بس — في السباق شغال
     // شاشة/بانل مفتوح = اللاعب مش خامل: قراءة لستة الزباين مش وقوف على الطريق
@@ -263,6 +275,9 @@ export function createRescue(opts) {
     const sp = Math.abs(taxi.speed || 0);
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
+    /* b691: `pressing` لازم يتعرّف هنا — كان معرّف تحت وقاعدة «مفيش تقدّم» بتستخدمه فوقه
+       فبتضرب TDZ وتوقف الإطار كله (العربية ما بتتحركش خالص). */
+    const pressing = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     if (!everMoved) {
       try {
         if (!spawnAt) spawnAt = { x: taxi.root.position.x, z: taxi.root.position.z };
@@ -296,7 +311,7 @@ export function createRescue(opts) {
     lastPos.x = p.x; lastPos.z = p.z;
     // آخر لحظة اللاعب حاول فيها يتحرك: العدّاد بيفضل شغال ٣ ث بعد آخر محاولة،
     // فاللي بيدوس ويسب كل ثانية ما بيصفّرش عدّاده (ده اللي كان بيخلي العربية عالقة للأبد).
-    if (trying) { sinceTry = 0; if (hintShown) hideHint(); } else sinceTry += dt;
+    if (trying) { sinceTry = 0; idleT2 = 0; if (hintShown) hideHint(); } else sinceTry += dt;
     const blocked = sinceTry < 3;
     if (trying) gasT += dt;
     // القاعدة 3: تقدّم حقيقي مش سرعة لحظية — عربية بتترعش على حيطة مش بتتحرك،
@@ -309,8 +324,11 @@ export function createRescue(opts) {
     if (histT >= 0.25) { histT = 0; hist.push({ t: nowT, x: p.x, z: p.z }); while (hist.length && nowT - hist[0].t > NO_PROG_WIN) hist.shift(); }
     const ref = hist.length ? hist[0] : null;
     const winDisp = ref ? Math.hypot(p.x - ref.x, p.z - ref.z) : 0;
-    if (winDisp > NO_PROG_DIST) noProgT = 0;
-    else if (blocked) noProgT += dt; else noProgT = Math.max(0, noProgT - dt * 0.5);
+    /* b691 (المالك): النبض سواقة مش حشر. القاعدة بتتطلب بنزين مضغوط **متواصل**
+       والعدّاد بيتصفّر أول ما البنزين يترفع. ده اللي كان بيضرب ٩ إنقاذات في ٧٠ ثانية. */
+    if (!pressing) noProgT = 0;
+    else if (winDisp > NO_PROG_DIST) noProgT = 0;
+    else noProgT += dt;
     if (noProgT >= NO_PROG_TIME && autoOk) { noProgT = 0; rescue('auto'); return; }
     if (winT >= STUCK_WIN) {
       if (winD < STUCK_DIST && gasT > STUCK_WIN * 0.3 && autoOk) rescue('auto');
@@ -336,7 +354,6 @@ export function createRescue(opts) {
     // وعمره ما بيوصل، وده اللي خلّى العربية تقعد عالقة ٩٠ ثانية من غير إنقاذ.
     // (أ) خط الدفاع المطلق: إدخال مضغوط ٥ ثواني **و** إزاحة ٠.٠٠ من الموضع (مش السرعة —
     // الاهتزاز في الـmesh بيكدب في sp). اللاعب الواقف باختياره مفيش إدخال فمش بيتمس.
-    const pressing = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05));
     dbg = { pressing, winDisp: +winDisp.toFixed(3), hardT: +hardT.toFixed(2), sp: +sp.toFixed(2), trying };
     // الحركة من إزاحة الموضع في نافذة ثانية (d1) مش من winDisp: العربية الملزوقة جمعت ٠.٧٨م ارتعاش
     // في ٥ ثواني، فشرط «أقل من ٠.٣٠» ما اتحققش والعدّاد ما بدأش خالص في لعب حقيقي.
@@ -373,7 +390,7 @@ export function createRescue(opts) {
        مشوار شغّال + سرعة أقل من ١ كم/س + بعيد عن الهدف أكتر من ١٢ م → إنقاذ بعد ١٠ ثواني. */
     /* b687 (المالك): كاشف الزحف — فيه إدخال + تقدّم أقل من ٢ متر في ٨ ثواني + بعيد عن الهدف */
     const tripOn0 = !!(opts.inTrip ? opts.inTrip() : (opts.inFare && opts.inFare()));
-    if (tripOn0 && !nearGoal && trying) {
+    if (tripOn0 && !nearGoal && pressing) {
       if (!creepRef2) creepRef2 = { x: p.x, z: p.z, t: 0 };
       creepRef2.t += dt;
       if (creepRef2.t >= 8) {
@@ -384,7 +401,7 @@ export function createRescue(opts) {
       dbg.creep8 = +creepRef2.t.toFixed(1);
     } else { creepRef2 = null; dbg.creep8 = 0; }
     const tripOn = tripOn0;
-    if (tripOn && !nearGoal) {
+    if (tripOn && !nearGoal && !trying) {
       if (sp < 0.28) idleT2 += dt; else idleT2 = 0;
       dbg.idleTrip = +idleT2.toFixed(1);
       /* b690 (المالك): اللاعب الواقف باختياره (إشارة مرور) مايتنقلش غصب عنه.
@@ -459,6 +476,7 @@ export function createRescue(opts) {
       sunkCount,
       creep8: dbg.creep8 || 0,
       hintShown,
+      tripRescues, rescueCap: 3, cappedMoves,
       bodyY: (() => { try { return +taxi.body.translation().y.toFixed(3); } catch (e) { return null; } })(),
       idleSeconds: +idleT2.toFixed(1),
       hardT: +hardT.toFixed(2),
