@@ -32,6 +32,7 @@ export function createRescue(opts) {
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
+  let idleT2 = 0;                    // b685: واقف في نص مشوار من غير أي إدخال
   // آخر نقطة صالحة: جوه حدود المدينة وعلى أسفلت — بنرجع لها لو مفيش مكان أحسن
   let lastValid = null;
   const inside = (x, z) => x >= AREA.x0 + 6 && x <= AREA.x1 - 6 && z >= AREA.z0 + 6 && z <= AREA.z1 - 6;
@@ -151,7 +152,7 @@ export function createRescue(opts) {
           const dNow = Math.hypot(p.x - g.x, p.z - g.z);
           const dSpot = Math.hypot(spot.x - g.x, spot.z - g.z);
           if (dSpot < dNow - 2) {
-            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0; creepT = 0; creepRef = null;
+            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0; creepT = 0; creepRef = null; idleT2 = 0;
             lastPos = null; anchor = null;
             if (hud && hud.toast) hud.toast('مش هقرّبك من غير ما تسوق — لف وارجع للطريق', 3600, 'warn', 'rescue');
             return null;
@@ -224,7 +225,7 @@ export function createRescue(opts) {
     }
     // نقلة كبيرة في فريم واحد (إنقاذ/سباون/QA) = تاريخ المواضع القديم بقى كدب: نافذة الـ٥ ثواني
     // كانت بتحسب المسافة من مكان قبل النقلة (٣٣٩م في القياس) فالعدّاد بيفتكر إن العربية بتتقدّم.
-    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; creepRef = null; creepT = 0; }
+    if (lastPos && Math.hypot(p.x - lastPos.x, p.z - lastPos.z) > 20) { hist = []; histT = 0; noProgT = 0; hardT = 0; winT = 0; winD = 0; creepRef = null; creepT = 0; idleT2 = 0; }
     if (!lastPos) lastPos = { x: p.x, z: p.z };
     winT += dt; winD += Math.hypot(p.x - lastPos.x, p.z - lastPos.z);
     lastPos.x = p.x; lastPos.z = p.z;
@@ -301,6 +302,16 @@ export function createRescue(opts) {
       }
     } else { creepRef = null; creepT = 0; }
     dbg.creep = creepRef ? +creepRef.t.toFixed(1) : 0;
+    /* b685 (المالك/مينا): كل قواعد الإنقاذ كانت بتشترط إن اللاعب بيدوس (`pressing`) أو إنه
+       برّه الطريق. عربية واقفة **جوّه الطريق** في نص مشوار من غير أي إدخال كانت بتقعد
+       للأبد (٣٧٩ ثانية مقيسة عند مينا). القاعدة دي مالهاش شرط إدخال:
+       مشوار شغّال + سرعة أقل من ١ كم/س + بعيد عن الهدف أكتر من ١٢ م → إنقاذ بعد ١٠ ثواني. */
+    const tripOn = !!(opts.inFare && opts.inFare());
+    if (tripOn && !nearGoal) {
+      if (sp < 0.28) idleT2 += dt; else idleT2 = 0;
+      dbg.idleTrip = +idleT2.toFixed(1);
+      if (idleT2 >= 10) { idleT2 = 0; rescue('auto'); return; }
+    } else { idleT2 = 0; dbg.idleTrip = 0; }
     /* b667 (المينا): في السباق ٥ ثواني حشر = خسر السباق. المهلة بقت ١.٨ ث في السباق بس،
        وبتتحسب من رصيد الإنقاذ التلقائي مش اليدوي عشان ماتستهلكش محاولات اللاعب. */
     const racingNow = !!(opts.isRace && opts.isRace());
