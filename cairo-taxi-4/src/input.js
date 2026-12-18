@@ -184,7 +184,7 @@ export function initInput(handlers = {}) {
     const cv = document.getElementById('game');
     if (cv) {
       const DEAD = 8, FULL = 72, BRAKE0 = 24, BRAKE1 = 64, TURBO_Y = 56, HAND_FLICK = 48, TAP_MS = 180, TAP_PX = 10;
-      let pid = null, x0 = 0, y0 = 0, cx = 0, t0 = 0, maxMove = 0, lastY = 0, lastT = 0, flickT = 0;
+      let pid = null, x0 = 0, y0 = 0, cx = 0, t0 = 0, maxMove = 0, lastY = 0, lastT = 0, flickT = 0, handT = 0;
       const reset = () => { pid = null; input.drag = 0; input.gas = 0; input.gbrake = 0; input.gturbo = 0; input.ghand = 0; };
       const inZone = (x, y) => {
         const w = innerWidth, h = innerHeight;
@@ -219,7 +219,14 @@ export function initInput(handlers = {}) {
         if (up > TURBO_Y && up > 1.5 * Math.abs(dx)) input.gturbo = 1;
         else if (up < 40) input.gturbo = 0;
         // خبطة لتحت = ٤٨px لتحت في أقل من ١٢٠ms من بداية اللمسة
-        if (dy >= HAND_FLICK && (now - t0) <= 120) input.ghand = 1;
+        if (dy >= HAND_FLICK && (now - t0) <= 120) {
+          input.ghand = 1;
+          /* b770 (مينا): خبطة الفرامل اليد كانت بتفضل عالقة لو الـpointerup ضاع
+             (الإصبع اترفع بره الكانفس أو على زرار بياخد الـcapture). مهلة قصيرة
+             بتفكّها لوحدها — الفرامل اليد مش حاجة تتساب مضغوطة. */
+          clearTimeout(handT);
+          handT = setTimeout(() => { input.ghand = 0; }, 260);
+        }
         lastY = e.clientY; lastT = now;
       });
       const end = (e) => {
@@ -235,6 +242,11 @@ export function initInput(handlers = {}) {
       cv.addEventListener('pointerup', end);
       cv.addEventListener('pointercancel', end);
       cv.addEventListener('lostpointercapture', end);
+      /* b770: أي رفع إصبع في أي مكان بيفك فرامل اليد — كانت بتفضل عالقة لما الرفع
+         يحصل على زرار بياخد الـcapture بدل الكانفس. */
+      addEventListener('pointerup', () => { clearTimeout(handT); input.ghand = 0; }, true);
+      addEventListener('pointercancel', () => { clearTimeout(handT); reset(); }, true);
+      addEventListener('blur', () => { clearTimeout(handT); reset(); });
       addEventListener('pointerup', end, true);          // شبكة أمان: لو الـcapture ضاع
       addEventListener('pointercancel', end, true);
       // شبكة أمان تانية: أحداث اللمس نفسها (بتوصل حتى لو الـpointer اتبلع)

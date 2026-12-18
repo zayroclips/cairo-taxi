@@ -735,6 +735,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     arrowDeg = 0;
     if (arrowEl) { arrowEl.style.transform = arrowBase + 'rotate(0deg)'; arrowEl.title = ''; }
     if (actions) actions.hidden = true;
+    if (box) box.classList.remove('cardmode');
     countdownText();
     if (box) box.hidden = false;
     // لوحة «اختار راكب» مالهاش لازمة وسط السباق
@@ -764,7 +765,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     lamps(-1);
     try { opts.traffic && opts.traffic.resumeAll && opts.traffic.resumeAll(); } catch (e) {}
     try { document.body.classList.remove('racing'); } catch (e) {}
-    if (box) box.hidden = true;
+    if (box) { box.hidden = true; box.classList.remove('cardmode'); }
     if (actions) actions.hidden = true;
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
     /* b408: توست الاستعادة كان بيفضل ظاهر شوية بعد «ارجع للسواقة» — بيتشال مع الخروج. */
@@ -837,6 +838,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       if (leave) { leave.textContent = isEn() ? 'Back to driving' : 'ارجع للسواقة'; leave.onclick = () => { try { stop(); } catch (e) {} }; }
       if (menuBtn) { menuBtn.textContent = isEn() ? 'Main menu' : 'القائمة الرئيسية'; menuBtn.onclick = () => { try { stop(); opts.onMenu?.(); } catch (e) {} }; }
       if (actions) actions.hidden = false;
+      if (box) box.classList.add('cardmode');
       return { drift: sc, record: recD };
     }
     const walletBefore=jobs.money();
@@ -899,7 +901,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     syncAttempts();
     /* b349: ماكنش المفروض نشيل 'racing' هنا — أنظمة التاكسي كانت بترجع تظهر
        فوق شاشة النتيجة (سطر «قرب ٤٥ م · وقف جوه الدايرة»). بتتشال في stop(). */
-    if (box) box.hidden = false;   // b348: كان فاضل مخفي من العد التنازلي، فالنتيجة مكانت بتظهر
+    if (box) { box.hidden = false; box.classList.add('cardmode'); }   // b769: الكارت في نص الشاشة
     const myPlace = myPlaceFixed || (finishOrder.indexOf('me') + 1);
     const totalRacers = ai.length + 1;
     /* b367: السطر كان طويل فـ«ث» كانت بتنزل سطر لوحدها. بقى سطرين مقصودين. */

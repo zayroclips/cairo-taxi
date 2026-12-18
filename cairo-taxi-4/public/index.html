@@ -369,6 +369,8 @@ body:has(#gashint.on) #dlg{padding-right:102px;}
    المحتوى بقى بيبدأ من فوق وبيتزح لفوق بمسافة تسيب الزراير، ولو طال بيتسكرول. */
 #race{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:calc(max(10px,env(safe-area-inset-top)) + 86px) 0 150px;overflow-y:auto;pointer-events:none;text-align:center;}
 #race[hidden], #race .race-actions[hidden]{display:none;}
+/* b769 (المالك): كارت النتيجة في نص الشاشة، مش تحت الهيدر */
+#race.cardmode{justify-content:center;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px);}
 #race .race-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:92vw;pointer-events:auto;flex:0 0 auto;padding:4px 0 6px;}
 #race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
 #race [data-race=retry]{background:#277ed1;}
