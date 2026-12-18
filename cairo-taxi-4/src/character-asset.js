@@ -13,8 +13,14 @@ function outfitTexture(scene, i){
   return palette.get(i);
 }
 export function modelUrl(file) {
-  const nested = /\/cairo-taxi-4\//.test(location.pathname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  return new URL((nested ? './' : './cairo-taxi-4/')  + 'models/' + file, location.href).href;
+  /* b747: على الجذر الرسمي الموديلات في cairo-taxi-4/models · في لينك الديف في models
+     جنبه · وأي مكان تاني (حزمة CrazyGames/itch أو سيرفر محلي) الموديلات في ./models.
+     قبل كده أي استضافة غير الجذر كانت بتطلب ./cairo-taxi-4/models وترجع 404. */
+  const p = location.pathname || '/';
+  const isDev = /\/cairo-taxi-4\//.test(p);
+  const isRootSite = !isDev && /\/cairo-taxi\/?$/.test(p);
+  const base = isRootSite ? './cairo-taxi-4/' : './';
+  return new URL(base + 'models/' + file, location.href).href;
 }
 export function loadCharacters(scene) {
   if (!containers.has(scene)) {

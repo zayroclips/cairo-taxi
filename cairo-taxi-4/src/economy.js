@@ -328,7 +328,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b595 (المالك): الرسالة كانت بتظهر بعد ما العربية تقف، فاللاعب بيقرا «١٠٪» جنب عدّاد
        ٠.٢ كم/س ويحس إنه اتظلم. بقيت بتقول السرعة اللي كانت قبل الخبطة والضرر معاها. */
     const hitKmh = Math.round(vIn * 3.6), hitPct = Math.round(E.dmg * 100);
-    if (hud && hud.toast) hud.toast(isEn() ? ('Bump at ' + hitKmh + ' km/h - ' + hitPct + '%') : ('خبطة على ' + hitKmh + ' كم/س - ' + hitPct + '%'), 2200, 'danger');
+    /* b748 (مينا/المالك): كان بيطلع توستين لنفس الخبطة — «خبطة على X - Y%» و
+       «العربية اتضررت · الورشة تصلّحها بـZ». بقوا توست واحد بس لما الضرر يعدّي حد
+       التنبيه، والتنبيه المنفصل بيتقفل عشان مايتكررش. */
+    let hitTxt = isEn() ? ('Bump at ' + hitKmh + ' km/h · ' + hitPct + '% dmg') : ('خبطة على ' + hitKmh + ' كم/س · ' + hitPct + '% ضرر');
+    if (hitPct >= 25 && !hintDmg) {
+      const rcH = repairCost();
+      hitTxt += isEn() ? (' · workshop fix ' + rcH + ' EGP') : (' · الورشة تصلّحها بـ' + rcH + ' ج.م');
+      hintDmg = true;
+    }
+    if (hud && hud.toast) hud.toast(hitTxt, 3200, 'danger');
     hitLog.push(lastHit);
     if (hitLog.length > 120) hitLog.shift();
     return true;
