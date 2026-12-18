@@ -197,7 +197,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       const q = s.axis === 'z' ? { x: s.c + c.lane, z: t } : { x: t, z: s.c + c.lane };
       const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1;
       if (d < 40 || d > 145) continue;
-      if (fx && (dx * fx.x + dz * fx.z) / d > 0.2) continue;   // قدام اللاعب = ممنوع
+      /* b731 (المالك): كان «قدام اللاعب = ممنوع» تمامًا — فالطريق اللي بتبص عليه
+         كان فاضي دايمًا. بقى مسموح لو بعيد (٩٠م+) عشان تبان عربيات في الكادر
+         من غير ما تقفز قدامك. */
+      if (fx && d < 90 && (dx * fx.x + dz * fx.z) / d > 0.2) continue;
       break;
     }
     // ممنوع تطلع عربية فوق عربية: قبل كده كان الترسب بيحط عربيتين في نفس
