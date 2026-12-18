@@ -100,7 +100,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     writeCup(cup);
     return { place, points: CUP_POINTS[p], round: cup.round, rounds: CUP_ROUNDS, total: cup.points.reduce((a, b) => a + b, 0), bonus, done: cup.done };
   }
-  const RUSH_ADD = 17, RUSH_CAP = 60;
+  /* b722 (قياس): البوابة الأولى على ١٨٩م والبوابات كل ~٢٤٧م — ١٧ ث معناها متوسط ٤٤ كم/س
+     على الأقل من غير أي غلطة. قياس السواقة المستقيمة: ١٥م في ٦.٣ ث من الثبات.
+     العدّاد بقى ٢٥ ث لكل بوابة (والسقف ٩٠). */
+  const RUSH_ADD = 25, RUSH_CAP = 90;
   const GHOST_KEY = () => BEST_KEY + '.ghost.' + ACTIVE_TRACK.id;
 
   /* b422 (خطة كلود ٦٫٦/٩٫٤): أفضل زمن **لكل حلبة** مش مفتاح واحد لكل الحلبات. */
