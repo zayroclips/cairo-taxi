@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b697" lang="ar" dir="rtl">
+<html data-build="b698" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -293,6 +293,8 @@ html[lang="en"] .ltitle-en{display:block;}
 #gate p{font-size:13px;color:#8ea6bd;margin:0;line-height:1.75;max-width:290px;}
 #gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
 #job .ar{font-size:12.5px;font-weight:700;color:#fff;max-width:200px;display:block;}
+/* b698 (مينا): النص الفعلي في span.jline/jtail كان بيورث ١٠٫٥px من #job.jwrap — ١٢ صريحة */
+#job .jline,#job .jtail{font-size:12px;}
 /* b450 (مينا): شارة الفلوس كانت بتطفو في نص الشاشة فوق الكبوت وبتقطع سطر التوجيه.
    الأب #bottom فيه transform فـposition:fixed جواه بيقعد مكانه — عشان كده الشارة
    اتنقلت بره #bottom واتثبتت في الركن فوق شريط البنزين/الضرر. */
@@ -444,7 +446,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
 #combochip{align-self:flex-start;background:rgba(255,210,80,.16);border:1px solid rgba(255,210,80,.5);color:#ffe08a;font-size:10.5px;font-weight:700;border-radius:9px;padding:3px 7px;}
 
 @media (max-width:560px) and (max-height:900px), (max-height:520px){
-  #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
+  /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
+  #hud{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
   /* b694 (مينا/المالك): الفرجة كانت ٦ بكسل — الإبهام بيدوس الغلط. ١٢ بكسل وأزرار ٥٤. */
   .pad{gap:12px;}
   .pad.left,.pad.right{grid-template-columns:repeat(2,54px);}
@@ -480,7 +483,8 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #paxToggle{bottom:calc(221px + env(safe-area-inset-bottom)) !important;}
 }
 @media (max-height:430px) and (orientation:landscape){
-  #hud{padding-bottom:calc(4px + env(safe-area-inset-bottom));}
+  /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
+  #hud{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
   #controls{gap:10px;}
   /* b694 (المالك): الأزرار كانت بتصغر لـ٤٤×٤٤ في الأفقي وأزرار الكلام ٩٢×٤٢ — ممنوع تصغير. */
   .pad{gap:12px;}
@@ -997,7 +1001,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b697';
+  var B = 'b698';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
