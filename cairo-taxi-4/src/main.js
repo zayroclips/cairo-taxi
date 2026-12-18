@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b748';
+const BUILD = 'b749';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1565,7 +1565,7 @@ async function boot() {
     raceInfo: () => (race ? { id: (race.trackId ? race.trackId() : null), len: (race.trackLen ? race.trackLen() : 0), tracks: (race.tracks ? race.tracks() : null), state: (race.state ? race.state() : null) } : null),
     kerbHaptic: (surf) => (qaActive() ? kerbHaptic(surf || 'curb', 10) : null),
     raceFx: () => ({ slip: (() => { try { return !!(race && race.slipstream && race.slipstream()); } catch (e) { return null; } })(), slipCeil: taxi ? taxi.slipCeil : null, vibCount, engineGain: (() => { try { const a = audio && audio.state ? audio.state() : null; return a && a.categories ? a.categories.engine : null; } catch (e) { return null; } })(), fovPulse: +fovPulseT.toFixed(2), surface: camFxState.surface, fov: cam ? +cam.fov.toFixed(3) : null, base: cam ? +fovForViewport(engine).toFixed(3) : null, vib: +lastKerbVibAt.toFixed(0) }),
-    impact: () => (taxi ? taxi.lastImpact : null),
+    lastImpact: () => (taxi ? taxi.lastImpact : null),   // b749: كان اسمه impact وبيغطي على اللي بينفّذ خبطة
     adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1), max: ADAPT_MAX, minRes: ADAPT_MIN_RES, floorHit: ADAPT.floorHit, render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null }),
     physInfo: () => {
       let bodies = null, colliders = null;
