@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b696';
+const BUILD = 'b697';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1550,7 +1550,7 @@ async function boot() {
     ttInfo: () => (race ? { tt: race.ttMode ? race.ttMode() : null, ghostTime: race.ghostTime ? race.ghostTime() : null, recLen: race.recLen ? race.recLen() : 0, state: race.state ? race.state() : null } : null),
     trackCheck: () => (race && race.seedCheck ? race.seedCheck() : null),
     raceInfo: () => (race ? { id: (race.trackId ? race.trackId() : null), len: (race.trackLen ? race.trackLen() : 0), tracks: (race.tracks ? race.tracks() : null), state: (race.state ? race.state() : null) } : null),
-    adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1) }),
+    adaptInfo: () => ({ level: +ADAPT.level.toFixed(2), scaling: +(engine ? engine.getHardwareScalingLevel() : 0).toFixed(2), fps: +(engine ? engine.getFps() : 0).toFixed(1), max: ADAPT_MAX, minRes: ADAPT_MIN_RES, floorHit: ADAPT.floorHit, render: engine ? [engine.getRenderWidth(), engine.getRenderHeight()] : null }),
     physInfo: () => {
       let bodies = null, colliders = null;
       try { bodies = world.bodies ? world.bodies.len() : null; } catch (e) {}
@@ -2427,7 +2427,10 @@ function saveRenderScale() { try { localStorage.setItem(SCALE_KEY, String(Math.r
 /* b622 (المالك): دقة تكيفية بدل رقم ثابت — بتبدأ من ١.٠ (دقة كاملة) وتتحرك في خطوات
    ٠.٢٥ لحد ٢.٠ عشان تحافظ على ٥٠–٦٠ fps، بهيستيريسيس: لازم نافذتين (٢ ث لكل واحدة)
    ورا بعض في نفس الاتجاه قبل أي تغيير، فمفيش oscillation. من غير أي UI. */
-const ADAPT = { level: 1.0, acc: 0, frames: 0, dir: 0, streak: 0 };
+/* b697 (المالك): أرضية دقة ٠٫٧٥ — tuneAdaptive كان بينزل لـ2.0 (نص الدقة) فاللعبة بتبقى ضبابة.
+   1.3333 = دقة ٠٫٧٥ بالظبط (Babylon بيقسم على الـscaling). */
+const ADAPT_MAX = 1.3333, ADAPT_MIN_RES = 0.75;
+const ADAPT = { level: 1.0, acc: 0, frames: 0, dir: 0, streak: 0, floorHit: false };
 function tuneAdaptive(dtMs) {
   if (!engine || !q || q.key !== 'mobile') return;
   if (QP.get('ct4scale') !== null) return;
@@ -2441,7 +2444,8 @@ function tuneAdaptive(dtMs) {
   if (ADAPT.dir !== need) { ADAPT.dir = need; ADAPT.streak = 0; }
   if (++ADAPT.streak < 2) return;
   ADAPT.streak = 0;
-  const next = Math.max(1.0, Math.min(2.0, ADAPT.level + need * 0.25));
+  const next = Math.max(1.0, Math.min(ADAPT_MAX, ADAPT.level + need * 0.25));
+  if (need > 0 && next >= ADAPT_MAX - 1e-6) ADAPT.floorHit = true;   // وصل الأرضية ووقف
   if (next !== ADAPT.level) {
     ADAPT.level = next;
     try { engine.setHardwareScalingLevel(next); } catch (e) {}
