@@ -84,8 +84,8 @@ export class Taxi {
       plate.parent = root; plate.position.set(0, 0.72, -D.length / 2 - 0.02); plate.rotation.y = Math.PI; plate.material = plateMat; plate.isPickable = false;
       /* ستريب على الصندوق — يكسر السطح الأبيض */
       const stripeMat = new StandardMaterial('taxiStripeMat', scene);
-      stripeMat.diffuseColor = new Color3(0.10, 0.12, 0.14);
-      const stripe = MeshBuilder.CreateBox('taxiStripe', { width: 1.42, height: 0.035, depth: 0.02 }, scene);
+      stripeMat.diffuseColor = new Color3(0.26, 0.28, 0.30);   // b739: كان غامق أوي — بقى خط تكسير مش بلوك أسود
+      const stripe = MeshBuilder.CreateBox('taxiStripe', { width: 1.30, height: 0.018, depth: 0.015 }, scene);
       stripe.parent = root; stripe.position.set(0, 0.92, -D.length / 2 + 0.02); stripe.material = stripeMat; stripe.isPickable = false;
       /* نور خلفي إضافي بيلمع عند الفرملة */
       this.brakeGlowMat = new StandardMaterial('taxiBrakeGlow', scene);
