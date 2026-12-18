@@ -390,11 +390,19 @@ export function createHUD(opts) {
   /* b358: موضع التوست كان بيتحسب مرة واحدة وقت إنشاء العنصر وبيفضل ثابت بعد كده.
      أي تغيير في سطر المشوار أو دوران الشاشة كان يسيبه في مكانه القديم. بقى بيتحسب
      من جديد مع كل توست ومع كل resize. */
+  /* b694 (مينا/المالك): في الأفقي (٨٤٤×٣٩٠) التوست كان بيقعد bottom:250px فيركب على
+     بانر «وقّف جوّه الحلقة» (y=123) — النصين مش مقروءين. الشاشات القصيرة بقت تأخد
+     مسار الموبايل: فوق في النص، تحت الشريط العلوي ومش على سطر المهمة. */
+  const isShort = () => (window.innerHeight || 0) <= 430;
   const repositionToasts = () => {
     try {
       for (let i = 0; i < TOASTS.length; i++) {
         const el = TOASTS[i] && TOASTS[i].el; if (!el) continue;
-        if (window.innerWidth <= 520) {
+        if (isShort()) {
+          el.style.left = '50%'; el.style.right = 'auto'; el.style.maxWidth = '52vw';
+          el.style.transform = 'translateX(-50%)'; el.style.bottom = 'auto';
+          el.style.top = (4 + i * 38) + 'px';
+        } else if (window.innerWidth <= 520) {
           el.style.left = '10px'; el.style.right = '10px'; el.style.maxWidth = 'none';
           el.style.transform = 'none'; el.style.bottom = 'auto';
           el.style.top = (toastTopBase() + i * 44) + 'px';
@@ -420,9 +428,11 @@ export function createHUD(opts) {
     if (jr && jr.height > 4 && jr.bottom > 0 && jr.bottom < H * 0.6) under = Math.max(under, Math.round(jr.bottom + 6));
     return Math.max(8, Math.min(under, Math.round(H * 0.5)));
   };
-  const toastPos = (slot) => (window.innerWidth <= 520)
-    ? 'position:fixed;left:10px;right:10px;top:' + (toastTopBase() + slot * 44) + 'px;bottom:auto;max-width:none;'
-    : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;';
+  const toastPos = (slot) => isShort()
+    ? 'position:fixed;left:50%;transform:translateX(-50%);top:' + (4 + slot * 38) + 'px;bottom:auto;max-width:52vw;'
+    : ((window.innerWidth <= 520)
+      ? 'position:fixed;left:10px;right:10px;top:' + (toastTopBase() + slot * 44) + 'px;bottom:auto;max-width:none;'
+      : 'position:fixed;left:50%;transform:translateX(-50%);bottom:' + (250 + slot * 54) + 'px;max-width:84vw;');
   /* b309: أعلى كلستر الدواسات المقاس فعليًا، منشور على :root باسم --padTop.
      قبل كده الـCSS في الرأسي كان بيحط bottom ثابت (172 للتوست و236 للسطر) — أي
      زرار جديد أو مقاس أكبر أو نص بيلف سطرين كان بيخلّيهم يقعوا فوق الدواسات.
@@ -456,7 +466,7 @@ export function createHUD(opts) {
   try { syncPadTop(); } catch (e) {}
   try { window.addEventListener('resize', syncPadTop); window.addEventListener('orientationchange', syncPadTop); } catch (e) {}
   try { window.addEventListener('resize', () => { syncPadTop(); repositionToasts(); }); } catch (e) {}
-  const toastLook = () => (window.innerWidth <= 520)
+  const toastLook = () => (isShort() || window.innerWidth <= 520)
     ? 'padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;'
     : 'padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700;text-align:center;';
   // البادج ميقعدش على الخريطة الكبيرة: بنقيس مستطيل #ct4map ونبعّده عنه

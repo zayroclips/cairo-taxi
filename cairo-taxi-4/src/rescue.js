@@ -118,10 +118,14 @@ export function createRescue(opts) {
     hintEl.id = 'ct4RescueHint';
     hintEl.type = 'button';
     hintEl.textContent = 'محشور؟ اضغط إنقاذ';
-    hintEl.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:158px;z-index:70;' +
-      'display:none;padding:9px 16px;border-radius:999px;border:1px solid rgba(255,196,64,.85);' +
-      'background:rgba(16,22,28,.92);color:#FFC440;font:600 13px/1.2 inherit;letter-spacing:.2px;' +
+    /* b694 (مينا/المالك): كان ٣٥ بكسل وقاعد بين مجموعتَي التحكم (y=447 والأزرار ٤٥٠).
+       بقى ٤٤+ واترفع فوق الأزرار. */
+    hintEl.style.cssText = 'position:fixed;z-index:70;' +
+      'display:none;padding:12px 18px;border-radius:999px;border:1px solid rgba(255,196,64,.85);' +
+      'background:rgba(16,22,28,.94);color:#FFC440;font:800 14px/1.2 inherit;letter-spacing:.2px;' +
+      'min-height:44px;box-sizing:border-box;' +
       'box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:auto;cursor:pointer';
+    placeHint();
     hintEl.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       hideHint();
@@ -130,8 +134,21 @@ export function createRescue(opts) {
     document.body.appendChild(hintEl);
     return hintEl;
   }
+  function placeHint() {
+    if (!hintEl || typeof window === 'undefined') return;
+    if (window.innerHeight <= 430) {          // أفقي: فوق شمال، بعيد عن الأزرار والبانر
+      hintEl.style.left = '175px'; hintEl.style.top = '150px';   // b694: 44px كان بيركب على زرار توسيع الميني-ماب
+      hintEl.style.transform = 'none'; hintEl.style.bottom = 'auto';
+    } else {                                   // رأسي: في النص فوق الأزرار
+      hintEl.style.left = '50%'; hintEl.style.top = 'auto';
+      hintEl.style.transform = 'translateX(-50%)';
+      hintEl.style.bottom = 'calc(250px + env(safe-area-inset-bottom))';
+    }
+  }
+  try { if (typeof window !== 'undefined') window.addEventListener('resize', () => { try { placeHint(); } catch (e) {} }); } catch (e) {}
   function showHint() {
     if (!hintShown) { const el = ensureHint(); if (!el) return; hintShown = true; dbg.hint = 1; }
+    placeHint();
     if (hintEl && hintEl.style.display !== 'block') hintEl.style.display = 'block';
   }
   function hideHint() {
