@@ -1299,8 +1299,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     paintPos(dt, guide);
     if (hud.setJob) {
       const d = Math.round(guide?.near || 0), n = idx + 1;
-      hud.setJob(isEn() ? `Gate ${n}/${gates.length} · ${d} m · ${guide?.offRoute ? 'Back to route' : `Lap ${lap}/${laps}`}`
-        : `البوابة ${n}/${gates.length} · ${d} م · ${guide?.offRoute ? 'ارجع لمسار البوابة' : `لفّة ${lap}/${laps}`}`);
+      hud.setJob(isEn() ? `Gate ${n}/${gates.length} · ${d} m` : `البوابة ${n}/${gates.length} · ${d} م`);
     }
   }
 

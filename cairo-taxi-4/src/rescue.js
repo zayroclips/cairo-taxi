@@ -282,7 +282,7 @@ export function createRescue(opts) {
     last = { from, to: { x: Math.round(spot.x * 10) / 10, z: Math.round(spot.z * 10) / 10 },
              moved: Math.round(Math.hypot(spot.x - from.x, spot.z - from.z)), street: spot.street, reason, fare: fareOn };
     log.push(last); if (log.length > 30) log.shift();
-    if (hud && hud.toast) {
+    if (!opts.isRace?.() && hud && hud.toast) {
       hud.toast(reason === 'manual' ? 'رجّعتك للطريق' : 'كنت واقف مكانك — رجّعتك للطريق', 3200, 'warn', 'rescue');
     }
     return last;
@@ -490,7 +490,7 @@ export function createRescue(opts) {
         log.push(last); if (log.length > 30) log.shift();
         /* التوست مرة واحدة في السلسلة: كل نداء بيرفع مؤقّت نفس النص في hud.toast،
            فالسحب المتكرر كان بيخلّي الرسالة على الشاشة للأبد (مينا: +٧٠ ثانية). */
-        if (hud && hud.toast && streak === 1) hud.toast('رجّعتك للطريق', 2000, 'warn', 'rescue');
+        if (!racingNow && hud && hud.toast && streak === 1) hud.toast('رجّعتك للطريق', 2000, 'warn', 'rescue');
         return;
       }
     }

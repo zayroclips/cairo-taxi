@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b779" lang="ar" dir="rtl">
+<html data-build="b781" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -662,6 +662,7 @@ body.mapbig #ct4toast{display:none !important;}
   /* b325: الذيل (تعليمة المشوار) ميتقصّش بنقط — بيتخفي والضغط بيفتحه */
   #job .jtail{display:none;}
   #job.open .jtail{display:inline;}
+  body.racing #job .jtail{display:inline;}
   #job.open{white-space:normal;max-height:none;height:auto;}
   #job.open .ar,#job.open .jline,#job.open .jtail{white-space:normal;overflow:visible;text-overflow:clip;}
   body:has(#paxPanel.on)::before{content:'';position:fixed;inset:0;background:rgba(4,8,12,.35);z-index:120;pointer-events:none;}
@@ -1039,7 +1040,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b779';
+  var B = 'b781';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1084,7 +1085,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2952184, qa: 3069774 };
+    var bundleSizes = { normal: 2951992, qa: 3069582 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
