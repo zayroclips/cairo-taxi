@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b867';
+const BUILD = 'b868';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -74,6 +74,7 @@ const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
 const colliderNames = new Map();
 const tpLog = [];
+const velLog = [];
 /* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
 /* b609: بيقصّ مستطيل (AABB) على ممرات الشوارع + هامش ٠.٦ م. بيرجع null لو مفيش حاجة تفضل. */
 function clipToStreets(x0, x1, z0, z1) {
@@ -523,6 +524,21 @@ async function boot() {
         if (tpLog.length > 20) tpLog.shift();
       } catch (e) {}
       return _st(v, wake);
+    };
+    /* b868 (المالك): مين بيصفّر سرعة العربية؟ بنسجّل أي setLinvel بيصفّر عربية ماشية،
+       بالسرعة قبل والستاك. ده اللي هيقول سبب «الزنقة بلا تصادم». */
+    const _lv = taxi.body.setLinvel.bind(taxi.body);
+    taxi.body.setLinvel = (v, wake) => {
+      try {
+        const kmh = Math.abs(taxi.speed || 0) * 3.6;
+        const target = Math.hypot(v && v.x || 0, v && v.z || 0);
+        if (target < 0.5 && kmh > 5) {
+          const st = (new Error().stack || '').split('\n').slice(1, 5).map((x) => x.trim().replace(/^at /, '').slice(0, 80));
+          velLog.push({ t: Date.now(), kmh: +kmh.toFixed(1), x: +taxi.root.position.x.toFixed(1), z: +taxi.root.position.z.toFixed(1), race: !!(race && race.state && race.state() !== 'idle'), st });
+          if (velLog.length > 30) velLog.shift();
+        }
+      } catch (e) {}
+      return _lv(v, wake);
     };
   } catch (e) {}
   /* b429: تسارع أعلى ورا الفلاج — قوة الموتور بتتضرب في tuning.power (٨٢٠٠ × fade × power). */
@@ -1417,6 +1433,8 @@ async function boot() {
     /* b824 (الإدارة): لوج كل تحريك مباشر للعربية — عشان «التنقّل ١٧ م» يتقال سببه
        بالكود مش بالتخمين. بيرجّع آخر ٢٠ حركة مع اسم الدالة اللي نادت. */
     tpLog: () => tpLog.slice(-20),
+    velLog: () => velLog.slice(-20),
+    velLogClear: () => { velLog.length = 0; return true; },
     tpLogClear: () => { tpLog.length = 0; return true; },
     kerbState: () => ({ t: +kerbOffT.toFixed(2) }),
     /* b844 (المالك/مينا): فحص مسار السباق — يمشي على خط الحلبة ويرجّع كل مصادم أقرب من tol
