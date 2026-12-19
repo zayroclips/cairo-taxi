@@ -282,6 +282,7 @@ export function initInput(handlers = {}) {
     for (const k in input.touch) { input.touch[k] = 0; input.touchAt[k] = 0; }
     input.keys = Object.create(null);
     input.throttle = 0; input.brake = 0; input.steer = 0; input.handbrake = false; input.turbo = false;
+    if (input.pinGas) { input.pinGas = false; try { input.pinSync && input.pinSync(); } catch (e) {} }
     try { for (const el of document.querySelectorAll('.k.on')) el.classList.remove('on'); } catch (e) {}
   };
   globalThis.ct4ReleaseInputs = hardRelease;
@@ -318,6 +319,22 @@ export function initInput(handlers = {}) {
   };
   bind('bg','gas'); bind('bb','brake'); bind('bl','left'); bind('br','right'); bind('bh','hand'); bind('bt','turbo');
 
+  /* b880: زرار «غاز مثبّت» — toggle مش ضغط مستمر. دوسة = يشتغل، دوسة تانية أو أي فرملة = يقف. */
+  {
+    const pin = document.getElementById('bpin');
+    if (pin) {
+      const sync = () => pin.classList.toggle('on', !!input.pinGas);
+      input.pinSync = sync;
+      pin.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        input.pinGas = !input.pinGas; input.pinAt = performance.now();
+        if (input.pinGas) armGas();
+        sync();
+      });
+      sync();
+    }
+  }
+
   // أول مرة في حياة اللاعب: التلميح على الدواسة. بعد كده مبيظهرش تاني
   let seen = false;
   try { seen = localStorage.getItem('ct4.gasarmed') === '1'; } catch (e) {}
@@ -353,7 +370,10 @@ export function readInput() {
   // فالعربية تفضل ماشية ٦٧ ومبتقفش خالص
   // قرار المالك: مفيش بنزين تلقائي خالص — العربية بتتحرك بس طول ما ▲ مضغوط
   // b306: الإيماءات بتتجمع مع الأزرار والمفاتيح — مش بديلة لها
-  input.throttle = (k.up ? 1 : 0) || t.gas || (input.gas ? 1 : 0);
+  /* b880 (المالك): «غاز مثبّت» — **مش بنزين تلقائي**. اللاعب بيدوس الزرار مرة، والعربية
+     تمشي لحد ما يفرمل أو يدوس تاني. مفيش أي حركة من غير دوسة منه، وقرار المالك
+     (مفيش بنزين تلقائي خالص) زي ما هو. */
+  input.throttle = (k.up ? 1 : 0) || t.gas || (input.gas ? 1 : 0) || (input.pinGas ? 1 : 0);
   input.brake = (k.down ? 1 : 0) || t.brake || (input.gbrake || 0);
   // بنزين وفرامل مع بعض (إبهامين على الشاشة) = اللي اتضغط آخر هو اللي يمشي.
   // قبل كده الاتنين كانوا بيوصلوا 1 وده كان بيلخبط الفرملة/الرجوع.
@@ -379,7 +399,8 @@ export function readInput() {
   input.handbrake = !!(k.hand || t.hand || input.ghand);
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
   // Moving drift may use held manual throttle; taxi.js still cuts all power at standstill.
-  if (input.brake > 0) input.throttle = 0;
+  // b880: الفرامل (قدم أو يد) بتفكّ «غاز مثبّت» — اللاعب بيقف لما يفرمل، مش يفضل ماشي
+  if (input.brake > 0 || input.handbrake) { input.throttle = 0; if (input.pinGas) { input.pinGas = false; if (input.pinSync) input.pinSync(); } }
   input.turbo = !!(k.turbo || t.turbo || input.gturbo);
   return input;
 }

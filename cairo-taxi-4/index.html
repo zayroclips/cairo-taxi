@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b879" lang="ar" dir="rtl">
+<html data-build="b880" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -707,6 +707,7 @@ body.mapbig #ct4toast{display:none !important;}
       <button class="k" id="bg" data-control="forward">▲</button>
       <button class="k" id="bb" data-control="brake">▼</button>
       <button class="k wide" id="bt" data-control="turbo">تربو</button>
+      <button class="k wide" id="bpin" data-control="pinnedgas">غاز مثبّت</button>
       <!-- زرار الخريطة بيتضاف هنا من minimap.js -->
     </div>
   </div>
@@ -1050,7 +1051,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b879';
+  var B = 'b880';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1095,7 +1096,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2970486, qa: 3091368 };
+    var bundleSizes = { normal: 2970890, qa: 3091772 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
