@@ -644,14 +644,23 @@ export function streetShopWindows(scene){
  * b334: ظل ملامس (blob shadow) — قرص أرضي بتدرّج دائري شفاف.
  * مادة واحدة لكل الكائنات، ومفيش أي shadow map زيادة.
  */
-export function blobShadowMaterial(scene, name = 'blobShadow', strength = 0.55) {
+export function blobShadowMaterial(scene, name = 'blobShadow', strength = 0.55, flat = false) {
   const tex = new DynamicTexture(name + 'Tex', { width: 64, height: 64 }, scene, false);
   const ctx = tex.getContext();
   ctx.clearRect(0, 0, 64, 64);
   const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
-  g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
-  g.addColorStop(0.5, 'rgba(0,0,0,' + (strength * 0.55).toFixed(3) + ')');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
+  if (flat) {
+    /* b974 (الإدارة): ظل التلامس لازم يبقى **غامق عند حرف العربية** ويخفّ بره — مش
+       أغمق في النص (اللي بيتغطى بالعربية أصلًا). النواة مسطحة لـ٦٥٪ من النص قطر،
+       وبعدها تلاشي لـ٠. */
+    g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
+    g.addColorStop(0.65, 'rgba(0,0,0,' + strength + ')');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+  } else {
+    g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
+    g.addColorStop(0.5, 'rgba(0,0,0,' + (strength * 0.55).toFixed(3) + ')');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+  }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
   tex.update();
