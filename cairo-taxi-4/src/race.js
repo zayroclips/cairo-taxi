@@ -1360,7 +1360,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         for (let i2 = 0; i2 < still.length; i2++) {
           rowNo++;
           const isMe = still[i2].id === 'me' || still[i2].id === 'you';
-          lines.push('&nbsp;&nbsp;' + iso(digits(rowNo)) + '. ' + nmOf(still[i2].id) + (isMe ? (isEn() ? ' (you)' : ' (أنت)') : ''));
+          /* b905 (مينا): اللي لسه بيسابق مكنش ليه وقت فالسطر يبان ناقص — بقى «لسه». */
+          lines.push('&nbsp;&nbsp;' + iso(digits(rowNo)) + '. ' + nmOf(still[i2].id) + ' · ' + (isEn() ? 'still racing' : 'لسه') + (isMe ? (isEn() ? ' (you)' : ' (أنت)') : ''));
         }
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
