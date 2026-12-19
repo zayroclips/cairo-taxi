@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b823';
+const BUILD = 'b831';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -70,6 +70,7 @@ const barEl = document.getElementById('bar');
 const bmsgEl = document.getElementById('bmsg');
 const errEl = document.getElementById('err');
 const colliderNames = new Map();
+const tpLog = [];
 /* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
 /* b609: بيقصّ مستطيل (AABB) على ممرات الشوارع + هامش ٠.٦ م. بيرجع null لو مفيش حاجة تفضل. */
 function clipToStreets(x0, x1, z0, z1) {
@@ -509,6 +510,18 @@ async function boot() {
 
   await stage(0.7, 'التاكسي والمشاة…');
   taxi = new Taxi(scene, world, q, spawnPose());
+  /* b824: تتبّع أي تحريك مباشر لجسم العربية (سبون/إنقاذ/سباق/هوكس فحص) */
+  try {
+    const _st = taxi.body.setTranslation.bind(taxi.body);
+    taxi.body.setTranslation = (v, wake) => {
+      try {
+        const st = (new Error().stack || '').split('\n').slice(1, 4).map((x) => x.trim().replace(/^at /, '').slice(0, 70));
+        tpLog.push({ t: Date.now(), x: +(+v.x).toFixed(1), z: +(+v.z).toFixed(1), kmh: +(Math.abs(taxi.speed || 0) * 3.6).toFixed(1), race: !!(race && race.state && race.state().state && race.state().state !== 'idle'), st });
+        if (tpLog.length > 20) tpLog.shift();
+      } catch (e) {}
+      return _st(v, wake);
+    };
+  } catch (e) {}
   /* b429: تسارع أعلى ورا الفلاج — قوة الموتور بتتضرب في tuning.power (٨٢٠٠ × fade × power). */
   if (FEEL) { try { taxi.tuning.power = 1.25; } catch (e) {} }
   snapCamera();
@@ -1384,6 +1397,10 @@ async function boot() {
     /* b810 QA: مسافة تفعيل الموديل الحقيقي — 0 يعني كل المشاة مجسمات (للمقارنة البصرية) */
     pedsHeroDist: (m) => { try { peds.heroDist = +m; return peds.heroDist; } catch (e) { return -1; } },
     offRoadway: (x, z) => offRoadway(x, z),
+    /* b824 (الإدارة): لوج كل تحريك مباشر للعربية — عشان «التنقّل ١٧ م» يتقال سببه
+       بالكود مش بالتخمين. بيرجّع آخر ٢٠ حركة مع اسم الدالة اللي نادت. */
+    tpLog: () => tpLog.slice(-20),
+    tpLogClear: () => { tpLog.length = 0; return true; },
     kerbState: () => ({ t: +kerbOffT.toFixed(2) }),
     /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
     collidersNear: (x, z, r) => {

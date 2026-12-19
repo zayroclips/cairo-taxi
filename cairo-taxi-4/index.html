@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b823" lang="ar" dir="rtl">
+<html data-build="b831" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -518,6 +518,16 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   #speedo{min-width:78px !important;}
 }
 @media (max-height:430px) and (orientation:landscape){
+  /* b824 (الإدارة): في 844×390 أزرار الشمال (فرامل يد/القائمة) كانت بتتقص من الحرف.
+     البادينج الجانبي بيضمن إن المجموعتين جوّه الشاشة، والأعمدة بقت 46px. */
+  #controls{padding-inline:8px;box-sizing:border-box;width:100%;}
+  /* b826 (الإدارة): أزرار ⚙/☰/؟ كانت فوق زرار «فرامل يد» في 844×390. بقت في الشريط
+     العلوي جنب الخريطة بدل ما تتراكب مع الباد. */
+  /* b831: العمود ٤٦px كان بيقصّ كلام الأزرار («فرامل يد»/«كلاسكس») فالكلام كان بيطلع بره الصندوق.
+     العرض بقى تلقائي والارتفاع فضل ٤٦. */
+  .pad.left,.pad.right{grid-template-columns:repeat(2,46px);}
+  button.k{width:auto;min-width:46px;height:46px;font-size:15px;padding:0 7px;white-space:nowrap;}
+  button.k.wide{width:auto;min-width:46px;height:40px;font-size:11.5px;}
   /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
   #hud{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
   #controls{gap:10px;}
@@ -1040,7 +1050,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b823';
+  var B = 'b831';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1085,7 +1095,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2963175, qa: 3083195 };
+    var bundleSizes = { normal: 2963599, qa: 3083675 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
