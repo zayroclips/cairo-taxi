@@ -590,17 +590,23 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b892 (مينا): لما اللاعب يبقى بره المسار (offRoute) كان الهدف = أقرب نقطة **بدون أي فحص**،
        فالعربية تفضل تتخبط في نفس ركن البلوك (x≈102 · z≈−342، والبلوك مركزه 136,−314
        وواجهته الغربية x=104). بقى بندوّر على أول نقطة على المسار **خطها من العربية نضيف**. */
-    if (!target && offRoute && clr) {
-      for (const off of [0, 10, 20, 30, -10, -20]) {
+    /* b895 (مينا): لو العربية لاصقة في البلوك، **كل** الوتر بيبقى مش نضيف (هي جوّه هامش
+       الأمان) فالكود كان بيرجع لأقرب نقطة من غير فحص ويدخّلها في الحيطة تاني. بقى بنختار
+       **أقل وتر مزدحم** بدل ما نرجّع من غير فحص خالص. */
+    if (!target && clr) {
+      let bestQ = null, bestBad = Infinity;
+      for (const off of [0, 10, 20, 30, 40, -10, -20, -30]) {
         const q = circuitPointAt(Math.max(0, Math.min(CUM.len - 1, at + off)));
         const steps = Math.max(3, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 2));
-        let ok = true;
+        let bad = 0;
         for (let i = 1; i <= steps; i++) {
           const fx = p.x + (q.x - p.x) * (i / steps), fz = p.z + (q.z - p.z) * (i / steps);
-          if (clr(fx, fz) > 0) { ok = false; break; }
+          if (clr(fx, fz) > 0) bad++;
         }
-        if (ok) { target = q; break; }
+        if (bad < bestBad) { bestBad = bad; bestQ = q; }
+        if (bad === 0) break;
       }
+      if (bestQ) target = bestQ;
     }
     if (!target) target = offRoute && closest ? closest : (past && to - at < 8 ? circuitPointAt(Math.max(from, to - 14)) : circuitPointAt(Math.min(to, at + 13)));
     return { x: target.x, z: target.z, offRoute, near, progress: at - start };

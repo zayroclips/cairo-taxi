@@ -407,7 +407,7 @@ export function createRescue(opts) {
       if (nowMs - kerbToastAt > KERB_TOAST_GAP) {
         kerbToastAt = nowMs;
         kerbToasts++;
-        if (hud && hud.toast) hud.toast('دوس فرامل وارجع لورا', 2800, 'warn', 'kerb');
+        if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 2800, 'warn', 'kerb');
       }
     }
     // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس

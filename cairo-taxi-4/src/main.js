@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b893';
+const BUILD = 'b895';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1912,6 +1912,26 @@ async function boot() {
       } catch (e) { return { error: String(e && e.message).slice(0, 120) }; }
       out.sort((a, b) => a.d - b.d);
       return out.slice(0, 14);
+    },
+    /* b894 (الإدارة): كولايدرات **الـAABB بتاعها بيتقاطع** مع مستطيل حوالين نقطة —
+       مش اللي مركزها قريب. البلوكات الكبيرة كانت بتفلت من `near3`. */
+    aabbNear: (qx, qz, r) => {
+      const out = []; const R = r || 6;
+      try {
+        world.forEachCollider((c) => {
+          try {
+            const sh = c.shape; if (!sh || !sh.halfExtents) return;
+            const he = sh.halfExtents; if (!(he.x > 0)) return;
+            const t = c.translation();
+            if (Math.abs(t.y) > 6) return;
+            const ox = Math.min(t.x + he.x, qx + R) - Math.max(t.x - he.x, qx - R);
+            const oz = Math.min(t.z + he.z, qz + R) - Math.max(t.z - he.z, qz - R);
+            if (ox <= 0 || oz <= 0) return;
+            out.push({ name: colliderNames.get(c.handle) || 'unlabelled', x: +t.x.toFixed(2), z: +t.z.toFixed(2), he: { x: +he.x.toFixed(2), y: +he.y.toFixed(2), z: +he.z.toFixed(2) }, sensor: !!(c.isSensor && c.isSensor()), faceW: +(t.x - he.x).toFixed(2), faceE: +(t.x + he.x).toFixed(2), faceS: +(t.z - he.z).toFixed(2), faceN: +(t.z + he.z).toFixed(2) });
+          } catch (e) {}
+        });
+      } catch (e) {}
+      return out.slice(0, 12);
     },
     /* b888 (الإدارة/مينا): الأداة كانت بترجّع عربيات المرور بس — المتسابقين (kinematic)
        مش ظاهرين، فمفيش طريقة تقيس خبطة متسابق واحدة. بقوا جزء من نفس القراءة بـ
