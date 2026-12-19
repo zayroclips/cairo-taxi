@@ -62,15 +62,26 @@ export class Taxi {
     /* b735 (المالك): تفاصيل خلفية — لافتة تاكسي على السقف، لوحة نمرة، ستريب على
        الصندوق، ونور خلفي بيلمع عند الفرملة. إضافة مش تعديل: الشكل من برّه زي ما هو. */
     try {
-      const D = { length: 4.3, width: 1.7, height: 1.46 };
-      const roofY = D.height + 0.02;
+      /* b918 (الإدارة): الشنطة كانت على ارتفاع ثابت (١٫٤٦ + ٠٫٠٢) وموقعها على حرف
+         السقف الخلفي — فكانت باينة «مركّبة» على العربية مش جزء منها. الارتفاع والمكان
+         بقوا مقاسين من الموديل نفسه اللي اتركّب فعلًا. */
+      let D = { length: 4.3, width: 1.7, height: 1.46 };
+      let roofY = D.height + 0.02, roofZ = 0.12;
+      try {
+        const bb = this.taxi.body.getBoundingInfo().boundingBox;
+        const mx = bb.maximum, mn = bb.minimum;
+        const h = mx.y - mn.y, len = mx.z - mn.z;
+        if (h > 0.5 && h < 3) { roofY = mx.y + 0.02; D = { length: len, width: mx.x - mn.x, height: h }; }
+        /* نص السقف مش حرفه: نأخد منتصف الطول ونزحزح بسيط لقدام */
+        roofZ = (mx.z + mn.z) / 2;
+      } catch (e) {}
       const signMat = new StandardMaterial('taxiSignMat', scene);
       signMat.diffuseColor = new Color3(1.0, 0.82, 0.12);
       signMat.emissiveColor = new Color3(0.85, 0.62, 0.05);
       const sign = MeshBuilder.CreateBox('taxiSign', { width: 0.62, height: 0.15, depth: 0.30 }, scene);
-      sign.parent = root; sign.position.set(0, roofY + 0.08, 0.12); sign.material = signMat; sign.isPickable = false;
+      sign.parent = root; sign.position.set(0, roofY + 0.08, roofZ); sign.material = signMat; sign.isPickable = false;
       const signBase = MeshBuilder.CreateBox('taxiSignBase', { width: 0.66, height: 0.03, depth: 0.34 }, scene);
-      signBase.parent = root; signBase.position.set(0, roofY, 0.12); signBase.material = dark; signBase.isPickable = false;
+      signBase.parent = root; signBase.position.set(0, roofY, roofZ); signBase.material = dark; signBase.isPickable = false;
       /* لوحة نمرة مصرية على المؤخرة */
       const plateTex = new DynamicTexture('taxiPlateTex', { width: 256, height: 96 }, scene, false);
       const pc = plateTex.getContext();

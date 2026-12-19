@@ -72,21 +72,41 @@ export function createTrafficAssets(scene,compact){
      للموديل قريب من اللاعب. الموديل المدمج هو اللي بيفضل من أول ما تبان لحد
      ما تختفي، بنفس اللون اللي اتحدد لها وقت الخلق. */
   function update(cars,p,dt){
-    return;
+    /* b918: الطبقة كانت مقفولة بـ`return;` من b495 لأن الموديل كان بيتبدّل للعربية
+       اللي بتدخل وتخرج من نطاق «أقرب ٣»، فشكلها ولونها بيتغيّروا كل شوية.
+       رجعت شغالة بهوية **ثابتة**: كل عربية بتاخد موديلها الواقعي **مرة واحدة** أول ما
+       تقرب، ويفضل معاها طول عمرها — مفيش تبديل تاني. اللي بيتغيّر بس هو الإظهار
+       (قريب = واقعي، بعيد = المدمج) بنفس العربية ونفس لونها. */
+    /* b918: الطبقة بتشتغل في الفحص بس (?trafdetail=1) لحد ما يبقى فيه LOD أخف —
+       الموديلات الحالية ~٣٠ ألف مثلث للعربية الواحدة (١٢ عربية = ٤٢٩ ألف مثلث). */
+    try { if (!(new URLSearchParams(location.search).has('trafdetail'))) return; } catch (e) { return; }
     until-=dt;
     if(until<=0){
       until=.3;
       /* b437 (أداء): الموديلات التفصيلية للعربيات كانت أغلى بند مثلثات في المشهد
          (٥٢ ألف مثلث لأربع عربيات). النطاق اتقصّر والعدد قلّ — العربية البعيدة
          بترجع للموديل المدمج اللي كان شغال أصلاً، ومفيش أي فرق في اللعب. */
-      const nearest=cars.filter(c=>c.visible).map(c=>({c,d:(c.node.position.x-p.x)**2+(c.node.position.z-p.z)**2})).filter(o=>o.d<(compact?70:130)**2).sort((a,b)=>a.d-b.d).slice(0,compact?3:5).map(o=>o.c);
-      const wanted=new Set(nearest);
-      for(const c of nearest)attach(c);
-      for(const [c,s] of states)s.wanted=wanted.has(c);
+      /* b918: مفيش «أقرب N» خلاص — أي عربية تدخل النطاق بتاخد موديلها مرة واحدة
+         وتفضل بيه. النطاق أقصر على الموبايل عشان المثلثات. */
+      const R = compact ? 55 : 130, R2 = R * R;
+      for (const c of cars) {
+        if (!c.visible || states.has(c)) continue;
+        const dx = c.node.position.x - p.x, dz = c.node.position.z - p.z;
+        if (dx * dx + dz * dz < R2) attach(c);
+      }
     }
+    /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
+       عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
+    const K = compact ? 5 : 9;
+    const ranked = cars.filter(c => c.visible)
+      .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
+      .sort((a, b) => a.d - b.d);
+    const keep = new Set(ranked.slice(0, Math.round(K * 1.4)).map(o => o.c));
+    const want = new Set(ranked.slice(0, K).map(o => o.c));
     for(const [c,s] of states){
       if(!s.mesh)continue;
-      const on=s.wanted&&c.visible;
+      const on = want.has(c) || (s.on && keep.has(c));
+      s.on = on;
       s.mesh.setEnabled(on);
       c.node.isVisible=!on;if(c.trimNode)c.trimNode.isVisible=!on;
       // الراكب لازم يقعد على ارتفاع السرج في الحالتين: العربية المدمجة (y=0) والموديل القريب (اللي بيتحرك لـbaseY)
