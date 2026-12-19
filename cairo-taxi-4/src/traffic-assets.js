@@ -1,5 +1,6 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { modelUrl } from './character-asset.js';
 
 // إزاحة دوران موديل الـglTF بالنسبة لاتجاه الحركة. كانت Math.PI فالعربيات
@@ -10,14 +11,20 @@ const DETAIL_YAW_OFFSET = 0;
    (github.com/kayquer/rally-cars-low-poly-3d-models — رخصة CC0-1.0). الموديلات القديمة
    كانت ~٣٠ ألف مثلث للعربية، فمكنش ينفع تشتغل على الموبايل. التوك توك والموتوسيكل
    والباص لسه على الموديل المدمج (مفيش مقابل خفيف ليهم). */
-const TYPES={fiat:'cc0-coupe',lada:'cc0-coupe',hatch:'cc0-hatch',taxi:'cc0-taxi',taxired:'cc0-taxi',bus:'cc0-bus',micro:null,truck:null,deliverybike:null,tuk:null};
+/* b930: التاكسي في المرور بياخد موديل التاكسي الحقيقي (نفس بتاع اللاعب، بتكستشر).
+   العربيات الخاصة لسه على الموديل المدمج لحد ما نجيب حزمة مدنية متوسطة الدقة. */
+const TYPES={taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',fiat:null,lada:null,hatch:null,bus:null,micro:null,truck:null,deliverybike:null,tuk:null};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
   function load(slug){
     if(!requests.has(slug)) requests.set(slug,LoadAssetContainerAsync(modelUrl(slug+'-lod.glb'),scene).then(c=>{
-      const mesh=c.meshes.find(m=>m.getTotalVertices()>0);
-      if(!mesh)return null;
+      /* b926: الموديلات الجديدة فيها أكتر من ميش (كل مادة ميش لوحدها). قبل كده كنا
+         بناخد أول ميش بس — فكان بيترسم جزء واحد من العربية ويبان كشريحة مسطحة.
+         بنلحمهم في ميش واحد بمواده (multi-material) وبعدها نعمل نسخة. */
+      const srcs=c.meshes.filter(m=>m.getTotalVertices&&m.getTotalVertices()>0);
+      if(!srcs.length)return null;
+      const mesh=srcs.length>1?(Mesh.MergeMeshes(srcs,true,true,undefined,false,true)||srcs[0]):srcs[0];
       // Clone into the scene: the template stays hidden but its instances render.
       const base=mesh.clone('trafficGLB:'+slug,null,true);base.parent=null;base.rotationQuaternion=null;base.rotation.set(0,0,0);base.position.set(0,0,0);base.scaling.set(1,1,1);
       base.computeWorldMatrix(true);const bounds=base.getBoundingInfo().boundingBox;
@@ -42,7 +49,33 @@ export function createTrafficAssets(scene,compact){
           }
         }
       } catch (e) {}
-      return {base,min,max,zLo,zHi,heightLowZ:+hMinZ.toFixed(2),heightHighZ:+hMaxZ.toFixed(2)};
+      /* b929: نفس موديل تاكسي اللاعب كعربية ملاكي — بس بألوان المدينة. بنجهّز نسخة
+         لكل لون مرة واحدة (بتشارك نفس الهندسة، فمفيش تكلفة ذاكرة تقريبًا) وبنلوّن
+         **أكبر ميش فرعي** (البودي) بس، والإزاز والعجل بيفضلوا زي ما هم. */
+      const PAINTS = ['#c94b3f', '#2f6f8f', '#d8d3c8', '#3f5d4a', '#7a6a52', '#1f2a33'];
+      const variants = [];
+      try {
+        let bodyIdx = -1, bodyCount = -1;
+        const subs = base.subMeshes || [];
+        for (let i = 0; i < subs.length; i++) { const c = subs[i].indexCount || 0; if (c > bodyCount) { bodyCount = c; bodyIdx = i; } }
+        for (let i = 0; i < PAINTS.length; i++) {
+          const v = base.clone('trafficGLB:' + slug + ':' + i, null, true);
+          v.parent = null; v.rotationQuaternion = null; v.rotation.set(0, 0, 0); v.position.set(0, 0, 0); v.scaling.set(1, 1, 1);
+          v.isVisible = false; v.isPickable = false;
+          try {
+            const sm = v.subMeshes && v.subMeshes[bodyIdx >= 0 ? bodyIdx : 0];
+            const srcMat = sm && sm.material ? sm.material : v.material;
+            if (srcMat && srcMat.clone) {
+              const m2 = srcMat.clone('trafficPaint:' + slug + ':' + i);
+              const col = Color3.FromHexString(PAINTS[i]);
+              if (m2.albedoColor) m2.albedoColor = col; else if (m2.diffuseColor) m2.diffuseColor = col;
+              if (sm) sm.material = m2; else v.material = m2;
+            }
+          } catch (e) {}
+          variants.push(v);
+        }
+      } catch (e) {}
+      return {base,variants,min,max,zLo,zHi,heightLowZ:+hMinZ.toFixed(2),heightHighZ:+hMaxZ.toFixed(2)};
     }).catch(e=>{console.warn('Traffic asset did not load:',slug,e.message);return null;}));
     return requests.get(slug);
   }
@@ -51,21 +84,24 @@ export function createTrafficAssets(scene,compact){
     const r={mesh:null};states.set(car,r);
     load(slug).then(g=>{
       if(!g)return;
-      let template=g.base;
-      if(car.model==='taxired'){
-        if(!redBases.has(template)){
-          const red=template.clone('trafficGLB:redTaxi',null,true);
-          red.isVisible=false;red.material=template.material.clone('redTaxiPaint');
-          red.material.albedoColor=Color3.FromHexString('#be574e');redBases.set(template,red);
-        }
-        template=redBases.get(template);
-      }
+      /* b926: الموديلات الجديدة موادها جاهزة جوه الملف — مفيش تلوين فوقها.
+         (صبغ التاكسي الأحمر كان بيستبدل مادة واحدة من عدة مواد فالعربية تطلع مسطحة.) */
+      /* كل عربية بتاخد لون من نسخ الألوان (بدل ما كلهم يبقوا نفس اللون) */
+      const vIdx = (parseInt(String(car.node && car.node.name || '').replace(/\D/g, ''), 10) || 0) % Math.max(1, (g.variants || []).length);
+      const template = (g.variants && g.variants.length) ? g.variants[vIdx] : g.base;
       const node=template.createInstance('trafficDetail:'+car.model+':'+car.node.name);node.rotationQuaternion=null;node.isPickable=false;node.isVisible=true;node.visibility=1;
       const min=g.min,max=g.max,s=car.spec;
       r.geo={slug,zLo:g.zLo,zHi:g.zHi,heightLowZ:g.heightLowZ,heightHighZ:g.heightHighZ,
         length:+(max.z-min.z).toFixed(2),width:+(max.x-min.x).toFixed(2),height:+(max.y-min.y).toFixed(2)};
-      node.scaling.set(s.width/(max.x-min.x),Math.min(s.height,3.2)/(max.y-min.y),s.length/(max.z-min.z));
-      r.baseY=0.018-min.y*node.scaling.y;
+      /* b926 (الإدارة): التحجيم على **الطول الحقيقي** بس والنسب تتبع — مش كل محور لوحده.
+         قبل كده كانت كل محور بيتحجّم بأبعاد من الكود، والموديلات الجديدة (متريق بوحدات
+         تانية) كانت بتطلع شرايح مسطحة. والقعدة من أوطى نقطة في الموديل مش من مركزه. */
+      const REAL_LEN = { fiat: 4.6, lada: 4.6, hatch: 4.2, taxi: 4.6, taxired: 4.6, micro: 5.0, truck: 5.5, bus: 12.0 };
+      const realLen = REAL_LEN[car.model] || 4.5;
+      const modelLen = Math.max(0.0001, max.z - min.z);
+      const k = realLen / modelLen;
+      node.scaling.set(k, k, k);
+      r.baseY = 0.018 - min.y * k;
       node.setEnabled(false);r.mesh=node;
     });
   }
@@ -76,9 +112,6 @@ export function createTrafficAssets(scene,compact){
      للموديل قريب من اللاعب. الموديل المدمج هو اللي بيفضل من أول ما تبان لحد
      ما تختفي، بنفس اللون اللي اتحدد لها وقت الخلق. */
   function update(cars,p,dt){
-    /* b925: طبقة الموديلات الواقعية مقفولة على اللاعبين لحد ما موديلات المدينة تتظبط
-       (اتجاه/نسب). الفحص بيشغّلها بـ?trafdetail=1. */
-    try { if (!(new URLSearchParams(location.search).has('trafdetail'))) return; } catch (e) { return; }
     /* b918: الطبقة كانت مقفولة بـ`return;` من b495 لأن الموديل كان بيتبدّل للعربية
        اللي بتدخل وتخرج من نطاق «أقرب ٣»، فشكلها ولونها بيتغيّروا كل شوية.
        رجعت شغالة بهوية **ثابتة**: كل عربية بتاخد موديلها الواقعي **مرة واحدة** أول ما
@@ -102,7 +135,7 @@ export function createTrafficAssets(scene,compact){
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
        عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
-    const K = compact ? 4 : 6;   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
+    const K = compact ? 2 : 3;   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
     const ranked = cars.filter(c => c.visible)
       .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
       .sort((a, b) => a.d - b.d);
