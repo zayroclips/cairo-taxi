@@ -510,8 +510,12 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
      «العربية اتحشرت جوّه الباص» تتكرر في نفس النقطة كل مرة. مش جزء من أسطول المرور خالص
      (الأسطول بيعيد ترحيل عربياته)، وميشه instance مستقل من نفس موديل الباص + كولایدر ثابت. */
   let parkedInfo = null;
+  /* b969 (الإدارة): الباص الواقف **اتشال خالص**. أي مكان نحطه فيه كان بيقرب من حارة
+     سواقة، ومش بيضيف حاجة للمشهد. لو عايزين باص بعدين: باص **متحرك** مع أسطول المرور.
+     ?parkedbus=1 بيرجّعه للفحص. */
+  const PARKED_BUS_OFF = (() => { try { return !/parkedbus=1/.test(location.search); } catch (e) { return true; } })();
   try {
-    const bm = models['bus'];
+    const bm = PARKED_BUS_OFF ? null : models['bus'];
     if (bm && bm.trim) {
       /* b968 (الإدارة/مينا): الباص كان على x = 6 — **جوّه حارة السواقة بالحرف** (الأسفلت
          من −١٢ لـ+١٢ وحارات المرور على ±٦ و±١٠٫٤٥)، فالعربية بتخبط فيه على ٨٠ كم/س.
