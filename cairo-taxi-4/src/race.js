@@ -561,7 +561,29 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     const offRoute = best > 12 ** 2;
     const past = (p.x - g.x) * g.dx + (p.z - g.z) * g.dz >= 0;
-    const target = offRoute && closest ? closest : (past && to - at < 8 ? circuitPointAt(Math.max(from, to - 14)) : circuitPointAt(Math.min(to, at + 13)));
+    /* b889 (مينا): الهدف كان ١٣ م لقدام على خط الحلبة — أقل من ثانية عند ٤٥ كم/س،
+       فالعربية كانت بتدخل العمارة في المنحنيات (اتقاس عند x≈102,z≈−342 و x≈180,z≈−262).
+       بقى ٣٥ م لقدام، وبنقص المسافة لحد ما كل نقطة على الطريق تبقى **نضيفة من العوائق**
+       (opts.clearance من main = clearanceAt). */
+    let target = null;
+    const clr = opts && opts.clearance;
+    if (!offRoute) {
+      const maxAhead = Math.max(0, to - at);
+      for (const L of [35, 26, 18, 12]) {
+        const reach = Math.min(L, maxAhead);
+        if (reach < 4) break;
+        let ok = true;
+        if (clr) {
+          for (let d = 5; d <= reach; d += 5) {
+            const sm = circuitPointAt(Math.min(to, at + d));
+            if (clr(sm.x, sm.z) > 0) { ok = false; break; }
+          }
+          if (ok) { const q0 = circuitPointAt(Math.min(to, at + reach)); if (clr(q0.x, q0.z) > 0) ok = false; }
+        }
+        if (ok) { target = circuitPointAt(Math.min(to, at + reach)); break; }
+      }
+    }
+    if (!target) target = offRoute && closest ? closest : (past && to - at < 8 ? circuitPointAt(Math.max(from, to - 14)) : circuitPointAt(Math.min(to, at + 13)));
     return { x: target.x, z: target.z, offRoute, near, progress: at - start };
   }
 
