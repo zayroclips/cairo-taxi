@@ -11,9 +11,10 @@ const DETAIL_YAW_OFFSET = 0;
    (github.com/kayquer/rally-cars-low-poly-3d-models — رخصة CC0-1.0). الموديلات القديمة
    كانت ~٣٠ ألف مثلث للعربية، فمكنش ينفع تشتغل على الموبايل. التوك توك والموتوسيكل
    والباص لسه على الموديل المدمج (مفيش مقابل خفيف ليهم). */
-/* b930: التاكسي في المرور بياخد موديل التاكسي الحقيقي (نفس بتاع اللاعب، بتكستشر).
-   العربيات الخاصة لسه على الموديل المدمج لحد ما نجيب حزمة مدنية متوسطة الدقة. */
-const TYPES={taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',fiat:null,lada:null,hatch:null,bus:null,micro:null,truck:null,deliverybike:null,tuk:null};
+/* b931: موديلات المرور الحقيقية اللي كانت في المشروع من الأول (سيدان/هاتشباك/ميكروباص/
+   تاكسي/نقل/أتوبيس) — نفس عالم تاكسي اللاعب. ميزانية المثلثات: عربيتين مفصّلتين
+   بالكتير (٢ × ~٣٠ ألف + ٧٤ ألف أساس = ~١٣٤ ألف ≤ ١٥٠ ألف). */
+const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',truck:'japanese-kei-truck',bus:'city-transit-bus',tuk:null,deliverybike:null};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
@@ -135,7 +136,7 @@ export function createTrafficAssets(scene,compact){
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
        عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
-    const K = compact ? 2 : 3;   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
+    const K = 2;   // b931: عربيتين مفصّلتين بس — الموديلات الحقيقية تقيلة   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
     const ranked = cars.filter(c => c.visible)
       .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
       .sort((a, b) => a.d - b.d);
