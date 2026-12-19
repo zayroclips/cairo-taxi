@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b913" lang="ar" dir="rtl">
+<html data-build="b914" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1086,7 +1086,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b913';
+  var B = 'b914';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1099,11 +1099,15 @@ function ct4Load() {
 
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
   function bundleSrc() {
-    var qa = false, split = false;
-    try { var p = new URLSearchParams(location.search); qa = p.get('qa') === '1'; split = p.get('split') === '1'; } catch (e) {}
+    var qa = false, split = false, full = false;
+    try { var p = new URLSearchParams(location.search); qa = p.get('qa') === '1'; split = p.get('split') === '1'; full = p.get('full') === '1'; } catch (e) {}
     /* b593: بمسارات مقسومة، الأول بيجي باندل اللوبي الصغير (من غير Babylon) وبعده المدينة. */
-    if (split) return 'menu.' + B + '.js';
-    return 'bundle.' + B + (qa ? '.qa' : '') + '.js';
+    /* b914 (الأداء): اللاعب العادي بيشوف اللوبي الخفيف أول (من غير Babylon) —
+       الباندل الكامل بيتحمّل بعد ما يختار الوضع. ?full=1 يرجّعه للطريق القديم،
+       والفحص (?qa=1) بيفضل على الباندل الكامل عشان أدوات مينا تشتغل زي ما هي. */
+    if (qa) return 'bundle.' + B + '.qa.js';
+    if (split || !full) return 'menu.' + B + '.js';
+    return 'bundle.' + B + '.js';
   }
   function start() {
     if (started) return;
@@ -1131,8 +1135,10 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2983155, qa: 3104873 };
-    var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
+    /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
+       (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
+    var bundleSizes = { normal: 2983275, qa: 3104993, menu: 138075 };
+    var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
     async function download(attempt) {

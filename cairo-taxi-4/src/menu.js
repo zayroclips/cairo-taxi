@@ -22,17 +22,37 @@ function startCity(mode) {
   const tag = (document.documentElement.getAttribute('data-build') || '').trim();
   const s = document.createElement('script');
   s.src = 'bundle.' + tag + (QA ? '.qa' : '') + '.js';
+  try { window.__ct4CitySrc = s.src; } catch (e) {}
   s.async = false;
   document.body.appendChild(s);
+  /* b914: اللاعب اختار وضعه خلاص — بوابة «ابدأ» بتاعة المدينة كانت بتطلب ضغطة تانية
+     وتقولّه «دوس ابدأ عشان نحمّل المدينة» بعد ما اختار. بنضغطها بدله أول ما تظهر. */
+  let tries = 0;
+  const gate = setInterval(() => {
+    const b = document.getElementById('bootStart');
+    if (b && (b.classList.contains('on') || b.offsetHeight > 2)) { b.click(); clearInterval(gate); return; }
+    if (++tries > 120) clearInterval(gate);
+  }, 50);
 }
 
 function boot() {
   const box = document.getElementById('lobby');
   if (!box) return;
-  const screens = createScreens ? null : null;
+  /* b914: أزرار الإعدادات/التحكم/عن اللعبة في اللوبي كانت ميتة على المسار الخفيف
+     (onScreen فاضي). بقت بترندر شاشاتها زي مسار المدينة، وأي خطأ فيها ميقفلش اللوبي. */
+  let screens = null;
+  try {
+    screens = createScreens({
+      build: () => (document.documentElement.getAttribute('data-build') || '').trim(),
+      onPauseChange: () => {},
+    });
+  } catch (e) { screens = null; try { window.__ct4MenuErr = String((e && e.stack) || e).slice(0, 300); } catch (x) {} }
+  try { window.__ct4Screens = screens; } catch (e) {}
   const lobby = createLobby({
-    onScreen: () => {},
-    screenOpen: () => false,
+    /* b914: شاشات الإعدادات/التحكم/عن اللعبة بتترندر باختيارات اللعبة نفسها، فمش
+       متاحة في الباندل الخفيف. الحل: بننزّل المدينة في الخلفية ونفتح الشاشة أول ما تجهز. */
+    onScreen: (name) => { try { window.__ct4PendingScreen = name; startCity('play'); } catch (e) {} },
+    screenOpen: () => { try { return !!(screens && screens.isOpen()); } catch (e) { return false; } },
     onMode: (m) => { startCity(m); },
   });
   if (lobby) lobby.open();

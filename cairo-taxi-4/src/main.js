@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b913';
+const BUILD = 'b914';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1179,6 +1179,9 @@ async function boot() {
      وترجع اللاعب للقائمة الرئيسية (مينا شافتها ٣ مرات على بروفايل نضيف).
      زرار الشرح موجود قبل الباندل، فبيسيب علم على window واللوبي بينفذه أول ما يجهز. */
   window.__ct4StartCity = () => { try { if (lobby) lobby.close(); } catch (e) {} };
+  /* b914: جاي من اللوبي الخفيف وضغط «الإعدادات/التحكم/عن اللعبة» — الشاشة بتتفتح هنا
+     لأنها محتاجة اختيارات اللعبة اللي مش موجودة في الباندل الخفيف. */
+  try { if (window.__ct4PendingScreen) { const _ps = window.__ct4PendingScreen; window.__ct4PendingScreen = null; if (screens) screens.open(_ps); } } catch (e) {}
   if (window.__ct4IntroGo) { window.__ct4IntroGo = false; window.__ct4StartCity(); }
 
   /* b307: في وضع الإيماءات اللاعب مش عارف إن الشاشة بتسوق — التلميح نفسه بيقولها.
