@@ -32,7 +32,7 @@ export function loadCharacters(scene) {
   return containers.get(scene);
 }
 let id=0;
-export function humanActor(scene) {
+export function humanActor(scene, opts) {
   const root = new TransformNode('humanActor'+(++id),scene);
   root.setEnabled(false);
   let ready=false, current=null, groups=[], outfit=null, request='idle', enabled=false;
@@ -58,7 +58,9 @@ export function humanActor(scene) {
   const n=id;
   const loaded=loadCharacters(scene).then(c=>{
     if(!c)return false;
-    const a=c.instantiateModelsToScene(name=>'actor'+n+':'+name,true,{doNotInstantiate:true});
+    /* b808: المشاة في الشارع محتاجين هيكل وحركة مستقلين لكل نسخة — مع doNotInstantiate
+       الهياكل والحركات بتتشارك، فكل النسخ بتتحرك وبتترسم في مكان واحد. */
+    const a=c.instantiateModelsToScene(name=>'actor'+n+':'+name,true,{doNotInstantiate:!(opts&&opts.independent)});
     for(const child of a.rootNodes)child.parent=root;
     for(const m of root.getChildMeshes()){m.isPickable=false;if(m.material)outfit=m.material;}
     groups=a.animationGroups;

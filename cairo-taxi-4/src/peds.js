@@ -4,6 +4,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { humanActor } from './character-asset.js';
 import { rng, blobShadowMaterial } from './tex.js';
 import { STREETS } from './city.js';
 
@@ -160,11 +161,19 @@ export class Pedestrians {
         hair: HAIR[(rand() * HAIR.length) | 0], shoe: SHOES[(rand() * SHOES.length) | 0]
       };
       p.gaitW = 4.4 * p.speed;
+      p.idx = this.peds.length;
       this.peds.push(p);
     }
     // b353 كان فيه طبقة موديلات GLB سكيند — الملف مش موجود في الريبو، فشيلناها.
     this.actors = [];
     this.actorOn = 0;
+    /* b808 (الإدارة): القريب جدًا بيبقى الموديل الحقيقي (نفس humanActor بتاع الركاب
+       والشرطي) بدل المجسمات — جرجس طلب «موديلات 3D حقيقية مش أشكال هندسية».
+       سقف ٦ نسخ في الكادر، لحد ٣٤ م، والباقي يفضل نسخ خفيفة زي ما هي. */
+    this.heroes = [];
+    this.heroMax = 6;
+    this.heroDist = 34;
+    this.heroOn = 0;
   }
 
   /* إنشاء نسخ الأجزاء لحد العدد المطلوب (مرة واحدة لكل رقم) */
@@ -434,6 +443,7 @@ export class Pedestrians {
       pos.x += offX; pos.z += offZ;
       const d2 = viewer ? (pos.x - viewer.x) ** 2 + (pos.z - viewer.z) ** 2 : 0;
       const near = !viewer || d2 <= 70 ** 2;
+      p._d2 = d2; p._x = pos.x; p._z = pos.z;
       /* b572 (المالك): ميزانية المثلثات — من 20 متر وطالع المشّاي بيخسر القطع اللي مش
          بتتشاف على المسافة (شعر، رقبة، حوض، إيدين، سواعد، نعل). الشكل على البعد
          بيفضل مقروء (جسم + راس + فخدين + سمانتين + حذاء) والتكلفة بتقل. */
@@ -468,7 +478,8 @@ export class Pedestrians {
           const inst = this.inst[k][i];
           if (!inst) continue;
           let on = false;
-          if (near) {
+          if (near && p.hero) on = (k === 'blob');   // b808: جسم الموديل الحقيقي بدل المجسمات
+          else if (near) {
             if (k === 'blob') on = true;
             else if (tier === 2) on = (k === 'proxy');
             else if (tier === 1) {
@@ -488,6 +499,7 @@ export class Pedestrians {
       const heading = Math.atan2(pos.nx, pos.nz);
       const sinH = Math.sin(heading), cosH = Math.cos(heading);
       const sc = p.scale, y0 = surfaceY(pos.x, pos.z);
+      p._h = heading; p._sp = p.speed * slow; p._y = y0;
       const put = (mesh, lx, ly, lz, rx, rz, sx, sy, sz) => {
         const wx = lx * cosH + lz * sinH;
         const wz = -lx * sinH + lz * cosH;
@@ -570,6 +582,7 @@ export class Pedestrians {
     this.active = active;
     this.avoiding = avoiding;
     this.dodging = dodging;
+    try { this.heroPass(viewer); } catch (e) {}
     if (!this._ms) this._ms = [];
     this._ms.push(performance.now() - _t0);
     if (this._ms.length >= 60) {
@@ -578,6 +591,50 @@ export class Pedestrians {
     }
   }
   /* متوسط تكلفة update على ٦٠ فريم بالمللي — للقياس مش للعب */
+  /* b808: الموديل الحقيقي لأقرب ٦ مشّاة قدام الكاميرا (٣٤ م أو أقل).
+     اللي بياخد موديل حقيقي بيتشال جسمه المجسم كله ما عدا الظل. */
+  heroPass(viewer) {
+    if (!viewer) { for (const h of this.heroes) { try { h.show(false); } catch (e) {} } return; }
+    let fx = 0, fz = -1;
+    try {
+      const cam = this.scene.activeCamera;
+      if (cam) { const d = cam.getForwardRay(1).direction; const L = Math.hypot(d.x, d.z) || 1; fx = d.x / L; fz = d.z / L; }
+    } catch (e) {}
+    const lim = this.heroDist * this.heroDist;
+    const cand = [];
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      if (p._d2 == null || p._d2 > lim || !p.visible) continue;
+      const dx = p._x - viewer.x, dz = p._z - viewer.z, d = Math.sqrt(p._d2) || 1;
+      if ((dx / d) * fx + (dz / d) * fz < 0.3) continue;   // قدام الكاميرا بس
+      cand.push(p);
+    }
+    cand.sort((a, b) => a._d2 - b._d2);
+    const want = cand.slice(0, this.heroMax);
+    for (let i = 0; i < this.count; i++) {
+      const p = this.peds[i];
+      if (p.hero && want.indexOf(p) < 0) { p.hero = false; p.lod = -1; }   // يرجع للمجسمات
+    }
+    for (let s = 0; s < want.length; s++) {
+      const p = want[s];
+      let h = this.heroes[s];
+      if (!h) { h = humanActor(this.scene, { independent: true }); this.heroes[s] = h; }
+      if (h._ped !== p) {
+        h._ped = p;
+        try { h.tone(p.idx); } catch (e) {}
+        p.hero = true; p.lod = -1;
+      }
+      try {
+        h.root.position.set(p._x, p._y, p._z);
+        h.root.rotation.y = p._h;
+        h.root.scaling.set(p.scale, p.scale, p.scale);
+        h.show(true);
+        h.play('walk', Math.min(1.9, Math.max(0.5, (p._sp || 1.2) / 1.55)));
+      } catch (e) {}
+    }
+    for (let s = want.length; s < this.heroes.length; s++) { try { this.heroes[s].show(false); this.heroes[s]._ped = null; } catch (e) {} }
+    this.heroOn = want.length;
+  }
   /* b676 QA: حالات التجنّب + هل فيه حد جوّه مساحة العربية (للقياس مش للعب) */
   avoidStats() {
     let maxOff = 0, dodgeN = 0;

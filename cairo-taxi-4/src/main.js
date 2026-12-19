@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b807';
+const BUILD = 'b808';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1366,6 +1366,22 @@ async function boot() {
     }),
     pedsForceTier: (n) => (peds && peds.forceTier ? peds.forceTier(n === undefined ? null : n) : null),
     pedsParts: () => (peds && peds.partCost ? peds.partCost() : null),
+    /* b808 QA: كام مشّاي شغال عليه الموديل الحقيقي دلوقتي */
+    pedsHero: () => (peds && peds.heroOn) || 0,
+    pedsHeroInfo: () => {
+      if (!peds || !peds.heroes) return [];
+      return peds.heroes.map((h, i) => ({
+        i, ready: h.ready(), en: h.root.isEnabled(), y: +h.root.position.y.toFixed(2),
+        x: +h.root.position.x.toFixed(1), z: +h.root.position.z.toFixed(1),
+        kids: h.root.getChildMeshes().map(m => {
+          let bb = null;
+          try { const e = m.getBoundingInfo().boundingBox.extendSize; bb = [+e.x.toFixed(2), +e.y.toFixed(2), +e.z.toFixed(2)]; } catch (err) {}
+          let ap = null;
+          try { const a = m.getAbsolutePosition(); ap = [+a.x.toFixed(1), +a.y.toFixed(1), +a.z.toFixed(1)]; } catch (err) {}
+          return m.name + ':' + (m.isEnabled() ? 'on' : 'off') + ':' + (m.isVisible ? 'v' : 'h') + ':bb' + JSON.stringify(bb) + ':at' + JSON.stringify(ap);
+        }).slice(0, 3)
+      }));
+    },
     pedsTiers: () => {
       const t = [0, 0, 0, 0]; let vis = 0;
       try { for (const p of peds.peds) { if (p.visible) { t[p.lod || 0]++; vis++; } } } catch (e) {}
