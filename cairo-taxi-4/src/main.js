@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b883';
+const BUILD = 'b884';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1182,7 +1182,12 @@ async function boot() {
     } catch (err) { return { error: String(err && err.message) }; }
   };
   window.__ct4Peek = peekFn;
-  window.__ct4=Object.freeze({build:BUILD, peek:peekFn});
+  /* b884: قراءة الإدخال للقياس بس (QA) — عشان نعرف السحب بيدّي كام توجيه فعلًا،
+     بدل ما نخمّن من دوران العربية (اللي بيتلخبط مع الخبطات). */
+  window.__ct4=Object.freeze({build:BUILD, peek:peekFn, qaInput: () => {
+    try { if (!qaActive()) return null; } catch (e) { return null; }
+    return { drag:+(input.drag||0).toFixed(3), gas:+(input.gas||0).toFixed(2), gbrake:+(input.gbrake||0).toFixed(2), steer:+(input.steer||0).toFixed(3), throttle:+(input.throttle||0).toFixed(2), brake:+(input.brake||0).toFixed(2), pinGas:!!input.pinGas, kmh:+autoGasState.kmh.toFixed(1) };
+  }});
   if (__CT4_QA_BUILD__ && QA_REQUESTED) {
   try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
   window.__ct4 = {
