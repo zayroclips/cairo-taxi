@@ -1090,6 +1090,9 @@ function ct4Load() {
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
+  /* b916: اسم ملف الـwasm من الميتا عشان اللوبي الخفيف يبدأ تنزيله بالتوازي مع
+     باندل المدينة أول ما اللاعب يختار وضعه (من غير توكن زيادة في القالب). */
+  try { var _wm = document.querySelector('meta[name="ct4-rapier"]'); window.__CT4_WASM = _wm ? _wm.getAttribute('content') : null; } catch (e) {}
   window.ct4BootPhase = function (phase, details) {
     bootLog.phase = phase;
     bootLog.events.push({ phase:phase, ms:Math.round(performance.now()), details:details || null });

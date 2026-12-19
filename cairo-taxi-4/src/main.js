@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b915';
+const BUILD = 'b917';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2380,9 +2380,11 @@ function kerbWatch(dt) {
     if (!offRoadway(p.x, p.z)) { kerbOffT = 0; return; }
     kerbOffT += dt;
     const nowMs = Date.now();
-    if (kerbOffT > 1.2 && nowMs - kerbWarnAt > 6000) {
+    if (kerbOffT > 1.2 && nowMs - kerbWarnAt > 8000) {
       kerbWarnAt = nowMs;
-      if (hud && hud.toast) hud.toast('إنت على الرصيف — ارجع للطريق', 2600, 'warn', 'kerbdrive');
+      /* b917 (مينا): البانر كان بيفضل ظاهر طول ما العربية بره الطريق (٨٠ ث متواصلة).
+         بقى يختفي لوحده بعد ٣ ث، ومش بيرجع قبل ٨ ث. */
+      if (hud && hud.toast) hud.toast('إنت على الرصيف — ارجع للطريق', 3000, 'warn', 'kerbdrive');
     }
     /* b859 (مينا): لو العربية واقفة على الرصيف (أقل من ٥ كم/س) ثانيتين — رجوع فوري،
        مش استنى ٦ ثواني حركة. ده كان بيخلي اللعبة تقف عند أول تقاطع. */

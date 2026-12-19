@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b915" lang="ar" dir="rtl">
+<html data-build="b917" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1086,10 +1086,13 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b915';
+  var B = 'b917';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
+  /* b916: اسم ملف الـwasm من الميتا عشان اللوبي الخفيف يبدأ تنزيله بالتوازي مع
+     باندل المدينة أول ما اللاعب يختار وضعه (من غير توكن زيادة في القالب). */
+  try { var _wm = document.querySelector('meta[name="ct4-rapier"]'); window.__CT4_WASM = _wm ? _wm.getAttribute('content') : null; } catch (e) {}
   window.ct4BootPhase = function (phase, details) {
     bootLog.phase = phase;
     bootLog.events.push({ phase:phase, ms:Math.round(performance.now()), details:details || null });
@@ -1137,7 +1140,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 2983275, qa: 3104993, menu: 138075 };
+    var bundleSizes = { normal: 2983546, qa: 3105264, menu: 138075 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

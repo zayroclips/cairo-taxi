@@ -280,6 +280,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   /* b596 (المالك/مينا): شريط الضرر ٣٨٪ والتوستات مجموعها ١٣٪. بقى كل زيادة في الضرر
      بتتسجل بسطر: مصدرها، الجسم، السرعة، الكمية، والإجمالي بعدها. */
   const dmgLog = [];
+  const bodyHits = new Map();   // b917: آخر خبطة لكل جسم (ضرر واحد لكل تصادم)
   function impact(h) {
     // ثانية كاملة بين الخبطات: عربية بتزحف على الحيطة كانت بتسجّل ٦ خبطات في ٣ ثواني
     // b320: فرق السرعة الحقيقي (مش impulse/mass، اللي بيطلع كبير على أي تلامس
@@ -299,7 +300,19 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        بقى الضرر من أقل الاتنين: سرعة الجسم أو السرعة اللي اللاعب شايفها. */
     const shownV = (h.shown !== undefined && h.shown !== null) ? h.shown : h.before;
     const vIn = Math.min(h.before, shownV);
-    const counted = vIn >= HIT_THRESHOLD && h.t - lastHitT >= 1.0;
+    /* b917 (مينا): العربية الواقفة كانت بتاخد ١٠ خبطات ورا بعض من نفس عربية المرور
+       كل واحدة ٠٫٥–٠٫٩٪. البوابة القديمة كانت زمنية عامة (ثانية واحدة) — يعني نفس الجسم
+       كان بيفضل يضرب كل ثانية. بقت بوابة لكل جسم لوحده: مفيش ضرر تاني من نفس الجسم
+       قبل ٣ ثواني **و** ما تكونش بعدت عنه ٤ متر من مكان آخر خبطة. */
+    const _bKey = String((h && h.body) || '');
+    const _bPrev = bodyHits.get(_bKey);
+    const _bFar = !_bPrev || Math.hypot(h.p.x - _bPrev.x, h.p.z - _bPrev.z) >= 4;
+    const _bOk = !_bPrev || (_bFar && h.t - _bPrev.t >= 3);
+    const counted = vIn >= HIT_THRESHOLD && h.t - lastHitT >= 1.0 && _bOk;
+    if (counted) {
+      bodyHits.set(_bKey, { t: h.t, x: h.p.x, z: h.p.z });
+      if (bodyHits.size > 60) { const k0 = bodyHits.keys().next().value; bodyHits.delete(k0); }
+    }
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), shownKmh: +(shownV * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
