@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b895';
+const BUILD = 'b897';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -96,6 +96,52 @@ const stallLog = [];
 let stallT = 0, stallRec = null, stallPeak = 0;
   /* b606: قد إيه المكان فاضي من الكوليدرات — بيرجع عدد الكوليدرات اللي حوافها جوّه ١.٤ م
    من النقطة (من غير الأرض والـsensors). بيستخدمه الإنقاذ عشان يختار أنضف نقطة. */
+/* b896 (الإدارة): مسافة النقطة لأقرب **وش** كولايدر (AABB) — ٠ لو جوّاه.
+   بنجمع العوائق مرة واحدة في مصفوفة عشان المسار (٢٠٠ نقطة × ٣ مرات) يبقى سريع. */
+const obstacleBoxes = [];
+const kerbBoxes = [];
+function collectObstacleBoxes() {
+  obstacleBoxes.length = 0;
+  try {
+    world.forEachCollider((c) => {
+      try {
+        if (c.handle === groundColliderHandle) return;
+        const sh = c.shape; if (!sh || !sh.halfExtents) return;
+        const he = sh.halfExtents;
+        if (!(he.x > 0) || he.x > 250 || he.z > 250) return;
+        const t = c.translation();
+        if (t.y - he.y > 2.5) return;
+        const nm = colliderNames.get(c.handle) || '';
+        if (/^kerb/i.test(nm) || (c.isSensor && c.isSensor())) { kerbBoxes.push({ x: t.x, z: t.z, hx: he.x, hz: he.z }); return; }
+        obstacleBoxes.push({ x: t.x, z: t.z, hx: he.x, hz: he.z });
+      } catch (e) {}
+    });
+  } catch (e) {}
+  return obstacleBoxes.length;
+}
+function boxDist(boxes, x, z) {
+  let best = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const dx = Math.max(0, Math.abs(x - b.x) - b.hx);
+    const dz = Math.max(0, Math.abs(z - b.z) - b.hz);
+    const d = dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
+    if (d < best) best = d;
+  }
+  return best === Infinity ? 99 : best;
+}
+function kerbDist(x, z) { return boxDist(kerbBoxes, x, z); }
+function obstacleDist(x, z) {
+  let best = Infinity;
+  for (let i = 0; i < obstacleBoxes.length; i++) {
+    const b = obstacleBoxes[i];
+    const dx = Math.max(0, Math.abs(x - b.x) - b.hx);
+    const dz = Math.max(0, Math.abs(z - b.z) - b.hz);
+    const d = dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz);
+    if (d < best) best = d;
+  }
+  return best === Infinity ? 99 : best;
+}
 function clearanceAt(x, z) {
   let n = 0;
   try {
@@ -485,10 +531,20 @@ async function boot() {
           const cz = st.axis === 'z' ? mid : off;
           const hx = st.axis === 'z' ? KERB_W / 2 : len;
           const hz = st.axis === 'z' ? len : KERB_W / 2;
+          /* b896 (الإدارة): **منحدر** بدل حيطة أو sensor — ارتفاع ٠٫٢٥ م على مسافة ١٫٢ م
+             (≈١١٫٨°). العربية تقدر تطلع الرصيف، ومفيش وقفة ميتة على حرف حاد. */
+          const RAMP_LEN = 1.2, RAMP_H = 0.25, RAMP_T = 0.09;
+          const theta = Math.atan2(RAMP_H, RAMP_LEN);
+          const slant = Math.hypot(RAMP_LEN, RAMP_H) / 2;
+          const ang = sd * theta;
+          const sq = Math.sin(ang / 2), cq = Math.cos(ang / 2);
+          const rot = st.axis === 'z' ? { x: 0, y: 0, z: sq, w: cq } : { x: -sq, y: 0, z: 0, w: cq };
+          const ehx = st.axis === 'z' ? slant : len;
+          const ehz = st.axis === 'z' ? len : slant;
+          /* b896 (الإدارة): المنحدر اتجرّب وطلع أسوأ — الطيار الآلي ٤/٨ وضرر ١٠٠٪ في ٦٣ ث.
+             رجعنا لـ(ب): الكيرب sensor (العربية تعدّي) + **المسار نفسه بقى بعيد ٣٫٥ م عن
+             الكيرب و٣٫١٤ م عن البلوك** — الفخ اتقفل من ناحية المسار مش من ناحية الكيرب. */
           const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(cx, KERB_H / 2, cz));
-          /* b602 (المالك/مينا): الرصيف كان كوليدر ثابت ٠.٦ م — يعني حيطة، والعربية بتتزنق عليه
-             (٩ وقفات كلهم kerb، ٧ منهم على نفس الخط). بقى sensor: مبيوقفش العربية خالص،
-             والتأثير الباقي (رجّة/تحذير) زي ما هو. */
           colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(hx, KERB_H / 2, hz).setFriction(0.8).setSensor(true), rb).handle, 'kerb');
         }
       }
@@ -667,8 +723,11 @@ async function boot() {
   } catch (e) {}
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
+  try { collectObstacleBoxes(); } catch (e) {}
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace,
-    clearance: (x, z) => clearanceAt(x, z),   // b889: السهم بيتأكد إن نقطة الإرشاد على أسفلت نضيف
+    clearance: (x, z) => clearanceAt(x, z),
+    obstacleDist: (x, z) => obstacleDist(x, z),
+    kerbDist: (x, z) => kerbDist(x, z),   // b889: السهم بيتأكد إن نقطة الإرشاد على أسفلت نضيف
     freeFixAfterRace: () => {
       try {
         const d = eco && eco.state ? eco.state().dmg : 0;

@@ -294,6 +294,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     return best;
   }
+  let trackMinClear = null, trackMinKerb = null, gateMoves = [];   // b896: أقل مسافة من وش كوليدر على المسار (بعد التصحيح)
   const CIRCUIT = (() => {
     let t = null;
     try { t = buildTrackFromStreets(STREETS, TRACK_SEED); } catch (e) { t = null; }
@@ -304,6 +305,76 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
       return { x: q.x, z: q.z, dx: dx / L, dz: dz / L, roadW: roadWidthAt(q.x, q.z) };
     });
+    /* b897 (الإدارة): **البوابات مثبّتة** — التصحيح بيمشي على الأجزاء اللي بينها بس.
+       البوابة اللي أقرب من ٣ م من وش بلوك بتتزحزح هي نفسها (أقل قدر)، وباقي النقاط
+       بتتزحزح عمودي لحد ٣ م من البلوك و٢ م من الكيرب. */
+    try {
+      const od = opts && opts.obstacleDist;
+      const kd = opts && opts.kerbDist;
+      if (od) {
+        const n2 = out.length;
+        const cum = [0];
+        for (let i = 1; i <= n2; i++) { const a = out[i - 1], b = out[i % n2]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
+        const total = cum[n2] || 1;
+        let sIdx = 0, bdS = Infinity;
+        for (let i = 0; i < n2; i++) { const d = (out[i].x + 98) ** 2 + (out[i].z + 90) ** 2; if (d < bdS) { bdS = d; sIdx = i; } }
+        const FR = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
+        const locked = new Set();
+        gateMoves = [];
+        for (const f of FR) {
+          const want = cum[sIdx] + f * total;
+          let bi = 0, bd = Infinity;
+          for (let i = 0; i < n2; i++) { const d = Math.abs(cum[i] - want); if (d < bd) { bd = d; bi = i; } }
+          const q = out[bi];
+          const d0 = od(q.x, q.z);
+          if (d0 < 3) {
+            const px = q.dz, pz = -q.dx;
+            let best = null, bs = d0;
+            for (const sgn of [1, -1]) for (const step of [1, 2, 3, 4, 5, 6]) {
+              const cx = q.x + px * sgn * step, cz = q.z + pz * sgn * step;
+              const dd = od(cx, cz);
+              if (dd > bs) { bs = dd; best = { x: cx, z: cz }; }
+            }
+            if (best) {
+              gateMoves.push({ gate: FR.indexOf(f) + 1, from: [+q.x.toFixed(1), +q.z.toFixed(1)], to: [+best.x.toFixed(1), +best.z.toFixed(1)], before: +d0.toFixed(2), after: +bs.toFixed(2) });
+              q.x = best.x; q.z = best.z;
+            }
+          }
+          locked.add(bi);
+          for (const o of [-2, -1, 1, 2]) locked.add((bi + o + n2) % n2);
+        }
+        const score = (x, z) => Math.min(od(x, z) - 3, kd ? kd(x, z) - 2 : 99);
+        const push = (i, steps) => {
+          const q = out[i];
+          if (score(q.x, q.z) >= 0) return;
+          const px = q.dz, pz = -q.dx;
+          let best = null, bs = score(q.x, q.z);
+          for (const sgn of [1, -1]) for (const step of steps) {
+            const cx = q.x + px * sgn * step, cz = q.z + pz * sgn * step;
+            const dd = score(cx, cz);
+            if (dd > bs) { bs = dd; best = { x: cx, z: cz }; }
+          }
+          if (best) { q.x = best.x; q.z = best.z; }
+        };
+        const dirs = () => { for (let i = 0; i < n2; i++) { const a = out[(i + n2 - 1) % n2], b = out[(i + 1) % n2]; const dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1; out[i].dx = dx / L; out[i].dz = dz / L; } };
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < n2; i++) if (!locked.has(i)) push(i, [3.6, 5, 7]);
+          for (let i = 0; i < n2; i++) {
+            if (locked.has(i)) continue;
+            const a = out[(i + n2 - 1) % n2], b = out[(i + 1) % n2];
+            out[i].x = (a.x + 2 * out[i].x + b.x) / 4;
+            out[i].z = (a.z + 2 * out[i].z + b.z) / 4;
+          }
+          dirs();
+        }
+        for (let rep = 0; rep < 3; rep++) for (let i = 0; i < n2; i++) if (!locked.has(i)) push(i, [3.2, 4.5, 6, 8, 10]);
+        dirs();
+        let mb = Infinity, mk = Infinity, worst = null;
+        for (const q of out) { const d = od(q.x, q.z); if (d < mb) { mb = d; worst = [+q.x.toFixed(1), +q.z.toFixed(1)]; } const dk = kd ? kd(q.x, q.z) : 99; if (dk < mk) mk = dk; }
+        trackMinClear = +mb.toFixed(2); trackMinKerb = +mk.toFixed(2);
+        try { console.warn('[TRACK] minBlock ' + trackMinClear + ' worst ' + JSON.stringify(worst) + ' · minKerb ' + trackMinKerb + ' · gateMoves ' + JSON.stringify(gateMoves)); } catch (e) {}
+      }
+    } catch (e) {}
     return { pts: out, seed: t.seed, genLen: t.length };
   })();
 
@@ -1564,7 +1635,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       return { state, activeGate: idx, pts: CIRCUIT.pts.map((p) => ({ x: p.x, z: p.z })), gates: gates.map((q) => ({ x: q.x, z: q.z })) };
     } catch (e) { return null; }
   };
-  return {start,stop,update,state:()=>state,circuitForMap,guideToGate,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, nudgeOffRival, rivalsForQA: () => ai.map((a, i) => ({ i, x: +(a.body ? a.body.position.x : 0).toFixed(1), z: +(a.body ? a.body.position.z : 0).toFixed(1), speed: +(a.speed || 0).toFixed(1), total: +(a.total || 0).toFixed(1), out: !!a.out, finished: !!a.finished })), inputScale, noteInput, failForQA: (why) => fail(why), breakdown: () => fail('wrecked'),   // b882: ١٠٠٪ ضرر = العربية بتقف والجولة تخلص perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
+  return {start,stop,update,state:()=>state,circuitForMap,guideToGate,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), minClearance: () => trackMinClear, minKerb: () => trackMinKerb, gateMoves: () => gateMoves, gateClear: () => gates.map((g, i) => ({ gate: i + 1, x: +g.x.toFixed(1), z: +g.z.toFixed(1) })), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, nudgeOffRival, rivalsForQA: () => ai.map((a, i) => ({ i, x: +(a.body ? a.body.position.x : 0).toFixed(1), z: +(a.body ? a.body.position.z : 0).toFixed(1), speed: +(a.speed || 0).toFixed(1), total: +(a.total || 0).toFixed(1), out: !!a.out, finished: !!a.finished })), inputScale, noteInput, failForQA: (why) => fail(why), breakdown: () => fail('wrecked'),   // b882: ١٠٠٪ ضرر = العربية بتقف والجولة تخلص perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
