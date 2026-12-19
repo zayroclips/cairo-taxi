@@ -358,7 +358,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       : (isEn() ? ('Bump at ' + hitKmh + ' km/h · ' + hitPct + '% dmg') : ('خبطة على ' + hitKmh + ' كم/س · ' + hitPct + '% ضرر'));
     if (hitPct >= 25 && !hintDmg) {
       const rcH = repairCost();
-      hitTxt += isEn() ? (' · workshop fix ' + rcH + ' EGP') : (' · الورشة تصلّحها بـ' + rcH + ' ج.م');
+      /* b848 (مينا): «الورشة تصلّحها بـ٣٨» كان بيتقري كأنه خصم فعلي. النص بقى سعر قطعي
+         من غير أي صيغة بتوحي إن التصليح حصل. */
+      hitTxt += isEn() ? (' · workshop price ' + rcH + ' EGP') : (' · سعر الورشة ' + rcH + ' ج.م');
       hintDmg = true;
     }
     if (hud && hud.toast) hud.toast(hitTxt, 3200, 'danger');
@@ -509,10 +511,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const rc1 = repairCost(), w1 = (jobs && jobs.money) ? jobs.money() : 0;
       say(isEn()
         ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : ''))
-        : ('الضرر 100% · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')));
+        : ('الضرر 100% · المحرك لسه ماشي بالعافية · سعر الورشة ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')));
       if (hud && hud.toast) hud.toast(isEn()
         ? ('Damage 100% · engine barely running · workshop fix ' + rc1 + ' EGP' + (w1 < rc1 ? ' · you have ' + w1 + ' EGP' : '') + ' · no auto repair')
-        : ('الضرر 100% · المحرك لسه ماشي بالعافية · تصليح الورشة بـ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '') + ' · مفيش تصليح أوتوماتيك'), 5200, 'danger', 'dmgdead');
+        : ('الضرر 100% · المحرك لسه ماشي بالعافية · سعر الورشة ' + rc1 + ' ج.م' + (w1 < rc1 ? ' · معاك ' + w1 + ' ج.م' : '')), 5200, 'danger', 'dmgdead');
     }
     if (deadT > 0) {
       deadT -= dt;
@@ -594,7 +596,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const rc0 = repairCost(), w0 = (jobs && jobs.money) ? jobs.money() : 0;
       const hintTxt = isEn()
         ? ('Car damaged · no auto repair · workshop fix ' + rc0 + ' EGP' + (w0 < rc0 ? ' · you have ' + w0 + ' EGP' : ''))
-        : ('العربية اتضررت · مفيش تصليح أوتوماتيك · الورشة تصلّحها بـ' + rc0 + ' ج.م' + (w0 < rc0 ? ' · معاك ' + w0 + ' ج.م' : ''));
+        : ('العربية اتضررت · مفيش تصليح أوتوماتيك · سعر الورشة ' + rc0 + ' ج.م' + (w0 < rc0 ? ' · معاك ' + w0 + ' ج.م' : ''));
       /* b553 (المالك): سطر الشغل بيغطي على رسالة الضرر كل فريم — الرسالة بقت توست */
       if (hud && hud.toast) hud.toast(hintTxt, 5200, 'warn', 'dmghint');
       say(hintTxt);

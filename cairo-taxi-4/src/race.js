@@ -577,12 +577,20 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       arrowEl.style.left = arrowX + 'px';
       arrowEl.style.top = Math.round(Math.max(132, Math.min(innerHeight * .65, y - 23))) + 'px';
       arrowGlyph.style.transform = 'rotate(' + arrowDeg + 'deg)';
-      arrowLabel.hidden = !guide.offRoute;
-      if (guide.offRoute) {
-        const label = isEn() ? 'Back to route' : 'ارجع للمسار';
-        if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
-        arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
-      }
+      /* b849 (المالك/مينا): السهم كان بيبان بس وقت ما تتوه واللافتة كانت بتقول «ارجع للمسار»
+         من غير اتجاه ولا مسافة. بقى مؤشر دايم: البوابة الجاية + المسافة + الاتجاه
+         (قدام/يمين/شمال/ورا) — واللاعب يعرف يمين ولا شمال وهو ماشي عادي. */
+      const distM = Math.round(Math.hypot(tx, tz));
+      const absA = Math.abs(arrowDeg);
+      const dirWord = absA <= 35 ? (isEn() ? 'ahead' : 'قدام')
+        : (absA >= 145 ? (isEn() ? 'behind' : 'ورا')
+          : (arrowDeg > 0 ? (isEn() ? 'right' : 'يمين') : (isEn() ? 'left' : 'شمال')));
+      arrowLabel.hidden = false;
+      const label = guide.offRoute
+        ? (isEn() ? ('Back to route · ' + distM + ' m · ' + dirWord) : ('ارجع للمسار · ' + distM + ' م · ' + dirWord))
+        : (isEn() ? ('Gate ' + (idx + 1) + ' · ' + distM + ' m · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + distM + ' م · ' + dirWord));
+      if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
+      arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
     }
     if (timeEl) {

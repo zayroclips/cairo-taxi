@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b847';
+const BUILD = 'b849';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2626,7 +2626,9 @@ function modalList() {
     { n: 'garage', on: () => elShown('garage'), close: () => garage && garage.close() },
     { n: 'chals', on: () => elShown('chals'), close: () => chals && chals.close() },
     { n: 'raceExit', on: () => !!(raceExitEl && !raceExitEl.hidden), close: () => hideRaceExit() },
-    { n: 'race', on: () => elShown('race'), close: () => race && race.stop(), pauses: false },
+    /* b848 (مينا): فتح ☰ أثناء العد التنازلي كان بيقفل كارت السباق → race.stop() → السباق يتلغى.
+       دلوقتي إغلاق الكارت مش بيلغي السباق إلا لو خلص (done). الخروج من السباق ليه زراره. */
+    { n: 'race', on: () => elShown('race'), close: () => { try { const st = race && race.state ? race.state() : 'idle'; if (st === 'done') race.stop(); } catch (e) {} }, pauses: false },
     { n: 'story', on: () => elShown('dlg'), close: () => story && story.close && story.close() },
     // شاشات الميتا (جراج/ورشة/معرض/تحديات/تحدي اليوم) وبانل الزباين كانوا بره السجل،
     // فـEsc مكانش بيقفلهم وكان اللاعب يتوه لو زرار الرجوع طلع بره الشاشة.
