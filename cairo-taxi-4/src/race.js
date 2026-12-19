@@ -597,7 +597,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       arrowEl.style.left = arrowX + 'px';
       /* b852 (المالك): السهم كان واقف فوق عداد السرعة («٠ كم/س»). اترفع ٤٧ بكسل لفوق
          وسقفه بقى ٥٨٪ من الشاشة عشان يبقى في مساحة فاضية. */
-      arrowEl.style.top = Math.round(Math.max(126, Math.min(innerHeight * .58, y - 70))) + 'px';
+      /* b853: في الأفقي الرفع الكبير كان بيركب على شريحة الترتيب/الوقت فوق. بقى بينهم وبين
+         العربية (حد أدنى ١٥٠ وسقف ٤٥٪ من الشاشة) — بعيد عن العدادات فوق وتحت. */
+      arrowEl.style.top = Math.round(Math.max(150, Math.min(innerHeight * .45, y - 70))) + 'px';
       arrowGlyph.style.transform = 'rotate(' + arrowDeg + 'deg)';
       /* b849 (المالك/مينا): السهم كان بيبان بس وقت ما تتوه واللافتة كانت بتقول «ارجع للمسار»
          من غير اتجاه ولا مسافة. بقى مؤشر دايم: البوابة الجاية + المسافة + الاتجاه
