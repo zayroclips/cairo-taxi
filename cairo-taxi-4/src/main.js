@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b869';
+const BUILD = 'b870';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2154,6 +2154,22 @@ function setQuality(k) {
 /* b822 (الإدارة): كاشف تعليق — الغاز مفتوح والعربية صفر ٣ ثواني → ترجع ورا نصف متر
    لوحدها بدل ما اللاعب يفضل محبوس في كورنر. */
 let stuckT = 0, stuckLastAt = 0;
+/* b870: لافتة «ارجع لورا» — عنصر ثابت فوق عدّاد السرعة، مش توست. */
+let blockedHintEl = null;
+function showBlockedHint(on) {
+  try {
+    if (on && !blockedHintEl) {
+      const el = document.createElement('div');
+      el.id = 'blockedHint';
+      el.textContent = 'مش قادر تطلع — ارجع لورا';
+      el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:40;background:rgba(120,30,10,.92);color:#ffd9a0;font:700 14px/1.4 system-ui,sans-serif;padding:8px 14px;border-radius:10px;pointer-events:none;display:none;';
+      document.body.appendChild(el);
+      blockedHintEl = el;
+    }
+    if (blockedHintEl) blockedHintEl.style.display = on ? 'block' : 'none';
+  } catch (e) {}
+}
+
 function stuckWatch(dt, inp) {
   try {
     /* b867 (مينا): الشرط كان بيقرا input.gas/input.throttle — والحقول دي مش موجودة في
@@ -2162,7 +2178,7 @@ function stuckWatch(dt, inp) {
     const gas = !!((inp && ((inp.throttle || 0) > 0.1 || (inp.gas || 0) > 0.1))
       || (input && input.touch && (input.touch.gas || 0) > 0.1));
     const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
-    if (!gas || sp > 1 / 3.6) { stuckT = 0; stuckHintShown = false; return; }
+    if (!gas || sp > 1 / 3.6) { stuckT = 0; stuckHintShown = false; showBlockedHint(false); return; }
     stuckT += dt;
     /* b859 (مينا): نزحة النص متر مش كفاية لما العربية تتحشر فعلًا (رصيف/ركن/كولایدر).
        لو البنزين مضغوط ٦ ثواني كاملة والسرعة صفر — إنقاذ كامل لأقرب أسفلت فاضي. */
@@ -2195,10 +2211,8 @@ function stuckWatch(dt, inp) {
       }
     }
     /* b860 (مينا): غاز مضغوط والسرعة صفر من غير أي تفسير — نقول للاعب إن الحل ريفرس. */
-    if (stuckT >= 2 && !stuckHintShown) {
-      stuckHintShown = true;
-      if (hud && hud.toast) hud.toast('مش قادر تطلع — ارجع لورا', 2000, 'warn', 'blocked');
-    }
+    /* b870 (المالك): «ارجع لورا» ما بقتش توست — عنصر ثابت في الـHUD بيظهر ويختفي بشرط. */
+    if (stuckT >= 2) showBlockedHint(true);
     if (stuckT < 3) return;
     stuckT = 0;
     const nowMs = Date.now();
