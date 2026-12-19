@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b857';
+const BUILD = 'b858';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -761,6 +761,9 @@ async function boot() {
     isBlocked: () => anyOverlay(),
     onLobby: () => goLobby(),
     onPauseChange: (isOpen) => {
+      /* b858 (مينا): توست «المحاولات خلصت» كان بيفضل معلّق على القائمة الرئيسية. أي شاشة
+         تتفتح بتشيل توست السقف. */
+      if (isOpen) { try { hud && hud.hideToastGroup && hud.hideToastGroup('racecap'); } catch (e) {} }
       setZoomable(zoomMenuOpen(), true);   // فورًا مع فتح/قفل شاشة، ومفروض بالقوة مع كل انتقال
       // CrazyGames: الشاشات/الوقفة = توقف عن اللعب، والقفل = رجوع للعب
       if (isOpen) cgGameplayStop(); else cgGameplayStart();
