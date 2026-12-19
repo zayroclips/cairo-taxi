@@ -73,9 +73,14 @@ export class Taxi {
     const MODEL_FAIL_SIM = (() => {
       try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])nomodel=1/.test(location.search); } catch (e) { return false; }
     })();
+    /* b949 (الإدارة): مقارنة QA — الموديل الكامل بجودة أصلية (٢٠٤٨) بدل LOD (٥١٢).
+       خلف فلاج QA بس، الافتراضي زي ما هو. */
+    const MODEL_FULL = (() => {
+      try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])fullmodel=1/.test(location.search); } catch (e) { return false; }
+    })();
     this.modelReady = (async () => {
       const once = async () => {
-        const url = modelUrl('white-taxi-sedan-lod.glb') + (MODEL_FAIL_SIM ? '.missing' : '');
+        const url = modelUrl(MODEL_FULL ? 'white-taxi-sedan-full.glb' : 'white-taxi-sedan-lod.glb') + (MODEL_FAIL_SIM ? '.missing' : '');
         const c = await loadGLB(scene, url);
         const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
         if (!src) return false;
@@ -99,6 +104,9 @@ export class Taxi {
         base.isPickable = false;
         base.receiveShadows = false;
         this.glbBody = base;
+        /* b949: مادة التاكسي بتتحفظ كـPBR (بماب الـnormal والـroughness) بدل ما تتحول
+           Standard على الموبايل — ده اللي كان بيخلي العربية مطفية/كرتونية. */
+        try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: true }); } catch (e) {}
         try { this.taxi.body.setEnabled(false); } catch (e) {}
         try { this.taxi.setWheelVisibility(false); } catch (e) {}
         /* b919: الموديل الواقعي جواه شنطة تاكسي ولوحة نمرة — بنخفي الإضافات المرسومة

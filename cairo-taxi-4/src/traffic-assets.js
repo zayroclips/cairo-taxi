@@ -35,6 +35,8 @@ export function createTrafficAssets(scene,compact){
       base.computeWorldMatrix(true);const bounds=base.getBoundingInfo().boundingBox;
       const min=bounds.minimum.clone(), max=bounds.maximum.clone();
       base.isVisible=false;base.isPickable=false;
+      /* b949: مواد عربيات المرور تفضل PBR (بمابها) — كانت بتتحول Standard على الموبايل */
+      try { const ms=Array.isArray(base.material)?base.material:[base.material]; for(const mm of ms){ if(mm) mm.metadata=Object.assign({},mm.metadata||{},{keepPBR:true}); } } catch(e) {}
 
       // شكل هندسي محايد: أعلى نقطة في كل طرف من المحور Z المحلي (الطرف الأقل
       // ارتفاعًا هو الكبوت/المقدمة في أغلب العربيات) — بيدي QA دليل من الميش

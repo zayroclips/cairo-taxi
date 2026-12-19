@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b948';
+const BUILD = 'b951';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1176,6 +1176,8 @@ async function boot() {
      وأول ما الموديل يوصل بيتحول مكانه. */
   /* b947 (الإدارة): لو موديل التاكسي فشل بعد محاولتين، لازم يبان للمستخدم — مش صندوق
      أبيض ساكت للأبد. بنسجّل الخطأ للـQA وبنطلع تنبيه واضح مرة واحدة. */
+  /* b949: الانعكاسات على مواد العربيات — بعد وصول التاكسي وبعد موديلات المرور */
+  try { for (const ms of [1200, 3000, 6000, 9000, 14000, 20000]) setTimeout(() => { try { carEnvPass(); } catch (e) {} }, ms); } catch (e) {}
   try { window.__ct4ModelSwapAt = null; window.__ct4ModelError = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => {
     if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} return; }
     try { window.__ct4ModelError = { at: Math.round(performance.now()), message: String((taxi && taxi.modelError) || 'model unavailable') }; } catch (e) {}
@@ -3237,6 +3239,8 @@ function simplifyMaterials() {
   try {
     for (const m of scene.materials.slice()) {
       if (!m || !m.getClassName || m.getClassName() !== 'PBRMaterial') continue;
+      /* b949: مواد العربيات الموسومة keepPBR بتفضل PBR (بماب الـnormal/roughness) */
+      if (m.metadata && m.metadata.keepPBR) continue;
       try {
         const sm = new StandardMaterial(m.name + ':std', scene);
         if (m.albedoTexture) { sm.diffuseTexture = m.albedoTexture; if (m.albedoTexture.hasAlpha) sm.useAlphaFromDiffuseTexture = true; }
@@ -3254,6 +3258,41 @@ function simplifyMaterials() {
         try { if (!scene.meshes.some((mm) => mm && mm.material === m)) m.dispose(); } catch (e) {}
         n++;
       } catch (e) {}
+    }
+  } catch (e) {}
+  return n;
+}
+
+/* b949 (الإدارة — شكوى المالك «العربيات كرتونية»): على الموبايل كان بيتم إطفاء الـIBL
+   وتحويل كل مواد الـGLB لـStandard (b438، قرار أداء)، فالعربيات بقت مطفية بلا انعكاسات
+   ولا خرائط normal/roughness. هنا بنرجّع الانعكاسات **للعربيات بس** (مواد موسومة keepPBR)
+   عبر reflectionTexture خاص بالمادة — من غير ما نشغّل IBL على المشهد كله.
+   خلف فلاج QA ?pbrcars=1 لحد ما يتقاس الأثر على الأداء. */
+const CAR_PBR = (() => { try { return new URLSearchParams(location.search).get('pbrcars') === '1'; } catch (e) { return false; } })();
+function carEnvPass() {
+  if (!CAR_PBR || !envTex) return 0;
+  let n = 0;
+  const seen = new Set();
+  const apply = (m) => {
+    if (!m || seen.has(m)) return;
+    seen.add(m);
+    try {
+      if (m.getClassName && m.getClassName() !== 'PBRMaterial') return;
+      m.reflectionTexture = envTex;
+      m.environmentIntensity = 1.0;
+      n++;
+    } catch (e) {}
+  };
+  try {
+    /* الموسومة keepPBR + أي مادة على ميش عربية (تاكسي/مرور) — التاكسي مادته بتتحمّل
+       بعد التوقيتات الأولى، فالمشي على الميشات بيضمن إنها تتغطى في أي وقت. */
+    for (const m of scene.materials) if (m && m.metadata && m.metadata.keepPBR) apply(m);
+    for (const mesh of scene.meshes) {
+      if (!mesh || !mesh.isEnabled || !mesh.isEnabled()) continue;
+      const nm = mesh.name || '';
+      if (!/taxiGLB|trafficGLB|trafficCar/i.test(nm)) continue;
+      const mm = mesh.material;
+      if (Array.isArray(mm)) for (const x of mm) apply(x); else apply(mm);
     }
   } catch (e) {}
   return n;
