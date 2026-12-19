@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b931';
+const BUILD = 'b932';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1190,6 +1190,9 @@ async function boot() {
   /* b307: في وضع الإيماءات اللاعب مش عارف إن الشاشة بتسوق — التلميح نفسه بيقولها.
      (كان في تلميح تاني بيظهر في نفس اللحظة وبيتكتب فوقه، فبقى تلميح واحد صح.) */
   const driveTip = () => {
+    /* b932 (الإدارة): التلميح ده بياخد شريط فوق، وتلميح «دوس ▼ للرجوع» كان بيطلع
+       فوقه في نفس اللحظة فالاتنين ياخدوا نص الشاشة. بنسجّل نافذة ظهوره. */
+    try { window.__ct4DriveTipUntil = performance.now() + 5200; } catch (e) {}
     const padTip = isEn() ? 'Tap ◀ ▶ to steer · «Handbrake» to drift' : 'دوس ◀ ▶ للدريكسيون · «فرامل يد» للدريفت';
     const gesTip = isEn() ? 'Press to drive · drag left/right to steer · down to brake' : 'دوس على الشاشة للسواقة · اسحب شمال/يمين للتوجيه · لتحت للفرامل';
     const touchTip = getControlsScheme() === 'gestures' ? gesTip : padTip;

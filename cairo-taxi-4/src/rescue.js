@@ -411,7 +411,11 @@ export function createRescue(opts) {
            الشاشة. بقى **مرة واحدة في الجلسة** (مفتاح في التخزين) وبيختفي لوحده. */
         let once = false;
         try { once = localStorage.getItem('ct4.kerbhint') === '1'; } catch (e) {}
-        if (!once) {
+        /* b932: لو تلميح السواقة لسه على الشاشة، منطلعش التاني فوقه — بنستنى مرة تانية
+           (ومنسجّلش إنه اتقال، فمش بيضيع). */
+        let tipBusy = false;
+        try { tipBusy = performance.now() < (window.__ct4DriveTipUntil || 0); } catch (e) {}
+        if (!once && !tipBusy) {
           try { localStorage.setItem('ct4.kerbhint', '1'); } catch (e) {}
           if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 2800, 'warn', 'kerb');
         }
