@@ -82,8 +82,8 @@ export class Taxi {
     const MODEL_ALT = (() => {
       try {
         const q = new URLSearchParams(location.search).get('taximodel');
-        return q === 'old' ? null : 'yellow-taxi-cab.glb';
-      } catch (e) { return 'yellow-taxi-cab.glb'; }
+        return q === 'old' ? null : 'yellow-taxi-cab-lod.glb';
+      } catch (e) { return 'yellow-taxi-cab-lod.glb'; }
     })();
     const MODEL_FULL = (() => {
       try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])fullmodel=1/.test(location.search); } catch (e) { return false; }
@@ -117,7 +117,7 @@ export class Taxi {
         /* b960: الموديل أصله أصفر (تاكسي نيويورك) — بنعمل نسخة بيضاء من تكستشر البودي
            بتصفير التشبّع (canvas + filter)، والتفاصيل (زجاج/كشافات/شبكة) بتفضل زي ما هي.
            التكستشر مضمّنة كـdata: URL فبنقدر نرسمها في كانفس. */
-        if (MODEL_ALT === 'yellow-taxi-cab.glb') {
+        if (MODEL_ALT && MODEL_ALT.indexOf('yellow-taxi-cab') === 0) {
           /* b960: فوانيس الفرامل المضافة كانت بتطلع بره بودي الكاب (مؤخرته أضيق) */
           try { for (const g of (this.brakeGlows || [])) { g.position.x = g.position.x > 0 ? 0.50 : -0.50; g.scaling.set(0.8, 0.85, 1); } } catch (e) {}
           /* تلوين أبيض قاهري: بنقرا بكسلات التكستشر من الـGPU ونحوّلها رمادي فاتح
