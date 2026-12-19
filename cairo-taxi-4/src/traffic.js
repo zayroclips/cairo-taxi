@@ -473,11 +473,15 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     }
     separate();
     const viewpoint=taxi.root.position;
+    let _carIdx = 0;
     for (const c of cars) {
+      _carIdx++;
       const pos = worldPos(c);
       // b314: نصف قطر الإظهار اتقصّ من ١٥٠ لـ١١٠ م — التوزيع الجديد بيحط ٨–١٢ عربية
       // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
-      const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2;
+      /* b935: درجة الجودة ٢ بتقصّ كثافة المرور للنص (عربيات بالتناوب) */
+      const _half = !!window.__ct4TrafficHalf;
+      const visible = (!_half || (_carIdx & 1) === 0) && (!compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2);
       /* b920 (مينا): كانت الميش بتتشال بالـculling والكوليدر بيفضل في الفيزيا —
          عربية مش باينة على الشاشة وبتخبط فيها. الكوليدر بقى بيتشال مع الميش،
          وبيرجع معاها (وبنعيد تحريكه لنفس مكان الميش قبل ما يتفعّل). */

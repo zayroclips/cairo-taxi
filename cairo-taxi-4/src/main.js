@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b934';
+const BUILD = 'b936';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2021,6 +2021,8 @@ async function boot() {
       draw: glFrames ? Math.round(glDraw / glFrames) : 0,
       tri: glFrames ? Math.round(glTri / glFrames) : 0,
       frames: glFrames, fps: Math.round(fpsLast || 0),
+      perfLevel, tier: qTier, shadows: !!(scene && scene.shadowsEnabled),
+      trafficHalf: !!window.__ct4TrafficHalf, detailK: (window.__ct4DetailK === undefined ? 2 : window.__ct4DetailK),
     }),
     trafficProbe: () => {
       const out = (traffic && traffic.cars) ? traffic.cars.map((c, i) => ({ i, model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), en: !!(c.node.isEnabled && c.node.isEnabled()), rb: !!(c.rb && c.rb.isEnabled && c.rb.isEnabled()), parked: !!c.parked })) : [];
@@ -3272,6 +3274,30 @@ const QTIERS = [
   { scale: 0.40, peds: 40, far: 180 }
 ];
 let qTier = 0, qBadMs = 0, qGoodMs = 0, qDrops = 0;
+/* b935 (الإدارة): تحكّم تلقائي في الجودة بالقياس — مش بس سكيل ومشاة زي السلّم القديم.
+   ٠ = كامل · ١ = بدون ظلال · ٢ = نص كثافة المرور + مدى أقصر · ٣ = موديل مفصّل واحد.
+   نزول بعد ثانيتين تحت ٣٠ فريم، وطلوع بعد ١٠ ثواني فوق ٥٠. */
+let perfLevel = 0, perfBadMs = 0, perfGoodMs = 0;
+function applyPerfLevel(n) {
+  perfLevel = Math.max(0, Math.min(3, n | 0));
+  /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
+  try {
+    if (perfLevel >= 1) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
+    else { scene.shadowsEnabled = true; }
+  } catch (e) {}
+  /* ٢ — نص كثافة المرور + مدى رسم أقصر */
+  try { window.__ct4TrafficHalf = perfLevel >= 2; } catch (e) {}
+  try {
+    if (scene && scene.activeCamera) {
+      const base = q && q.drawDist ? q.drawDist * 3.2 : 250;
+      scene.activeCamera.maxZ = perfLevel >= 2 ? Math.min(base, 190) : base;
+    }
+  } catch (e) {}
+  /* ٣ — موديل مرور مفصّل واحد بس */
+  try { window.__ct4DetailK = perfLevel >= 3 ? 1 : 2; } catch (e) {}
+  try { console.log('[ct4perf] level=' + perfLevel + ' fps=' + (fpsLast || 0).toFixed(1)); } catch (e) {}
+  return perfLevel;
+}
 function setTier(n) {
   n = Math.max(0, Math.min(QTIERS.length - 1, n | 0));
   qTier = n;
@@ -3414,7 +3440,7 @@ function fpsChipTick(dtMs) {
         const SHORT = { render: 'rdr', physics: 'phys', phys: 'phys', traffic: 'traf', weather: 'wx', peds: 'peds', jobs: 'jobs', sync: 'sync', hud: 'hud', map: 'map', eco: 'eco', audio: 'aud', race: 'race', chals: 'chal', rescue: 'resc', turbo: 'trb', garage: 'gar' };
         slow = '\n' + arr.slice(0, 3).map((x) => (SHORT[x[0]] || x[0].slice(0, 4)) + ' ' + x[1].toFixed(1)).join(' · ');
       } catch (e) {}
-      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + ' · ' + (q && q.key ? q.key : '?') + '\n' +
+      fpsChip.textContent = (fps >= 10 ? Math.round(fps) : fps.toFixed(1)) + ' fps · t' + qTier + '·p' + perfLevel + ' · ' + (q && q.key ? q.key : '?') + '\n' +
         'gl ' + glRenderer() + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
         's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
@@ -3422,6 +3448,12 @@ function fpsChipTick(dtMs) {
       /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
       /* b467: النزول تدريجي، وآخر درجة (t4) بتطلب ١٨ إطار/ث ٥ ثواني — مش ٢٥.
          والطلوع محسوب: فوق ٤٥ إطار/ث ١٠ ثواني، درجة واحدة بس، ومش في جلسة نزل فيها مرتين. */
+      /* b935: تحكّم الجودة التلقائي — ٣٠ فريم لمدة ثانيتين ينزّل درجة، ٥٠ فريم ١٠ ثواني يطلّعها */
+      if (fps > 0 && performance.now() > 5000) {
+        if (fps < 30) { perfBadMs += 500; perfGoodMs = 0; if (perfBadMs >= 2000 && perfLevel < 3) { applyPerfLevel(perfLevel + 1); perfBadMs = 0; } }
+        else if (fps > 50) { perfGoodMs += 500; perfBadMs = 0; if (perfGoodMs >= 10000 && perfLevel > 0) { applyPerfLevel(perfLevel - 1); perfGoodMs = 0; } }
+        else { perfBadMs = 0; perfGoodMs = 0; }
+      }
       if (fps > 0 && fps < 25 && performance.now() > 3000) {
         const atFloor = qTier >= QTIERS.length - 2;
         const need = atFloor ? 18 : 25;

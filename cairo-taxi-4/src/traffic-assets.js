@@ -139,7 +139,7 @@ export function createTrafficAssets(scene,compact){
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
        عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
-    const K = 2;   // b931: عربيتين مفصّلتين بس — الموديلات الحقيقية تقيلة   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
+    const K = Math.max(0, Math.min(2, (window.__ct4DetailK === undefined ? 2 : (window.__ct4DetailK | 0))));   // b935: الدرجة ٣ بتنزّلها لواحد   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
     const ranked = cars.filter(c => c.visible)
       .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
       .sort((a, b) => a.d - b.d);
