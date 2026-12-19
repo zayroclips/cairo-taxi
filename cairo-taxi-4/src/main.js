@@ -55,7 +55,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b953';
+const BUILD = 'b954';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3457,7 +3457,7 @@ function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
   try {
-    if (perfLevel >= (SHADOWS_ON ? 3 : 1)) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
+    if (perfLevel >= (SHADOWS_ON ? 2 : 1)) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
     else { scene.shadowsEnabled = true; }
   } catch (e) {}
   /* ٢ — نص كثافة المرور + مدى رسم أقصر */
@@ -3480,7 +3480,9 @@ function autoQualityTick(fps) {
     if (fps < 30) {
       perfBadMs += 500; perfGoodMs = 0;
       if (perfBadMs >= 2000 && perfLevel < 3) { applyPerfLevel(perfLevel + 1); perfBadMs = 0; }
-    } else if (fps > 50) {
+    } else if (fps > 38) {
+      /* b954: كان ٥٠ — أي جهاز بين ٣٠ و٥٠ فريم كان بيفضل نازل درجة للأبد (منطقة ميتة)،
+         فلو الظل اتقفل مرة مش بيرجع. العتبة بقت ٣٨ عشان الفتح يبقى ممكن على نفس الجهاز. */
       perfGoodMs += 500; perfBadMs = 0;
       if (perfGoodMs >= 10000 && perfLevel > 0) { applyPerfLevel(perfLevel - 1); perfGoodMs = 0; }
     } else { perfBadMs = 0; perfGoodMs = 0; }
