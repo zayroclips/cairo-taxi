@@ -10,7 +10,7 @@ const DETAIL_YAW_OFFSET = 0;
    (github.com/kayquer/rally-cars-low-poly-3d-models — رخصة CC0-1.0). الموديلات القديمة
    كانت ~٣٠ ألف مثلث للعربية، فمكنش ينفع تشتغل على الموبايل. التوك توك والموتوسيكل
    والباص لسه على الموديل المدمج (مفيش مقابل خفيف ليهم). */
-const TYPES={fiat:'cc0-coupe',lada:'cc0-coupe',hatch:'cc0-hatch',taxi:'cc0-coupe',taxired:'cc0-coupe',micro:'cc0-minivan',truck:'cc0-van',deliverybike:null,tuk:null,bus:null};
+const TYPES={fiat:'cc0-coupe',lada:'cc0-coupe',hatch:'cc0-hatch',taxi:'cc0-taxi',taxired:'cc0-taxi',bus:'cc0-bus',micro:null,truck:null,deliverybike:null,tuk:null};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
