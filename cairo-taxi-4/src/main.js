@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b846';
+const BUILD = 'b847';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -557,6 +557,9 @@ async function boot() {
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
   traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 64 : 112));
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
+  /* b847 (المالك): كولایدر الباص الواقف كان بيطلع باسم 'taxi' في physNear — بنسمّيه هنا
+     عشان فحص مينا يقول 'parkedBus' بالاسم. */
+  try { const pb = traffic.parkedBus ? traffic.parkedBus() : null; if (pb && pb.handle != null) colliderNames.set(pb.handle, 'parkedBus'); } catch (e) {}
   try { autoTierBoot(); } catch (e) {}
   peds = new Pedestrians(scene, 400, loops);
   /* b802 (الإدارة): مسارات مشاة على أرصفة كل الشوارع الرئيسية — قبل كده المسارات كانت

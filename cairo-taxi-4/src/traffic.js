@@ -519,7 +519,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       /* b842: لازم الكولایدر يتسمّى — collidersNear/physNear بيدوّروا في colliderNames،
          ومن غير الاسم الفحص بيرجّع فاضي ومينا تشوف «مفيش باص». */
       try { if (col && col.handle != null && typeof colliderNames !== 'undefined' && colliderNames.set) colliderNames.set(col.handle, 'parkedBus'); } catch (e) {}
-      parkedInfo = { model: bm.id, x: PX, z: PZ, ry: RY, street: 'شارع قصر النيل', hx: sp.hx, hy: sp.hy, hz: sp.hz, collider: !!(col && col.handle != null) };
+      parkedInfo = { model: bm.id, x: PX, z: PZ, ry: RY, street: 'شارع قصر النيل', hx: sp.hx, hy: sp.hy, hz: sp.hz, collider: !!(col && col.handle != null), handle: (col && col.handle != null ? col.handle : null) };
       try { node.metadata = parkedInfo; } catch (e) {}
     }
   } catch (e) { parkedInfo = { error: String(e && e.message || e) }; }
