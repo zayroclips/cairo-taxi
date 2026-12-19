@@ -215,7 +215,8 @@ export function createRescue(opts) {
         if (taxi.syncVisual) taxi.syncVisual();
         if (opts.snapCamera) opts.snapCamera();
       } catch (e) {}
-      if (hud && hud.toast) hud.toast('رجّعتك نص متر لورا — كمّل', 2200, 'warn', 'raceback');
+      /* b850 (مينا): التوست ده كان بيطلع مع كل إنقاذ جوّه السباق لدرجة إنه بقى ضوضاء.
+         النزحة نفسها شغالة، والكلام بقى لمؤشر الاتجاه (البوابة · المسافة · يمين/شمال). */
       return { ok: true, inPlace: true, x: nx, z: nz, reason };
     }
     hideHint();

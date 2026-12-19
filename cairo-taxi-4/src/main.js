@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b849';
+const BUILD = 'b850';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2163,7 +2163,9 @@ function stuckWatch(dt) {
     taxi.body.setTranslation({ x: p.x - hx * 0.5, y: 1.2, z: p.z - hz * 0.5 }, true);
     taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     if (taxi.syncVisual) taxi.syncVisual();
-    if (hud && hud.toast) hud.toast('اتنقلت ورا شوية عشان تطلع من الزاوية', 2200, 'warn', 'stuck');
+    /* b850 (مينا): «اتنقلت ورا شوية عشان تطلع من الزاوية» جملة مش مفهومة. بقى أمر واضح
+       بالمتر والاتجاه. */
+    if (hud && hud.toast) hud.toast('رجّعتك نص متر — دوس بنزين وكمّل', 1800, 'warn', 'stuck');
   } catch (e) {}
 }
 
