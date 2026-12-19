@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b819';
+const BUILD = 'b823';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -443,7 +443,9 @@ async function boot() {
     // b323: ارتفاع الحاجز ٣م بدل ١٨م — ٣م كفاية توقف أي عربية، و١٨م كان بيخلّي
     // أشعة الكاميرا والاستعلامات تشوف حيطة مش موجودة فوق السطح.
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((x0 + x1) / 2, 1.5, (z0 + z1) / 2));
-    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2), rb).handle, 'city block');
+    /* b822 (الإدارة): احتكاك المباني كان بيخلّي العربية «تلزق» في الحيطة عند الكورنر.
+       احتكاك ٠.١٥ = بتزحف على طول الحيطة بدل ما تقف. */
+    colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2).setFriction(0.15), rb).handle, 'city block');
   }
   /* b493 (مينا/المالك): العربية كانت بتطلع الرصيف وتزنق في واجهة المحل — ٣ نقط
      متكررة. الرصيف بقى حاجز صلب للعربية: كولайдер منخفض (٠٫٦م) على حرف الرصيف
@@ -626,7 +628,18 @@ async function boot() {
   } catch (e) {}
   story = createStory(scene, taxi, hud, jobs);
   garage = createGarage(taxi, jobs, hud);
-  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace, onMenu: () => goMainMenu(), world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+  race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace,
+    freeFixAfterRace: () => {
+      try {
+        const d = eco && eco.state ? eco.state().dmg : 0;
+        const w = (jobs && jobs.money) ? jobs.money() : 0;
+        const cost = Math.round((d || 0) * 200);
+        if (d > 0.6 && w < cost) {
+          eco.workshopRepair();
+          if (hud && hud.toast) hud.toast('الورشة صلّحت العربية بعد السباق — ببلاش', 3600, 'warn', 'freefix');
+        }
+      } catch (e) {}
+    }, onMenu: () => goMainMenu(), world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
 
   /* b797 (الإدارة): شارع الحلبة كان فاضي من المشاة — مسارات المشاة في المدينة مش على
      طريق الحلبة. بنضيف مسارات على حافة طريق الحلبة نفسه (شريط ٢٫٦ م على الجانب)،
@@ -2053,6 +2066,31 @@ function setQuality(k) {
   if (hud) hud.setQuality(k);
 }
 
+/* b822 (الإدارة): كاشف تعليق — الغاز مفتوح والعربية صفر ٣ ثواني → ترجع ورا نصف متر
+   لوحدها بدل ما اللاعب يفضل محبوس في كورنر. */
+let stuckT = 0, stuckLastAt = 0;
+function stuckWatch(dt) {
+  try {
+    const gas = !!(input && ((input.gas || 0) > 0.1 || (input.throttle || 0) > 0.1));
+    const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
+    if (!gas || sp > 1 / 3.6) { stuckT = 0; return; }
+    stuckT += dt;
+    if (stuckT < 3) return;
+    stuckT = 0;
+    const nowMs = Date.now();
+    if (nowMs - stuckLastAt < 2500) return;
+    stuckLastAt = nowMs;
+    const p = taxi.root.position;
+    let hx = 0, hz = -1;
+    try { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); hx = Math.sin(yaw); hz = Math.cos(yaw); } catch (e) {}
+    /* reset() بيرجّع العربية لنقطة السبون — مينفعش هنا. تحريك مباشر للجسم */
+    taxi.body.setTranslation({ x: p.x - hx * 0.5, y: 1.2, z: p.z - hz * 0.5 }, true);
+    taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    if (taxi.syncVisual) taxi.syncVisual();
+    if (hud && hud.toast) hud.toast('اتنقلت ورا شوية عشان تطلع من الزاوية', 2200, 'warn', 'stuck');
+  } catch (e) {}
+}
+
 /* b817 (الإدارة): السواقة على الرصيف كانت ببلاش — ٦٥ كم/س على الرصيف من غير أي إشارة.
    مفيش غرامة (قرار المالك)، بس نفس سلوك «رجّعتك للطريق»: تحذير أول ما تطلع،
    ولو فضلت على الرصيف ٦ ثواني بنرجّعك للطريق زي الإنقاذ العادي. */
@@ -3315,7 +3353,7 @@ function loop() {
   /* b815 (الإدارة): لو بانتل مفتوح أو شاشة مفتوحة، الزمن بيتجمّد — عدّاد السباق
      وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
   if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
-  if (!uiFrozen()) kerbWatch(dt);
+  if (!uiFrozen()) { kerbWatch(dt); stuckWatch(dt); }
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));

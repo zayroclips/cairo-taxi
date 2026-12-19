@@ -890,7 +890,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   /* b426 (٨٫٢): الفشل له سبب — والسبب بيظهر في الكارت. */
   let firstRivalAt = 0, manualResets = 0, autoResets = 0;
+  /* b820 (الإدارة): بعد أي سباق، لو الضرر عالي والمحفظة مش مغطّية التصليح، الورشة
+     بتصلّحها ببلاش — اللاعب مايتقفلش عليه (ضرر ١٠٠٪ + محفظة ٣٨ + تصليح ١٨٨ = سوفت لوك). */
+  function afterRaceFix() {
+    try { if (opts.freeFixAfterRace) opts.freeFixAfterRace(); } catch (e) {}
+  }
   function fail(reason) {
+    try { setTimeout(afterRaceFix, 50); } catch (e) {}
     if (driftMode) return;   // b762: تحدي الدريفت بيخلص بالوقت بس، مش بفشل سباق
     if (state !== 'run') return null;
     return finish(elapsed, 0, { dnf: true, reason });
@@ -963,6 +969,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   }
 
   function finish(secs=elapsed, forcePlace=0, flags={}) {
+    try { setTimeout(afterRaceFix, 50); } catch (e) {}
     if(state!=='run')return null;
     /* b484 (مراجعة كلود): الحالة كانت بتتكتب 'done' بعد الدفع. لو أي حاجة في نص
        finish() رميت (دفع/كتابة أفضل زمن)، السباق يفضل 'run' والفريم اللي بعده

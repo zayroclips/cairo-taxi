@@ -270,6 +270,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
   const DMG_HIT_CAP = 0.80, DMG_WIN_SEC = 10, DMG_WIN_CAP = 0.65;
   const DMG_WIN2_SEC = 30, DMG_WIN2_CAP = 0.85;
   const dmgWindow = [], dmgWindow2 = [];
+  let dmgSaveAt = 0;
   const hitLog = [];
   let countedImpacts = 0;
   const HIT_THRESHOLD = 5.5;
@@ -324,6 +325,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
          (٥٤.٩٪ ثابت والسعر ١١٠ → ١٨٨). تحديث الـHUD بقى فورًا مع كل ضرر جديد،
          مش مستني دورة الـ٠.١٥ ث اللي ممكن تكون واقفة. */
       try { if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt }); } catch (e) {}
+      /* b820 (الإدارة): الحفظ الدوري (كل ٤ ث) بيقف أثناء السباق، فالضرر اللي بيتاخد
+         في السباق ما كانش بيتكتب أبدًا — المفتاح بيفضل dmg:0 والعربية ترجع سليمة.
+         الحفظ بقى فورًا مع كل خبطة (بحد أدنى ثانية بين الكتابات). */
+      const _n = Date.now();
+      if (_n - (dmgSaveAt || 0) > 1000) { dmgSaveAt = _n; saveEco(); }
     }
     if (allow > 0) { dmgLog.push({ t: +h.t.toFixed(2), source: 'impact', body: h.body, kmh: +(vIn * 3.6).toFixed(1), add: +(allow * 100).toFixed(1), total: +(E.dmg * 100).toFixed(1) }); if (dmgLog.length > 200) dmgLog.shift(); }
     lastHit.allow = +allow.toFixed(3);
@@ -373,7 +379,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b560 (المالك): كان فيه تناقض سعر — التوست بيقول ٣٠ ج.م (0.5 × أجرة المشوار × الضرر)
        ولوحة الورشة بتقول ٢٠٠ (ضرر × ٢٠٠). بقى رقم واحد في كل حتة: ضرر × ٢٠٠،
        يعني ١٠٠٪ = ٢٠٠ ج.م و٥٠٪ = ١٠٠ ج.م، ومش بيتغيّر حسب أجرة المشوار اللي في إيدك. */
-    return Math.round(dmg * 200);
+    const full = Math.round(dmg * 200);
+    /* b820 (الإدارة): اللاعب كان بيتقفل عليه — ضرر ١٠٠٪ والتصليح ١٨٨ والمحفظة ٣٨،
+       فمش قادر يصلّح ولا يكمل. التصليح مبيزيدش عن اللي معاه. */
+    try { const w = (jobs && jobs.money) ? jobs.money() : 0; if (w >= 0 && w < full) return Math.max(0, Math.floor(w)); } catch (e) {}
+    return full;
   }
 
   function refuelNow() {
