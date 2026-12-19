@@ -1206,7 +1206,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         /* b865 (مينا): كارت الخسارة كان بيقول «المركز ١ من ٤» و«لسه بيسابقوا» في نفس الوقت —
            اللاعب مش عارف كسب ولا خسر. في الخسارة مفيش سطر «لسه بيسابقوا». */
         if (!dnf) lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
-        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + nmOf(still[i2].id));
+        /* b876 (مينا): في الخسارة الأرقام كانت بتبدأ من ٢ (لاعب متشال + finishOrder). بقى من ١. */
+        const baseNo = dnf ? 1 : finishOrder.length + 1;
+        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(baseNo + i2)) + '. ' + nmOf(still[i2].id));
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason && flags.reason !== 'elim') lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
