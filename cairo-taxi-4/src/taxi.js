@@ -5,6 +5,11 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import '@babylonjs/loaders/glTF/2.0/glTFLoader';
+import '@babylonjs/loaders/glTF/glTFFileLoader';
+import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization';
+import { modelUrl } from './character-asset.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -58,6 +63,43 @@ export class Taxi {
       materials: { body: paint, glass, trim: dark, chrome, tyre: rubber, lamp: headMat, tail: tailMat }
     });
     this.meshes = this.taxi.meshes;
+    /* b919 (الإدارة): تاكسي اللاعب بقى **موديل GLB واقعي** — نفس موديل تاكسي المدينة
+       بالظبط — بدل الجسم المرسوم بالكود اللي كان بيبان صندوق أبيض أملس.
+       بيتحمّل مع المدينة (مش بعدين)، ولحد ما يجهز الجسم القديم مخفي: مفيش fallback
+       صندوق أبدًا. العجل المرسوم بيتخفي كمان لأن الموديل فيه عجله. */
+    this.modelReady = (async () => {
+      try {
+        const c = await LoadAssetContainerAsync(modelUrl('white-taxi-sedan-lod.glb'), scene);
+        const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
+        if (!src) return false;
+        const base = src.clone('taxiGLB', null, true);
+        base.parent = null;
+        base.rotationQuaternion = null;
+        base.rotation.set(0, 0, 0);
+        base.position.set(0, 0, 0);
+        base.scaling.set(1, 1, 1);
+        base.isVisible = true;
+        base.computeWorldMatrix(true);
+        const bb = base.getBoundingInfo().boundingBox;
+        const mn = bb.minimum, mx = bb.maximum;
+        const w = mx.x - mn.x, h = mx.y - mn.y, l = mx.z - mn.z;
+        if (!(w > 0.2 && h > 0.2 && l > 0.2)) return false;
+        const S = { width: 1.74, height: 1.48, length: 4.3 };
+        const sy = S.height / h;
+        base.scaling.set(S.width / w, sy, S.length / l);
+        base.parent = root;
+        base.position.set(0, -mn.y * sy, 0);
+        base.isPickable = false;
+        base.receiveShadows = false;
+        this.glbBody = base;
+        try { this.taxi.body.setEnabled(false); } catch (e) {}
+        try { this.taxi.setWheelVisibility(false); } catch (e) {}
+        /* b919: الموديل الواقعي جواه شنطة تاكسي ولوحة نمرة — بنخفي الإضافات المرسومة
+           (كانت بتطلع شنطة تانية طايرة فوق العربية). */
+        try { for (const m of (this.rearDetails || [])) m.setEnabled(false); } catch (e) {}
+        return true;
+      } catch (e) { try { console.warn('taxi glb', e && e.message); } catch (x) {} return false; }
+    })();
 
     /* b735 (المالك): تفاصيل خلفية — لافتة تاكسي على السقف، لوحة نمرة، ستريب على
        الصندوق، ونور خلفي بيلمع عند الفرملة. إضافة مش تعديل: الشكل من برّه زي ما هو. */

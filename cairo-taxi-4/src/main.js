@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b918';
+const BUILD = 'b919';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1158,6 +1158,9 @@ async function boot() {
     try { jobs && jobs.update && jobs.update(0); } catch (e) {}
   });
   window.ct4PaintIntroLanguage?.();
+  /* b919: التاكسي لازم يبقى الموديل الواقعي من أول فريم — بنستنى تحميله (بحد أقصى ١٠ ث
+     عشان شبكة بطيئة ما تعلّقش اللعبة). لو فشل، الجسم القديم بيفضل مخفي (مفيش صندوق). */
+  try { await Promise.race([taxi && taxi.modelReady, new Promise((r) => setTimeout(r, 10000))]); } catch (e) {}
   window.ct4BootPhase?.('ready');
   window.__ct4Ready = true;   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
   /* b576 (مينا): الشريط كان بيقف على ٥٩٪ والشاشة تتشال وهو ناقص. بقى بيكمّل لـ١٠٠٪
