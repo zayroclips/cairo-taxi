@@ -59,6 +59,9 @@ function boot() {
   const el = document.getElementById('boot');
   if (el) el.style.display = 'none';
   window.__ct4MenuReady = true;
+  /* b937: المرحلة كانت بتفضل «bundle-starting» طول ما اللوبي شغال (المدينة مش بتتحمّل
+     غير بعد اختيار الوضع) — أي مراقب من برّه كان يقراها كأن التحميل واقف. */
+  try { window.ct4BootPhase && window.ct4BootPhase('menu-ready'); } catch (e) {}
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
