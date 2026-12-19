@@ -6,7 +6,11 @@ import { modelUrl } from './character-asset.js';
 // القريبة كانت ماشية بقفاها (المالك لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
 const RIDER_Y=0.52;   // نفس ارتفاع الراكب في traffic.js
 const DETAIL_YAW_OFFSET = 0;
-const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',tuk:'cairo-style-rickshaw.b117',bus:'city-transit-bus',truck:'japanese-kei-truck',deliverybike:'naked-street-motorcycle'};
+/* b922: موديلات مرور CC0 خفيفة (٢٫٩–٣٫٩ ألف مثلث) من حزمة rally/street CC0
+   (github.com/kayquer/rally-cars-low-poly-3d-models — رخصة CC0-1.0). الموديلات القديمة
+   كانت ~٣٠ ألف مثلث للعربية، فمكنش ينفع تشتغل على الموبايل. التوك توك والموتوسيكل
+   والباص لسه على الموديل المدمج (مفيش مقابل خفيف ليهم). */
+const TYPES={fiat:'cc0-coupe',lada:'cc0-coupe',hatch:'cc0-hatch',taxi:'cc0-coupe',taxired:'cc0-coupe',micro:'cc0-minivan',truck:'cc0-van',deliverybike:null,tuk:null,bus:null};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
@@ -77,9 +81,7 @@ export function createTrafficAssets(scene,compact){
        رجعت شغالة بهوية **ثابتة**: كل عربية بتاخد موديلها الواقعي **مرة واحدة** أول ما
        تقرب، ويفضل معاها طول عمرها — مفيش تبديل تاني. اللي بيتغيّر بس هو الإظهار
        (قريب = واقعي، بعيد = المدمج) بنفس العربية ونفس لونها. */
-    /* b918: الطبقة بتشتغل في الفحص بس (?trafdetail=1) لحد ما يبقى فيه LOD أخف —
-       الموديلات الحالية ~٣٠ ألف مثلث للعربية الواحدة (١٢ عربية = ٤٢٩ ألف مثلث). */
-    try { if (!(new URLSearchParams(location.search).has('trafdetail'))) return; } catch (e) { return; }
+
     until-=dt;
     if(until<=0){
       until=.3;
@@ -97,7 +99,7 @@ export function createTrafficAssets(scene,compact){
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
        عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
-    const K = compact ? 5 : 9;
+    const K = compact ? 4 : 6;   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
     const ranked = cars.filter(c => c.visible)
       .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
       .sort((a, b) => a.d - b.d);
