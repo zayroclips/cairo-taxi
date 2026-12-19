@@ -1343,8 +1343,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       let rowNo = 0;   // b875 (مينا): بعد شيل سطر اللاعب كان الجدول بيبدأ من ٢ — بقى ترقيم متسلسل
       (elimMode ? elimFinal : finishOrder).forEach((id, i) => {
         /* b870 (مينا): في الخسارة ترتيبك مالوش لازمة في الجدول — انت خارج السباق. */
-        if (dnf && (id === 'you' || id === 'me')) return;
-        rowNo++;
+        rowNo++;   // b903 (مينا): اللاعب بقى داخل الجدول دايمًا — كان بيتشال في الخسارة
         const t = finishTimes[id];
         const out = elimMode ? elimHistory.find((entry) => entry.out === id) : null;
         const suffix = out ? (isEn() ? ` · out on lap ${out.lap}` : ` · خرج في اللفة ${out.lap}`) : (!elimMode && typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : '');
@@ -1356,8 +1355,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
            اللاعب مش عارف كسب ولا خسر. في الخسارة مفيش سطر «لسه بيسابقوا». */
         if (!dnf) lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
         /* b876 (مينا): في الخسارة الأرقام كانت بتبدأ من ٢ (لاعب متشال + finishOrder). بقى من ١. */
-        const baseNo = dnf ? 1 : finishOrder.length + 1;
-        for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(baseNo + i2)) + '. ' + nmOf(still[i2].id));
+        /* b903 (مينا): الأرقام كانت بتترجع لـ١ في الخسارة (رقمين «1.» في نفس الجدول).
+           بقى الترقيم متصل، واللاعب متعلّم عليه «(أنت)». */
+        for (let i2 = 0; i2 < still.length; i2++) {
+          rowNo++;
+          const isMe = still[i2].id === 'me' || still[i2].id === 'you';
+          lines.push('&nbsp;&nbsp;' + iso(digits(rowNo)) + '. ' + nmOf(still[i2].id) + (isMe ? (isEn() ? ' (you)' : ' (أنت)') : ''));
+        }
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');
       if (failReason && flags.reason !== 'elim') lines.push('<span style="color:#f0b45a">' + failReason + '</span>');
@@ -1490,7 +1494,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (state !== 'run') return;
     /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
     if (paxMode) samplePaxDamage();
-    if (CUM.len && elapsed >= timeLimit()) { fail('timeout'); return; }
+    /* b903 (الإدارة): سقف الوقت اتشال — اللاعب يكمّل لآخر بوابة. اللي بيتزنق عنده
+       زرار «اطلع من السباق» بعد ٤٥ ث وقوف. */
+    // (time limit removed in b903)
     /* b860 (مينا): اللاعب اللي بيتوه كان بيفضل في السباق للأبد (٣٠ ثانية واقف والسباق run).
        لو ٦٠ ثانية عدّت من غير بوابة → خسارة برسالة واضحة ورجوع للنتيجة. */
     /* b861 (المالك): الخسارة على **عدم التقدّم** مش على الوقت. لو المسافة للبوابة الجاية
@@ -1505,7 +1511,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b900 (الإدارة): كان بيقفل السباق لو مفيش بوابة اتعدت ٦٠ ث. اتشال — اللاعب يكمّل،
        ولو واقف ٤٥ ث بيطلع له زرار «إنهاء السباق» بدل القفل الأوتوماتيكي. */
     // (no-gate auto-fail removed in b900)
-    if (elapsed > 300) { fail('timeout'); return; }
+    // b903: السقف الصلب ٥ دقايق اتشال كمان — مفيش قطع أوتوماتيكي.
     /* b900 (الإدارة/مينا): كان بيقطع اللاعب لما الطليعة تخلص +٧٫٥ ث — فمينا كانت ماشية صح
        ناحية البوابة ٨ والوقت قفل قبلها. **السباق ما يقفلش خلاص**: اللاعب يكمّل لآخر بوابة،
        والترتيب بيتحسب بالوقت في الآخر. (البديل: زرار «إنهاء السباق» لو وقف ٤٥ ث.) */
