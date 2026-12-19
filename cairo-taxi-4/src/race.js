@@ -886,6 +886,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (hud.setJob) hud.setJob(isEn() ? 'Waiting for a new trip…' : 'استنى مشوار جديد…');
     /* b408: توست الاستعادة كان بيفضل ظاهر شوية بعد «ارجع للسواقة» — بيتشال مع الخروج. */
     try { hud.hideToastGroup && hud.hideToastGroup('rescue'); } catch (e) {}
+    /* b841 (مينا): الخروج من السباق (leave) ما كانش بيمرّ على finish/fail — فالورشة كانت
+       بتفضل بفلوس واللاعب بيتقفل عليه. الإصلاح المجاني بقى بعد أي نهاية: إكمال أو خسارة أو خروج. */
+    try { setTimeout(afterRaceFix, 50); } catch (e) {}
   }
 
   /* b426 (٨٫٢): الفشل له سبب — والسبب بيظهر في الكارت. */

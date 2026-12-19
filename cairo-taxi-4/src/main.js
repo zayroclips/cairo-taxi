@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b839';
+const BUILD = 'b841';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -257,7 +257,7 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0, perchedT = 0;
+let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -734,8 +734,11 @@ async function boot() {
     build: () => BUILD,
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
+      /* b841 (مينا): «رجوع للبداية» جوّه السباق كان بيبدأ مشوار جديد فيلغي السباق
+         (race.state = idle). جوّه السباق بقت استعادة بس. */
+      const inRace = !!(race && race.state && race.state() !== 'idle');
       restoreCar();
-      if (jobs) jobs.start();
+      if (!inRace && jobs) jobs.start();
     },
     onRescue: () => restoreCar(),
     onMute: () => toggleMute(),
@@ -746,7 +749,7 @@ async function boot() {
     onTrials: () => (screens && screens.close(), chals && chals.open()),
     challengeActive: () => !!chals?.active(),
     onCancelChallenge: () => { if (chals?.stop()) hud?.toast(isEn() ? 'Challenge cancelled' : 'التحدي اتلغى', 2200, 'info'); },
-    onRace: () => startRace(2),
+    onRace: () => startRace(1),   /* b841 (مينا): ده كان بيبعت ٢ صريح — فتعديل الافتراضي في race.js ما كانش بيوصل. السباق بقى لفّة واحدة (٨ بوابات). */
     raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''),
     onStory: startStoryMode,
     isBlocked: () => anyOverlay(),
@@ -2300,10 +2303,14 @@ function goMainMenu() {
    برّه السباق: مكان بس والضرر يفضل — عشان ما يبقاش فيه «امشي على الرصيف وصلّح ببلاش».
    الزرارين (القايمة ورسالة التعليق) بيمشوا على نفس القاعدة. */
 function restoreCar() {
+  /* b841 (مينا): لازم نقرا حالة السباق **قبل** أي استعادة — الاستعادة نفسها بتغيّر الحالة
+     فكان الشرط بيفشل والضرر بيفضل ١٠٠٪ جوّه السباق. */
+  let inRace = false;
+  try { inRace = !!(race && race.state && race.state() !== 'idle'); } catch (e) {}
   try { if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} } } catch (e) {}
+  if (!inRace) return;
   try {
-    const inRace = !!(race && race.state && race.state() !== 'idle');
-    if (inRace && eco && eco.state && eco.state().dmg > 0) {
+    if (eco && eco.state && eco.state().dmg > 0) {
       eco.workshopRepair();
       if (hud && hud.toast) hud.toast('الضرر اتصفّر — كمّل السباق', 2400, 'warn', 'racedmg');
     }
@@ -3259,6 +3266,12 @@ function loop() {
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   if (traffic) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
+  /* b840 (المالك/مينا): عدّاد فريمات في الكونسول كل ٥ ثواني — عشان اللي بيختبر يعرف الجهاز
+     بيشيل اللعبة على كام فريم. تحت ١٥ فريم اللعبة بتبقى أبطأ من الوقت الحقيقي. */
+  try {
+    fpsLogN++; fpsLogMs += dt;
+    if (fpsLogMs >= 5) { console.info('[cairo-taxi] fps ' + Math.round(fpsLogN / fpsLogMs)); fpsLogN = 0; fpsLogMs = 0; }
+  } catch (e) {}
   const _tp = performance.now();
   let steps = 0, driftMeters = 0;
   /* b619 (المالك): سقف ١٥ خطوة في الفريم كان بيدخل حلقة مغلقة — فريم بطيء ⇒ خطوات
@@ -3339,6 +3352,10 @@ function loop() {
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
   if (physAcc > FIXED * 4) physAcc = FIXED * 4;
+  /* b840 (المالك): ساعة السباق كانت بتتحسب بالـdt الحقيقي والعربية بتتحرك بـsteps ثابتة —
+     فتحت ١٥ فريم/ث العدّاد بيجري أسرع من المحاكاة والسباق بيبقى أصعب على الجهاز الضعيف.
+     بقى السباق بياخد وقت المحاكاة الفعلي (steps × 1/60) — نفس اللي العربية اتحركت بيه. */
+  const simDt = steps * FIXED;
   physStepsLast = steps;
   sysAdd('phys', performance.now() - _tp);
   // لو العربية فضلت مرفوعة على حاجز الرصيف بعد خبطة (بتقف فوقه): نزّلها بلطف
@@ -3394,7 +3411,7 @@ function loop() {
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));
   if (garage) upd('garage', () => garage.update());
-  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(uiFrozen() ? 0 : dt, inp)); }
+  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(uiFrozen() ? 0 : simDt, inp)); }
   /* b699 (خطة كلود #5): الموتور بيعلى في العد التنازلي — بنمرّر سرعة افتراضية متذبذبة
      لصوت الموتور (السرعة الحقيقية صفر في العد، فالصوت كان بيفضل على السلانسيه). */
   /* b709: slipstream — +٤٪ سقف سرعة وريح أعلى شوية وانت ورا خصم */

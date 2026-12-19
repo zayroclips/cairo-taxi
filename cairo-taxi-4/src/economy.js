@@ -523,10 +523,13 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     }
 
     // أداء العربية حسب الضرر
-    const limK = E.dmg >= CFG.dmgHeavy ? 0.65 : (E.dmg >= CFG.dmgStop ? 0.85 : 1);
-    const accK = E.dmg >= CFG.dmgHeavy ? 0.60 : (E.dmg >= CFG.dmgStop ? 0.82 : 1);
-    if (limK !== K.speed || accK !== K.power) {
-      K.speed = K.grip = limK; K.power = accK;
+    /* b841 (المالك/مينا): الضرر الكامل كان بينزّل السرعة لـ٦٥٪ والتسارع لـ٦٠٪ والجريب كمان —
+       فالعربية بتزحف ٩–١٦ كم/س والسباق مستحيل. دلوقتي أقصى خسارة **٥٠٪** سرعة، والجريب
+       مابينزلش بالضرر خالص (كان بيخلي العربية تتزحلق بدل ما تسرع). */
+    const limK = E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1);
+    const accK = E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1);
+    if (limK !== K.speed || accK !== K.power || K.grip !== 1) {
+      K.speed = limK; K.grip = 1; K.power = accK;
       origSet({ power: base.power * K.power, grip: base.grip * K.grip, speed: base.speed * K.speed });
     }
 
