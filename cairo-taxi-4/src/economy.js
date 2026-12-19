@@ -314,7 +314,7 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       if (bodyHits.size > 60) { const k0 = bodyHits.keys().next().value; bodyHits.delete(k0); }
     }
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
-    impactLog.push({ seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), shownKmh: +(shownV * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
+    impactLog.push({ meshOn: h.meshOn === undefined ? null : h.meshOn, meshDist: h.meshDist === undefined ? null : h.meshDist, seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), shownKmh: +(shownV * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
     if (!counted) return false;
     lastHitT = h.t;

@@ -481,8 +481,18 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       /* b920 (مينا): كانت الميش بتتشال بالـculling والكوليدر بيفضل في الفيزيا —
          عربية مش باينة على الشاشة وبتخبط فيها. الكوليدر بقى بيتشال مع الميش،
          وبيرجع معاها (وبنعيد تحريكه لنفس مكان الميش قبل ما يتفعّل). */
-      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);
-        if(c.rb){try{ if(visible){const p3={x:pos.x,y:c.hy,z:pos.z};c.rb.setTranslation(p3,true);c.rb.setNextKinematicTranslation(p3);} c.rb.setEnabled(visible);}catch(e){}}}
+      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
+      /* b921 (مينا): الكوليدر بيتبع **حالة الميش الفعلية** كل فريم — مش بس لحظة التغيير.
+         كده لو الميش اتقفلت من أي مسار تاني، الكوليدر بيتقفل معاها في نفس الفريم. */
+      if (c.rb) {
+        try {
+          const want = !!(c.node.isEnabled && c.node.isEnabled());
+          if (c.rb.isEnabled() !== want) {
+            if (want) { const p3 = { x: pos.x, y: c.hy, z: pos.z }; c.rb.setTranslation(p3, true); c.rb.setNextKinematicTranslation(p3); }
+            c.rb.setEnabled(want);
+          }
+        } catch (e) {}
+      }
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
       if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }

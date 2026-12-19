@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b920';
+const BUILD = 'b921';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3656,7 +3656,21 @@ function loop() {
           const dv = best.impulse / taxi.body.mass();
           if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), /* b899 (مينا): الخبطة كانت بتتسجل 39 → 146 كم/س (دفعة kinematic قبل ما السقف يشتغل).
                بنسجّل **بعد السقف** — نفس الرقم اللي العربية بتمشي بيه فعلًا. */
-            after: Math.min(Math.hypot(v1.x, v1.z), Math.hypot(v0.x, v0.z) + 6), shown: Math.abs(taxi.speed || 0), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
+            after: Math.min(Math.hypot(v1.x, v1.z), Math.hypot(v0.x, v0.z) + 6), shown: Math.abs(taxi.speed || 0), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation(), ...(() => {
+              /* b921 (الإدارة): كل خبطة بتسجّل حالة ميش الجسم اللي اتخبط وبعده عنك —
+                 عشان نعرف الخبطة كانت على حاجة باينة ولا «شبح». */
+              const nm = colliderNames.get(best.other.handle) || '';
+              const mm = /trafficCar(\d+)/i.exec(nm);
+              if (!mm) return {};
+              try {
+                const pr = (window.__ct4 && window.__ct4.trafficProbe) ? window.__ct4.trafficProbe() : [];
+                const idx = +mm[1];
+                const e = pr.find((x) => x && x.i === idx);
+                if (!e) return {};
+                const tp = taxi.body.translation();
+                return { meshOn: !!e.en, meshDist: +Math.hypot((e.x || 0) - tp.x, (e.z || 0) - tp.z).toFixed(1) };
+              } catch (err) { return {}; }
+            })() }) && audio) audio.crash(Math.min(1, dv / 18));
           // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
           try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) {}
         }
