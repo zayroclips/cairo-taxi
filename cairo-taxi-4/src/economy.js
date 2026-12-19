@@ -318,7 +318,13 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
     const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
-    if (allow > 0) { E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow }); }
+    if (allow > 0) {
+      E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow });
+      /* b819 (الإدارة): شريط الضرر كان بيقف على رقم قديم بينما سعر التصليح بيعلى
+         (٥٤.٩٪ ثابت والسعر ١١٠ → ١٨٨). تحديث الـHUD بقى فورًا مع كل ضرر جديد،
+         مش مستني دورة الـ٠.١٥ ث اللي ممكن تكون واقفة. */
+      try { if (hud && hud.setEco) hud.setEco({ fuel: E.fuel, dmg: E.dmg, combo: E.combo, stationDist: nearestStationDist, fuelWarnAt: lastFuelWarnAt }); } catch (e) {}
+    }
     if (allow > 0) { dmgLog.push({ t: +h.t.toFixed(2), source: 'impact', body: h.body, kmh: +(vIn * 3.6).toFixed(1), add: +(allow * 100).toFixed(1), total: +(E.dmg * 100).toFixed(1) }); if (dmgLog.length > 200) dmgLog.shift(); }
     lastHit.allow = +allow.toFixed(3);
     // الخبطة بتنزّل درجة واحدة من الكومبو، مش تصفّره — الخبطة في القاهرة عادية.
