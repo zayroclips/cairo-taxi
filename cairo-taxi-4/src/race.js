@@ -665,7 +665,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
          رقمين مختلفين في نفس الشاشة بيربكوا. السهم بقى يقول **الاتجاه بس**، والمسافة من الشريط. */
       /* b859 (مينا): «ارجع للمسار» كانت بتطلع والعربية على الطريق (offRoute مش دقيق عند
          التقاطعات). السهم بيقول الاتجاه للبوابة دايمًا — مفيش داعي للبانر ده خالص. */
-      const label = isEn() ? ('Gate ' + (idx + 1) + ' · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + dirWord);
+      /* b893 (الإدارة): المثلث كان بيكرر رقم البوابة اللي العدّاد بيقوله. بقى الاتجاه
+         والمسافة بس — «قدام · ٢٣٧ م» — ورقم البوابة في العدّاد لوحده. */
+      const label = isEn() ? (dirWord + ' · ' + distM + ' m') : (dirWord + ' · ' + digits(distM) + ' م');
       if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
       arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
