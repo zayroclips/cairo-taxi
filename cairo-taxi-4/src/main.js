@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b886';
+const BUILD = 'b887';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3414,6 +3414,7 @@ function loop() {
      أكتر ⇒ فريم أبطأ. القياس: phys 17.25 مللي/فريم وsteps=15 كل فريم. السقف بقى ٤
      والـaccumulator بيتقصّ عند FIXED×4، فاللعبة تبقى slow-motion خفيف تحت ٢٤ fps
      بدل ما تتجمّد. */
+  let teleportClamps = 0;   // b887: عدّاد سقف قفزات السرعة (kinematic push)
   while (physAcc >= FIXED && steps < 4) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
@@ -3453,6 +3454,7 @@ function loop() {
         try { console.warn('[DEADSTOP]', JSON.stringify(rec)); } catch (e) {}
       }
     }
+    let frameImpulse = 0;
     if (eco) {
       const v1 = taxi.body.linvel();
       // Contact impulse, not frame-to-frame speed loss (braking and governors aren't crashes).
@@ -3477,6 +3479,7 @@ function loop() {
           if (!best || impulse > best.impulse) best = { impulse, other, ny };
         });
         if (best) {
+          frameImpulse = best.impulse;
           const dv = best.impulse / taxi.body.mass();
           if (eco.impact({ t: physicsTime, dv, realDv: Math.hypot(v1.x - v0.x, v1.z - v0.z), normalY: best.ny, impulse: best.impulse, before: Math.hypot(v0.x,v0.z), after: Math.hypot(v1.x,v1.z), shown: Math.abs(taxi.speed || 0), body: colliderNames.get(best.other.handle) || 'unlabelled collider', p: taxi.body.translation() }) && audio) audio.crash(Math.min(1, dv / 18));
           // b304: إحساس الخبطة في الإيد — مش موجود على iOS، فالـguard ضروري
@@ -3484,6 +3487,21 @@ function loop() {
         }
       }
     }
+    /* b887 (مينا): الخصوم أجسام kinematic — لما خصم يدخل جوه جسمك، Rapier بيطردك بسرعة
+       كبيرة في فريم واحد والـimpulse بيطلع صفر (شوفنا 3.1 → 175.5 كم/س في ٥٠ مللي).
+       سقف: زيادة ٦ م/ث بالكتير في الفريم، **وبس** لما مفيش impulse حقيقي —
+       الخبطة الحقيقية بتفضل كاملة. ولو الخصم لسه فوقك، دفع بره برفق عشان ما تتزنقش. */
+    try {
+      const vv = taxi.body.linvel();
+      const sp = Math.hypot(vv.x, vv.z), sp0 = Math.hypot(v0.x, v0.z);
+      if (sp > sp0 + 6 && frameImpulse < 1) {
+        const k = (sp0 + 6) / sp;
+        taxi.body.setLinvel({ x: vv.x * k, y: vv.y, z: vv.z * k }, true);
+        try { if (race && race.nudgeOffRival) race.nudgeOffRival(); } catch (e) {}
+        teleportClamps++;
+        if (teleportClamps <= 20) { try { console.warn('[CLAMP]', JSON.stringify({ t: +physicsTime.toFixed(2), fromKmh: +(sp0 * 3.6).toFixed(1), toKmh: +(sp * 3.6).toFixed(1), impulse: frameImpulse })); } catch (e) {} }
+      }
+    } catch (e) {}
     physAcc -= FIXED; steps++;
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد

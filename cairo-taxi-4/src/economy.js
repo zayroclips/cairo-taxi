@@ -322,7 +322,9 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        لو الجسم اللي اتخبط اسمه «race rival» → ربع الضرر. */
     const rivalHit = /race rival/i.test(String(h && h.body || ''));
     const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
-    const allow = rivalHit ? allowRaw * 0.25 : allowRaw;
+    /* b887 (الإدارة/مينا): خبطة المتسابق كانت ربع الضرر — وطلع إن الخصوم هم اللي بيقفلوا
+       الجولة (37٪ → 78٪ → 100٪ من خبطات المتسابقين). بقت **ثُمن** الضرر. */
+    const allow = rivalHit ? allowRaw * 0.125 : allowRaw;
     if (allow > 0) {
       E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow });
       /* b819 (الإدارة): شريط الضرر كان بيقف على رقم قديم بينما سعر التصليح بيعلى

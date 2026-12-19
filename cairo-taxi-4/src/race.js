@@ -478,7 +478,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
           const hxA = Math.sin(yawA2), hzA = Math.cos(yawA2);
           const fwdP = dxp2 * hxA + dzp2 * hzA, latP = -dxp2 * hzA + dzp2 * hxA;
           if (Math.abs(fwdP) < 4.4 && Math.abs(latP) < 2.0) {
-            a.slowUntil = elapsed + 1.2; a.slowMul = 0.84;
+            /* b887 (الإدارة/مينا): الخصم كان بيكمّل من خلال اللاعب (kinematic) — كل خبطة
+               بتتحسب على اللاعب لوحده. بقى بيفرمل بجد لما يبقى جوّه جسمه (٣٪ من سرعته
+               لـ٠٫٦ ث) بدل ما يعدّي، وبيرجع بعدها. */
+            const closeIn = d2p < 7.3;   // ≈ ٢٫٧ م
+            a.slowUntil = elapsed + (closeIn ? 0.6 : 1.2);
+            a.slowMul = closeIn ? 0.03 : 0.84;
             a.laneBase = Math.max(-3, Math.min(3, (a.laneBase || 0) + (latP >= 0 ? -0.9 : 0.9)));
             if (elapsed - lastRivalHit > 0.7) {
               lastRivalHit = elapsed; rivalHits++;
@@ -954,6 +959,28 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (driftMode) return;   // b762: تحدي الدريفت بيخلص بالوقت بس، مش بفشل سباق
     if (state !== 'run') return null;
     return finish(elapsed, 0, { dnf: true, reason });
+  }
+  /* b887 (مينا): لما خصم (kinematic) يدخل جوه جسمك، Rapier بيطردك — بنسقّف السرعة في
+     main، والدالة دي بتدفع العربية بره الخصم برفق عشان ما ترجعش تتزنق كل فريم. */
+  function nudgeOffRival() {
+    try {
+      const p = taxi.root.position;
+      for (const a of ai) {
+        if (!a || !a.rb) continue;
+        const t = a.rb.translation();
+        const dx = p.x - t.x, dz = p.z - t.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 3.4) {
+          const nx = d > 0.001 ? dx / d : 1, nz = d > 0.001 ? dz / d : 0;
+          const cur = taxi.body.translation();
+          taxi.body.setTranslation({ x: cur.x + nx * 0.12, y: cur.y, z: cur.z + nz * 0.12 }, true);
+          const lv = taxi.body.linvel();
+          taxi.body.setLinvel({ x: lv.x + nx * 1.2, y: lv.y, z: lv.z + nz * 1.2 }, true);
+          return { pushed: true, d: +d.toFixed(2) };
+        }
+      }
+    } catch (e) {}
+    return { pushed: false };
   }
   function noteReset(kind) {
     if (state !== 'run') return { counted: false };
@@ -1488,7 +1515,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       return { state, activeGate: idx, pts: CIRCUIT.pts.map((p) => ({ x: p.x, z: p.z })), gates: gates.map((q) => ({ x: q.x, z: q.z })) };
     } catch (e) { return null; }
   };
-  return {start,stop,update,state:()=>state,circuitForMap,guideToGate,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, inputScale, noteInput, failForQA: (why) => fail(why), breakdown: () => fail('wrecked'),   // b882: ١٠٠٪ ضرر = العربية بتقف والجولة تخلص perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
+  return {start,stop,update,state:()=>state,circuitForMap,guideToGate,trackId:()=>ACTIVE_TRACK.id,seed:()=>TRACK_SEED,tracks:()=>TRACKS.map((t)=>({id:t.id,ar:t.ar,en:t.en})),setTrack:(id)=>{try{if(TRACKS.some((t)=>t.id===id)){localStorage.setItem(TRACK_STORE,id);return {ok:true,id,reload:true};}}catch(e){}return {ok:false};},trackLen:()=>CUM.len||0,startTT:(nLaps)=>start(nLaps||1,'tt'),ttMode:()=>ttMode,ghostTime:()=>{try{const r=localStorage.getItem(saveKey(GHOST_KEY()));return r?JSON.parse(r).t:null;}catch(e){return null;}},recLen:()=>rec.length,bestFor:(id)=>{try{const v=localStorage.getItem(saveKey(BEST_KEY+'.'+id));if(v===null)return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}catch(e){return null;}},seedCheck:()=>TRACKS.map((t)=>{try{const b=buildTrackFromStreets(STREETS,t.seed);return {id:t.id,seed:t.seed,ok:!!(b&&b.ok),len:b&&b.length||0,gates:b&&b.gates?b.gates.length:0};}catch(e){return {id:t.id,seed:t.seed,ok:false,err:String(e&&e.message)}}}),best:()=>best??0,barrierCount:()=> (barriers ? barriers.count : 0), syncAttemptsForQA: () => syncAttempts(), attemptsLabel, noteReset, nudgeOffRival, inputScale, noteInput, failForQA: (why) => fail(why), breakdown: () => fail('wrecked'),   // b882: ١٠٠٪ ضرر = العربية بتقف والجولة تخلص perfectStartForQA: () => perfectStart, setCdForQA: (v) => { cd = Math.max(0.01, +v || 0); return cd; }, pressForQA: () => ({ tPress, heldSince, cd: +cd.toFixed(2), state, perfectStart, bogLeft: +bogLeft.toFixed(2) }),
     /* b358: وقت الوقفة كان بيتحسب في العدّاد. `update` مش بيتنادى واللعبة واقفة،
        فأول فريم بعد القائمة الفرق بينه وبين lastTick = مدة الوقفة كلها، والسقف
        ١ث بيقصّه على ثانية كاملة تتضاف للوقت والنتيجة. بنصفّر المرجع كل فريم واقف. */
