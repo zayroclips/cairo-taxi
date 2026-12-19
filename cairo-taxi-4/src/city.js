@@ -928,6 +928,27 @@ export function buildCity(scene, q, opts = {}) {
       }
     }
   }
+  /* b971 (الإدارة): **حلقة سيلويت** ورا حدود المدينة — نفس ميشات المباني الموجودة
+     (مش بلوكات مستطيلة، المالك رافض الكرتونية)، مصغّرة/مكبّرة بلا كوليدر على ±492.
+     الهدف: الحاجز عند ±457 يبقى «بداية حي تاني» مش «آخر اللعبة». بتتضاف لنفس خريطة
+     الـinstances فبتندمج في نفس الميشات = **صفر draw call جديد**، بس مثلثات.
+     غرب النيل مفيش مباني (المية). */
+  {
+    const RING_OFF = 492, RING_STEP = 62;
+    for (const [ax, sg] of [['z', 1], ['z', -1], ['x', 1], ['x', -1]]) {
+      for (let d = -468; d <= 468; d += RING_STEP) {
+        const j = ((Math.abs(d) * 37 + RING_OFF) % 13) / 13 * 6;
+        const p2 = sg * (RING_OFF + j);
+        const x = ax === 'z' ? d : p2, z = ax === 'z' ? p2 : d;
+        if (x < NILE_X - 8) continue;
+        const a = ARCH[(Math.abs(d * 7 + RING_OFF) | 0) % ARCH.length];
+        const sy = 0.95 + ((Math.abs(d) * 11 + RING_OFF) % 100) / 190;
+        const sc = 1.15 + ((Math.abs(d) * 5 + RING_OFF) % 7) / 22;
+        addInst(inst, a.id, Matrix.Compose(new Vector3(sc, sy, sc),
+          Quaternion.RotationYawPitchRoll(((d * 13) % 3) * 0.3, 0, 0), new Vector3(x, 0, z)));
+      }
+    }
+  }
   flushInst(inst, archMeshes);
   for (const m of archMeshes.values()) m.freezeWorldMatrix();
 
