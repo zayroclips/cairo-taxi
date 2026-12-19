@@ -1180,8 +1180,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const nbw = (t) => '<span class="nb" style="white-space:nowrap">' + t + '</span>';
     /* b661: سطر المركز+الوقت أصغر وnowrap، والوحدة مربوطة بالرقم — كانت بتنزل سطر لوحدها. */
     if (big) big.innerHTML = heading + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + (isEn()
-      ? (nbw('P' + myPlace + ' / ' + totalRacers) + ' · ' + nbw(secs.toFixed(1) + '&nbsp;s'))
-      : ('المركز ' + nbw(digits(myPlace)) + ' من ' + nbw(digits(totalRacers)) + ' · ' + nbw(digits(secs.toFixed(1)) + '&nbsp;ث'))) + '</span>';
+      ? ((dnf ? 'DNF' : nbw('P' + myPlace + ' / ' + totalRacers)) + ' · ' + nbw(secs.toFixed(1) + '&nbsp;s'))
+      : ((dnf ? 'خرجت' : ('المركز ' + nbw(digits(myPlace)) + ' من ' + nbw(digits(totalRacers)))) + ' · ' + nbw(digits(secs.toFixed(1)) + '&nbsp;ث'))) + '</span>';
     if (posEl) { posEl.textContent = myPlace + '/' + totalRacers; if (elimMode) posEl.style.display = 'none'; }
     if (timeEl) { timeEl.textContent = fmtTime(secs); if (elimMode) timeEl.style.display = 'none'; }
     if (arrowEl) arrowEl.style.display = 'none';
@@ -1199,7 +1199,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       });
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
       if (!elimMode && still.length) {
-        lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
+        /* b865 (مينا): كارت الخسارة كان بيقول «المركز ١ من ٤» و«لسه بيسابقوا» في نفس الوقت —
+           اللاعب مش عارف كسب ولا خسر. في الخسارة مفيش سطر «لسه بيسابقوا». */
+        if (!dnf) lines.push(isEn() ? 'Still racing:' : 'لسه بيسابقوا:');
         for (let i2 = 0; i2 < still.length; i2++) lines.push('&nbsp;&nbsp;' + iso(digits(finishOrder.length + 1 + i2)) + '. ' + nmOf(still[i2].id));
       }
       if (newRecord) lines.push('<span style="color:#7ee0ff;font-weight:800">' + (isEn() ? 'New record!' : 'رقم جديد!') + '</span>');

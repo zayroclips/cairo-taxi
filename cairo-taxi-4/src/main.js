@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b864';
+const BUILD = 'b865';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2155,7 +2155,7 @@ function stuckWatch(dt) {
   try {
     const gas = !!(input && ((input.gas || 0) > 0.1 || (input.throttle || 0) > 0.1));
     const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
-    if (!gas || sp > 1 / 3.6) { stuckT = 0; return; }
+    if (!gas || sp > 1 / 3.6) { stuckT = 0; stuckHintShown = false; return; }
     stuckT += dt;
     /* b859 (مينا): نزحة النص متر مش كفاية لما العربية تتحشر فعلًا (رصيف/ركن/كولایدر).
        لو البنزين مضغوط ٦ ثواني كاملة والسرعة صفر — إنقاذ كامل لأقرب أسفلت فاضي. */
@@ -2169,8 +2169,9 @@ function stuckWatch(dt) {
       }
     }
     /* b860 (مينا): غاز مضغوط والسرعة صفر من غير أي تفسير — نقول للاعب إن الحل ريفرس. */
-    if (stuckT >= 2 && stuckT < 3) {
-      if (hud && hud.toast) hud.toast('مش قادر تطلع — ارجع لورا', 1500, 'warn', 'blocked');
+    if (stuckT >= 2 && !stuckHintShown) {
+      stuckHintShown = true;
+      if (hud && hud.toast) hud.toast('مش قادر تطلع — ارجع لورا', 2000, 'warn', 'blocked');
     }
     if (stuckT < 3) return;
     stuckT = 0;
@@ -2193,7 +2194,7 @@ function stuckWatch(dt) {
 /* b817 (الإدارة): السواقة على الرصيف كانت ببلاش — ٦٥ كم/س على الرصيف من غير أي إشارة.
    مفيش غرامة (قرار المالك)، بس نفس سلوك «رجّعتك للطريق»: تحذير أول ما تطلع،
    ولو فضلت على الرصيف ٦ ثواني بنرجّعك للطريق زي الإنقاذ العادي. */
-let kerbStuckT = 0, kerbOffT = 0, kerbWarnAt = -1e9;
+let kerbStuckT = 0, kerbOffT = 0, kerbWarnAt = -1e9, stuckHintShown = false;
 function offRoadway(x, z) {
   try {
     let best = null;
