@@ -513,7 +513,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   try {
     const bm = models['bus'];
     if (bm && bm.trim) {
-      const PX = 6, PZ = -90, RY = Math.PI;
+      /* b968 (الإدارة/مينا): الباص كان على x = 6 — **جوّه حارة السواقة بالحرف** (الأسفلت
+         من −١٢ لـ+١٢ وحارات المرور على ±٦ و±١٠٫٤٥)، فالعربية بتخبط فيه على ٨٠ كم/س.
+         اتنقل لجانب الرصيف على x = ١١٫٥ (الحارة اليمين فاضية للاعب). */
+      const PX = 11.5, PZ = -90, RY = Math.PI;
       const q = { x: 0, y: Math.sin(RY / 2), z: 0, w: Math.cos(RY / 2) };
       const node = new Mesh('parkedBus', scene);
       node.position.set(PX, 0, PZ);
