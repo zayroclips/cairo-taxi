@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b865';
+const BUILD = 'b866';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1468,25 +1468,9 @@ async function boot() {
       return { samples, total: list.length, bad: bad.length, unlabelled: unlabelled.length, ready: bad.length === 0, list: list.slice(0, 40) };
     },
     /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
-    collidersNear: (x, z, r) => {
-      const out = [];
-      try {
-        world.forEachCollider((c) => {
-          try {
-            const t = c.translation();
-            const d = Math.hypot(t.x - x, t.z - z);
-            if (d > (r || 12)) return;
-            const b = c.parent ? c.parent() : null;
-            const fixed = !!(b && b.isFixed && b.isFixed());
-            let he = null;
-            try { const s2 = c.shape; if (s2 && s2.halfExtents) he = [+s2.halfExtents.x.toFixed(1), +s2.halfExtents.y.toFixed(1), +s2.halfExtents.z.toFixed(1)]; } catch (e) {}
-            out.push({ name: colliderNames.get(c.handle) || '?', x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), d: +d.toFixed(1), fixed, sensor: !!(c.isSensor && c.isSensor()), he });
-          } catch (e) {}
-        });
-      } catch (e) { return { err: String(e).slice(0, 120) }; }
-      out.sort((a, b) => a.d - b.d);
-      return out.slice(0, 24);
-    },
+    /* b866 (مينا): كانت فيه نسخة تانية من collidersNear بتفلتر بالمسافة للمركز بس،
+       فكانت عمياء عن الأجسام الطويلة (حواجز ٢٤ متر). بقت نفس physNear بالظبط. */
+    collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
     pedsHeroInfo: () => {
       if (!peds || !peds.heroes) return [];
       let cp = null, hd = 0;
