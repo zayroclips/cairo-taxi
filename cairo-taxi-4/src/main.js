@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b845';
+const BUILD = 'b846';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1438,6 +1438,7 @@ async function boot() {
                 if (/^(ground|road|sidewalk|kerb)$/i.test(nm)) return;
                 if (/^trafficCar/i.test(nm)) return;
                 if (/^parkedBus$/i.test(nm)) return;
+                if (/^race rival/i.test(nm)) return;   // b846 (المالك): الخصوم على الحلبة بالمفروض — مش عيب
                 /* b845: المهم مش المسافة للمركز — المهم **الخلوص**: أقرب وش للمصادم للخط.
                    عربية بعرض ١٫٩م (نص ٠٫٩٥) + هامش ٠٫٥ = أي خلوص أقل من ١٫٥م يعتبر على الخط. */
                 let he = 0;
