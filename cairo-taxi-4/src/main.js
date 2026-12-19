@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b877';
+const BUILD = 'b878';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2262,7 +2262,7 @@ function kerbWatch(dt) {
        كل ما تلمس رصيف عند تقاطع — فمستحيل تسيب الشارع وتوصل بوابة تانية.
        بقى: **الرجوع بس لما العربية تكون واقفة فعلًا** (أقل من ٣ كم/س) لمدة ٤ ثواني متواصلة.
        أي حركة (حتى ٤ كم/س) بتصفّر العدّاد — فاللف والمناورة على الرصيف مسموحين. */
-    if (kerbOffT > 6 && spNow < 3 || kerbStuckT >= 4) {
+    if (kerbOffT > 6 && spNow < 3 || kerbStuckT >= 8) {
       kerbOffT = 0; kerbStuckT = 0;
       if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} }
       if (hud && hud.toast) hud.toast('رجّعتك للطريق', 2400, 'warn', 'kerbback');
