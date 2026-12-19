@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تاكسي القاهرة | Cairo Taxi</title>
+<meta name="description" content="تاكسي القاهرة — اللعبة قيد التطوير. Cairo Taxi — the game is under development.">
+<meta name="theme-color" content="#0d0f14">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  @font-face{font-family:Cairo;src:url('cairo-arabic-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
+  @font-face{font-family:Cairo;src:url('cairo-arabic-700-normal.woff2') format('woff2');font-weight:700;font-display:swap}
+  :root{--y:#f5c518;--y2:#ffd84d;--ink:#0d0f14;--card:#151922;--line:rgba(245,197,24,.22);--txt:#e9edf3;--dim:#9aa3b0}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    background:
+      radial-gradient(120% 90% at 50% -10%, rgba(245,197,24,.14), transparent 60%),
+      radial-gradient(90% 70% at 50% 110%, rgba(245,197,24,.07), transparent 65%),
+      var(--ink);
+    color:var(--txt);
+    font-family:Cairo,system-ui,-apple-system,'Segoe UI',sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px);
+    min-height:100dvh;
+  }
+  .card{
+    width:100%;max-width:460px;text-align:center;
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0)) ,var(--card);
+    border:1px solid var(--line);border-radius:22px;
+    padding:34px 24px 26px;
+    box-shadow:0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .badge{
+    width:74px;height:74px;margin:0 auto 18px;border-radius:20px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(160deg,var(--y2),var(--y));
+    box-shadow:0 10px 26px rgba(245,197,24,.28);
+  }
+  .badge svg{width:44px;height:44px;display:block}
+  h1{margin:0 0 6px;font-size:27px;font-weight:700;letter-spacing:.2px}
+  .en{font-size:14px;color:var(--dim);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.6px;text-transform:uppercase}
+  .rule{height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent);margin:22px 0}
+  .status{
+    display:inline-flex;align-items:center;gap:9px;
+    padding:9px 16px;border-radius:999px;
+    background:rgba(245,197,24,.1);border:1px solid var(--line);
+    color:var(--y2);font-weight:700;font-size:15px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--y);box-shadow:0 0 0 0 rgba(245,197,24,.6);animation:p 2.2s infinite}
+  @keyframes p{0%{box-shadow:0 0 0 0 rgba(245,197,24,.55)}70%{box-shadow:0 0 0 11px rgba(245,197,24,0)}100%{box-shadow:0 0 0 0 rgba(245,197,24,0)}}
+  p{margin:18px 0 0;line-height:1.85;font-size:15.5px;color:#cfd6e0}
+  p.en-line{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:13.5px;color:var(--dim);line-height:1.7;margin-top:10px;direction:ltr}
+  footer{margin-top:24px;font-size:12px;color:#6f7783;letter-spacing:2px;font-family:system-ui,sans-serif}
+  @media (prefers-reduced-motion:reduce){.dot{animation:none}}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#0d0f14" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 13.5h18M5.5 13.5 7 8.2A2 2 0 0 1 8.9 6.8h6.2a2 2 0 0 1 1.9 1.4l1.5 5.3"/>
+        <path d="M4.2 13.5h15.6a1.7 1.7 0 0 1 1.7 1.7v2.4a1 1 0 0 1-1 1h-1.6a1 1 0 0 1-1-1v-.7H6.1v.7a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1v-2.4a1.7 1.7 0 0 1 1.7-1.7Z"/>
+        <circle cx="7.2" cy="16.1" r=".9" fill="#0d0f14" stroke="none"/>
+        <circle cx="16.8" cy="16.1" r=".9" fill="#0d0f14" stroke="none"/>
+        <path d="M10.2 9.7h3.6"/>
+      </svg>
+    </div>
+    <h1>تاكسي القاهرة</h1>
+    <div class="en">Cairo Taxi</div>
+    <div class="rule"></div>
+    <div class="status"><span class="dot"></span> اللعبة قيد التطوير</div>
+    <p>النسخة الجديدة لسه بتتبني. هنعلن هنا أول ما تكون جاهزة للعب.</p>
+    <p class="en-line">The new version is still being built. This page will open the game as soon as it is ready to play.</p>
+    <footer>ZAYRO</footer>
+  </main>
+</body>
+</html>
