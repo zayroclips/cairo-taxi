@@ -1,6 +1,32 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<script>
+/* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
+   بيتقرأ من __ct4.errors() أو من المفتاح ct4.errlog.v1. مش بيظهر للاعب. */
+(function () {
+  var KEY = 'ct4.errlog.v1', MAX = 20;
+  function rec(kind, msg, extra) {
+    try {
+      var arr = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (!Array.isArray(arr)) arr = [];
+      arr.push({ t: new Date().toISOString(), kind: kind, msg: String(msg || '').slice(0, 300), where: String(extra || '').slice(0, 200), build: (document.documentElement.getAttribute('data-build') || '') });
+      if (arr.length > MAX) arr = arr.slice(arr.length - MAX);
+      localStorage.setItem(KEY, JSON.stringify(arr));
+    } catch (e) {}
+  }
+  window.addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.src || t.href)) rec('resource', (t.src || t.href), t.tagName);
+    else rec('error', (e && e.message) || 'unknown', (e && e.filename ? e.filename + ':' + e.lineno : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    rec('rejection', (r && (r.message || r)) || 'unknown', (r && r.stack ? String(r.stack).split('\n')[1] || '' : ''));
+  });
+  window.__ct4Errors = function () { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+})();
+</script>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="favicon.ico" sizes="any">
