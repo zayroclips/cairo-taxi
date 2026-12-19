@@ -1502,9 +1502,13 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         if (!(gateDistRef < Infinity) || dd < gateDistRef - 2) { gateDistRef = dd; noProgAt = elapsed; }
       }
     } catch (e) {}
-    if (elapsed - noProgAt > 60) { fail('nogate'); return; }
+    /* b900 (الإدارة): كان بيقفل السباق لو مفيش بوابة اتعدت ٦٠ ث. اتشال — اللاعب يكمّل،
+       ولو واقف ٤٥ ث بيطلع له زرار «إنهاء السباق» بدل القفل الأوتوماتيكي. */
+    // (no-gate auto-fail removed in b900)
     if (elapsed > 300) { fail('timeout'); return; }
-    if (!paxMode && !elimMode && firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
+    /* b900 (الإدارة/مينا): كان بيقطع اللاعب لما الطليعة تخلص +٧٫٥ ث — فمينا كانت ماشية صح
+       ناحية البوابة ٨ والوقت قفل قبلها. **السباق ما يقفلش خلاص**: اللاعب يكمّل لآخر بوابة،
+       والترتيب بيتحسب بالوقت في الآخر. (البديل: زرار «إنهاء السباق» لو وقف ٤٥ ث.) */
     if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
     if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
     /* b416: كان السباق بيفضل مفتوح للأبد لو اللاعب وقف مكانه — الخصوم بيخلصوا واللاعب
