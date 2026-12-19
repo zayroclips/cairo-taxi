@@ -1315,7 +1315,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b434 (المالك): السباق الفاشل كان بيطلع «مبروك! أنت الأول» لو اللاعب فشل وهو لسه
        متصدّر — تهنئة بفوز وتحتها «مفيش جايزة» في نفس الكارت. الفشل عنوانه الفشل. */
     const elimOutCard = elimMode && (flags.reason === 'elim' || flags.reason === 'lapped');
-    const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء') : dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
+    /* b899 (الإدارة/مينا): كارت النهاية كان بيكتب «مفيش جايزة» وتحته ترتيب أربعة كامل —
+       مش مفهوم. السبب بيتكتب في سطر تحته؛ العنوان بقى «السباق خلص». */
+    const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء') : dnf ? (isEn() ? 'Race over' : 'السباق خلص') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
       ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate crossed', wrecked: 'Your car was wrecked' }
