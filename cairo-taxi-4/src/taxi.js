@@ -110,7 +110,12 @@ export class Taxi {
         const sy = S.height / h;
         base.scaling.set(S.width / w, sy, S.length / l);
         base.parent = root;
-        base.position.set(0, -mn.y * sy, 0);
+        /* b967 (الإدارة): الموديل كان واقف **٠٫١٩٦ م فوق الأسفلت** — أقل نقطة في ميش الـGLB
+           (العجل) كانت على y = ٠٫٢٠٦ والأسفلت عند ٠٫٠١، يعني العجل مش ملامس للأرض،
+           وأول حاجة بتبان إنها بتلمس الرصيف هي الشاسيه. بنزّل **الميش نفسه** بس؛
+           الكوليدر مش بيتلمس فمفيش خطر إنه يدخل تحت الأرض. ?cardrop=0 يرجّعه للفحص. */
+        const DROP = (() => { try { const v = new URLSearchParams(location.search).get('cardrop'); return v === null ? 0.196 : Math.max(0, +v || 0); } catch (e) { return 0.196; } })();
+        base.position.set(0, -mn.y * sy - DROP, 0);
         base.isPickable = false;
         base.receiveShadows = false;
         this.glbBody = base;
@@ -126,7 +131,7 @@ export class Taxi {
             const gy = (mx.y - mn.y) * 0.58 * (S.height / h);
             for (const g of (this.brakeGlows || [])) {
               g.position.x = g.position.x > 0 ? 0.44 : -0.44;
-              g.position.y = gy;
+              g.position.y = gy - DROP;
               g.position.z = zRear + 0.012;
               g.scaling.set(0.70, 0.78, 1);
             }
@@ -194,8 +199,8 @@ export class Taxi {
           if (rd[0] && rd[1]) {
             const topY = (mx.y - mn.y) * (S.height / h);
             const midZ = (mx.z + mn.z) / 2 * (S.length / l);
-            rd[0].setEnabled(true); rd[0].position.set(0, topY + 0.075, midZ);
-            rd[1].setEnabled(true); rd[1].position.set(0, topY + 0.005, midZ);
+            rd[0].setEnabled(true); rd[0].position.set(0, topY + 0.075 - DROP, midZ);
+            rd[1].setEnabled(true); rd[1].position.set(0, topY + 0.005 - DROP, midZ);
           }
         } catch (e) {}
         /* b965: الدهان كان بيبان بلاستيك مصبوب — roughness أعلى شوية وانعكاس بيئة أهدى. */
