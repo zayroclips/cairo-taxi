@@ -102,6 +102,7 @@
 }
 </style>
 <meta name="ct4-rapier" content="__CT4_RAPIER_WASM__">
+  <link rel="preload" as="fetch" href="__CT4_RAPIER_WASM__" fetchpriority="high">
 <meta name="theme-color" content="#0d1117">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>تاكسي القاهرة 4.0</title>
@@ -1089,7 +1090,7 @@ function ct4Load() {
   var B = '__CT4_BUILD__';
   var started = false;
   var stale = false, doneChecking;
-  var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
+  var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
   /* b916: اسم ملف الـwasm من الميتا عشان اللوبي الخفيف يبدأ تنزيله بالتوازي مع
      باندل المدينة أول ما اللاعب يختار وضعه (من غير توكن زيادة في القالب). */
   try { var _wm = document.querySelector('meta[name="ct4-rapier"]'); window.__CT4_WASM = _wm ? _wm.getAttribute('content') : null; } catch (e) {}

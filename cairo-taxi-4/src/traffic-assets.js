@@ -130,11 +130,17 @@ export function createTrafficAssets(scene,compact){
          بترجع للموديل المدمج اللي كان شغال أصلاً، ومفيش أي فرق في اللعب. */
       /* b918: مفيش «أقرب N» خلاص — أي عربية تدخل النطاق بتاخد موديلها مرة واحدة
          وتفضل بيه. النطاق أقصر على الموبايل عشان المثلثات. */
+      /* b942: مفيش تحميل موديلات قبل أول فريم ولا قبل ٤ ث بعد الجاهزية — كانت
+         بتاكل ١–٢ ميجا من شبكة اللاعب في نفس نافذة البوت. وموديل واحد كل ١٫٥ ث. */
+      const _readyAt = window.__ct4ReadyAt || (window.__ct4Ready ? (window.__ct4ReadyAt = performance.now()) : 0);
+      if (!_readyAt || performance.now() - _readyAt < 4000) return;
+      const _now = performance.now();
+      if (_now - (window.__ct4ModelGateAt || 0) < 1500) return;
       const R = compact ? 55 : 130, R2 = R * R;
       for (const c of cars) {
         if (!c.visible || states.has(c)) continue;
         const dx = c.node.position.x - p.x, dz = c.node.position.z - p.z;
-        if (dx * dx + dz * dz < R2) attach(c);
+        if (dx * dx + dz * dz < R2) { attach(c); window.__ct4ModelGateAt = _now; break; }
       }
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)

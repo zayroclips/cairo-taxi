@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b938';
+const BUILD = 'b943';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1167,11 +1167,15 @@ async function boot() {
     try { jobs && jobs.update && jobs.update(0); } catch (e) {}
   });
   window.ct4PaintIntroLanguage?.();
-  /* b919: التاكسي لازم يبقى الموديل الواقعي من أول فريم — بنستنى تحميله (بحد أقصى ١٠ ث
-     عشان شبكة بطيئة ما تعلّقش اللعبة). لو فشل، الجسم القديم بيفضل مخفي (مفيش صندوق). */
-  try { await Promise.race([taxi && taxi.modelReady, new Promise((r) => setTimeout(r, 10000))]); } catch (e) {}
+  /* b942 (الإدارة): مبنستناش موديل التاكسي الحقيقي قبل أول فريم — ٦٠٠ كيلو على 3G
+     كانت بتأخّر اللعب. اللاعب بيشوف التاكسي المبدئي (موديل اللعبة المرسوم، مش صندوق)
+     وأول ما الموديل يوصل بيتحول مكانه. */
+  try { window.__ct4ModelSwapAt = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => { if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} } }); } catch (e) {}
   window.ct4BootPhase?.('ready');
-  window.__ct4Ready = true;   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
+  window.__ct4Ready = true;
+  try { window.__ct4ReadyAt = performance.now(); } catch (e) {}
+  /* b939: زمن البوت الكامل من أول طلب لحد الجاهزية — عشان نقيس الفرق بالأرقام */
+  try { if (window.__ct4Boot) window.__ct4Boot.bootMs = Math.round(performance.now()); } catch (e) {}   /* b461: علامة إن التحميل خلص — context lost بعدها مش خطأ تحميل */
   /* b576 (مينا): الشريط كان بيقف على ٥٩٪ والشاشة تتشال وهو ناقص. بقى بيكمّل لـ١٠٠٪
      مع «جاهز!» ويستنى ٤٥٠ مللي قبل ما الغلاف يختفي. */
   stopBootTicker();
@@ -2022,6 +2026,7 @@ async function boot() {
       tri: glFrames ? Math.round(glTri / glFrames) : 0,
       frames: glFrames, fps: Math.round(fpsLast || 0),
       perfLevel, tier: qTier, shadows: !!(scene && scene.shadowsEnabled),
+      bootMs: (window.__ct4Boot && window.__ct4Boot.bootMs) || null, modelSwapAt: window.__ct4ModelSwapAt || null,
       trafficHalf: !!window.__ct4TrafficHalf, detailK: (window.__ct4DetailK === undefined ? 2 : window.__ct4DetailK),
     }),
     trafficProbe: () => {
