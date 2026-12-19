@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b951';
+const BUILD = 'b952';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3263,14 +3263,21 @@ function simplifyMaterials() {
   return n;
 }
 
-/* b949 (الإدارة — شكوى المالك «العربيات كرتونية»): على الموبايل كان بيتم إطفاء الـIBL
-   وتحويل كل مواد الـGLB لـStandard (b438، قرار أداء)، فالعربيات بقت مطفية بلا انعكاسات
-   ولا خرائط normal/roughness. هنا بنرجّع الانعكاسات **للعربيات بس** (مواد موسومة keepPBR)
-   عبر reflectionTexture خاص بالمادة — من غير ما نشغّل IBL على المشهد كله.
-   خلف فلاج QA ?pbrcars=1 لحد ما يتقاس الأثر على الأداء. */
-const CAR_PBR = (() => { try { return new URLSearchParams(location.search).get('pbrcars') === '1'; } catch (e) { return false; } })();
+/* b949/b952 (الإدارة — شكوى المالك «العربيات كرتونية»): على الموبايل كان بيتم إطفاء
+   الـIBL وتحويل كل مواد الـGLB لـStandard (b438، قرار أداء)، فالعربيات بقت مطفية بلا
+   انعكاسات ولا خرائط normal/roughness — ده كان السبب الحقيقي للشكل الكرتوني، مش الموديل.
+   b952: الانعكاسات بقت **افتراضية** للتاكسي + أقرب عربيتين مرور بس (٣ مواد)، مش للمشهد
+   كله — الانعكاس بيتحط على المادة نفسها مش IBL عام. للإطفاء: ?pbrcars=0 · للكل: ?pbrcars=all */
+const CAR_PBR_MODE = (() => {
+  try {
+    const v = new URLSearchParams(location.search).get('pbrcars');
+    if (v === '0') return 'off';
+    if (v === 'all') return 'all';
+    return 'near';
+  } catch (e) { return 'near'; }
+})();
 function carEnvPass() {
-  if (!CAR_PBR || !envTex) return 0;
+  if (CAR_PBR_MODE === 'off' || !envTex) return 0;
   let n = 0;
   const seen = new Set();
   const apply = (m) => {
@@ -3283,16 +3290,38 @@ function carEnvPass() {
       n++;
     } catch (e) {}
   };
+  const applyMesh = (mesh) => {
+    if (!mesh) return;
+    const mm = mesh.material;
+    if (Array.isArray(mm)) for (const x of mm) apply(x); else apply(mm);
+  };
   try {
-    /* الموسومة keepPBR + أي مادة على ميش عربية (تاكسي/مرور) — التاكسي مادته بتتحمّل
-       بعد التوقيتات الأولى، فالمشي على الميشات بيضمن إنها تتغطى في أي وقت. */
-    for (const m of scene.materials) if (m && m.metadata && m.metadata.keepPBR) apply(m);
-    for (const mesh of scene.meshes) {
-      if (!mesh || !mesh.isEnabled || !mesh.isEnabled()) continue;
-      const nm = mesh.name || '';
-      if (!/taxiGLB|trafficGLB|trafficCar/i.test(nm)) continue;
-      const mm = mesh.material;
-      if (Array.isArray(mm)) for (const x of mm) apply(x); else apply(mm);
+    if (CAR_PBR_MODE === 'all') {
+      for (const m of scene.materials) if (m && m.metadata && m.metadata.keepPBR) apply(m);
+      return n;
+    }
+    /* تاكسي اللاعب + أقرب عربيتين مرور */
+    const taxiMesh = scene.meshes.find((m) => m && /taxiGLB/.test(m.name || ''));
+    applyMesh(taxiMesh);
+    let px = null;
+    try { px = taxiMesh ? taxiMesh.getAbsolutePosition() : null; } catch (e) {}
+    const cars = (traffic && traffic.cars) ? traffic.cars.filter((c) => c && c.node && (!c.node.isEnabled || c.node.isEnabled())) : [];
+    if (cars.length) {
+      const list = cars.map((c) => {
+        let d = 0;
+        try {
+          const p = c.node.getAbsolutePosition ? c.node.getAbsolutePosition() : c.node.position;
+          d = px ? Vector3.DistanceSquared(p, px) : 0;
+        } catch (e) {}
+        return { c, d };
+      }).sort((a, b) => a.d - b.d).slice(0, 2);
+      for (const { c } of list) {
+        try {
+          const kids = c.node.getChildMeshes ? c.node.getChildMeshes(false) : [];
+          for (const k of kids) applyMesh(k);
+          if (!kids.length) applyMesh(c.node);
+        } catch (e) {}
+      }
     }
   } catch (e) {}
   return n;
