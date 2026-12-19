@@ -177,6 +177,26 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
      بيتصفّر بتغيير ساعة الجهاز؛ والنافذة كمان بتحسب أي طابع زمني في المستقبل (ساعة رجعت
      لورا) على إنه «حصل حالًا»، فالرجوع لورا مابيفتحش السباق. */
   const WINDOW_MS = RACE_CFG.rewards.cap.windowMs, FULL_RACES = RACE_CFG.rewards.cap.starts, KEEP_STAMPS = 12;
+  /* b852 (المالك): «محاولة إضافية» — بعد ما الـ٥ يخلصوا اللاعب يقدر ياخد لحد ٣ محاولات
+     زيادة في نفس اليوم، من غير ما يمسح أي حاجة. الحد اليومي بيفضل موجود كفكرة رجوع يومي. */
+  const EXTRA_KEY = 'race.extra', EXTRA_MAX = 3;
+  function extrasToday() {
+    try {
+      const raw = localStorage.getItem(saveKey(EXTRA_KEY));
+      if (!raw) return 0;
+      const o = JSON.parse(raw);
+      const today = new Date().toDateString();
+      return (o && o.day === today && Number.isFinite(o.n)) ? o.n : 0;
+    } catch (e) { return 0; }
+  }
+  function addExtra() {
+    const n = extrasToday();
+    if (n >= EXTRA_MAX) return { ok: false, n, max: EXTRA_MAX };
+    try { localStorage.setItem(saveKey(EXTRA_KEY), JSON.stringify({ day: new Date().toDateString(), n: n + 1 })); } catch (e) {}
+    syncAttempts();
+    return { ok: true, n: n + 1, max: EXTRA_MAX };
+  }
+  const raceCap = () => FULL_RACES + extrasToday();
   /* b421 (خطة كلود ٩٫٥): تعزية الفشل — عدد البوابات × ٣ بحد أقصى ٢١، في أول محاولتين
      فشل خلال نافذة ٦ ساعات، وبدون ميداليات. */
   const FAIL_KEY = 'race.fails';
@@ -575,7 +595,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const y = anchor.z >= 0 && anchor.z <= 1 ? rect.top + anchor.y / h * rect.height : rect.top + rect.height * 0.45;
       const arrowX = Math.round(Math.max(28, Math.min(innerWidth - 28, x)));
       arrowEl.style.left = arrowX + 'px';
-      arrowEl.style.top = Math.round(Math.max(132, Math.min(innerHeight * .65, y - 23))) + 'px';
+      /* b852 (المالك): السهم كان واقف فوق عداد السرعة («٠ كم/س»). اترفع ٤٧ بكسل لفوق
+         وسقفه بقى ٥٨٪ من الشاشة عشان يبقى في مساحة فاضية. */
+      arrowEl.style.top = Math.round(Math.max(126, Math.min(innerHeight * .58, y - 70))) + 'px';
       arrowGlyph.style.transform = 'rotate(' + arrowDeg + 'deg)';
       /* b849 (المالك/مينا): السهم كان بيبان بس وقت ما تتوه واللافتة كانت بتقول «ارجع للمسار»
          من غير اتجاه ولا مسافة. بقى مؤشر دايم: البوابة الجاية + المسافة + الاتجاه
@@ -788,20 +810,26 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
 
   /* b422: «محاولة ١/٣» جنب زر السباق — بيتحدّث عند البداية والنهاية والخروج. */
   function syncAttempts() {
-    try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), FULL_RACES); } catch (e) {}
+    try { if (hud && hud.setRaceAttempts) hud.setRaceAttempts(racesToday(), raceCap()); } catch (e) {}
   }
   function start(nLaps, mode, force) {
     /* b422 (طلب المالك): المحاولة بتتعد عند GO، والرابعة بتتمنع — مش خصم ٣٠٪. */
     /* b704: تحدي الزمن مسموح بعد حد المحاولات — مابيدفعش جايزة مركز أصلًا (ttMode). */
-    if (!force && racesToday() >= FULL_RACES) {
+    if (!force && racesToday() >= raceCap()) {
       /* b699 (خطة كلود #6): بدل «تعال بعدين» — عدّاد للسباق الجاي + عرض تحدي الزمن بضغطة. */
       try {
         if (hud && hud.toast) {
           const lbl = nextRaceLabel();
-          const msg = isEn()
-            ? ('Next race in ' + lbl + ' — tap for Time Trial')
-            : ('سباق جاي بعد ' + lbl + ' — دوس هنا لتحدي الزمن');
-          hud.toast(msg, 6000, 'warn', 'racecap', () => { try { start(1, 'tt', true); } catch (e) {} });
+          const canExtra = extrasToday() < EXTRA_MAX;
+          const msg = canExtra
+            ? (isEn() ? 'Attempts used up — tap for an extra attempt' : 'المحاولات خلصت — دوس هنا لمحاولة إضافية')
+            : (isEn() ? ('Next race in ' + lbl + ' — tap for Time Trial') : ('سباق جاي بعد ' + lbl + ' — دوس هنا لتحدي الزمن'));
+          hud.toast(msg, 6500, 'warn', 'racecap', () => {
+            try {
+              if (extrasToday() < EXTRA_MAX) { addExtra(); start(1, 'circuit', true); }
+              else start(1, 'tt', true);
+            } catch (e) {}
+          });
         }
       } catch (e) {}
       syncAttempts();
@@ -1404,8 +1432,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
   /* b422: نص العدّاد اللي قايمة الوقفة بتقراه عند كل رسم. */
   function attemptsLabel() {
     const used = racesToday();
-    if (used >= FULL_RACES) return isEn() ? ' · attempts used up' : ' · المحاولات خلصت';
-    return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(FULL_RACES);
+    if (used >= raceCap()) return isEn() ? ' · attempts used up' : ' · المحاولات خلصت';
+    return (isEn() ? ' · attempt ' : ' · محاولة ') + digits(used + 1) + '/' + digits(raceCap());
   }
   syncAttempts();   // b422: العدّاد يبان من أول فتحة، مش بعد أول سباق
   /* b679: نقاط الحلبة والبوابات للعرض على الميني-ماب (قراءة بس) */

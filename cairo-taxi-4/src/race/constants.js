@@ -36,7 +36,8 @@ export const RACE_CFG = Object.freeze({
     clean: 20, perfectStart: 10, gates: { six: 15, eight: 30 }, overtake: 5, overtakeMax: 15, pb: 25, pbMinGapSec: 0.5,
     consolationPerGate: 3, consolationMax: 21, consolationPaidPerWindow: 2,
     medals: { bronze: 20, silver: 40, gold: 80, champion: 500 },
-    cap: { starts: 3, windowMs: 6 * 3600e3 },
+    /* b852 (المالك): الحد اليومي بقى ٥ بدل ٣ — ٣ كانت قاسية على لعبة بتتعلّم. */
+    cap: { starts: 5, windowMs: 6 * 3600e3 },
     antiFarm: { step: 0.15, floor: 0.4, windowMs: 24 * 3600e3 },
     minRunPar: 0.5, suspiciousPar: 0.55
   },
