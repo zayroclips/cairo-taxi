@@ -57,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b971';
+const BUILD = 'b972';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -651,15 +651,19 @@ async function boot() {
   for (const m of taxi.meshes) { if (shadowGen) shadowGen.addShadowCaster(m); m.receiveShadows = true; }
   /* b335: ظل ملامس تحت التاكسي. في b334 الكود ده كان غلط جوّه autoPilot (اللي بيشتغل
      في ?qa=1 بس) فالتاكسي مكانش ليه ظل في اللعب الحقيقي. */
-  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 4.6, height: 2.6 }, scene);
-  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.62);
+  /* b972 (الإدارة): ظل الملامس كان ٤٫٦ × ٢٫٦ (أوسع من العربية ٤٠ سم على كل جنب) وبيبان
+     كبقعة مش ظل. المقاس بقى **٤٫٤ × ١٫٨** (٥ سم زيادة على كل جنب عن جسم ٤٫٣ × ١٫٧)،
+     والتدرّج ٠٫٤ عند المركز بدل ٠٫٦٢، وارتفاع ٠٫٠١٥ فوق الأسفلت (كان ٠٫٠٣٥) عشان
+     يبان ملزوق في الأرض من غير z-fighting. */
+  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 4.4, height: 1.8 }, scene);
+  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.4);
   taxiBlobMesh.isPickable = false;
   taxiBlobMesh.alwaysSelectAsActiveMesh = true;
   taxiBlobMesh.renderingGroupId = 0;
   taxiBlobMesh.onBeforeRenderObservable.add(() => {
     const tp = taxi.root.position;
     const tq = taxi.root.rotationQuaternion;
-    taxiBlobMesh.position.set(tp.x, 0.035, tp.z);
+    taxiBlobMesh.position.set(tp.x, 0.015, tp.z);
     taxiBlobMesh.rotation.y = tq
       ? Math.atan2(2 * (tq.w * tq.y + tq.x * tq.z), 1 - 2 * (tq.y * tq.y + tq.z * tq.z))
       : (taxi.root.rotation ? taxi.root.rotation.y : 0);
