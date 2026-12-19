@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b932';
+const BUILD = 'b934';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -306,10 +306,19 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
+let boundsMsgAt = 0, boundsWasOut = false;   // b933: رسالة حدود واحدة، مرة عند الخروج بس
 let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0, raceTutPending = false, edgeStuckT = 0, edgeStuckAt = 0;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
+/* b933: بوابة واحدة لرسايل حدود المدينة — رسالة كل ١٥ ثانية بالكتير، ٣ ثواني، ومفيش رسالتين
+   ورا بعض من مسارين مختلفين (كانوا بيطلعوا فوق بعض ويقعدوا دقيقتين). */
+function boundsMsg(txt, key) {
+  const now = performance.now();
+  if (now - boundsMsgAt < 15000) return;
+  boundsMsgAt = now;
+  try { hud.warn(key, txt, 3000, 'warn'); } catch (e) {}
+}
 function menuDiv() { if (!_menuDiv) { let n = 2; try { const v = QP.get('ct4menu'); if (v !== null) { const k = Math.round(Number(v)); if (isFinite(k) && k >= 1) n = k; } } catch (e) {} _menuDiv = n; } return _menuDiv; }
 const FIXED = 1 / 60;
 
@@ -2006,6 +2015,13 @@ async function boot() {
     /* b888 (الإدارة/مينا): الأداة كانت بترجّع عربيات المرور بس — المتسابقين (kinematic)
        مش ظاهرين، فمفيش طريقة تقيس خبطة متسابق واحدة. بقوا جزء من نفس القراءة بـ
        model:'race rival' عشان يتفلتروا لوحدهم. */
+    /* b933: عدّاد حقيقي للـdraw calls والمثلثات في الفريم — الحكم على الأداء من الشاشة
+       مش من الشجرة (glDraw/glTri بيتقاسوا من نداءات WebGL نفسها). */
+    stats: () => ({
+      draw: glFrames ? Math.round(glDraw / glFrames) : 0,
+      tri: glFrames ? Math.round(glTri / glFrames) : 0,
+      frames: glFrames, fps: Math.round(fpsLast || 0),
+    }),
     trafficProbe: () => {
       const out = (traffic && traffic.cars) ? traffic.cars.map((c, i) => ({ i, model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), en: !!(c.node.isEnabled && c.node.isEnabled()), rb: !!(c.rb && c.rb.isEnabled && c.rb.isEnabled()), parked: !!c.parked })) : [];
       try { if (race && race.rivalsForQA) race.rivalsForQA().forEach((a) => out.push({ i: 'rival' + a.i, model: 'race rival', x: a.x, z: a.z, speed: a.speed, total: a.total, out: a.out, finished: a.finished })); } catch (e) {}
@@ -3735,11 +3751,12 @@ function loop() {
       const tx = cx + (nx ? nx * PUSH : 0), tz = cz + (nz ? nz * PUSH : 0);
       taxi.body.setTranslation({ x: tx, y: 1.2, z: tz }, true);
       taxi.syncVisual();
-      const nowB = Date.now();
-      if (nowB - boundsWarnAt > 4000) {
-        boundsWarnAt = nowB;
-        hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 4000, 'warn');
-      }
+      /* b933 (مينا/الإدارة): الرسالة كانت بتتعاد كل ٤ ثواني طول ما العربية على الحد،
+         وكانت تطلع مع «رجّعتك للطريق» في نفس اللحظة — فتبان شريطين وتفضل دقيقتين.
+         بقت: مرة واحدة عند الخروج (مش كل دفعة)، ٣ ثواني، وبوابة واحدة للرسالتين. */
+      if (!boundsWasOut) { boundsWasOut = true; boundsMsg(t('خارج حدود المدينة — رجّعتك جوّه'), 'bounds'); }
+    } else if (boundsWasOut) {
+      boundsWasOut = false;
     }
   }
   /* b911 (مينا): سوفت لوك عند حواجز حدود المدينة — العربية تقف بوشها في الحاجز واللاعب
@@ -3764,7 +3781,7 @@ function loop() {
       if (best) {
         const tx = Math.max(-450, Math.min(450, best.x)), tz = Math.max(-450, Math.min(450, best.z));
         try { taxi.body.setTranslation({ x: tx, y: 1.2, z: tz }, true); taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); taxi.syncVisual(); } catch (e) {}
-        try { hud.warn('bounds', isEn() ? 'Back on the road' : 'رجّعتك للطريق', 3000, 'warn'); } catch (e) {}
+        boundsMsg(isEn() ? 'Back on the road' : 'رجّعتك للطريق', 'bounds2');
       }
     }
   }
