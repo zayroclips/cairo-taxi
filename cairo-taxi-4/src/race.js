@@ -586,9 +586,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         : (absA >= 145 ? (isEn() ? 'behind' : 'ورا')
           : (arrowDeg > 0 ? (isEn() ? 'right' : 'يمين') : (isEn() ? 'left' : 'شمال')));
       arrowLabel.hidden = false;
+      /* b851: شريط فوق بيدي مسافة البوابة (١٨٩م) والسهم بيدي مسافة نقطة المسار (١٣م) —
+         رقمين مختلفين في نفس الشاشة بيربكوا. السهم بقى يقول **الاتجاه بس**، والمسافة من الشريط. */
       const label = guide.offRoute
-        ? (isEn() ? ('Back to route · ' + distM + ' m · ' + dirWord) : ('ارجع للمسار · ' + distM + ' م · ' + dirWord))
-        : (isEn() ? ('Gate ' + (idx + 1) + ' · ' + distM + ' m · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + distM + ' م · ' + dirWord));
+        ? (isEn() ? ('Back to route · ' + dirWord) : ('ارجع للمسار · ' + dirWord))
+        : (isEn() ? ('Gate ' + (idx + 1) + ' · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + dirWord));
       if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
       arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
