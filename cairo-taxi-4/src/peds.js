@@ -114,8 +114,9 @@ export class Pedestrians {
       neck: mk('pNeck', () => cyl('nk', 0.09, 0.095, 0.105, 6), skinMat),
       head: mk('pHead', () => MeshBuilder.CreateSphere('h', { diameter: 0.222, segments: 8 }, scene), skinMat),
       hair: mk('pHair', () => ellip('ha', 0.238, 0.175, 0.242, 8), hairMat),
-      upperL: mk('pUpL', () => cyl('ul', UPPER_ARM, 0.105, 0.088, 6), clothMat),
-      upperR: mk('pUpR', () => cyl('ur', UPPER_ARM, 0.105, 0.088, 6), clothMat),
+      /* b812 (مينا): قطر أعلى العضد ١٠٥ → ١٢٢ مم — يقفل الفراغ الرفيع تحت الإبط */
+      upperL: mk('pUpL', () => cyl('ul', UPPER_ARM, 0.122, 0.088, 6), clothMat),
+      upperR: mk('pUpR', () => cyl('ur', UPPER_ARM, 0.122, 0.088, 6), clothMat),
       foreL: mk('pFoL', () => cyl('fl', FORE_ARM, 0.086, 0.070, 6), clothMat),
       foreR: mk('pFoR', () => cyl('fr', FORE_ARM, 0.086, 0.070, 6), clothMat),
       handL: mk('pHaL', () => ellip('hl', 0.082, 0.105, 0.062, 6), skinMat),
