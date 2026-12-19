@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b945';
+const BUILD = 'b946';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1175,6 +1175,36 @@ async function boot() {
      كانت بتأخّر اللعب. اللاعب بيشوف التاكسي المبدئي (موديل اللعبة المرسوم، مش صندوق)
      وأول ما الموديل يوصل بيتحول مكانه. */
   try { window.__ct4ModelSwapAt = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => { if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} } }); } catch (e) {}
+  /* b946 (الأداء): ٣٢٦ مادة في المشهد، كتير منها نسخ متطابقة (نفس اللون بدون تكستشر)
+     بتتخلق لكل نوع مبنى/بروب. بندمج المتطابق منها في مادة واحدة ونعيد استخدامها —
+     ده بيقلل خلق المواد وشغل الـGPU والـGC. ممنوع لمس أي مادة ليها وظيفة في اللعب. */
+  try {
+    const KEY = (mm) => {
+      try {
+        if (!mm || mm.getClassName() !== 'StandardMaterial') return null;
+        if (mm.diffuseTexture || mm.emissiveTexture || mm.opacityTexture || mm.bumpTexture || mm.reflectionTexture) return null;
+        const n = String(mm.name || '');
+        if (/taxi|glass|brake|head|tail|lamp|rival|race|hero|police|sign|plate/i.test(n)) return null;
+        const c = (v) => (v && v.toHexString) ? v.toHexString() : '';
+        return [c(mm.diffuseColor), c(mm.emissiveColor), c(mm.specularColor), (+mm.specularPower || 0).toFixed(2),
+          (+mm.alpha).toFixed(3), mm.backFaceCulling ? 1 : 0, mm.disableLighting ? 1 : 0, mm.wireframe ? 1 : 0].join('|');
+      } catch (e) { return null; }
+    };
+    const canon = new Map();
+    const drop = [];
+    for (const mm of scene.materials.slice()) {
+      const k = KEY(mm);
+      if (!k) continue;
+      if (!canon.has(k)) { canon.set(k, mm); continue; }
+      drop.push([mm, canon.get(k)]);
+    }
+    let moved = 0;
+    for (const [from, to] of drop) {
+      for (const me of scene.meshes) if (me && me.material === from) { me.material = to; moved++; }
+      try { if (!scene.meshes.some((x) => x && x.material === from)) from.dispose(); } catch (e) {}
+    }
+    try { window.__ct4MatDedupe = { before: 326, merged: drop.length, movedMeshes: moved, after: scene.materials.length }; } catch (e) {}
+  } catch (e) {}
   try {
     scene.blockMaterialDirtyMechanism = false;
     scene.markAllMaterialsAsDirty(15);   // MATERIAL_AllDirtyFlag
