@@ -1317,7 +1317,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const elimOutCard = elimMode && (flags.reason === 'elim' || flags.reason === 'lapped');
     /* b899 (الإدارة/مينا): كارت النهاية كان بيكتب «مفيش جايزة» وتحته ترتيب أربعة كامل —
        مش مفهوم. السبب بيتكتب في سطر تحته؛ العنوان بقى «السباق خلص». */
-    const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء') : dnf ? (isEn() ? 'Race over' : 'السباق خلص') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
+    /* b909 (الإدارة): لما الجولة تخلص بالتدمير، العنوان يقول «العربية اتدمرت» مش «خرجت». */
+    const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء')
+      : (dnf && flags.reason === 'wrecked') ? (isEn() ? 'Your car was wrecked' : 'العربية اتدمرت')
+      : dnf ? (isEn() ? 'Race over' : 'السباق خلص') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
       ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate crossed', wrecked: 'Your car was wrecked' }
@@ -1330,7 +1333,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b661: سطر المركز+الوقت أصغر وnowrap، والوحدة مربوطة بالرقم — كانت بتنزل سطر لوحدها. */
     if (big) big.innerHTML = heading + '<br><span style="font-size:.62em;font-weight:700;white-space:nowrap">' + (isEn()
       ? ((dnf ? 'DNF' : nbw('P' + myPlace + ' / ' + totalRacers)) + ' · ' + nbw(secs.toFixed(1) + '&nbsp;s'))
-      : ((dnf ? 'خرجت' : ('المركز ' + nbw(digits(myPlace)) + ' من ' + nbw(digits(totalRacers)))) + ' · ' + nbw(digits(secs.toFixed(1)) + '&nbsp;ث'))) + '</span>';
+      : ((dnf ? ((flags.reason === 'wrecked') ? '' : (isEn() ? 'out' : 'خرجت')) : ('المركز ' + nbw(digits(myPlace)) + ' من ' + nbw(digits(totalRacers)))) + ' · ' + nbw(digits(secs.toFixed(1)) + '&nbsp;ث'))) + '</span>';
     if (posEl) { posEl.textContent = myPlace + '/' + totalRacers; if (elimMode) posEl.style.display = 'none'; }
     if (timeEl) { timeEl.textContent = fmtTime(secs); if (elimMode) timeEl.style.display = 'none'; }
     if (arrowEl) arrowEl.style.display = 'none';
@@ -1346,7 +1349,10 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         rowNo++;   // b903 (مينا): اللاعب بقى داخل الجدول دايمًا — كان بيتشال في الخسارة
         const t = finishTimes[id];
         const out = elimMode ? elimHistory.find((entry) => entry.out === id) : null;
-        const suffix = out ? (isEn() ? ` · out on lap ${out.lap}` : ` · خرج في اللفة ${out.lap}`) : (!elimMode && typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : '');
+        /* b909 (مينا): متسابق خلّص من غير وقت مسجّل كان بيطلع من غير أي حاجة — بقى «خلص». */
+        const suffix = out ? (isEn() ? ` · out on lap ${out.lap}` : ` · خرج في اللفة ${out.lap}`)
+          : (!elimMode && typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1)) + ' ث')
+            : (elimMode ? '' : (isEn() ? ' · finished' : ' · خلص')));
         lines.push(iso(digits(rowNo)) + '. ' + nmOf(id) + suffix);
       });
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);

@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b908';
+const BUILD = 'b909';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2521,7 +2521,9 @@ function showRaceTut() {
   try { window.__ct4TutLog = (window.__ct4TutLog || []); window.__ct4TutLog.push('created@' + Math.round(performance.now())); } catch (e) {}
   const done = (why) => { try { window.__ct4TutLog.push('removed:' + why + '@' + Math.round(performance.now())); } catch (e) {} try { localStorage.setItem('ct4.racetut', '1'); } catch (e) {} try { el.remove(); } catch (e) {} };
   el.querySelector('#raceTutOk').addEventListener('click', () => done('click'));
-  setTimeout(() => { if (document.getElementById('raceTut')) done('timeout'); }, 20000);
+  /* b909 (مينا): كان بيختفي لوحده بعد ٢٠ ث قبل ما اللاعب يقراه. بقى يفضل لحد
+     «فهمت» أو لحد ما اللاعب يبدأ يسوق (سرعة > ٣ كم/س) — مش بالوقت. */
+  window.__ct4TutDone = done;
 }
 /* b900: زرار «إنهاء السباق» بيظهر بس لو اللاعب واقف ٤٥ ث — مفيش قفل أوتوماتيكي. */
 let endRaceBtn = null;
@@ -3829,6 +3831,8 @@ function loop() {
   try { kerbHaptic(camFxState.surface, taxi.speed); } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  /* b909: الشرح يقفل أول ما اللاعب يبدأ يسوق فعلاً. */
+  try { if (window.__ct4TutDone && document.getElementById('raceTut') && Math.abs(Number(taxi.speed) || 0) * 3.6 > 3) window.__ct4TutDone('drive'); } catch (e) {}
   /* b907: الشرح بعد العدّاد — أول ما السباق يبقى 'run'. */
   try { if (raceTutPending && race && race.state && race.state() === 'run') { raceTutPending = false; showRaceTut(); } } catch (e) {}
   /* b900: وقوف تام ٤٥ ث جوه السباق = زرار إنهاء (مش قفل أوتوماتيكي). */
