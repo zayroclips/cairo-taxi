@@ -147,6 +147,9 @@ export function createRescue(opts) {
   }
   try { if (typeof window !== 'undefined') window.addEventListener('resize', () => { try { placeHint(); } catch (e) {} }); } catch (e) {}
   function showHint() {
+    /* b874 (مينا): زرار «محشور؟ اضغط إنقاذ» (استعادة) ما يظهرش جوّه السباق — الإنقاذ
+       على خط المسار هو الطريق الوحيد هناك. */
+    if (opts.isRace && opts.isRace()) return;
     if (!hintShown) { const el = ensureHint(); if (!el) return; hintShown = true; dbg.hint = 1; }
     placeHint();
     if (hintEl && hintEl.style.display !== 'block') hintEl.style.display = 'block';

@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b873';
+const BUILD = 'b874';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3505,7 +3505,7 @@ function loop() {
       const cz = Math.max(BZ0, Math.min(BZ, pp.z));
       const nx = cx <= BX0 ? 1 : (cx >= BX ? -1 : 0);
       const nz = cz <= BZ0 ? 1 : (cz >= BZ ? -1 : 0);
-      const PUSH = 4.5;
+      const PUSH = 7;   // b874 (مينا): ٤.٥ كانت بتسيب العربية على الحد — ٧ بتدخّلها جوّه.
       const tx = cx + (nx ? nx * PUSH : 0), tz = cz + (nz ? nz * PUSH : 0);
       taxi.body.setTranslation({ x: tx, y: 1.2, z: tz }, true);
       taxi.syncVisual();
