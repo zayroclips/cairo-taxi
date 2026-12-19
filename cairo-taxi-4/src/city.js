@@ -1203,9 +1203,13 @@ export function buildCity(scene, q, opts = {}) {
     if(solid) colliders.push({name,x,y:0.55,z,hw:vertical?0.22:width/2,hd:vertical?width/2:0.22,hh:0.55});
   }
   // North/south ends and east roads. The Corniche continues north/south; the river is not an east-west road.
+  /* b970 (الإدارة): الحواجز المرئية كانت على ±٤٦٦ **ومن غير كوليدر**، والعربية بتقف
+     فعليًا على قاعدة الحدود (LIM = ٤٥٨ في main.js) — يعني اللاعب بيخبط في خط غير مرئي
+     **٨ متر قبل الحاجز اللي بيشوفه**. الحواجز بقت على ±٤٥٧ (متر واحد جوّه خط الوقوف)
+     فالعربية بتقف على الحاجز المرئي نفسه. الفيزيا ما اتلمستش. */
   for(const st of STREETS) {
-    if(st.axis==='z') {barrierRow(st.c,-466,st.w,false,'north road barrier');barrierRow(st.c,466,st.w,false,'south road barrier');}
-    else barrierRow(466,st.c,st.w,true,'east road barrier');
+    if(st.axis==='z') {barrierRow(st.c,-457,st.w,false,'north road barrier');barrierRow(st.c,457,st.w,false,'south road barrier');}
+    else barrierRow(457,st.c,st.w,true,'east road barrier');
   }
   for (const [zone,batch] of barrierZones) {
     const meshes=new Map();
