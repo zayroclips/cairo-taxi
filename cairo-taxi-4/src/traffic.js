@@ -478,7 +478,11 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       // b314: نصف قطر الإظهار اتقصّ من ١٥٠ لـ١١٠ م — التوزيع الجديد بيحط ٨–١٢ عربية
       // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
       const visible = !compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2;
-      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
+      /* b920 (مينا): كانت الميش بتتشال بالـculling والكوليدر بيفضل في الفيزيا —
+         عربية مش باينة على الشاشة وبتخبط فيها. الكوليدر بقى بيتشال مع الميش،
+         وبيرجع معاها (وبنعيد تحريكه لنفس مكان الميش قبل ما يتفعّل). */
+      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);
+        if(c.rb){try{ if(visible){const p3={x:pos.x,y:c.hy,z:pos.z};c.rb.setTranslation(p3,true);c.rb.setNextKinematicTranslation(p3);} c.rb.setEnabled(visible);}catch(e){}}}
       c.node.position.set(pos.x, 0, pos.z);
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
       if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }
