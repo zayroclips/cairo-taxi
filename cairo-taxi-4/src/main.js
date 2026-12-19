@@ -13,6 +13,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 /* b440 (أداء/حجم): الظلال والجلو اتشالوا — على الموبايل الـpreset بيقفلهم أصلاً
@@ -55,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b958';
+const BUILD = 'b959';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1552,6 +1554,26 @@ async function boot() {
     clearHits: () => { if (qaActive() && eco && eco.clearHits) eco.clearHits(); return true; },
     palms: (x,z,r=35) => qaActive() ? city.palms.filter(p=>Math.hypot(p.x-x,p.z-z)<=r) : null,
     cameraState: () => qaActive() ? ({mode:camMode,pos:cam.position.asArray(),speed:taxi.speed,insidePalms:palmCamera.at(cam.position).map(o=>({id:o.id,part:o.part})),constrained:cameraPalmId}) : null,
+    /* b959 (الإدارة/مينا): كاميرا من فوق (top-down) للجرد — __ct4.topDown(80) و__ct4.topDownOff() */
+    topDown: (h) => {
+      if (!qaActive()) return null;
+      try {
+        const H = Math.max(20, Math.min(400, +h || 80));
+        const px = taxi && taxi.root ? taxi.root.position.x : 0;
+        const pz = taxi && taxi.root ? taxi.root.position.z : 62;
+        if (!topCam) topCam = new FreeCamera('topQA', new Vector3(px, H, pz), scene);
+        topCam.position.set(px, H, pz);
+        topCam.setTarget(new Vector3(px, 0, pz));
+        topCam.mode = Camera.ORTHOGRAPHIC_CAMERA;
+        const half = H * 0.55, asp = (engine.getRenderHeight() || 844) / (engine.getRenderWidth() || 390);
+        topCam.orthoLeft = -half; topCam.orthoRight = half;
+        topCam.orthoTop = half * asp; topCam.orthoBottom = -half * asp;
+        topCam.minZ = 1; topCam.maxZ = H * 3;
+        scene.activeCamera = topCam;
+        return { x: +px.toFixed(1), z: +pz.toFixed(1), h: H };
+      } catch (e) { return null; }
+    },
+    topDownOff: () => { try { scene.activeCamera = cam; return true; } catch (e) { return false; } },
     collidersNear: (x, z, r) => window.__ct4.physNear(x, z, r),
     physNear: (x, z, r) => {
       const out = [];
@@ -3484,6 +3506,7 @@ let qTier = 0, qBadMs = 0, qGoodMs = 0, qDrops = 0;
    نزول بعد ثانيتين تحت ٣٠ فريم، وطلوع بعد ١٠ ثواني فوق ٥٠. */
 let perfLevel = 0, perfBadMs = 0, perfGoodMs = 0;
 let revHintArmed = false;   // b956: تلميح الرجوع ميتقالش قبل ما اللاعب يسوق
+let topCam = null;          // b959: كاميرا جرد من فوق (QA)
 function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
