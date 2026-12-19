@@ -71,8 +71,40 @@ export function asphaltTex(scene, px = 512) {
 }
 
 // خط الطريق: دهان باهت ومتآكل (كان لون سادة فبيبان كأنه مرسوم على الكمبيوتر)
-export function lineWearTex(scene, px = 128) {
+export function lineWearTex(scene, px = 128, alphaMask = false) {
   const c = cv(px, px), x = c.getContext('2d'), rand = rng(31);
+  if (alphaMask) {
+    /* b957 (الإدارة): الشريط الفاتح العريض اللي تحت العربية مش ديكال بايظ — ده علامة
+       طريق. السبب: floorMesh بيدي كل مستطيل كامل التكستشر (us=vs=1)، والتكستشر كانت
+       **تعبئة كاملة** بلون فاتح، فالمستطيل ٠٫٣ م كان بيطلع بلاطة رمادية مصمتة بحواف
+       مموّهة. هنا الدهان بقى **شريط بمنتصف التكستشر وحواف باهتة وشفافية**، فالعرض
+       الظاهر بقى عرض الدهان الحقيقي مش عرض المستطيل. */
+    x.clearRect(0, 0, px, px);
+    const bandH = Math.round(px * 0.62), y0 = Math.round((px - bandH) / 2);
+    const g = x.createLinearGradient(0, y0, 0, y0 + bandH);
+    g.addColorStop(0, 'rgba(216,214,204,0.05)');
+    g.addColorStop(0.22, 'rgba(216,214,204,0.92)');
+    g.addColorStop(0.78, 'rgba(216,214,204,0.92)');
+    g.addColorStop(1, 'rgba(216,214,204,0.05)');
+    x.fillStyle = g; x.fillRect(0, y0, px, bandH);
+    // أتربة وبقع فوق الدهان (بتقلل الشفافية في نقط)
+    for (let i = 0; i < 30; i++) {
+      const rx = rand() * px, ry = y0 + rand() * bandH, rr = 3 + rand() * 14;
+      const rg = x.createRadialGradient(rx, ry, 0, rx, ry, rr);
+      rg.addColorStop(0, 'rgba(70,70,68,0.55)'); rg.addColorStop(1, 'rgba(70,70,68,0)');
+      x.fillStyle = rg; x.fillRect(rx - rr, ry - rr, rr * 2, rr * 2);
+    }
+    // خدوش طولية
+    for (let i = 0; i < 16; i++) {
+      x.fillStyle = 'rgba(40,42,42,' + (0.18 + rand() * 0.35).toFixed(2) + ')';
+      x.fillRect(rand() * px, y0 + rand() * bandH, 1 + rand() * 2, 12 + rand() * 60);
+    }
+    const t2 = new DynamicTexture('lineWear', { width: px, height: px }, scene, true);
+    t2.getContext().drawImage(c, 0, 0); t2.update(false);
+    t2.wrapU = t2.wrapV = Texture.WRAP_ADDRESSMODE;
+    t2.hasAlpha = true;
+    return t2;
+  }
   x.fillStyle = '#d8d6cc'; x.fillRect(0, 0, px, px);
   // بقع باهتة وأتربة فوق الدهان
   for (let i = 0; i < 26; i++) {

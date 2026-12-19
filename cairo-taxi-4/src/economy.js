@@ -316,6 +316,15 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     lastHit = { seconds: +h.t.toFixed(3), dv: +h.dv.toFixed(2), impulse: Math.round(h.impulse), beforeKmh: +(h.before * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), body: h.body, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2), counted };
     impactLog.push({ meshOn: h.meshOn === undefined ? null : h.meshOn, meshDist: h.meshDist === undefined ? null : h.meshDist, seconds: +h.t.toFixed(2), dv: +h.dv.toFixed(2), realDv: h.realDv !== undefined ? +h.realDv.toFixed(2) : null, vIn: +vIn.toFixed(2), impulse: Math.round(h.impulse), body: h.body, beforeKmh: +(h.before * 3.6).toFixed(1), shownKmh: +(shownV * 3.6).toFixed(1), afterKmh: +(h.after * 3.6).toFixed(1), normalY: h.normalY !== undefined ? +h.normalY.toFixed(2) : null, counted, x: +h.p.x.toFixed(2), z: +h.p.z.toFixed(2) });
     if (impactLog.length > 400) impactLog.shift();
+    /* b958 (الإدارة/مينا): اللوج مكان بيطبع حاجة خالص — كان بيُخزَّن في مصفوفة بس
+       (__ct4.impactLog()). عشان مينا تقدر تخطف اللحظة من الكونسول، بنطبع سطر واحد
+       لكل خبطة لما ?impactlog=1 يبقى في الرابط. */
+    try {
+      if (window.__ct4ImpactLogToConsole) {
+        const last = impactLog[impactLog.length - 1];
+        console.log('[impact]', JSON.stringify({ body: last.body, meshOn: last.meshOn, meshDist: last.meshDist, dv: last.dv, beforeKmh: last.beforeKmh, afterKmh: last.afterKmh, x: last.x, z: last.z }));
+      }
+    } catch (e) {}
     if (!counted) return false;
     lastHitT = h.t;
     countedImpacts++;

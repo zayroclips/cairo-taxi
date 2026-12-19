@@ -441,8 +441,18 @@ export function buildCity(scene, q, opts = {}) {
   const groundMat = mat('groundMat', scene, groundTex, { roughness: 1.0, metallic: 0.0, env: 0.18 });
   groundMat.backFaceCulling = false;
   const lineMat = new StandardMaterial('lineMat', scene);
-  // دهان باهت ومتآكل بدل لون سادة — نفس الميش ونفس الـdraw call
-  lineMat.diffuseTexture = lineWearTex(scene, 128);
+  /* b957: ?lines=1 بيشغّل دهان الطريق الصح (شريط بمنتصف التكستشر بحواف شفافة)
+     بدل البلاطة الرمادية المصمتة. الافتراضي لسه القديم لحد ما يتقارن. */
+  const LINES_ON = (() => { try { return new URLSearchParams(location.search).get('lines') === '1'; } catch (e) { return false; } })();
+  lineMat.diffuseTexture = lineWearTex(scene, LINES_ON ? 256 : 128, LINES_ON);
+  if (LINES_ON) {
+    try {
+      lineMat.useAlphaFromDiffuseTexture = true;
+      lineMat.transparencyMode = 1;         // ALPHATEST: بدون فرز ولا مشاكل عمق
+      lineMat.alphaCutOff = 0.28;
+      lineMat.diffuseTexture.anisotropicFilteringLevel = 4;
+    } catch (e) {}
+  }
   lineMat.diffuseColor = new Color3(0.93, 0.93, 0.9); lineMat.emissiveColor = new Color3(0.22, 0.22, 0.2);
   lineMat.specularColor = new Color3(0, 0, 0);
   lineMat.backFaceCulling = false;

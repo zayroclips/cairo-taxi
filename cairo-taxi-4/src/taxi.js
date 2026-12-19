@@ -75,12 +75,20 @@ export class Taxi {
     })();
     /* b949 (الإدارة): مقارنة QA — الموديل الكامل بجودة أصلية (٢٠٤٨) بدل LOD (٥١٢).
        خلف فلاج QA بس، الافتراضي زي ما هو. */
+    /* b958 (الإدارة): موديل بديل للمقارنة — Yellow Taxi Cab من نفس مصدر Mint (CC0).
+       خلف فلاج QA بس (?taximodel=cab)، الافتراضي زي ما هو. */
+    const MODEL_ALT = (() => {
+      try {
+        if (typeof __CT4_QA_BUILD__ === 'undefined' || !__CT4_QA_BUILD__) return null;
+        return /(?:^|[?&])taximodel=cab/.test(location.search) ? 'yellow-taxi-cab.glb' : null;
+      } catch (e) { return null; }
+    })();
     const MODEL_FULL = (() => {
       try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])fullmodel=1/.test(location.search); } catch (e) { return false; }
     })();
     this.modelReady = (async () => {
       const once = async () => {
-        const url = modelUrl(MODEL_FULL ? 'white-taxi-sedan-full.glb' : 'white-taxi-sedan-lod.glb') + (MODEL_FAIL_SIM ? '.missing' : '');
+        const url = modelUrl(MODEL_ALT || (MODEL_FULL ? 'white-taxi-sedan-full.glb' : 'white-taxi-sedan-lod.glb')) + (MODEL_FAIL_SIM ? '.missing' : '');
         const c = await loadGLB(scene, url);
         const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
         if (!src) return false;

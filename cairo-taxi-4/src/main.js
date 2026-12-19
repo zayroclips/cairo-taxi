@@ -55,7 +55,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b956';
+const BUILD = 'b958';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2214,6 +2214,8 @@ async function boot() {
     liveClock: (on) => weather && weather.setLive(on)
   };  window.__ct4traffic = traffic;
 
+  /* b958: ?impactlog=1 يخلي كل خبطة تتطبع على console.log */
+  try { window.__ct4ImpactLogToConsole = new URLSearchParams(location.search).has('impactlog'); } catch (e) {}
   if (new URLSearchParams(location.search).has('auto')) input.keys.up = true;
   if (new URLSearchParams(location.search).has('map')) setTimeout(() => openBigMap(), 700);
   if (new URLSearchParams(location.search).has('story')) setTimeout(startStoryMode, 800);
