@@ -201,6 +201,23 @@ export function createRescue(opts) {
        قبل السباق ما يبدأ ويطلّع توست «كنت واقف مكانك». السباق مش مشوار. */
     if(reason==='auto'&&opts.isCountdown?.())return null;
     const p = taxi.root.position;
+    /* b832 (الإدارة): ده كان سبب «التنقّل» اللي كسر السباق — الإنقاذ بينقل العربية
+       ١٥–٢٦ م (minAway=15 والبحث على شبكة ٣ م). جوه السباق مفيش نقل خالص:
+       رجوع نص متر لورا وتصفير السرعة، والعربية تفضل في نفس البوابة. */
+    if (opts.isRace && opts.isRace()) {
+      let ry = 0;
+      try { const r = taxi.body.rotation(); ry = 2 * Math.atan2(r.y, r.w); } catch (e) {}
+      const nx = p.x - Math.sin(ry) * 0.5, nz = p.z - Math.cos(ry) * 0.5;
+      try {
+        taxi.body.setTranslation({ x: nx, y: (p.y || 1.2), z: nz }, true);
+        taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        if (taxi.syncVisual) taxi.syncVisual();
+        if (opts.snapCamera) opts.snapCamera();
+      } catch (e) {}
+      if (hud && hud.toast) hud.toast('رجّعتك نص متر لورا — كمّل', 2200, 'warn', 'raceback');
+      return { ok: true, inPlace: true, x: nx, z: nz, reason };
+    }
     hideHint();
     const from = { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 };
     const fareOn = !!(opts.inFare && opts.inFare());

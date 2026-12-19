@@ -808,7 +808,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     rivalHits = 0; lastRivalHit = -9; paceRef = 0; paceDone = false; paceMark = null;
     if (driftMode) { driftScore = 0; driftT = DRIFT_SEC; }
     rushT = rushMode ? RUSH_ADD : 0;
-    laps = elimMode ? 3 : (nLaps || 2);
+    laps = elimMode ? 3 : (nLaps || 1);   // b832: السباق بقى لفّة واحدة (كان ٢ = ١٦ بوابة ≈ ١٣ دقيقة)
     finishOrder = [];
     for (const k of Object.keys(finishTimes)) delete finishTimes[k];
     gatesCrossed = 0;

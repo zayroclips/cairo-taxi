@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b831';
+const BUILD = 'b832';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -647,7 +647,9 @@ async function boot() {
         const d = eco && eco.state ? eco.state().dmg : 0;
         const w = (jobs && jobs.money) ? jobs.money() : 0;
         const cost = Math.round((d || 0) * 200);
-        if (d > 0.6 && w < cost) {
+        /* b832 (المالك/مينا): كانت ببلاش بس لو الضرر > ٦٠٪ والمحفظة مش مكفّية —
+           فمينا شافت الورشة بتاخد ٢٠٠ ج.م بعد الخسارة. بقى أي ضرر بعد أي سباق = تصليح مجاني. */
+        if (d > 0) {
           eco.workshopRepair();
           if (hud && hud.toast) hud.toast('الورشة صلّحت العربية بعد السباق — ببلاش', 3600, 'warn', 'freefix');
         }
