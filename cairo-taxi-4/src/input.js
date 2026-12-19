@@ -2,7 +2,7 @@
 import { isEn } from './i18n.js';
 // سقف سرعة الكروز للبنزين التلقائي: البنزين بيثبت عند ٦٥ كم/س ويسيب العربية
 // تنزل لوحدها لو زادت. اللي عايز أسرع يدوس بنزين بنفسه (الدوسة اليدوية فوق السقف دايمًا)
-export const autoGasState = { kmh: 0, cap: 68 };
+export const autoGasState = { kmh: 0, cap: 45 };
 
 export const input = {
   throttle: 0, brake: 0, steer: 0, handbrake: false, turbo: false,
@@ -377,8 +377,9 @@ export function readInput() {
      تمشي لحد ما يفرمل أو يدوس تاني. مفيش أي حركة من غير دوسة منه، وقرار المالك
      (مفيش بنزين تلقائي خالص) زي ما هو. */
   input.throttle = (k.up ? 1 : 0) || t.gas || (input.gas ? 1 : 0) || (input.pinGas ? 1 : 0);
-  /* b882 (مينا): الغاز المثبّت كان بيسرّع لـ٩٣ ويزحّط عن البوابة. سقفه بقى ٦٨ كم/س،
-     واللاعب يزود بالزرار العادي أو ▲ لو عايز أكتر. */
+  /* b883 (الإدارة/مينا): سقف الغاز المثبّت ٤٥ كم/س — ده وضع مساعدة مش وضع سباق:
+     اللي عايز سرعة يدوس البنزين العادي، واللي سايبه شغال عايز يمشي على خط من غير
+     ما يفضل ضاغط. ٤٥ كمان بتخفّف الخبطة فالضرر ما يتكدّسش (كان ٢٩٪ عند ٤٫٨ث → ٨٥٪ عند ١٨٫٧ث). */
   if (input.throttle > 0 && input.pinGas) {
     const manual = (k.up ? 1 : 0) || t.gas || (input.gas ? 1 : 0);
     if (!manual && autoGasState.kmh >= autoGasState.cap) input.throttle = 0;
