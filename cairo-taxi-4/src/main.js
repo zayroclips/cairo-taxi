@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b872';
+const BUILD = 'b873';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -615,7 +615,9 @@ async function boot() {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
     if (k === 'reset') {
-      restoreCar();
+      /* b873 (مينا): «استعادة العربية» ممنوعة جوّه السباق — الإنقاذ على خط المسار هو الطريق. */
+      const rs = (race && race.state) ? race.state() : 'idle';
+      if (rs !== 'count' && rs !== 'run') restoreCar();
     }
     if (k === 'horn') doHorn();
     if (k === 'mute') toggleMute();
@@ -2218,7 +2220,7 @@ function stuckWatch(dt, inp) {
 /* b817 (الإدارة): السواقة على الرصيف كانت ببلاش — ٦٥ كم/س على الرصيف من غير أي إشارة.
    مفيش غرامة (قرار المالك)، بس نفس سلوك «رجّعتك للطريق»: تحذير أول ما تطلع،
    ولو فضلت على الرصيف ٦ ثواني بنرجّعك للطريق زي الإنقاذ العادي. */
-let kerbStuckT = 0, kerbOffT = 0, kerbWarnAt = -1e9, stuckHintShown = false;
+let kerbStuckT = 0, kerbOffT = 0, kerbWarnAt = -1e9, stuckHintShown = false, boundsWarnAt = -1e9;
 function offRoadway(x, z) {
   try {
     let best = null;
@@ -3496,12 +3498,22 @@ function loop() {
     const BX = Math.min(AREA.x1 - 0.5, LIM), BX0 = Math.max(AREA.x0 + 0.5, -LIM), BZ = Math.min(AREA.z1 - 0.5, LIM), BZ0 = Math.max(AREA.z0 + 0.5, -LIM);
     const pp = taxi.root.position;
     if (!padOn && (pp.x > BX || pp.x < BX0 || pp.z > BZ || pp.z < BZ0)) {
+      /* b873 (مينا): الحد كان بيصفّر السرعة كل فريم ويثبّت الاتجاه — فالعربية تقف على
+         الحد ومش قادرة تلف ولا ترجع. بقى: **دفعة ٤.٥ متر لجوه** على اتجاه العمودي،
+         والسرعة والاتجاه زي ما هما. البانر مرة كل ٤ ثواني. */
       const cx = Math.max(BX0, Math.min(BX, pp.x));
       const cz = Math.max(BZ0, Math.min(BZ, pp.z));
-      taxi.body.setTranslation({ x: cx, y: 1.2, z: cz }, true);
-      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      const nx = cx <= BX0 ? 1 : (cx >= BX ? -1 : 0);
+      const nz = cz <= BZ0 ? 1 : (cz >= BZ ? -1 : 0);
+      const PUSH = 4.5;
+      const tx = cx + (nx ? nx * PUSH : 0), tz = cz + (nz ? nz * PUSH : 0);
+      taxi.body.setTranslation({ x: tx, y: 1.2, z: tz }, true);
       taxi.syncVisual();
-      hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 6000, 'warn');
+      const nowB = Date.now();
+      if (nowB - boundsWarnAt > 4000) {
+        boundsWarnAt = nowB;
+        hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 4000, 'warn');
+      }
     }
   }
   if (rescue) upd('rescue', () => rescue.update(dt, inp));
