@@ -532,8 +532,12 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b841 (المالك/مينا): الضرر الكامل كان بينزّل السرعة لـ٦٥٪ والتسارع لـ٦٠٪ والجريب كمان —
        فالعربية بتزحف ٩–١٦ كم/س والسباق مستحيل. دلوقتي أقصى خسارة **٥٠٪** سرعة، والجريب
        مابينزلش بالضرر خالص (كان بيخلي العربية تتزحلق بدل ما تسرع). */
-    const limK = E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1);
-    const accK = E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1);
+    /* b882 (مينا): الضرر ١٠٠٪ كان مجرد رقم — العربية كملت ٩٣ كم/س والضرر ١٠٠٪.
+       بقى ١٠٠٪ = محرك ميت: سقف السرعة ١٥٪ والتسارع ٨٪ (زحف ~١٥ كم/س بالكتير،
+       يكفي إن اللاعب يوصل ورشة، ومش يكفي إنه يكمّل سباق). السباق نفسه بيخلص لوحده. */
+    const dead = E.dmg >= 0.999;
+    const limK = dead ? 0.15 : (E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1));
+    const accK = dead ? 0.08 : (E.dmg >= CFG.dmgHeavy ? 0.50 : (E.dmg >= CFG.dmgStop ? 0.75 : 1));
     if (limK !== K.speed || accK !== K.power || K.grip !== 1) {
       K.speed = limK; K.grip = 1; K.power = accK;
       origSet({ power: base.power * K.power, grip: base.grip * K.grip, speed: base.speed * K.speed });

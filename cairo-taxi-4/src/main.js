@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b881';
+const BUILD = 'b882';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3641,6 +3641,18 @@ function loop() {
   try { kerbHaptic(camFxState.surface, taxi.speed); } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  /* b882 (مينا): ١٠٠٪ ضرر = العربية اتدمرت. في السباق: الجولة تخلص بكارت خسارة فورًا.
+     بره السباق: تنبيه مرة واحدة (العربية بتزحف لحد الورشة). */
+  try {
+    const _d = (eco && eco.state) ? eco.state().dmg : 0;
+    if (_d >= 0.999) {
+      if (race && race.state && race.state() === 'run' && race.breakdown) { race.breakdown(); }
+      else if (!window.__ct4WreckedShown) {
+        window.__ct4WreckedShown = true;
+        if (hud && hud.toast) hud.toast('العربية اتدمرت — روح الورشة', 4200, 'warn', 'wrecked');
+      }
+    } else if (_d < 0.9) { window.__ct4WreckedShown = false; }
+  } catch (e) {}
   noteStall(dt);
   relaxTraffic(dt);
   { const _th = performance.now(); hud.update(dt, taxi, engine); sysAdd('hud', performance.now() - _th); }
