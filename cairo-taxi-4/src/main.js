@@ -55,7 +55,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b954';
+const BUILD = 'b955';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -471,6 +471,17 @@ async function boot() {
       sun.orthoLeft = -26; sun.orthoRight = 26; sun.orthoTop = 26; sun.orthoBottom = -26;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
       scene.shadowsEnabled = true;
+      /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
+         عمق الظل. بنسخّن الشيدر قبل اللعب بمكعّب تحت الأرض (مش باين للاعب) عشان
+         الكومبايل يحصل في الإقلاع مش في وش اللاعب. */
+      try {
+        const warm = MeshBuilder.CreateBox('shadowWarm', { size: 2 }, scene);
+        warm.position.set(0, -6, 62);
+        warm.isPickable = false;
+        warm.material = null;
+        shadowGen.addShadowCaster(warm, false);
+        setTimeout(() => { try { warm.dispose(); } catch (e) {} }, 9000);
+      } catch (e) {}
     } catch (e) { try { console.warn('shadows', e && e.message); } catch (x) {} shadowGen = null; }
   }
 
@@ -3340,11 +3351,9 @@ function carEnvPass() {
     if (Array.isArray(mm)) for (const x of mm) apply(x); else apply(mm);
   };
   try {
-    if (CAR_PBR_MODE === 'all') {
-      for (const m of scene.materials) if (m && m.metadata && m.metadata.keepPBR) apply(m);
-      return n;
-    }
-    /* تاكسي اللاعب + أقرب عربيتين مرور */
+    /* تاكسي اللاعب + أقرب عربيتين مرور — بندور عليهم من الميشات مش من قائمة المواد،
+       لأن مادة التاكسي مش دايمًا بتبان في scene.materials في نفس اللحظة (b955: كان
+       ده سبب إن ?pbrcars=all كان بيسيب التاكسي من غير انعكاس — أضعف من الافتراضي). */
     const taxiMesh = scene.meshes.find((m) => m && /taxiGLB/.test(m.name || ''));
     applyMesh(taxiMesh);
     let px = null;
@@ -3366,6 +3375,9 @@ function carEnvPass() {
           if (!kids.length) applyMesh(c.node);
         } catch (e) {}
       }
+    }
+    if (CAR_PBR_MODE === 'all') {
+      for (const m of scene.materials) if (m && m.metadata && m.metadata.keepPBR) apply(m);
     }
   } catch (e) {}
   return n;
