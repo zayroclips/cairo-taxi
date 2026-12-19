@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b887';
+const BUILD = 'b888';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1878,7 +1878,14 @@ async function boot() {
       out.sort((a, b) => a.d - b.d);
       return out.slice(0, 14);
     },
-    trafficProbe: () => (traffic && traffic.cars ? traffic.cars.map((c, i) => ({ i, model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), en: !!(c.node.isEnabled && c.node.isEnabled()), rb: !!(c.rb && c.rb.isEnabled && c.rb.isEnabled()), parked: !!c.parked })) : null),
+    /* b888 (الإدارة/مينا): الأداة كانت بترجّع عربيات المرور بس — المتسابقين (kinematic)
+       مش ظاهرين، فمفيش طريقة تقيس خبطة متسابق واحدة. بقوا جزء من نفس القراءة بـ
+       model:'race rival' عشان يتفلتروا لوحدهم. */
+    trafficProbe: () => {
+      const out = (traffic && traffic.cars) ? traffic.cars.map((c, i) => ({ i, model: c.model, x: +c.node.position.x.toFixed(1), z: +c.node.position.z.toFixed(1), en: !!(c.node.isEnabled && c.node.isEnabled()), rb: !!(c.rb && c.rb.isEnabled && c.rb.isEnabled()), parked: !!c.parked })) : [];
+      try { if (race && race.rivalsForQA) race.rivalsForQA().forEach((a) => out.push({ i: 'rival' + a.i, model: 'race rival', x: a.x, z: a.z, speed: a.speed, total: a.total, out: a.out, finished: a.finished })); } catch (e) {}
+      return out;
+    },
     /* b755: تدقيق الكوليدرات ضد الميش — كل كوليدر (مش sensor) ليه footprint في
        المستوى ومالوش ميش ظاهر فوقه = «بخبط في الهواء». بيرجّع القائمة بالأسماء. */
     colliderAudit: (lim) => {
