@@ -10,6 +10,7 @@ import '@babylonjs/loaders/glTF/2.0/glTFLoader';
 import '@babylonjs/loaders/glTF/glTFFileLoader';
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization';
 import { modelUrl } from './character-asset.js';
+import { loadGLB } from './glb-cache.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -75,7 +76,7 @@ export class Taxi {
     this.modelReady = (async () => {
       const once = async () => {
         const url = modelUrl('white-taxi-sedan-lod.glb') + (MODEL_FAIL_SIM ? '.missing' : '');
-        const c = await LoadAssetContainerAsync(url, scene);
+        const c = await loadGLB(scene, url);
         const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
         if (!src) return false;
         const base = src.clone('taxiGLB', null, true);

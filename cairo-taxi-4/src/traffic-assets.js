@@ -2,6 +2,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { modelUrl } from './character-asset.js';
+import { loadGLB } from './glb-cache.js';
 
 // إزاحة دوران موديل الـglTF بالنسبة لاتجاه الحركة. كانت Math.PI فالعربيات
 // القريبة كانت ماشية بقفاها (المالك لاحظها في اللعب) — الموديلات متجهة +Z زي الحركة.
@@ -19,12 +20,15 @@ export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
   function load(slug){
-    if(!requests.has(slug)) requests.set(slug,LoadAssetContainerAsync(modelUrl(slug+'-lod.glb'),scene).then(c=>{
+    if(!requests.has(slug)) requests.set(slug,loadGLB(scene,modelUrl(slug+'-lod.glb')).then(c=>{
       /* b926: الموديلات الجديدة فيها أكتر من ميش (كل مادة ميش لوحدها). قبل كده كنا
          بناخد أول ميش بس — فكان بيترسم جزء واحد من العربية ويبان كشريحة مسطحة.
          بنلحمهم في ميش واحد بمواده (multi-material) وبعدها نعمل نسخة. */
-      const srcs=c.meshes.filter(m=>m.getTotalVertices&&m.getTotalVertices()>0);
-      if(!srcs.length)return null;
+      /* b948: الحاوية بقت مشتركة مع تاكسي اللاعب (كاش GLB)، فلازم منلمسش ميشاتها
+         الأصلية — بننسخها الأول وبعدها نلحم النسخ (اللحم بيفترض إنه بيملك المصادر). */
+      const raw=c.meshes.filter(m=>m.getTotalVertices&&m.getTotalVertices()>0);
+      if(!raw.length)return null;
+      const srcs=raw.map(m=>m.clone(slug+':src',null,true));
       const mesh=srcs.length>1?(Mesh.MergeMeshes(srcs,true,true,undefined,false,true)||srcs[0]):srcs[0];
       // Clone into the scene: the template stays hidden but its instances render.
       const base=mesh.clone('trafficGLB:'+slug,null,true);base.parent=null;base.rotationQuaternion=null;base.rotation.set(0,0,0);base.position.set(0,0,0);base.scaling.set(1,1,1);
