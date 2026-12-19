@@ -62,16 +62,11 @@ export function buildBarriers(world, RAPIER, track, opts = {}) {
             if (alongIsX) {
               // الحاجز بيمشي في x → بيقطع الشارع ده لو امتداده بيغطي مركزه
               if (Math.abs(cx - st.c) < halfLen + st.w / 2 + GAP) { blocked = true; break; }
-            } else {
-              // موازي — ممنوع يبقى جوّه أسفلت الشارع
-              if (Math.abs(cx - st.c) < st.w / 2 + 2) { blocked = true; break; }
             }
           } else {
             // شارع بيمشي في x عند z = st.c
             if (!alongIsX) {
               if (Math.abs(cz - st.c) < halfLen + st.w / 2 + GAP) { blocked = true; break; }
-            } else {
-              if (Math.abs(cz - st.c) < st.w / 2 + 2) { blocked = true; break; }
             }
           }
         }
