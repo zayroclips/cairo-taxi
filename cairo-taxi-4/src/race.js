@@ -586,7 +586,12 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const camera = scene.activeCamera;
     if (guide && arrowEl && camera) {
       const p = taxi.root.position, f = camera.getForwardRay(1).direction, right = camera.getDirection(Vector3.Right());
-      const tx = guide.x - p.x, tz = guide.z - p.z;
+      /* b854 (مينا): السهم كان بيشاور على **نقطة المسار** (guideToGate) مش على البوابة نفسها —
+         فكان بيفضل قرّيب من ٠° والباب على الشمال. دلوقتي بياخد اتجاه **البوابة الجاية** نفسها. */
+      const gNow = gates[idx] || null;
+      const gx = (gNow && Number.isFinite(gNow.x)) ? gNow.x : guide.x;
+      const gz = (gNow && Number.isFinite(gNow.z)) ? gNow.z : guide.z;
+      const tx = gx - p.x, tz = gz - p.z;
       arrowDeg = Math.round(Math.atan2(right.x * tx + right.z * tz, f.x * tx + f.z * tz) * 180 / Math.PI);
       const engine = scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
       const anchor = Vector3.Project(new Vector3(p.x, p.y + 2.45, p.z), Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
