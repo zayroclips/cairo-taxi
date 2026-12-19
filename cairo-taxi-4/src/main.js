@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b880';
+const BUILD = 'b881';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1089,7 +1089,7 @@ async function boot() {
      (كان في تلميح تاني بيظهر في نفس اللحظة وبيتكتب فوقه، فبقى تلميح واحد صح.) */
   const driveTip = () => {
     const padTip = isEn() ? 'Tap ◀ ▶ to steer · «Handbrake» to drift' : 'دوس ◀ ▶ للدريكسيون · «فرامل يد» للدريفت';
-    const gesTip = isEn() ? 'Press and drag to drive · «Handbrake» to drift' : 'دوس واسحب على الشاشة للسواقة · «فرامل يد» للدريفت';
+    const gesTip = isEn() ? 'Press to drive · drag left/right to steer · down to brake' : 'دوس على الشاشة للسواقة · اسحب شمال/يمين للتوجيه · لتحت للفرامل';
     const touchTip = getControlsScheme() === 'gestures' ? gesTip : padTip;
     hud.hint('drive', isPhone() ? touchTip : (isEn() ? 'Arrow keys or WASD to drive · Handbrake to drift · ? for controls' : 'الأسهم أو WASD للسواقة · «فرامل يد» للدريفت · «؟» للاختصارات'), 5200, 'drive-tip');
   };

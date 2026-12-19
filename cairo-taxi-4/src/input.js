@@ -358,8 +358,11 @@ export function initInput(handlers = {}) {
 const TOUCH_MAX = 0.62;      // سقف دوران اللمس = ٦٢٪ من القفل الكامل (كان ١.٠)
 const TOUCH_RATE = 6.5;      // معدل التنعيم — ياخد ~٠.٢ ث للوصول للسقف
 const DRAG_DEADZONE = 0.08;  // ٨٪ من عرض الشاشة قبل ما السحب يبدأ يلف
-const DRAG_GAIN = 0.8;
-let tSteer = 0, lastRead = 0;
+/* b881 (مينا): السحب كان بياخد ٠٫٨ دفعة واحدة — العربية كانت بتلف ١٥٠° في نص ثانية
+   وتتقلب (قياس: 0→152→353° في ٤٠٠ms). بقى ٠٫٤٢ مع تنعيم، فالسحب بيوجّه بدل ما يلفّح. */
+const DRAG_GAIN = 0.42;
+const DRAG_RATE = 5.0;       // تنعيم السحب زي تنعيم اللمس (كان بيتطبق فورًا)
+let tSteer = 0, dSteer = 0, lastRead = 0;
 
 export function readInput() {
   ensureGasHint();
@@ -392,8 +395,11 @@ export function readInput() {
   const tTarget = ((t.right ? 1 : 0) - (t.left ? 1 : 0)) * TOUCH_MAX;
   tSteer += (tTarget - tSteer) * Math.min(1, rdt * TOUCH_RATE);
   const dragRaw = input.drag || 0;
-  const dragAdj = Math.abs(dragRaw) <= DRAG_DEADZONE ? 0
+  const dragTarget = Math.abs(dragRaw) <= DRAG_DEADZONE ? 0
     : Math.sign(dragRaw) * ((Math.abs(dragRaw) - DRAG_DEADZONE) / (1 - DRAG_DEADZONE)) * DRAG_GAIN;
+  // b881: تنعيم — السحب ما يقفزش على أقصى زاوية في فريم واحد
+  dSteer += (dragTarget - dSteer) * Math.min(1, rdt * DRAG_RATE);
+  const dragAdj = dSteer;
   input.steer = ((k.right ? 1 : 0) - (k.left ? 1 : 0)) + tSteer + dragAdj + (input.gsteer || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand || input.ghand);
