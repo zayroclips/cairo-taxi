@@ -1193,7 +1193,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       const lines = [];
       (elimMode ? elimFinal : finishOrder).forEach((id, i) => {
         /* b870 (مينا): في الخسارة ترتيبك مالوش لازمة في الجدول — انت خارج السباق. */
-        if (dnf && id === 'you') return;
+        if (dnf && (id === 'you' || id === 'me')) return;
         const t = finishTimes[id];
         const out = elimMode ? elimHistory.find((entry) => entry.out === id) : null;
         const suffix = out ? (isEn() ? ` · out on lap ${out.lap}` : ` · خرج في اللفة ${out.lap}`) : (!elimMode && typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : '');
