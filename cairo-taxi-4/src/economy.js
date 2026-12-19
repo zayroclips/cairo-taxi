@@ -318,7 +318,11 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
        في ثواني. التربو مكافأة مش عقاب: وهو شغال، التلامس بيتسجل في السجل والفيزيك شغال،
        بس مفيش ضرر. الضرر العادي (من غير تربو) زي ما هو بالظبط. */
     const turboOn = !!(taxi && taxi.boost && taxi.boost > 1.01) || (performance.now() < boostGraceUntil);
-    const allow = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    /* b869 (مينا): الخبط في متسابق جزء من السباق ومش المفروض يجرح العربية زي حيطة.
+       لو الجسم اللي اتخبط اسمه «race rival» → ربع الضرر. */
+    const rivalHit = /race rival/i.test(String(h && h.body || ''));
+    const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    const allow = rivalHit ? allowRaw * 0.25 : allowRaw;
     if (allow > 0) {
       E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow });
       /* b819 (الإدارة): شريط الضرر كان بيقف على رقم قديم بينما سعر التصليح بيعلى

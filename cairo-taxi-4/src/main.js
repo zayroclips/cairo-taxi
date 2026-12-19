@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b868';
+const BUILD = 'b869';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -762,7 +762,8 @@ async function boot() {
       restoreCar();
       if (!inRace && jobs) jobs.start();
     },
-    onRescue: () => restoreCar(),
+    /* b869 (مينا): «ارجع للمسار» إنقاذ — بيرجّع المكان من غير ما يمسح الضرر. */
+    onRescue: () => { try { if (rescue) rescue.rescue('manual'); } catch (e) {} },
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
