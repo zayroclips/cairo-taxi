@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b866';
+const BUILD = 'b867';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2135,9 +2135,13 @@ function setQuality(k) {
 /* b822 (الإدارة): كاشف تعليق — الغاز مفتوح والعربية صفر ٣ ثواني → ترجع ورا نصف متر
    لوحدها بدل ما اللاعب يفضل محبوس في كورنر. */
 let stuckT = 0, stuckLastAt = 0;
-function stuckWatch(dt) {
+function stuckWatch(dt, inp) {
   try {
-    const gas = !!(input && ((input.gas || 0) > 0.1 || (input.throttle || 0) > 0.1));
+    /* b867 (مينا): الشرط كان بيقرا input.gas/input.throttle — والحقول دي مش موجودة في
+       input (البنزين في input.touch.gas والقيادة في inp.throttle). عشان كده «ارجع لورا»
+       ما ظهرتش ولا مرة. بقى بياخد نفس الـinp اللي العربية بتتحرك بيه. */
+    const gas = !!((inp && ((inp.throttle || 0) > 0.1 || (inp.gas || 0) > 0.1))
+      || (input && input.touch && (input.touch.gas || 0) > 0.1));
     const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
     if (!gas || sp > 1 / 3.6) { stuckT = 0; stuckHintShown = false; return; }
     stuckT += dt;
@@ -2148,7 +2152,26 @@ function stuckWatch(dt) {
       const nowMs6 = Date.now();
       if (nowMs6 - stuckLastAt >= 4000) {
         stuckLastAt = nowMs6;
-        try { if (rescue) { rescue.rescue('manual'); if (hud && hud.toast) hud.toast('رجّعتك للطريق — العربية كانت محشورة', 2400, 'warn', 'stuckfull'); } } catch (e) {}
+        /* b867 (مينا): الإنقاذ كان بينزّلها على «أقرب أسفلت» وترجع تتزنق تاني. جوّه السباق
+           بنحطها على **أقرب نقطة في خط المسار** وبنتجاه البوابة الجاية. */
+        let placed = false;
+        try {
+          if (race && race.state && race.state() === 'run' && race.guideToGate && taxi && taxi.body) {
+            const g = race.guideToGate(taxi.root.position);
+            const ng = race.nextGate ? race.nextGate() : null;
+            if (g && Number.isFinite(g.x) && Number.isFinite(g.z)) {
+              const yaw = (ng && Number.isFinite(ng.x)) ? Math.atan2(ng.x - g.x, ng.z - g.z) : 0;
+              taxi.body.setTranslation({ x: g.x, y: 1.2, z: g.z }, true);
+              taxi.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+              taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+              taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+              if (taxi.syncVisual) taxi.syncVisual();
+              if (hud && hud.toast) hud.toast('رجّعتك على خط المسار — كمّل', 2400, 'warn', 'stuckfull');
+              placed = true;
+            }
+          }
+        } catch (e) {}
+        if (!placed) { try { if (rescue) { rescue.rescue('manual'); if (hud && hud.toast) hud.toast('رجّعتك للطريق — العربية كانت محشورة', 2400, 'warn', 'stuckfull'); } } catch (e) {} }
         return;
       }
     }
@@ -3484,7 +3507,7 @@ function loop() {
   /* b815 (الإدارة): لو بانتل مفتوح أو شاشة مفتوحة، الزمن بيتجمّد — عدّاد السباق
      وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
   if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
-  if (!uiFrozen()) { kerbWatch(dt); stuckWatch(dt); }
+  if (!uiFrozen()) { kerbWatch(dt); stuckWatch(dt, inp); }
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));
