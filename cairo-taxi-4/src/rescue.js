@@ -407,7 +407,14 @@ export function createRescue(opts) {
       if (nowMs - kerbToastAt > KERB_TOAST_GAP) {
         kerbToastAt = nowMs;
         kerbToasts++;
-        if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 2800, 'warn', 'kerb');
+        /* b912 (الإدارة/جرجس): التلميح كان بيطلع مع كل لمسة كيرب فيبان كأنه ثابت على
+           الشاشة. بقى **مرة واحدة في الجلسة** (مفتاح في التخزين) وبيختفي لوحده. */
+        let once = false;
+        try { once = localStorage.getItem('ct4.kerbhint') === '1'; } catch (e) {}
+        if (!once) {
+          try { localStorage.setItem('ct4.kerbhint', '1'); } catch (e) {}
+          if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 2800, 'warn', 'kerb');
+        }
       }
     }
     // القاعدة 2 (احتياطية): سرعة شبه صفرية 6 ثواني متصلة مع الدوس
