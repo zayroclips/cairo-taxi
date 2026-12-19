@@ -47,7 +47,10 @@ export function buildBarriers(world, RAPIER, track, opts = {}) {
     for (const side of [1, -1]) {
       const off = (a.w || defW) / 2 + PAD;
       const cx = mx + nx * off * side, cz = mz + nz * off * side;
-      const cd = RAPIER.ColliderDesc.cuboid(THICK / 2, HEIGHT / 2, halfLen).setTranslation(cx, HEIGHT / 2, cz).setRotation(rot);
+      /* b816 (الإدارة): الحاجز كان بيردّ العربية ١٨ م لما تخبطه وهي مش شايفاه.
+         بقى «سور» ناعم: صفر ارتداد واحتكاك ضعيف، فالعربية بتزحلق على حرفه
+         بدل ما ترتد — والإحساس إن الطريق لَفّ مش إن فيه حيطة. */
+      const cd = RAPIER.ColliderDesc.cuboid(THICK / 2, HEIGHT / 2, halfLen).setTranslation(cx, HEIGHT / 2, cz).setRotation(rot).setRestitution(0).setFriction(0.02);
       colliders.push(world.createCollider(cd, rootBody));
     }
   }
