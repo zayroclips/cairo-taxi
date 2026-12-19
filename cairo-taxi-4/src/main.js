@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b816';
+const BUILD = 'b818';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1370,6 +1370,8 @@ async function boot() {
     pedsHero: () => (peds && peds.heroOn) || 0,
     /* b810 QA: مسافة تفعيل الموديل الحقيقي — 0 يعني كل المشاة مجسمات (للمقارنة البصرية) */
     pedsHeroDist: (m) => { try { peds.heroDist = +m; return peds.heroDist; } catch (e) { return -1; } },
+    offRoadway: (x, z) => offRoadway(x, z),
+    kerbState: () => ({ t: +kerbOffT.toFixed(2) }),
     /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
     collidersNear: (x, z, r) => {
       const out = [];
@@ -2049,6 +2051,43 @@ function setQuality(k) {
   setupPipeline();
   ensureGlow();
   if (hud) hud.setQuality(k);
+}
+
+/* b817 (الإدارة): السواقة على الرصيف كانت ببلاش — ٦٥ كم/س على الرصيف من غير أي إشارة.
+   مفيش غرامة (قرار المالك)، بس نفس سلوك «رجّعتك للطريق»: تحذير أول ما تطلع،
+   ولو فضلت على الرصيف ٦ ثواني بنرجّعك للطريق زي الإنقاذ العادي. */
+let kerbOffT = 0, kerbWarnAt = -1e9;
+function offRoadway(x, z) {
+  try {
+    let best = null;
+    for (const st of STREETS) {
+      const lat = Math.abs((st.axis === 'z' ? x : z) - st.c);
+      const along = (st.axis === 'z' ? z : x);
+      const half = (st.w || 9) / 2;
+      if (st.from != null && (along < st.from - 2 || along > st.to + 2)) continue;
+      if (!best || lat - half < best) best = lat - half;
+    }
+    return best != null && best > 0.9;   // بره الطريق بأكتر من ٠٫٩ م = على الرصيف
+  } catch (e) { return false; }
+}
+function kerbWatch(dt) {
+  try {
+    const p = taxi && taxi.root ? taxi.root.position : null;
+    const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
+    if (!p || sp < 4.2) { kerbOffT = 0; return; }        // أقل من ١٥ كم/س مش سواقة على الرصيف
+    if (!offRoadway(p.x, p.z)) { kerbOffT = 0; return; }
+    kerbOffT += dt;
+    const nowMs = Date.now();
+    if (kerbOffT > 1.2 && nowMs - kerbWarnAt > 6000) {
+      kerbWarnAt = nowMs;
+      if (hud && hud.toast) hud.toast('إنت على الرصيف — ارجع للطريق', 2600, 'warn', 'kerbdrive');
+    }
+    if (kerbOffT > 6) {
+      kerbOffT = 0;
+      if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} }
+      if (hud && hud.toast) hud.toast('رجّعتك للطريق', 2400, 'warn', 'kerbback');
+    }
+  } catch (e) {}
 }
 
 /* b815: أي واجهة بتحجب اللعب (بانل ⚙ أو شاشة كاملة) → الزمن يقف */
@@ -3276,6 +3315,7 @@ function loop() {
   /* b815 (الإدارة): لو بانتل مفتوح أو شاشة مفتوحة، الزمن بيتجمّد — عدّاد السباق
      وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
   if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
+  if (!uiFrozen()) kerbWatch(dt);
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));
