@@ -86,7 +86,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
         : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`);
   }
-  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false, lastGateAt = 0;
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false, lastGateAt = 0, gateDistRef = Infinity, noProgAt = 0;
   /* b426 (خطة ٨٫١/٨٫٢): العد التنازلي ٤٫٢ ث وGO عند ٣٫٠، بداية صاروخ/بداية بدري،
      وأسباب الفشل (timeout / تخلّف / استنفاد الرجوع). */
   const CNT = RACE_CFG.count;
@@ -883,7 +883,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         try { if (opts.resetDamage) opts.resetDamage(); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastGateAt = 0; lastTick = 0; missedAt = 0;
+    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastGateAt = 0; gateDistRef = Infinity; noProgAt = 0; lastTick = 0; missedAt = 0;
     posTick = 0; posShown = 0; posCand = 0; posCandFor = 0;
     tPress = -1; heldSince = -1; perfectStart = false; bogLeft = 0; firstRivalAt = 0; manualResets = 0; autoResets = 0; goShownAt = 0; cd = TOTAL_CD;
     lamps(1);
@@ -1335,7 +1335,17 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (CUM.len && elapsed >= timeLimit()) { fail('timeout'); return; }
     /* b860 (مينا): اللاعب اللي بيتوه كان بيفضل في السباق للأبد (٣٠ ثانية واقف والسباق run).
        لو ٦٠ ثانية عدّت من غير بوابة → خسارة برسالة واضحة ورجوع للنتيجة. */
-    if (elapsed - lastGateAt > 60) { fail('nogate'); return; }
+    /* b861 (المالك): الخسارة على **عدم التقدّم** مش على الوقت. لو المسافة للبوابة الجاية
+       بتنقص يبقى اللاعب شغال حتى لو عدّى ٦٠ ثانية. + سقف كلي ٥ دقايق. */
+    try {
+      const gq = gates[idx];
+      if (gq) {
+        const dd = Math.hypot(gq.x - taxi.root.position.x, gq.z - taxi.root.position.z);
+        if (!(gateDistRef < Infinity) || dd < gateDistRef - 2) { gateDistRef = dd; noProgAt = elapsed; }
+      }
+    } catch (e) {}
+    if (elapsed - noProgAt > 60) { fail('nogate'); return; }
+    if (elapsed > 300) { fail('timeout'); return; }
     if (!paxMode && !elimMode && firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
     if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
     if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
@@ -1387,6 +1397,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       missedAt = 0;
       gatesCrossed++;
       lastGateAt = elapsed;
+      gateDistRef = Infinity; noProgAt = elapsed;
       idx++;
       if (rushMode) rushT = Math.min(RUSH_CAP, rushT + RUSH_ADD);   // b708: +١٧ ث لكل بوابة
       resetGateTracker();
