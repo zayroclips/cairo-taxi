@@ -193,7 +193,9 @@ export function initInput(handlers = {}) {
         return input.lefthand ? (x <= w - 506 && y >= 130) : (x >= 506 && y >= 130);   // أفقي = يمين/شمال
       };
       cv.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse' || pid !== null) return;          // صباع تاني وقت السواقة = يتجاهل
+        /* b879 (مينا): الطبقة كانت **بتتجاهل الماوس** عمدًا — فالهارنس (maxTouchPoints=0)
+           مش قادر يلف خالص. بقت بتقبل الماوس زي اللمس (الفأرة على الديسكتوب = نفس الإيماءة). */
+        if (pid !== null) return;          // صباع تاني وقت السواقة = يتجاهل
         // b562: الإيماءات شغالة في الوضعين — البادات بتاخد لمسها لنفسها والكانفس بيسوق بالسحب
         if (!inZone(e.clientX, e.clientY)) return;
         pid = e.pointerId; x0 = cx = e.clientX; y0 = e.clientY; t0 = performance.now(); maxMove = 0;
