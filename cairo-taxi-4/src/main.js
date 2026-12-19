@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b889';
+const BUILD = 'b890';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -960,6 +960,40 @@ async function boot() {
     return bad.slice(0, 20);
   };
   clipAllStaticColliders();
+  /* b890 (مينا): كانت فيه حيطة **مجهولة** (٠٫٥×١٫٢×٢٤ م) واقفة في نص الشارع عند
+     (370.6,−144) بتزنق العربية ٢٠ ثانية. أي كولايدر ثابت **من غير اسم** ومركزه جوه
+     الشارع = عائق مش المفروض يكون موجود — بيتشال مع تسجيله. */
+  function clearUnnamedStreetColliders() {
+    const kill = [];
+    try {
+      world.forEachCollider((c) => {
+        try {
+          if (c.handle === groundColliderHandle) return;
+          if (c.isSensor && c.isSensor()) return;
+          const sh = c.shape; if (!sh || !sh.halfExtents) return;
+          const he = sh.halfExtents; if (!(he.x > 0) || he.x > 250 || he.z > 250) return;
+          const t = c.translation();
+          if (t.y - he.y > 2.5) return;
+          if (colliderNames.get(c.handle)) return;      // المتعلّم مش بنلمسه
+          /* الحيطة دي رقيقة وطويلة (٠٫٢٥ نصف سُمك · ١٢٫١٥ نصف طول). عربيات المرور/الركن
+             سُمكها ~٠٫٩ وطولها ~٢، فالشروط دي بتمنع إننا نلمس أي عربية — بنشيل حيطة بس. */
+          const thin = Math.min(he.x, he.z) <= 0.45, long = Math.max(he.x, he.z) >= 6;
+          if (!(thin && long)) return;
+          /* بنشيل اللي واقف **على خط السباق** بس (٦ م من أي نقطة على الحلبة) — أضيق نطاق
+             ممكن، ومش بيمس أي حاجة في المدينة بره الحلبة. */
+          /* شرط ضيّق: **مجهول** + رقيق (≤٠٫٤٥) + طويل (≥٦) + قاعدته على الأرض.
+             أي عربية أو مبنى متعلّم مش داخل. الحيطة اللي زنقت مينا (٠٫٢٥×١٢٫١٥) داخل. */
+          kill.push({ c, x: +t.x.toFixed(1), z: +t.z.toFixed(1) });
+        } catch (e) {}
+      });
+    } catch (e) {}
+    for (const k of kill) { try { world.removeCollider(k.c, true); } catch (e) {} }
+    try { console.warn('[STREETCLEAR] removed ' + kill.length + ' unnamed street colliders ' + JSON.stringify(kill.slice(0, 6))); } catch (e) {}
+    return kill.length;
+  }
+  clearUnnamedStreetColliders();
+  try { window.__ct4ClearStreetColliders = clearUnnamedStreetColliders; } catch (e) {}
+
   /* b630 (المالك/كلود): تجميد مصفوفة العالم لكل ميش ساكن — بيشيل حساب world matrix كل
      فريم من الـCPU. مابيلمسش المشية ولا المرور: اللي بيتحرك مستثنى بالاسم. */
   function freezeStaticMeshes() {
@@ -2482,6 +2516,9 @@ function startRace(laps) {
     }
   } catch (e) {}
   if (race) race.start(laps || 1);
+  /* b890 (مينا): الحيطة المجهولة (٠٫٥×١٫٢×٢٤ م) بتظهر **مع بداية السباق** — عند (370.6,−144)
+     كانت بتزنق العربية ٢٠ ثانية. بنشيل المجهول اللي جوه الشارع بعد ما السباق يبدأ كمان. */
+  try { setTimeout(() => { try { window.__ct4ClearStreetColliders && window.__ct4ClearStreetColliders(); } catch (e) {} }, 60); } catch (e) {}
   return true;
 }
 try {

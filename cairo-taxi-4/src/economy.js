@@ -321,7 +321,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b869 (مينا): الخبط في متسابق جزء من السباق ومش المفروض يجرح العربية زي حيطة.
        لو الجسم اللي اتخبط اسمه «race rival» → ربع الضرر. */
     const rivalHit = /race rival/i.test(String(h && h.body || ''));
-    const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.0008), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    /* b890 (مينا): الضرر كان ١١–١٥٪ لكل خبطة عند أي سرعة (٦ خبطات = ١٠٠٪). المعامل
+       نزل من 0.0008 لـ0.00035 — خبطة ٤٥ كم/س ≈ ٥٪، وخبطة ٢٠ كم/س ≈ ١٪ (السرعة تربيع،
+       فالفرق بين السريع والبطيء بيبان). */
+    const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.00035), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
     /* b887 (الإدارة/مينا): خبطة المتسابق كانت ربع الضرر — وطلع إن الخصوم هم اللي بيقفلوا
        الجولة (37٪ → 78٪ → 100٪ من خبطات المتسابقين). بقت **ثُمن** الضرر. */
     const allow = rivalHit ? allowRaw * 0.125 : allowRaw;

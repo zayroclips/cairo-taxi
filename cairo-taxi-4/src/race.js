@@ -574,11 +574,15 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         if (reach < 4) break;
         let ok = true;
         if (clr) {
-          for (let d = 5; d <= reach; d += 5) {
-            const sm = circuitPointAt(Math.min(to, at + d));
-            if (clr(sm.x, sm.z) > 0) { ok = false; break; }
+          const q0 = circuitPointAt(Math.min(to, at + reach));
+          /* b890 (مينا): الفحص كان على **نقاط خط الحلبة** بس — والعربية بتمشي على **وتر**
+             مستقيم للهدف، فبتخبط في ركن المبنى اللي بينهم. بقى الفحص على الوتر نفسه:
+             كل ٤ م على الخط المستقيم من العربية للهدف. */
+          const steps = Math.max(2, Math.round(Math.hypot(q0.x - p.x, q0.z - p.z) / 4));
+          for (let i = 1; i <= steps; i++) {
+            const fx = p.x + (q0.x - p.x) * (i / steps), fz = p.z + (q0.z - p.z) * (i / steps);
+            if (clr(fx, fz) > 0) { ok = false; break; }
           }
-          if (ok) { const q0 = circuitPointAt(Math.min(to, at + reach)); if (clr(q0.x, q0.z) > 0) ok = false; }
         }
         if (ok) { target = circuitPointAt(Math.min(to, at + reach)); break; }
       }
