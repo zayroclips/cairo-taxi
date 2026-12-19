@@ -1172,7 +1172,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
       ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate in 60 seconds' }
-      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء', nogate: 'مفيش بوابة اتعدت في ٦٠ ثانية' };
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء', nogate: 'مفيش بوابة اتعدت في 60 ثانية' };
     const failReason = dnf ? (flags.reason === 'lapped' ? (isEn() ? 'The leader was a full lap ahead' : 'المتصدّر سبقك بلفّة كاملة') : (REASON[flags.reason] || REASON.behind)) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
@@ -1191,13 +1191,15 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       /* b423: جدول الترتيب بيظهر لكل واحد مركزه وزمنه — اللي خلّص بزمنه، واللي لسه
          بيسابق برقمه. سطر «١. أنت» اللي كان فوق بقى مكرر مع العنوان فاتشال. */
       const lines = [];
+      let rowNo = 0;   // b875 (مينا): بعد شيل سطر اللاعب كان الجدول بيبدأ من ٢ — بقى ترقيم متسلسل
       (elimMode ? elimFinal : finishOrder).forEach((id, i) => {
         /* b870 (مينا): في الخسارة ترتيبك مالوش لازمة في الجدول — انت خارج السباق. */
         if (dnf && (id === 'you' || id === 'me')) return;
+        rowNo++;
         const t = finishTimes[id];
         const out = elimMode ? elimHistory.find((entry) => entry.out === id) : null;
         const suffix = out ? (isEn() ? ` · out on lap ${out.lap}` : ` · خرج في اللفة ${out.lap}`) : (!elimMode && typeof t === 'number' && t > 0 ? ' · ' + iso(digits(t.toFixed(1))) + (isEn() ? ' s' : ' ث') : '');
-        lines.push(iso(digits(i + 1)) + '. ' + nmOf(id) + suffix);
+        lines.push(iso(digits(rowNo)) + '. ' + nmOf(id) + suffix);
       });
       const still = rest.filter((r) => finishOrder.indexOf(r.id) < 0);
       if (!elimMode && still.length) {
@@ -1388,7 +1390,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
        بقى عرض الإطار نفسه (نصف عرضه لكل ناحية) — البوابة المنطقية = البوابة اللي شايفها. */
     const gateHalfW = g.halfW || 9;
     const planeCrossed = lastAlong !== null && lastAlong < 0 && along >= 0;
-    let crossed = planeCrossed && lateral < gateHalfW;
+    /* b875 (مينا): نصف قطر التفعيل كان ٩ م (halfW) — بوابة على شارع موازي ما بتتفعّلش.
+       التفعيل بقى ١٫٦× العرض (≈١٤ م) عشان اللاعب اللي عدّى جنبها يتحسب. */
+    let crossed = planeCrossed && lateral < gateHalfW * 1.6;
     /* شبكة أمان: عدّى مستوى البوابة برّه الإطار؟ ما تعلّقش السباق للأبد — بتتحسب بعد ٣ ث. */
     /* b374: الشبكة كانت بتحسب أي عدّية لمستوى البوابة على أي بُعد — يعني تقطع من شوارع
        داخلية وتاخد البوابات من ٢٠٠م. بقت تشتغل بس لو اللاعب لسه قريب من الإطار (٣×نصف عرضه). */

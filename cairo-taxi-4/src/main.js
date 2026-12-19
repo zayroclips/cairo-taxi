@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b874';
+const BUILD = 'b875';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -75,6 +75,8 @@ const errEl = document.getElementById('err');
 const colliderNames = new Map();
 const tpLog = [];
 const velLog = [];
+const stallFast = [];
+let stallFastT = 0;
 /* b598: سجل الوقفات (٤ ثواني+ والبنزين مضغوط) — لازم على مستوى الموديول عشان الهوك يقراه */
 /* b609: بيقصّ مستطيل (AABB) على ممرات الشوارع + هامش ٠.٦ م. بيرجع null لو مفيش حاجة تفضل. */
 function clipToStreets(x0, x1, z0, z1) {
@@ -744,6 +746,8 @@ async function boot() {
   } });
   try { window.__ct4map = map; } catch (e) {}
   screens = createScreens({
+    /* b875: قايمة الإيقاف تعرف إنها جوّه سباق عشان تخفي «استعادة العربية». */
+    inRace: () => !!(race && race.state && (race.state() === 'count' || race.state() === 'run')),
     onLangChange: () => {
       try { hud.refreshLang(); } catch (e) {}
       try { daily.refresh(); } catch (e) {}
@@ -1437,6 +1441,9 @@ async function boot() {
        بالكود مش بالتخمين. بيرجّع آخر ٢٠ حركة مع اسم الدالة اللي نادت. */
     tpLog: () => tpLog.slice(-20),
     velLog: () => velLog.slice(-20),
+    stallLog: () => stallLog.slice(-20),
+    stallLogClear: () => { stallLog.length = 0; return true; },
+    stallFast: () => stallFast.slice(-20),
     velLogClear: () => { velLog.length = 0; return true; },
     tpLogClear: () => { tpLog.length = 0; return true; },
     kerbState: () => ({ t: +kerbOffT.toFixed(2) }),
@@ -3537,6 +3544,31 @@ function loop() {
      وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
   if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
   if (!uiFrozen()) { kerbWatch(dt); stuckWatch(dt, inp); }
+  /* b875 (مينا): فيه زنقة مش بتعدّي على setLinvel خالص — فبننسجّل من حلقة الرندر:
+     بنزين مضغوط + سرعة < ١ لمدة ٠٫٥ ث → سطر فيه المكان والسرعة الفعلية وisSleeping وbodyType.
+     ولو الجسم نايم بنصحّيه — جسم نايم مش بيتحرك ومش بيتصفّر، فمفيش حاجة تتسجل. */
+  try {
+    const gasNow = !!((inp && ((inp.throttle || 0) > 0.1 || (inp.gas || 0) > 0.1)));
+    const spNow2 = Math.abs(taxi && taxi.speed ? taxi.speed : 0) * 3.6;
+    if (gasNow && spNow2 < 1) {
+      stallFastT += dt;
+      if (stallFastT >= 0.5) {
+        stallFastT = 0;
+        let lv = null, sleeping = null, bt = null;
+        try { lv = taxi.body.linvel(); } catch (e) {}
+        try { sleeping = taxi.body.isSleeping ? taxi.body.isSleeping() : null; } catch (e) {}
+        try { bt = taxi.body.bodyType ? taxi.body.bodyType() : null; } catch (e) {}
+        const p2 = taxi.root.position;
+        stallFast.push({
+          t: Date.now(), x: +p2.x.toFixed(1), z: +p2.z.toFixed(1), kmh: +spNow2.toFixed(1),
+          linvel: lv ? { x: +lv.x.toFixed(2), y: +lv.y.toFixed(2), z: +lv.z.toFixed(2) } : null,
+          sleeping, bodyType: bt, race: !!(race && race.state && race.state() !== 'idle')
+        });
+        if (stallFast.length > 30) stallFast.shift();
+        if (sleeping) { try { taxi.body.wakeUp(); } catch (e) {} }
+      }
+    } else stallFastT = 0;
+  } catch (e) {}
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));

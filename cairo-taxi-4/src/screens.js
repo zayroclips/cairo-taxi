@@ -97,7 +97,8 @@ export function createScreens(opts) {
         '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
         '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
-        '<button class="sbtn" data-act="rescue">' + t('استعادة العربية') + '</button>' +
+        /* b875 (مينا): «استعادة العربية» ما تظهرش في قايمة الإيقاف جوّه السباق. */
+        (opts.inRace && opts.inRace() ? '' : '<button class="sbtn" data-act="rescue">' + t('استعادة العربية') + '</button>') +
         '<button class="sbtn" data-act="lobby">' + t('القائمة الرئيسية') + '</button>' +
         (extra ? '<div class="ssec">' + t('اللعب') + '</div>' + extra : '') +
         (opts.onControlsScheme ? '<div class="srow"><b>' + t('طريقة التحكم') + '</b><span class="seg">' +
