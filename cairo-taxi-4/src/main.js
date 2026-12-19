@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b844';
+const BUILD = 'b845';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1438,16 +1438,24 @@ async function boot() {
                 if (/^(ground|road|sidewalk|kerb)$/i.test(nm)) return;
                 if (/^trafficCar/i.test(nm)) return;
                 if (/^parkedBus$/i.test(nm)) return;
+                /* b845: المهم مش المسافة للمركز — المهم **الخلوص**: أقرب وش للمصادم للخط.
+                   عربية بعرض ١٫٩م (نص ٠٫٩٥) + هامش ٠٫٥ = أي خلوص أقل من ١٫٥م يعتبر على الخط. */
+                let he = 0;
+                try { const s2 = c.shape; if (s2 && s2.halfExtents) he = Math.max(s2.halfExtents.x, s2.halfExtents.z); } catch (e) {}
+                const clear = Math.max(0, d - he);
                 const key = nm + '|' + Math.round(t.x) + '|' + Math.round(t.z);
-                if (!seen.has(key)) seen.set(key, { name: nm, x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), d: +d.toFixed(1) });
+                if (!seen.has(key)) seen.set(key, { name: nm, x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), d: +d.toFixed(1), he: +he.toFixed(1), clear: +clear.toFixed(1) });
               } catch (e) {}
             });
           } catch (e) {}
         }
       }
-      const list = Array.from(seen.values()).sort((a, b) => a.d - b.d);
-      const bad = list.filter((o) => o.name === '?' || /block/i.test(o.name));
-      return { samples, total: list.length, bad: bad.length, ready: bad.length === 0, list: list.slice(0, 40) };
+      const list = Array.from(seen.values()).sort((a, b) => a.clear - b.clear);
+      /* b845: «جاهز» = مفيش حاجة واقفة على الخط فعليًا (خلوص < ١٫٥م). المصادم اللي بعيد
+         بخلوص كافي مش مشكلة، حتى لو اسمه '?'. */
+      const bad = list.filter((o) => o.clear < 1.5);
+      const unlabelled = list.filter((o) => o.name === '?');
+      return { samples, total: list.length, bad: bad.length, unlabelled: unlabelled.length, ready: bad.length === 0, list: list.slice(0, 40) };
     },
     /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
     collidersNear: (x, z, r) => {
