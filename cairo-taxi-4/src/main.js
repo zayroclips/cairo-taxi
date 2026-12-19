@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b855';
+const BUILD = 'b857';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -660,7 +660,10 @@ async function boot() {
           if (hud && hud.toast) hud.toast('الورشة صلّحت العربية بعد السباق — ببلاش', 3600, 'warn', 'freefix');
         }
       } catch (e) {}
-    }, onMenu: () => goMainMenu(), world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
+    }, onMenu: () => goMainMenu(),
+    /* b857: السباق بيبدأ نضيف — أي ضرر متبقّي من محاولة سابقة بيتشال مع بداية السباق. */
+    resetDamage: () => { try { if (eco && eco.state && eco.state().dmg > 0) eco.workshopRepair(); } catch (e) {} },
+    world, RAPIER, colliderNames, audio, turbo, traffic, damage: () => eco?.state().dmg, turboAdd: (x) => { try { const st = turbo.state(); turbo.set(Math.min(1, st.meter + x)); } catch (e) {} } });   // b421: الحواجز · b426: صوت/تربو/مرور · b472: زرار القائمة الرئيسية على كارت النتيجة
 
   /* b797 (الإدارة): شارع الحلبة كان فاضي من المشاة — مسارات المشاة في المدينة مش على
      طريق الحلبة. بنضيف مسارات على حافة طريق الحلبة نفسه (شريط ٢٫٦ م على الجانب)،

@@ -585,24 +585,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (!running) return;
     const camera = scene.activeCamera;
     if (guide && arrowEl && camera) {
-      const p = taxi.root.position;
-      /* b854 (مينا): السهم كان بيشاور على **نقطة المسار** (guideToGate) مش على البوابة نفسها —
-         فكان بيفضل قرّيب من ٠° والباب على الشمال. دلوقتي بياخد اتجاه **البوابة الجاية** نفسها. */
+      const p = taxi.root.position, f = camera.getForwardRay(1).direction, right = camera.getDirection(Vector3.Right());
+      /* b856: رجعنا أساس الكاميرا — السهم بيتحسب على **إحداثيات الشاشة**، فده الصح للاعب.
+         (b855 جرّب أساس اتجاه العربية وطلع مش مطابق للعرض.) الهدف فضل **البوابة** مش نقطة المسار. */
       const gNow = gates[idx] || null;
       const gx = (gNow && Number.isFinite(gNow.x)) ? gNow.x : guide.x;
       const gz = (gNow && Number.isFinite(gNow.z)) ? gNow.z : guide.z;
       const tx = gx - p.x, tz = gz - p.z;
-      /* b855 (مينا): الزاوية كانت بتتحسب على أساس الكاميرا (getForwardRay/Right) — والكاميرا
-         بتتأخر وتلف، فالفرق بينها وبين اتجاه العربية وصل ١٤٦°. بقت بتتحسب على **اتجاه العربية
-         نفسه**: bearing(البوابة) − heading. الكاميرا شاسيه ورا العربية، فالسهم على الشاشة
-         لسه صح، والرقم بقى مطابق لأي قياس من الإحداثيات. */
-      let hd = 0;
-      try { const rr = taxi.body.rotation(); hd = Math.atan2(2 * (rr.w * rr.y + rr.x * rr.z), 1 - 2 * (rr.y * rr.y + rr.z * rr.z)); }
-      catch (e) { try { hd = taxi.root.rotation.y || 0; } catch (e2) {} }
-      let deg = (Math.atan2(tx, tz) - hd) * 180 / Math.PI;
-      while (deg > 180) deg -= 360;
-      while (deg < -180) deg += 360;
-      arrowDeg = Math.round(deg);
+      arrowDeg = Math.round(Math.atan2(right.x * tx + right.z * tz, f.x * tx + f.z * tz) * 180 / Math.PI);
       const engine = scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
       const anchor = Vector3.Project(new Vector3(p.x, p.y + 2.45, p.z), Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
       const rect = engine.getRenderingCanvas().getBoundingClientRect();
@@ -886,6 +876,11 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
         taxi.body.setRotation({ x: 0, y: Math.sin(yaw0 / 2), z: 0, w: Math.cos(yaw0 / 2) }, true);
         try { taxi.root.position.set(q0.x, taxi.root.position.y, q0.z); } catch (e) {}
+        /* b857 (مينا): بنفضّي المرور حوالين نقطة البداية — العربية كانت بتظهر جوّه عربية
+           مرور فتاخد ضرر ٦٪ وتمشي لورا قبل ما اللاعب يلمس حاجة. */
+        try { if (opts.traffic && opts.traffic.clearNear) opts.traffic.clearNear(q0.x, q0.z, 14); } catch (e) {}
+        /* وكمان نمسح أي ضرر متبقّي من محاولة سابقة — السباق بيبدأ نضيف. */
+        try { if (opts.resetDamage) opts.resetDamage(); } catch (e) {}
       }
     } catch (e) {}
     idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;

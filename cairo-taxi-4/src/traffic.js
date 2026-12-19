@@ -524,9 +524,26 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     }
   } catch (e) { parkedInfo = { error: String(e && e.message || e) }; }
 
+  /* b857 (مينا): العربية كانت بتظهر على خط البداية **جوّه عربية مرور** فبتاخد ضرر وتمشي
+     لورا في أول ثانية. بنبعد أي عربية مرور جوّه ١٤ متر من نقطة البداية قبل ما السباق يبدأ. */
+  function clearNear(x, z, r) {
+    let moved = 0;
+    try {
+      for (const c of cars) {
+        if (c.parked) continue;
+        const pos = worldPos(c);
+        if (Math.hypot(pos.x - x, pos.z - z) > (r || 14)) continue;
+        c.t = relocate(c);
+        moved++;
+      }
+    } catch (e) {}
+    return moved;
+  }
+
   return {
     update,
     pauseAll, resumeAll,
+    clearNear,
     parkedBus: () => parkedInfo,
     paused: () => paused,
     detailCount: detail.detailCount,
