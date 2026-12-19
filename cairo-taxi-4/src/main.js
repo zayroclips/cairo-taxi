@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b891';
+const BUILD = 'b892';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -260,7 +260,7 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0;
+let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -3709,6 +3709,17 @@ function loop() {
   try { kerbHaptic(camFxState.surface, taxi.speed); } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  /* b892 (الإدارة/مينا): اللاعب مش عارف إن ▼ معناه رجوع. تلميح مرة واحدة في العمر،
+     أول ما العربية تفضل واقفة ~٢٫٥ ث (زنقة)، وبيروح لوحده. */
+  try {
+    const _sp = Math.abs(taxi.speed || 0);
+    const _thr = (inp && (inp.throttle || 0)) > 0.05;
+    if (_sp < 1.0 && !_thr && !(race && race.state && race.state() === 'count')) stuckTipT += dt; else stuckTipT = 0;
+    if (stuckTipT > 2.5 && !localStorage.getItem('ct4.revhint')) {
+      localStorage.setItem('ct4.revhint', '1');
+      if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 4200, 'info', 'revhint');
+    }
+  } catch (e) {}
   /* b882 (مينا): ١٠٠٪ ضرر = العربية اتدمرت. في السباق: الجولة تخلص بكارت خسارة فورًا.
      بره السباق: تنبيه مرة واحدة (العربية بتزحف لحد الورشة). */
   try {

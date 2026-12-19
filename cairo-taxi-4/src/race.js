@@ -587,6 +587,21 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         if (ok) { target = circuitPointAt(Math.min(to, at + reach)); break; }
       }
     }
+    /* b892 (مينا): لما اللاعب يبقى بره المسار (offRoute) كان الهدف = أقرب نقطة **بدون أي فحص**،
+       فالعربية تفضل تتخبط في نفس ركن البلوك (x≈102 · z≈−342، والبلوك مركزه 136,−314
+       وواجهته الغربية x=104). بقى بندوّر على أول نقطة على المسار **خطها من العربية نضيف**. */
+    if (!target && offRoute && clr) {
+      for (const off of [0, 10, 20, 30, -10, -20]) {
+        const q = circuitPointAt(Math.max(0, Math.min(CUM.len - 1, at + off)));
+        const steps = Math.max(3, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / 2));
+        let ok = true;
+        for (let i = 1; i <= steps; i++) {
+          const fx = p.x + (q.x - p.x) * (i / steps), fz = p.z + (q.z - p.z) * (i / steps);
+          if (clr(fx, fz) > 0) { ok = false; break; }
+        }
+        if (ok) { target = q; break; }
+      }
+    }
     if (!target) target = offRoute && closest ? closest : (past && to - at < 8 ? circuitPointAt(Math.max(from, to - 14)) : circuitPointAt(Math.min(to, at + 13)));
     return { x: target.x, z: target.z, offRoute, near, progress: at - start };
   }
@@ -1224,8 +1239,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء') : dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
-      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate in 60 seconds', wrecked: 'Your car was wrecked' }
-      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء', nogate: 'مفيش بوابة اتعدت في 60 ثانية', wrecked: 'العربية اتدمرت' };
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate crossed', wrecked: 'Your car was wrecked' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء', nogate: 'مفيش بوابة اتعدت', wrecked: 'العربية اتدمرت' };
     const failReason = dnf ? (flags.reason === 'lapped' ? (isEn() ? 'The leader was a full lap ahead' : 'المتصدّر سبقك بلفّة كاملة') : (REASON[flags.reason] || REASON.behind)) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
