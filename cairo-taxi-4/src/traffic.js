@@ -488,9 +488,33 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     detail.update(cars,viewpoint,dt);
   }
 
+  /* b838 (المالك/مينا): باص **واقف ثابت** على شارع قصر النيل عند (6، −90) — عشان تجربة
+     «العربية اتحشرت جوّه الباص» تتكرر في نفس النقطة كل مرة. مش جزء من أسطول المرور خالص
+     (الأسطول بيعيد ترحيل عربياته)، وميشه instance مستقل من نفس موديل الباص + كولایدر ثابت. */
+  let parkedInfo = null;
+  try {
+    const bm = models['bus'];
+    if (bm && bm.trim) {
+      const PX = 6, PZ = -90, RY = Math.PI;
+      const q = { x: 0, y: Math.sin(RY / 2), z: 0, w: Math.cos(RY / 2) };
+      const node = new Mesh('parkedBus', scene);
+      node.position.set(PX, 0, PZ);
+      node.rotation.y = RY;
+      const inst = bm.trim.createInstance('parkedBusTrim');
+      inst.parent = node;
+      inst.isPickable = false;
+      if (bm.paint) { const pi = bm.paint.createInstance('parkedBusPaint'); pi.parent = node; pi.isPickable = false; }
+      const sp = bm.spec.collider;
+      const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(PX, sp.hy, PZ).setRotation(q));
+      world.createCollider(RAPIER.ColliderDesc.cuboid(sp.hx, sp.hy, sp.hz).setFriction(0.15), rb);
+      parkedInfo = { model: bm.id, x: PX, z: PZ, ry: RY, street: 'شارع قصر النيل', hx: sp.hx, hy: sp.hy, hz: sp.hz };
+    }
+  } catch (e) { parkedInfo = { error: String(e && e.message || e) }; }
+
   return {
     update,
     pauseAll, resumeAll,
+    parkedBus: () => parkedInfo,
     paused: () => paused,
     detailCount: detail.detailCount,
     detailUpdate: detail.update,
