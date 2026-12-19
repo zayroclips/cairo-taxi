@@ -3,6 +3,8 @@ import { palmCameraIndex } from './camera-palms.js';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -53,7 +55,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b952';
+const BUILD = 'b953';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -453,6 +455,23 @@ async function boot() {
   if (q.shadow > 0) {
     shadowGen = null;   // b440: مفيش ظلال في أي preset (الملف اتشال من الباندل)
     markShadowPass();
+  }
+  /* b953 (الإدارة): الظلال مكانتش موجودة خالص — مش متطفية على الموبايل بس: مفيش
+     ShadowGenerator في المشروع من b440 (اتشال من الباندل)، وscene.shadowsEnabled=false،
+     وapplyPerfLevel بيقفلها عند أي مستوى ≥١. هنا بنرجّعها **خلف فلاج** بخريطة ظل
+     صغيرة حوالين اللاعب بس (مش المشهد كله) — ده أرخص شكل للظل الاتجاهي. */
+  if (SHADOWS_ON) {
+    try {
+      shadowGen = new ShadowGenerator(1024, sun);
+      shadowGen.useBlurExponentialShadowMap = true;
+      shadowGen.blurKernel = 24;
+      shadowGen.darkness = 0.35;
+      shadowGen.bias = 0.002;
+      sun.autoUpdateExtends = false;
+      sun.orthoLeft = -26; sun.orthoRight = 26; sun.orthoTop = 26; sun.orthoBottom = -26;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
+      scene.shadowsEnabled = true;
+    } catch (e) { try { console.warn('shadows', e && e.message); } catch (x) {} shadowGen = null; }
   }
 
   _mark('lights+shadows');
@@ -1176,6 +1195,30 @@ async function boot() {
      وأول ما الموديل يوصل بيتحول مكانه. */
   /* b947 (الإدارة): لو موديل التاكسي فشل بعد محاولتين، لازم يبان للمستخدم — مش صندوق
      أبيض ساكت للأبد. بنسجّل الخطأ للـQA وبنطلع تنبيه واضح مرة واحدة. */
+  /* b953: تسجيل اللي بيعمل ظل (تاكسي/عربيات/مشاة) + تحريك خريطة الظل مع اللاعب */
+  if (SHADOWS_ON && shadowGen) {
+    const addCasters = () => {
+      try {
+        let n = 0;
+        const push = (mesh) => { try { if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) { shadowGen.addShadowCaster(mesh, false); n++; } } catch (e) {} };
+        for (const m of scene.meshes) {
+          const nm = m && m.name || '';
+          if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|actor\d|peds?/i.test(nm)) push(m);
+        }
+        return n;
+      } catch (e) { return 0; }
+    };
+    for (const ms of [2500, 5000, 8000, 12000, 18000]) setTimeout(() => { try { addCasters(); } catch (e) {} }, ms);
+    try {
+      scene.onBeforeRenderObservable.add(() => {
+        try {
+          if (!shadowGen || !taxi || !taxi.root) return;
+          const p = taxi.root.position;
+          sun.position.set(p.x, p.y + 45, p.z);
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
   /* b949: الانعكاسات على مواد العربيات — بعد وصول التاكسي وبعد موديلات المرور */
   try { for (const ms of [1200, 3000, 6000, 9000, 14000, 20000]) setTimeout(() => { try { carEnvPass(); } catch (e) {} }, ms); } catch (e) {}
   try { window.__ct4ModelSwapAt = null; window.__ct4ModelError = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => {
@@ -3268,6 +3311,7 @@ function simplifyMaterials() {
    انعكاسات ولا خرائط normal/roughness — ده كان السبب الحقيقي للشكل الكرتوني، مش الموديل.
    b952: الانعكاسات بقت **افتراضية** للتاكسي + أقرب عربيتين مرور بس (٣ مواد)، مش للمشهد
    كله — الانعكاس بيتحط على المادة نفسها مش IBL عام. للإطفاء: ?pbrcars=0 · للكل: ?pbrcars=all */
+const SHADOWS_ON = (() => { try { return new URLSearchParams(location.search).get('shadows') === '1'; } catch (e) { return false; } })();
 const CAR_PBR_MODE = (() => {
   try {
     const v = new URLSearchParams(location.search).get('pbrcars');
@@ -3413,7 +3457,7 @@ function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
   try {
-    if (perfLevel >= 1) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
+    if (perfLevel >= (SHADOWS_ON ? 3 : 1)) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
     else { scene.shadowsEnabled = true; }
   } catch (e) {}
   /* ٢ — نص كثافة المرور + مدى رسم أقصر */
