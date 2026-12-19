@@ -66,10 +66,16 @@ export class Taxi {
     /* b919 (الإدارة): تاكسي اللاعب بقى **موديل GLB واقعي** — نفس موديل تاكسي المدينة
        بالظبط — بدل الجسم المرسوم بالكود اللي كان بيبان صندوق أبيض أملس.
        بيتحمّل مع المدينة (مش بعدين)، ولحد ما يجهز الجسم القديم مخفي: مفيش fallback
-       صندوق أبدًا. العجل المرسوم بيتخفي كمان لأن الموديل فيه عجله. */
+       صندوق أبدًا. العجل المرسوم بيتخفي كمان لأن الموديل فيه عجله.
+       b947 (الإدارة): لو التحميل فشل، ممنوع الصندوق الأبيض يفضل للأبد في صمت —
+       محاولة تانية بعد ١٫٥ ثانية، ولو فشلت بنسجّل الخطأ وmain بيعرض تنبيه للمستخدم. */
+    const MODEL_FAIL_SIM = (() => {
+      try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])nomodel=1/.test(location.search); } catch (e) { return false; }
+    })();
     this.modelReady = (async () => {
-      try {
-        const c = await LoadAssetContainerAsync(modelUrl('white-taxi-sedan-lod.glb'), scene);
+      const once = async () => {
+        const url = modelUrl('white-taxi-sedan-lod.glb') + (MODEL_FAIL_SIM ? '.missing' : '');
+        const c = await LoadAssetContainerAsync(url, scene);
         const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
         if (!src) return false;
         const base = src.clone('taxiGLB', null, true);
@@ -98,7 +104,18 @@ export class Taxi {
            (كانت بتطلع شنطة تانية طايرة فوق العربية). */
         try { for (const m of (this.rearDetails || [])) m.setEnabled(false); } catch (e) {}
         return true;
-      } catch (e) { try { console.warn('taxi glb', e && e.message); } catch (x) {} return false; }
+      };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (await once()) { this.modelError = null; return true; }
+          this.modelError = 'glb invalid (no usable mesh)';
+        } catch (e) {
+          this.modelError = (e && e.message) || 'glb load failed';
+          try { console.warn('taxi glb', this.modelError); } catch (x) {}
+        }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 1500));
+      }
+      return false;
     })();
 
     /* b735 (المالك): تفاصيل خلفية — لافتة تاكسي على السقف، لوحة نمرة، ستريب على

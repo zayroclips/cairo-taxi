@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b946';
+const BUILD = 'b947';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1174,7 +1174,27 @@ async function boot() {
   /* b942 (الإدارة): مبنستناش موديل التاكسي الحقيقي قبل أول فريم — ٦٠٠ كيلو على 3G
      كانت بتأخّر اللعب. اللاعب بيشوف التاكسي المبدئي (موديل اللعبة المرسوم، مش صندوق)
      وأول ما الموديل يوصل بيتحول مكانه. */
-  try { window.__ct4ModelSwapAt = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => { if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} } }); } catch (e) {}
+  /* b947 (الإدارة): لو موديل التاكسي فشل بعد محاولتين، لازم يبان للمستخدم — مش صندوق
+     أبيض ساكت للأبد. بنسجّل الخطأ للـQA وبنطلع تنبيه واضح مرة واحدة. */
+  try { window.__ct4ModelSwapAt = null; window.__ct4ModelError = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => {
+    if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} return; }
+    try { window.__ct4ModelError = { at: Math.round(performance.now()), message: String((taxi && taxi.modelError) || 'model unavailable') }; } catch (e) {}
+    /* b947: تنبيه ثابت (مش توست) — التوست بيتشال لو المقدمة/الكارت مفتوح، والمطلوب
+       إن الفشل يبان أكيد. شريط صغير فوق، بيفضل لحد ما الصفحة تتحدّث. */
+    const showFail = () => {
+      try {
+        if (document.getElementById('ct4modelwarn')) return;
+        const d = document.createElement('div');
+        d.id = 'ct4modelwarn';
+        d.textContent = isEn() ? 'The taxi model failed to load — reload to try again' : 'موديل العربية مش بيتحمّل — اعمل تحديث للصفحة';
+        d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:10000;background:#7f1d1d;color:#fff;'
+          + 'font:600 14px/1.45 system-ui,-apple-system,sans-serif;padding:10px 12px;border-radius:12px;'
+          + 'text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.45);direction:inherit;pointer-events:none';
+        document.body.appendChild(d);
+      } catch (e) {}
+    };
+    setTimeout(showFail, 600);
+  }); } catch (e) {}
   /* b946 (الأداء): ٣٢٦ مادة في المشهد، كتير منها نسخ متطابقة (نفس اللون بدون تكستشر)
      بتتخلق لكل نوع مبنى/بروب. بندمج المتطابق منها في مادة واحدة ونعيد استخدامها —
      ده بيقلل خلق المواد وشغل الـGPU والـGC. ممنوع لمس أي مادة ليها وظيفة في اللعب. */
