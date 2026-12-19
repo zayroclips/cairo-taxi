@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b734" lang="ar" dir="rtl">
+<html data-build="b807" lang="ar" dir="rtl">
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -122,9 +122,9 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
 #intro #istart{width:100%;padding:13px;border-radius:14px;border:0;background:linear-gradient(180deg,#3ea0ff,#1f6fd0);
   color:#fff;font-size:16px;font-weight:800;font-family:inherit;cursor:pointer;}
 #intro #istart:active{transform:translateY(1px);}
-#gashint{position:fixed;z-index:46;   /* b645: لازم يفضل فوق #dlg (40) — كان كارت الحوار بيغطيه */display:none;pointer-events:none;width:88px;max-width:calc(100vw - 16px);text-align:center;
+#gashint{position:fixed;z-index:46;   /* b645: لازم يفضل فوق #dlg (40) — كان كارت الحوار بيغطيه */display:none;pointer-events:none;width:72px;max-width:calc(100vw - 16px);text-align:center;
   background:rgba(255,200,0,.96);color:#1b1400;font:800 12px 'Cairo',system-ui,Tahoma;
-  padding:6px 0;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:gasbob 1.15s ease-in-out infinite;}
+  padding:4px 0;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.45);animation:gasbob 1.15s ease-in-out infinite;font-size:11px;}
 #gashint.on{display:block;}
 @keyframes gasbob{0%,100%{opacity:.9;}50%{opacity:1;}}
 button.k.nudge{position:relative;box-shadow:0 0 0 3px rgba(255,200,0,.6),0 0 24px rgba(255,200,0,.5);}
@@ -369,10 +369,18 @@ body:has(#gashint.on) #dlg{padding-right:102px;}
    المحتوى بقى بيبدأ من فوق وبيتزح لفوق بمسافة تسيب الزراير، ولو طال بيتسكرول. */
 #race{position:fixed;inset:0;z-index:38;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:calc(max(10px,env(safe-area-inset-top)) + 86px) 0 150px;overflow-y:auto;pointer-events:none;text-align:center;}
 #race[hidden], #race .race-actions[hidden]{display:none;}
+/* b769 (المالك): كارت النتيجة في نص الشاشة، مش تحت الهيدر */
+#race.cardmode{justify-content:center;padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 12px);}
+/* b772 (المالك): تعطيل خلفي غامق ورا الكارت + أزرار السواقة متعطّلة وهو ظاهر */
+#race.cardmode{background:rgba(0,0,0,.45);pointer-events:auto;}
+body.cardup #controls{pointer-events:none;opacity:.4;}
 #race .race-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:92vw;pointer-events:auto;flex:0 0 auto;padding:4px 0 6px;}
 #race .race-actions button{min-height:48px;padding:8px 16px;border:1px solid #406487;border-radius:12px;background:#111f2c;color:#fff;font:700 15px Cairo,system-ui;touch-action:manipulation;}
 #race [data-race=retry]{background:#277ed1;}
 #race .race-actions button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+#raceArrow .race-guide-label{position:absolute;top:50%;left:calc(100% + 6px);transform:translateY(-50%);font:800 14px/1.25 Cairo,system-ui;color:inherit;background:rgba(20,14,5,.94);padding:6px 8px;border:1px solid currentColor;border-radius:8px;white-space:nowrap;}
+#raceArrow.guide-label-left .race-guide-label{left:auto;right:calc(100% + 6px);}
+#raceTime.race-time-warning{left:auto!important;right:calc(10px + env(safe-area-inset-right,0px));transform:none!important;color:#ffe29a!important;border-color:#cc9339!important;background:rgba(48,30,8,.92)!important;white-space:nowrap;}
 body.racing #paxPanel,body.racing #paxToggle,body.racing #dailyChip{display:none!important;}
 #race .rbig{font-size:62px;font-weight:700;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.65);line-height:1;}
 /* b348: نص النتيجة كان ٦2px وبيلف على 3 سطور ويغطي العربية — بقى متدرّج وبياخد عرض الشاشة */
@@ -494,7 +502,20 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
      شريط الركاب 221–265 (يمين) · سطر المهمة 273+ */
   #eco{left:10px;right:auto;top:auto;transform:none;bottom:calc(222px + env(safe-area-inset-bottom));
        width:auto;min-width:0;max-width:none;flex-direction:column;align-items:flex-start;gap:4px;z-index:23;}
-  #paxToggle{bottom:calc(221px + env(safe-area-inset-bottom)) !important;}
+  /* b737 (مينا): الزرار كان لامس ▲/▼ بـ١ بكسل — ١١ بكسل مسافة دلوقتي */
+  /* b743 (مينا/المالك): العدّاد وصندوق الركاب كانوا فوق ضهر العربية وبيمسحوه.
+     العدّاد نزل تحت العربية في النص، والصندوق طلع فوق مساحة العربية. */
+  #paxToggle{bottom:calc(500px + env(safe-area-inset-bottom)) !important;}
+  /* b744: bottom كان بيتحسب لكن top بيفضل ٥٦٠ — الأب فيه transform فـfixed بيتحسب
+     بالنسبة له. بنحدد top صريح. */
+  /* b745: الأب فيه transform فـbottom بيتحسب بالنسبة له مش للشاشة (جربت 30 و26:
+     اتحرك ٤ بكسل بس). الحل: نخرجه من النص — على الشمال فوق البادات، بعيد عن العربية. */
+  #speedo{position:fixed !important;left:8px !important;transform:none !important;
+          bottom:calc(210px + env(safe-area-inset-bottom)) !important;
+          align-self:auto !important;padding:3px 10px 2px !important;opacity:.92;z-index:24;}
+  #speedo .num{font-size:26px !important;}
+  #speedo .u{white-space:nowrap !important;font-size:11px !important;}
+  #speedo{min-width:78px !important;}
 }
 @media (max-height:430px) and (orientation:landscape){
   /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
@@ -641,6 +662,7 @@ body.mapbig #ct4toast{display:none !important;}
   /* b325: الذيل (تعليمة المشوار) ميتقصّش بنقط — بيتخفي والضغط بيفتحه */
   #job .jtail{display:none;}
   #job.open .jtail{display:inline;}
+  body.racing #job .jtail{display:inline;}
   #job.open{white-space:normal;max-height:none;height:auto;}
   #job.open .ar,#job.open .jline,#job.open .jtail{white-space:normal;overflow:visible;text-overflow:clip;}
   body:has(#paxPanel.on)::before{content:'';position:fixed;inset:0;background:rgba(4,8,12,.35);z-index:120;pointer-events:none;}
@@ -688,7 +710,7 @@ body.mapbig #ct4toast{display:none !important;}
 </div>
     <div id="eco">
       <div class="eb"><i id="fuelbar"></i><b>بنزين</b></div>
-      <div class="eb"><i id="dmgbar" style="width:0%"></i><b>ضرر</b></div>
+      <div class="eb"><i id="dmgbar" style="width:0%"></i><b>ضرر العربية</b></div>
       <div class="eb turbo"><i id="turbbar" style="width:100%"></i><b>تربو</b></div>
       <div id="combochip" hidden>كومبو ×2</div>
     </div>
@@ -882,6 +904,9 @@ body.mapbig #ct4toast{display:none !important;}
         <div class="lsubs">
           <button class="lsub-b" data-mode="ride">مشاوير</button>
           <button class="lsub-b" data-mode="race">سباق</button>
+          <button class="lsub-b" data-mode="drift">دريفت</button>
+          <button class="lsub-b" data-mode="elim">إقصاء</button>
+          <button class="lsub-b" data-mode="pax">بالراكب</button>
           <button class="lsub-b" data-mode="chals">تحديات</button>
           <button class="lsub-b" data-mode="daily">تحدي يومي</button>
           <button class="lsub-b" data-mode="workshop">الورشة</button>
@@ -1015,7 +1040,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b734';
+  var B = 'b807';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1060,7 +1085,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2936835, qa: 3051399 };
+    var bundleSizes = { normal: 2959018, qa: 3077228 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
