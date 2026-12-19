@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b937';
+const BUILD = 'b938';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3298,6 +3298,19 @@ function applyPerfLevel(n) {
   try { console.log('[ct4perf] level=' + perfLevel + ' fps=' + (fpsLast || 0).toFixed(1)); } catch (e) {}
   return perfLevel;
 }
+/* b938: يُندَه كل نص ثانية من القياس — ٣٠ فريم لمدة ثانيتين ينزّل درجة، ٥٠ فريم ١٠ ثواني يطلّعها */
+function autoQualityTick(fps) {
+  try {
+    if (!(fps > 0) || performance.now() < 5000) return;
+    if (fps < 30) {
+      perfBadMs += 500; perfGoodMs = 0;
+      if (perfBadMs >= 2000 && perfLevel < 3) { applyPerfLevel(perfLevel + 1); perfBadMs = 0; }
+    } else if (fps > 50) {
+      perfGoodMs += 500; perfBadMs = 0;
+      if (perfGoodMs >= 10000 && perfLevel > 0) { applyPerfLevel(perfLevel - 1); perfGoodMs = 0; }
+    } else { perfBadMs = 0; perfGoodMs = 0; }
+  } catch (e) {}
+}
 function setTier(n) {
   n = Math.max(0, Math.min(QTIERS.length - 1, n | 0));
   qTier = n;
@@ -3408,8 +3421,20 @@ const chipAllowed = () => {
     return /[?&]chip=1/.test(location.search);
   } catch (e) { return false; }
 };
+let lastDraw = 0, lastTri = 0, lastFps = 0;
 function fpsChipTick(dtMs) {
   try {
+    /* b938: القياس والتحكّم التلقائي في الجودة **لازم** يشتغلوا لكل لاعب — كانوا جوه
+       بلوك كارت التشخيص اللي بيرجع بدري من غير ?chip=1، فالمستوى التلقائي عمره ما اشتغل. */
+    fpsAcc += dtMs; fpsFrames++;
+    if (fpsAcc >= 500) {
+      const f = fpsFrames * 1000 / fpsAcc;
+      lastFps = f; fpsLast = f;
+      lastDraw = glFrames ? Math.round(glDraw / glFrames) : 0;
+      lastTri = glFrames ? Math.round(glTri / glFrames) : 0;
+      glDraw = 0; glTri = 0; glFrames = 0; fpsAcc = 0; fpsFrames = 0;
+      autoQualityTick(f);
+    }
     if (!chipAllowed()) { if (fpsChip) { fpsChip.remove(); fpsChip = null; } return; }
     if (!fpsChip) {
       fpsChip = document.createElement('div');
@@ -3423,13 +3448,11 @@ function fpsChipTick(dtMs) {
         'max-width:132px;white-space:pre-line;text-align:right;';
       document.body.appendChild(fpsChip);
     }
-    fpsAcc += dtMs; fpsFrames++;
-    if (fpsAcc >= 500) {
-      const fps = fpsFrames * 1000 / fpsAcc;
-      fpsLast = fps;
+    {
+      const fps = lastFps;
       const cv = document.querySelector('canvas');
-      const dr = glFrames ? Math.round(glDraw / glFrames) : 0;
-      const tr = glFrames ? Math.round(glTri / glFrames) : 0;
+      const dr = lastDraw;
+      const tr = lastTri;
       /* b441: تلات سطور قصيرة بعرض ~١١٨ بكسل بدل سطر واحد ٣١٣ بكسل */
       /* b445: أبطأ ٣ أنظمة في السطر الرابع — من غير الرقم ده أي تحسين أداء تخمين */
       let slow = '';
@@ -3444,16 +3467,9 @@ function fpsChipTick(dtMs) {
         'gl ' + glRenderer() + '\n' +
         (cv ? cv.width + '×' + cv.height : '?') + ' · dpr' + (window.devicePixelRatio || 1) + '\n' +
         's' + renderScale.toFixed(2) + ' · d' + dr + ' · ' + (tr >= 1000 ? Math.round(tr / 1000) + 'k' : tr) + slow;
-      fpsAcc = 0; fpsFrames = 0; glDraw = 0; glTri = 0; glFrames = 0;
       /* الدرجة تنزل لوحدها لو الفريم بطيء — بعد أول ٣ ثواني (التحميل مش مقياس) */
       /* b467: النزول تدريجي، وآخر درجة (t4) بتطلب ١٨ إطار/ث ٥ ثواني — مش ٢٥.
          والطلوع محسوب: فوق ٤٥ إطار/ث ١٠ ثواني، درجة واحدة بس، ومش في جلسة نزل فيها مرتين. */
-      /* b935: تحكّم الجودة التلقائي — ٣٠ فريم لمدة ثانيتين ينزّل درجة، ٥٠ فريم ١٠ ثواني يطلّعها */
-      if (fps > 0 && performance.now() > 5000) {
-        if (fps < 30) { perfBadMs += 500; perfGoodMs = 0; if (perfBadMs >= 2000 && perfLevel < 3) { applyPerfLevel(perfLevel + 1); perfBadMs = 0; } }
-        else if (fps > 50) { perfGoodMs += 500; perfBadMs = 0; if (perfGoodMs >= 10000 && perfLevel > 0) { applyPerfLevel(perfLevel - 1); perfGoodMs = 0; } }
-        else { perfBadMs = 0; perfGoodMs = 0; }
-      }
       if (fps > 0 && fps < 25 && performance.now() > 3000) {
         const atFloor = qTier >= QTIERS.length - 2;
         const need = atFloor ? 18 : 25;
