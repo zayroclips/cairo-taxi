@@ -55,7 +55,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b955';
+const BUILD = 'b956';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2152,7 +2152,8 @@ async function boot() {
        المستوى ومالوش ميش ظاهر فوقه = «بخبط في الهواء». بيرجّع القائمة بالأسماء. */
     colliderAudit: (lim) => {
       if (!qaActive()) return null;
-      const tol = 0.6, out = [];
+      const tol = 0.6, out = [], ghostOther = [];
+      let other = 0;
       const meshes = [];
       for (const m of scene.meshes) {
         try {
@@ -2168,7 +2169,22 @@ async function boot() {
             if (c.isSensor && c.isSensor()) return;
             if (taxi && taxi.collider && c.handle === taxi.collider.handle) return;
             const sh = c.shape;
-            if (!sh || !sh.halfExtents) return;
+            if (!sh) return;
+            if (!sh.halfExtents) {
+              /* b956: أشكال مش صندوقية (أسطوانة/كرة/كبسولة) — كانت بتتخطى في الفحص،
+                 فـ«الخبطات غير المرئية» مكانت هتبان فيه. بنفحصها بنقطة + نصف قطر. */
+              other++;
+              const t2 = c.translation();
+              if (t2.y > 3) return;
+              const r2 = (sh.radius || 0.5) + tol;
+              let near2 = false;
+              for (const m of meshes) {
+                if (t2.x < m.minx - r2 || t2.x > m.maxx + r2 || t2.z < m.minz - r2 || t2.z > m.maxz + r2) continue;
+                near2 = true; break;
+              }
+              if (!near2) ghostOther.push({ name: colliderNames.get(c.handle) || 'unlabelled', x: +t2.x.toFixed(1), y: +t2.y.toFixed(1), z: +t2.z.toFixed(1), r: +(sh.radius || 0).toFixed(2) });
+              return;
+            }
             const he = sh.halfExtents;
             if (!(he.x > 0) || he.x > 250 || he.z > 250) return;
             const nm = colliderNames.get(c.handle) || 'unlabelled';
@@ -2188,7 +2204,7 @@ async function boot() {
           } catch (e) {}
         });
       } catch (e) { return { error: String(e && e.message).slice(0, 120) }; }
-      return { checked, meshes: meshes.length, ghosts: out.length, list: out.slice(0, Number(lim) || 40) };
+      return { checked, meshes: meshes.length, ghosts: out.length, list: out.slice(0, Number(lim) || 40), otherShapes: other, ghostOther: ghostOther.length, otherList: ghostOther.slice(0, Number(lim) || 20) };
     },
     say: (t) => (audio ? audio.say(t) : null),
     crash: (p) => (audio ? audio.crash(p) : null),
@@ -3465,6 +3481,7 @@ let qTier = 0, qBadMs = 0, qGoodMs = 0, qDrops = 0;
    ٠ = كامل · ١ = بدون ظلال · ٢ = نص كثافة المرور + مدى أقصر · ٣ = موديل مفصّل واحد.
    نزول بعد ثانيتين تحت ٣٠ فريم، وطلوع بعد ١٠ ثواني فوق ٥٠. */
 let perfLevel = 0, perfBadMs = 0, perfGoodMs = 0;
+let revHintArmed = false;   // b956: تلميح الرجوع ميتقالش قبل ما اللاعب يسوق
 function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
@@ -4156,7 +4173,12 @@ function loop() {
   try {
     const _sp = Math.abs(taxi.speed || 0);
     const _thr = (inp && (inp.throttle || 0)) > 0.05;
-    if (_sp < 1.0 && !_thr && !(race && race.state && race.state() === 'count')) stuckTipT += dt; else stuckTipT = 0;
+    /* b956 (الإدارة): التلميح كان بيطلع والعربية واقفة **قبل ما اللاعب يسوق أصلًا** —
+       يعني أول ٣ ثواني من كل جلسة، فبيبان كأنه رسالة ثابتة على الشاشة. بقى مسلّح
+       بس بعد ما اللاعب يعدّي ٢٠ كم/س مرة واحدة. */
+    if (_sp * 3.6 > 20) revHintArmed = true;
+    if (!revHintArmed) stuckTipT = 0;
+    else if (_sp < 1.0 && !_thr && !(race && race.state && race.state() === 'count')) stuckTipT += dt; else stuckTipT = 0;
     if (stuckTipT > 2.5 && !localStorage.getItem('ct4.revhint')) {
       localStorage.setItem('ct4.revhint', '1');
       if (hud && hud.toast) hud.toast('دوس ▼ للرجوع', 4200, 'info', 'revhint');
