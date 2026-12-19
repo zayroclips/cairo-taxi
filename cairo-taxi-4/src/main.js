@@ -53,7 +53,10 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b832';
+const BUILD = 'b837';
+/* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
+   من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
+try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -593,7 +596,7 @@ async function boot() {
     if (k === 'cam') camMode = (camMode + 1) % 3;
     // X: يرجع العربية على أقرب أسفلت فاضي حوالينها (مش للسباون) — نفس منطق الاستعادة
     if (k === 'reset') {
-      if (rescue) rescue.rescue('manual'); else { taxi.reset(); snapCamera(); }
+      restoreCar();
     }
     if (k === 'horn') doHorn();
     if (k === 'mute') toggleMute();
@@ -731,10 +734,10 @@ async function boot() {
     build: () => BUILD,
     // «رجوع للبداية» = مشوار جديد كمان: إعادة نفس المشوار المستحيل مكانتش بتحل حاجة
     onReset: () => {
-      if (rescue) rescue.rescue('manual'); else taxi.reset();
+      restoreCar();
       if (jobs) jobs.start();
     },
-    onRescue: () => { if (rescue) rescue.rescue('manual'); },
+    onRescue: () => restoreCar(),
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
@@ -2293,6 +2296,20 @@ function goMainMenu() {
   }
   goLobby();
 }
+/* b833 (المالك): «استعادة العربية» — جوّه السباق: مكان + تصفير الضرر (السباق مش عقاب).
+   برّه السباق: مكان بس والضرر يفضل — عشان ما يبقاش فيه «امشي على الرصيف وصلّح ببلاش».
+   الزرارين (القايمة ورسالة التعليق) بيمشوا على نفس القاعدة. */
+function restoreCar() {
+  try { if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} } } catch (e) {}
+  try {
+    const inRace = !!(race && race.state && race.state() !== 'idle');
+    if (inRace && eco && eco.state && eco.state().dmg > 0) {
+      eco.workshopRepair();
+      if (hud && hud.toast) hud.toast('الضرر اتصفّر — كمّل السباق', 2400, 'warn', 'racedmg');
+    }
+  } catch (e) {}
+}
+
 function startRace(laps) {
   /* b375: الضغط على «سباق» وانت في سباق كان بيعيد التشغيل من الأول (العدّاد يرجع ٠:٠٠).
      بقى إلغاء صريح — ضغطة تانية تخرج من السباق. */
