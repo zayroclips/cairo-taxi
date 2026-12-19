@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b900';
+const BUILD = 'b901';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -306,7 +306,7 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0;
+let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -2508,7 +2508,7 @@ function showEndRaceBtn() {
   if (!endRaceBtn) {
     const b = document.createElement('button');
     b.id = 'endRaceBtn';
-    b.textContent = isEn() ? 'End race' : 'إنهاء السباق';
+    b.textContent = isEn() ? 'Exit race' : 'اطلع من السباق';
     b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:8600;padding:10px 18px;border-radius:12px;border:1px solid #7a2f2f;background:#2a1518;color:#ffb4b4;font:inherit;font-size:14px;display:none;';
     b.addEventListener('click', () => { try { hideEndRaceBtn(); if (race) race.stop(); } catch (e) {} if (lobby) lobby.open(); });
     document.body.appendChild(b);
@@ -3807,9 +3807,14 @@ function loop() {
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
   /* b900: وقوف تام ٤٥ ث جوه السباق = زرار إنهاء (مش قفل أوتوماتيكي). */
   try {
+    /* b901 (مينا): العدّاد كان بيعدّ بالفريمات فطلع الزرار عند ٢٦ ث بدل ٤٥. بقى بساعة
+       الحائط: بنسجّل لحظة أول وقوف، والزرار يظهر بعد **٤٥ ث حقيقية** بالظبط. */
     const inRun = !!(race && race.state && race.state() === 'run');
-    if (inRun && Math.abs(Number(taxi.speed) || 0) < 1.0) raceIdleT += (Number(dt) || 0); else raceIdleT = 0;
-    if (raceIdleT > 45) showEndRaceBtn(); else hideEndRaceBtn();
+    const stopped = inRun && Math.abs(Number(taxi.speed) || 0) < 1.0;
+    if (stopped) {
+      if (!raceIdleAt) raceIdleAt = performance.now();
+      if (performance.now() - raceIdleAt >= 45000) showEndRaceBtn(); else hideEndRaceBtn();
+    } else { raceIdleAt = 0; hideEndRaceBtn(); }
   } catch (e) {}
   /* b892 (الإدارة/مينا): اللاعب مش عارف إن ▼ معناه رجوع. تلميح مرة واحدة في العمر،
      أول ما العربية تفضل واقفة ~٢٫٥ ث (زنقة)، وبيروح لوحده. */
