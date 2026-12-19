@@ -47,6 +47,36 @@ export function buildBarriers(world, RAPIER, track, opts = {}) {
     for (const side of [1, -1]) {
       const off = (a.w || defW) / 2 + PAD;
       const cx = mx + nx * off * side, cz = mz + nz * off * side;
+      /* b862 (مينا): الحاجز كان بيقطع الشارع المتقاطع — عند خط البداية كان فيه حاجزين
+         على x=12 وx=156 بطول ٢٤ متر والفجوة بينهم ٠٫٩ متر، فالعربية مستحيل تعدّي.
+         بنسيب فتحة ٨ متر على الأقل عند أي شارع متقاطع. */
+      /* b863: فتحة ٨ متر عند كل شارع متقاطع. الحاجز طوله ٢×halfLen في اتجاه واحد،
+         فلو امتداده بيغطّي مركز شارع متقاطع (بعرض الشارع) بنشيله. */
+      if (opts.streets && opts.streets.length) {
+        const alongIsX = Math.abs(ux) > Math.abs(uz);
+        const GAP = 4;
+        let blocked = false;
+        for (const st of opts.streets) {
+          if (st.axis === 'z') {
+            // شارع بيمشي في z عند x = st.c
+            if (alongIsX) {
+              // الحاجز بيمشي في x → بيقطع الشارع ده لو امتداده بيغطي مركزه
+              if (Math.abs(cx - st.c) < halfLen + st.w / 2 + GAP) { blocked = true; break; }
+            } else {
+              // موازي — ممنوع يبقى جوّه أسفلت الشارع
+              if (Math.abs(cx - st.c) < st.w / 2 + 2) { blocked = true; break; }
+            }
+          } else {
+            // شارع بيمشي في x عند z = st.c
+            if (!alongIsX) {
+              if (Math.abs(cz - st.c) < halfLen + st.w / 2 + GAP) { blocked = true; break; }
+            } else {
+              if (Math.abs(cz - st.c) < st.w / 2 + 2) { blocked = true; break; }
+            }
+          }
+        }
+        if (blocked) continue;
+      }
       /* b816 (الإدارة): الحاجز كان بيردّ العربية ١٨ م لما تخبطه وهي مش شايفاه.
          بقى «سور» ناعم: صفر ارتداد واحتكاك ضعيف، فالعربية بتزحلق على حرفه
          بدل ما ترتد — والإحساس إن الطريق لَفّ مش إن فيه حيطة. */

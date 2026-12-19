@@ -649,7 +649,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* b421: حواجز فيزيائية على حافتَي المسار — بتتبني مع البوابات وبتتشال في dispose(). */
     if (opts.world && CIRCUIT && CUM.len) {
       try {
-        barriers = buildBarriers(opts.world, opts.RAPIER, { pts: CIRCUIT.pts, cum: CUM.cum, len: CUM.len });
+        /* b862 (مينا): بنمرّر الشوارع عشان الحواجز ما تقطعش شارع متقاطع (كانت بتسكّر قصر النيل). */
+        barriers = buildBarriers(opts.world, opts.RAPIER, { pts: CIRCUIT.pts, cum: CUM.cum, len: CUM.len }, { streets: STREETS });
       } catch (e) { barriers = null; }
     }
     const GATE_FRACS = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0];
