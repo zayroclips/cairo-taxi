@@ -162,6 +162,13 @@ export class Taxi {
                          بيتغمّق، والأسود (كاوتش) والأبيض (كروم لامع) مش بيتلمسوا. */
                       if (sat < 34) {
                         const lum0 = 0.299 * r + 0.587 * g + 0.114 * b;
+                        /* b973 (الإدارة): الرمادي الفاتح (الإكصدام/وش المؤخرة) كان بيبان
+                           بلاستيك فاتح. بنغمّقه قبل تلوين البودي — البودي أصفر مشبع فمش
+                           بيتأثر، والكروم اللامع (lum > 235) بيفضل لامع. ?lamptone=0 يرجّعه. */
+                        if (lum0 >= 140 && lum0 <= 235) {
+                          id.data[di] = Math.round(r * 0.55); id.data[di + 1] = Math.round(g * 0.55); id.data[di + 2] = Math.round(b * 0.55);
+                          id.data[di + 3] = a; continue;
+                        }
                         if (lum0 >= 60 && lum0 <= 205) {
                           id.data[di] = Math.round(r * 0.42); id.data[di + 1] = Math.round(g * 0.42); id.data[di + 2] = Math.round(b * 0.42);
                         } else { id.data[di] = r; id.data[di + 1] = g; id.data[di + 2] = b; }
@@ -202,6 +209,20 @@ export class Taxi {
             rd[0].setEnabled(true); rd[0].position.set(0, topY + 0.075 - DROP, midZ);
             rd[1].setEnabled(true); rd[1].position.set(0, topY + 0.005 - DROP, midZ);
           }
+        } catch (e) {}
+        /* b973 (الإدارة): فوانيس خلفية emissive فوق المرسومة — ميش واحد مدمج (draw call +١).
+           فوق الفوانيس المرسومة بالظبط على وش المؤخرة. */
+        try {
+          const lm = new StandardMaterial('taxiLampGlowMat', scene);
+          lm.diffuseColor = new Color3(0.42, 0.04, 0.04);
+          lm.emissiveColor = new Color3(0.42, 0.05, 0.04);
+          lm.specularColor = new Color3(0, 0, 0);
+          const zL = mn.z * (S.length / l) + 0.014;
+          const a1 = MeshBuilder.CreateBox('taxiLampL', { width: 0.34, height: 0.115, depth: 0.022 }, scene);
+          const a2 = MeshBuilder.CreateBox('taxiLampR', { width: 0.34, height: 0.115, depth: 0.022 }, scene);
+          a1.position.set(-0.50, 0.855 - DROP, zL); a2.position.set(0.50, 0.855 - DROP, zL);
+          const merged = Mesh.MergeMeshes([a1, a2], true, true, undefined, false, false);
+          if (merged) { merged.name = 'taxiLamps'; merged.parent = root; merged.material = lm; merged.isPickable = false; }
         } catch (e) {}
         /* b965: الدهان كان بيبان بلاستيك مصبوب — roughness أعلى شوية وانعكاس بيئة أهدى. */
         try {

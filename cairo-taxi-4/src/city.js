@@ -511,6 +511,17 @@ export function buildCity(scene, q, opts = {}) {
       roadRects.push({ x: gx(i), z: gz(j), w: wNS(i), d: wEW(j), y: 0.01, u: wNS(i) / TILE, v: wEW(j) / TILE });
     }
   }
+  /* b973 (الإدارة): الأسفلت كان بيقف على ±٤٧٠ والـground (بلان رمادي) على −٠٫٣٥ — يعني
+     اللاعب على الحاجز (±٤٥٧) بيشوف حرف نزول ٣٦ سم في نص الشارع. الأسفلت بُمدّ لـ±٤٩٢
+     (حيث بتبدأ مباني السيلويت) عشان مفيش بلان فاضي ولا درجة نزول. صفر ميش جديد —
+     نفس roadRects. غرب النيل مستثنى. */
+  for (const sg of [1, -1]) {
+    roadRects.push({ x: 0, z: sg * 481, w: 940, d: 22, y: 0.01, u: 940 / TILE, v: 22 / TILE });
+    roadRects.push({ x: 481, z: 0, w: 22, d: 940, y: 0.01, u: 22 / TILE, v: 940 / TILE });
+  }
+  for (const sz of [1, -1]) {
+    roadRects.push({ x: 481, z: sz * 481, w: 22, d: 22, y: 0.01, u: 22 / TILE, v: 22 / TILE });
+  }
   const roads = floorMesh('roads', roadRects, roadMat, scene, root);
   roads.receiveShadows = true;
 
@@ -934,7 +945,7 @@ export function buildCity(scene, q, opts = {}) {
      الـinstances فبتندمج في نفس الميشات = **صفر draw call جديد**، بس مثلثات.
      غرب النيل مفيش مباني (المية). */
   {
-    const RING_OFF = 492, RING_STEP = 62;
+    const RING_OFF = 492, RING_STEP = 30;
     for (const [ax, sg] of [['z', 1], ['z', -1], ['x', 1], ['x', -1]]) {
       for (let d = -468; d <= 468; d += RING_STEP) {
         const j = ((Math.abs(d) * 37 + RING_OFF) % 13) / 13 * 6;
