@@ -294,7 +294,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     }
     return best;
   }
-  let trackMinClear = null, trackMinKerb = null, gateMoves = [];   // b896: أقل مسافة من وش كوليدر على المسار (بعد التصحيح)
+  let trackMinClear = null, trackMinKerb = null, gateMoves = [], rivalsAllDone = false;   // b896: أقل مسافة من وش كوليدر على المسار (بعد التصحيح)
   const CIRCUIT = (() => {
     let t = null;
     try { t = buildTrackFromStreets(STREETS, TRACK_SEED); } catch (e) { t = null; }
@@ -1529,14 +1529,14 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       for (const a of ai) { if ((a.total || 0) < goalLen) { allDone = false; break; } }
       /* المركز وقت الإغلاق = عدد الخصوم اللي خلّصوا + ١ — مش من finishOrder لأن
          آخر خصم ممكن يكون عدّى الخط في نفس الفريم قبل ما يتسجل. */
+      /* b904 (الإدارة): **خلوص كل الخصوم مش سبب لإنهاء جولة اللاعب**. السباق بيخلص
+         في حالتين بس: اللاعب يعدّي آخر بوابة، أو يدوس «اطلع من السباق». أوقات الخصوم
+         بتتسجل للترتيب بس، واللاعب البطيء بياخد مركزه في الآخر بعد ما يكمّل لفته. */
       if (allDone) {
-        /* نسجّل الخصوم اللي عدّوا الخط بترتيب تقدّمهم قبل ما نقفل السباق، وإلا
-           كارت النتيجة يرقّم اللاعب غلط (٣ بدل ٤) والخصوم يفضلوا «بيسابقوا». */
         ai.map((a, i) => ({ id: 'ai' + i, total: a.total || 0 }))
           .sort((x, y) => y.total - x.total)
           .forEach((r) => { if (r.total >= goalLen && finishOrder.indexOf(r.id) < 0) finishOrder.push(r.id); });
-        finish(elapsed, ai.length + 1, { dnf: true });
-        return;
+        rivalsAllDone = true;
       }
     }
     const p = taxi.root.position;
