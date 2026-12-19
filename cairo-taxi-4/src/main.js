@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b910';
+const BUILD = 'b911';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -306,7 +306,7 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0, raceTutPending = false;
+let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0, raceTutPending = false, edgeStuckT = 0, edgeStuckAt = 0;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -3714,6 +3714,32 @@ function loop() {
       if (nowB - boundsWarnAt > 4000) {
         boundsWarnAt = nowB;
         hud.warn('bounds', t('خارج حدود المدينة — رجّعتك جوّه'), 4000, 'warn');
+      }
+    }
+  }
+  /* b911 (مينا): سوفت لوك عند حواجز حدود المدينة — العربية تقف بوشها في الحاجز واللاعب
+     يدوس بنزين/رجوع ٤ دقايق ومفيش حركة. لو واقفة ٣ ث بيدوس وملاصقة للحد → رجّعها لأقرب
+     نقطة على طريق جوّه المدينة. */
+  {
+    const pp = taxi.root.position;
+    const nearEdge = Math.abs(pp.x) > 440 || Math.abs(pp.z) > 440;
+    const pushing = ((inp && inp.throttle) || 0) > 0.05 || ((inp && inp.brake) || 0) > 0.05;
+    const stopped = Math.abs(Number(taxi.speed) || 0) < 0.8;
+    /* بساعة الحائط — نفس درس عدّاد الوقوف: dt في الحلقة مش ثانية حقيقية. */
+    if (nearEdge && pushing && stopped && !padOn) { if (!edgeStuckAt) edgeStuckAt = performance.now(); } else edgeStuckAt = 0;
+    if (edgeStuckAt && performance.now() - edgeStuckAt > 3000) {
+      edgeStuckAt = 0;
+      let best = null, bd = Infinity;
+      for (const st of STREETS) {
+        const cx = st.axis === 'z' ? st.c : Math.max(st.from, Math.min(st.to, pp.x));
+        const cz = st.axis === 'x' ? st.c : Math.max(st.from, Math.min(st.to, pp.z));
+        const d = (cx - pp.x) * (cx - pp.x) + (cz - pp.z) * (cz - pp.z);
+        if (d < bd) { bd = d; best = { x: cx, z: cz }; }
+      }
+      if (best) {
+        const tx = Math.max(-450, Math.min(450, best.x)), tz = Math.max(-450, Math.min(450, best.z));
+        try { taxi.body.setTranslation({ x: tx, y: 1.2, z: tz }, true); taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true); taxi.syncVisual(); } catch (e) {}
+        try { hud.warn('bounds', isEn() ? 'Back on the road' : 'رجّعتك للطريق', 3000, 'warn'); } catch (e) {}
       }
     }
   }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b910" lang="ar" dir="rtl">
+<html data-build="b911" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -200,6 +200,11 @@ body.turboboost #speedo .num{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,
 #speedo .num{font-family:ui-monospace,monospace;font-size:34px;font-weight:700;line-height:.95;color:#fff;letter-spacing:-1px;}
 #speedo .u{font-size:12px;color:#7fc7ff;padding-bottom:5px;}
 #controls{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;pointer-events:none;direction:ltr;}
+/* b911 (مينا): صف الأزرار كان بيتحرك لما شريط البوابة يبان — الضغط بإحداثيات قديمة كان
+   بيضرب «فرامل يد». على الموبايل الصف بقى مثبّت على حرف الشاشة السفلي. */
+@media (max-width:560px){
+  #controls{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));padding-inline:8px;box-sizing:border-box;width:100%;}
+}
 .pad{display:grid;gap:8px;pointer-events:auto;direction:ltr;}
 /* الصفحة RTL: من غير direction صريح كانت الأزرار بتتعكس (◀ على يمين ▶ والتوجيه على يمين الشاشة). التوجيه شمال، والبنزين ع اليمين، ▲ عند الحافة */
 .pad.right{direction:rtl;}
@@ -558,6 +563,9 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   /* b698 (مينا): كانت ٤ بكسل — كلاكس والخريطة كانوا على ٤ من الحد. ١٢ صريحة + safe-area فوقها. */
   #hud{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));}
   #controls{gap:10px;}
+  /* b911 (مينا): صف الأزرار كان بيتحرك لما شريط البوابة يبان (◀/▶ من 649 لـ558) فالضغط
+     بإحداثيات قديمة كان بيضرب «فرامل يد». بقى مثبّت على حرف الشاشة السفلي. */
+  #controls{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));padding-inline:8px;box-sizing:border-box;width:100%;}
   /* b694 (المالك): الأزرار كانت بتصغر لـ٤٤×٤٤ في الأفقي وأزرار الكلام ٩٢×٤٢ — ممنوع تصغير. */
   .pad{gap:12px;}
   .pad.left,.pad.right{grid-template-columns:repeat(2,52px);}
@@ -1078,7 +1086,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b910';
+  var B = 'b911';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[] };
@@ -1123,7 +1131,7 @@ function ct4Load() {
       };
       (document.body || document.documentElement).appendChild(s);
     }
-    var bundleSizes = { normal: 2982255, qa: 3103973 };
+    var bundleSizes = { normal: 2983025, qa: 3104743 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : bundleSizes.normal;
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
