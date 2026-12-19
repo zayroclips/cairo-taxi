@@ -70,9 +70,10 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
       const j = JSON.parse(localStorage.getItem(ECO_KEY) || 'null');
       if (!j || j.v !== 1) return;
       if (isFinite(j.fuel)) E.fuel = Math.max(0, Math.min(100, j.fuel));
-      // b320: الضرر مبيترجعش من التخزين — كان بيخلي العربية تبدأ الجلسة متضررة
-      // وتطلع رسالة «العربية اتضررت — الجراج بيصلّحها» وهي واقفة ٠ كم/س.
-      if (isFinite(j.dmg) && j.dmg > 0) E.dmg = 0;
+      /* b815 (الإدارة): الضرر بيترجع من التخزين زي ما هو — b320 كان بيصفّره فالعربية
+         بترجع سليمة بعد الريلود والورشة بتاخد فلوس على ضرر مش موجود.
+         رسالة «اتضررت» وقت التحميل بتتمنع تحت (loadToastOff) مش بتصفير الضرر. */
+      if (isFinite(j.dmg)) E.dmg = Math.max(0, Math.min(1, j.dmg));
       if (isFinite(j.combo)) E.combo = Math.max(0, Math.min(CFG.comboMax, j.combo | 0));
       if (typeof j.freeDone === 'boolean') E.freeDone = j.freeDone;   // التفويلة المجانية مرة واحدة للاعب، مش كل refresh
     } catch (e) {}

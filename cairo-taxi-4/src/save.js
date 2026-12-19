@@ -54,9 +54,15 @@ export function installSaveBridge() {
     };
     try {
       const g1 = lsObj.getItem, s1 = lsObj.setItem, r1 = lsObj.removeItem;
-      lsObj.getItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) { const v = s.get(k); if (has(v)) return String(v); } } } catch (e) {} return g1.call(this, k); };
-      lsObj.setItem = function (k, v) { if (PREFIX.test(String(k)) && String(v) === '') return r1.call(this, k); try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.set(k, String(v)); } } catch (e) {} return s1.call(this, k, v); };
-      lsObj.removeItem = function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); } } catch (e) {} return r1.call(this, k); };
+      /* b815 (الإدارة): اللفّ كان بيتحط كخاصية عادية فبيظهر في Object.keys(localStorage)
+         باسم getItem/setItem/removeItem — وأي كود بيعدّ المفاتيح بيكتبهم بقيمة "null".
+         defineProperty + enumerable:false بيخليهم مخفيين زي qa-mode. */
+      const def = (k, fn) => { try { Object.defineProperty(lsObj, k, { value: fn, enumerable: false, writable: true, configurable: true }); } catch (e) { try { lsObj[k] = fn; } catch (e2) {} } };
+      def('getItem', function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) { const v = s.get(k); if (has(v)) return String(v); } } } catch (e) {} return g1.call(this, k); });
+      def('setItem', function (k, v) { if (PREFIX.test(String(k)) && String(v) === '') return r1.call(this, k); try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.set(k, String(v)); } } catch (e) {} return s1.call(this, k, v); });
+      def('removeItem', function (k) { try { if (PREFIX.test(String(k))) { const s = store(); if (s) s.remove(k); } } catch (e) {} return r1.call(this, k); });
+      /* تنضيف المفاتيح الوهمية اللي اتكتبت قبل الإصلاح */
+      try { for (const bad of ['getItem', 'setItem', 'removeItem', 'key', 'clear', 'length']) { if (g1.call(lsObj, bad) !== null) r1.call(lsObj, bad); } } catch (e) {}
     } catch (e) {}
     /* b655: خطوة التنضيف اتشالت — كانت بتمسح مفاتيح سليمة لما طبقة السحابة ترجّع فاضي. */
     return true;

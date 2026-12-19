@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b813';
+const BUILD = 'b815';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1370,6 +1370,26 @@ async function boot() {
     pedsHero: () => (peds && peds.heroOn) || 0,
     /* b810 QA: مسافة تفعيل الموديل الحقيقي — 0 يعني كل المشاة مجسمات (للمقارنة البصرية) */
     pedsHeroDist: (m) => { try { peds.heroDist = +m; return peds.heroDist; } catch (e) { return -1; } },
+    /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
+    collidersNear: (x, z, r) => {
+      const out = [];
+      try {
+        world.forEachCollider((c) => {
+          try {
+            const t = c.translation();
+            const d = Math.hypot(t.x - x, t.z - z);
+            if (d > (r || 12)) return;
+            const b = c.parent ? c.parent() : null;
+            const fixed = !!(b && b.isFixed && b.isFixed());
+            let he = null;
+            try { const s2 = c.shape; if (s2 && s2.halfExtents) he = [+s2.halfExtents.x.toFixed(1), +s2.halfExtents.y.toFixed(1), +s2.halfExtents.z.toFixed(1)]; } catch (e) {}
+            out.push({ name: colliderNames.get(c.handle) || '?', x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), d: +d.toFixed(1), fixed, sensor: !!(c.isSensor && c.isSensor()), he });
+          } catch (e) {}
+        });
+      } catch (e) { return { err: String(e).slice(0, 120) }; }
+      out.sort((a, b) => a.d - b.d);
+      return out.slice(0, 24);
+    },
     pedsHeroInfo: () => {
       if (!peds || !peds.heroes) return [];
       let cp = null, hd = 0;
@@ -2029,6 +2049,19 @@ function setQuality(k) {
   setupPipeline();
   ensureGlow();
   if (hud) hud.setQuality(k);
+}
+
+/* b815: أي واجهة بتحجب اللعب (بانل ⚙ أو شاشة كاملة) → الزمن يقف */
+function uiFrozen() {
+  try {
+    if (hud && hud.panelOpen && hud.panelOpen()) return true;
+    if (screens && screens.isOpen && screens.isOpen()) return true;
+    const el = document.getElementById('screen');
+    if (el && !el.hidden) return true;
+    const panel = document.getElementById('panel');
+    if (panel && !panel.hidden) return true;
+  } catch (e) {}
+  return false;
 }
 
 function startStoryMode(){
@@ -3240,12 +3273,14 @@ function loop() {
     // أي حد بياخد سكرين شوت في أول ٥ ثواني كان بيشوف صندوق فوق العربية.
     guideAcc = 0;
   }
-  if (jobs) upd('jobs', () => jobs.update(dt));
+  /* b815 (الإدارة): لو بانتل مفتوح أو شاشة مفتوحة، الزمن بيتجمّد — عدّاد السباق
+     وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
+  if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
   if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
   if (eco) upd('eco', () => eco.update(dt, inp));
   if (garage) upd('garage', () => garage.update());
-  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(dt, inp)); }
+  if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(uiFrozen() ? 0 : dt, inp)); }
   /* b699 (خطة كلود #5): الموتور بيعلى في العد التنازلي — بنمرّر سرعة افتراضية متذبذبة
      لصوت الموتور (السرعة الحقيقية صفر في العد، فالصوت كان بيفضل على السلانسيه). */
   /* b709: slipstream — +٤٪ سقف سرعة وريح أعلى شوية وانت ورا خصم */
