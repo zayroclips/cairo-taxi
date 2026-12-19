@@ -1473,6 +1473,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       /* GO عند ٣٫٠ ث من بداية العد (cd = ١٫٢) — مش عند ٣٫٠ في قيمة cd */
       if (cd <= GO_CD && state === 'count') {
         state = 'run'; t0 = now(); elapsed = 0; lastTick = now(); if (box) box.hidden = false;
+        try { if (opts && opts.onRaceGo) opts.onRaceGo(); } catch (e) {}   // b907: الشرح بعد العدّاد
         if (paxMode) paxLastDamage = currentDamage();
         try { bumpRaces(); } catch (e) {}
         syncAttempts();

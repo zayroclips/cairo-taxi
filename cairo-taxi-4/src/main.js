@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b906';
+const BUILD = 'b908';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -306,7 +306,7 @@ function camFxSurface(x, z) {
 let camOverride = null;   // b314: كاميرا QA (camMode 7)
 let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
-let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0;
+let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0, raceTutPending = false;
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -725,6 +725,8 @@ async function boot() {
   garage = createGarage(taxi, jobs, hud);
   try { collectObstacleBoxes(); } catch (e) {}
   race = createRace(scene, taxi, hud, jobs, traffic, { replay: startRace,
+    /* b907: أول ما العدّاد يخلص (state = run) — هنا بيظهر شرح السباق، مش قبل كده. */
+    onRaceGo: () => { try { window.__ct4Go = (window.__ct4Go || 0) + 1; } catch (e) {} if (raceTutPending) { raceTutPending = false; try { showRaceTut(); } catch (e) {} } },
     clearance: (x, z) => clearanceAt(x, z),
     obstacleDist: (x, z) => obstacleDist(x, z),
     kerbDist: (x, z) => kerbDist(x, z),   // b889: السهم بيتأكد إن نقطة الإرشاد على أسفلت نضيف
@@ -2504,20 +2506,22 @@ let raceExitEl = null;
 function hideRaceExit() { if (raceExitEl) { raceExitEl.hidden = true; raceExitEl.style.display = 'none'; } }
 /* b906: شرح السباق — مرة واحدة في حياة اللاعب. */
 function showRaceTut() {
+  try { window.__ct4TutCalls = (window.__ct4TutCalls || 0) + 1; } catch (e) {}
   try { if (localStorage.getItem('ct4.racetut')) return; } catch (e) {}
   if (document.getElementById('raceTut')) return;
   const el = document.createElement('div');
   el.id = 'raceTut';
-  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:92px;z-index:8500;max-width:330px;width:calc(100% - 40px);background:rgba(10,18,26,.93);border:1px solid #2b4a63;border-radius:14px;padding:12px 14px;color:#e6f1fa;font:600 13.5px/1.7 Cairo,system-ui;pointer-events:none;text-align:right;';
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:176px;z-index:8500;max-width:330px;width:calc(100% - 40px);background:#0b141d;border:1px solid #2b4a63;border-radius:14px;padding:12px 14px;color:#e6f1fa;font:600 13.5px/1.7 Cairo,system-ui;pointer-events:none;text-align:right;';
   el.innerHTML = '<div style="font-weight:800;margin-bottom:6px">' + (isEn() ? 'How the race works' : 'إزاي السباق بيمشي') + '</div>'
     + '<div>' + (isEn() ? '1 · Pass the gates in order' : '١ · عدّي البوابات بالترتيب') + '</div>'
     + '<div>' + (isEn() ? '2 · The arrow points to the next gate' : '٢ · السهم بيوديك على البوابة الجاية') + '</div>'
     + '<div>' + (isEn() ? '3 · Hitting walls adds damage' : '٣ · خبطة الحيطة بتزوّد الضرر') + '</div>'
     + '<button id="raceTutOk" style="pointer-events:auto;margin-top:10px;padding:8px 16px;border-radius:10px;border:1px solid #1f6b46;background:#0f2a1e;color:#9cf0c4;font:inherit;font-weight:800;cursor:pointer">' + (isEn() ? 'Got it' : 'فهمت') + '</button>';
   document.body.appendChild(el);
-  const done = () => { try { localStorage.setItem('ct4.racetut', '1'); } catch (e) {} try { el.remove(); } catch (e) {} };
-  el.querySelector('#raceTutOk').addEventListener('click', done);
-  setTimeout(() => { if (document.getElementById('raceTut')) done(); }, 20000);
+  try { window.__ct4TutLog = (window.__ct4TutLog || []); window.__ct4TutLog.push('created@' + Math.round(performance.now())); } catch (e) {}
+  const done = (why) => { try { window.__ct4TutLog.push('removed:' + why + '@' + Math.round(performance.now())); } catch (e) {} try { localStorage.setItem('ct4.racetut', '1'); } catch (e) {} try { el.remove(); } catch (e) {} };
+  el.querySelector('#raceTutOk').addEventListener('click', () => done('click'));
+  setTimeout(() => { if (document.getElementById('raceTut')) done('timeout'); }, 20000);
 }
 /* b900: زرار «إنهاء السباق» بيظهر بس لو اللاعب واقف ٤٥ ث — مفيش قفل أوتوماتيكي. */
 let endRaceBtn = null;
@@ -2627,9 +2631,9 @@ function startRace(laps) {
     }
   } catch (e) {}
   if (race) race.start(laps || 1);
-  /* b906 (الإدارة): شرح السباق مرة واحدة في العمر — على الشاشة جوّه السباق، مش مودال
-     قبل السباق، ومش بيمنع السواقة (الكارت pointer-events:none ما عدا زرار «فهمت»). */
-  try { showRaceTut(); } catch (e) {}
+  /* b907 (الإدارة): الشرح ما يظهرش قبل ما عدّاد ٣-٢-١ يخلص — كان بيقع فوق الميني ماب
+     وفوق العدّاد في أول ٣ ثواني. بيتنادى من الحلقة أول ما السباق يبقى 'run'. */
+  raceTutPending = true;
   /* b890 (مينا): الحيطة المجهولة (٠٫٥×١٫٢×٢٤ م) بتظهر **مع بداية السباق** — عند (370.6,−144)
      كانت بتزنق العربية ٢٠ ثانية. بنشيل المجهول اللي جوه الشارع بعد ما السباق يبدأ كمان. */
   try { setTimeout(() => { try { window.__ct4ClearStreetColliders && window.__ct4ClearStreetColliders(); } catch (e) {} }, 60); } catch (e) {}
@@ -3825,6 +3829,8 @@ function loop() {
   try { kerbHaptic(camFxState.surface, taxi.speed); } catch (e) {}
   { const _tr = performance.now(); updateCamera(dt); renderFrame(); sysAdd('render', performance.now() - _tr); }
   autoGasState.kmh = Math.abs(taxi.speed || 0) * 3.6;   // لسقف البنزين التلقائي
+  /* b907: الشرح بعد العدّاد — أول ما السباق يبقى 'run'. */
+  try { if (raceTutPending && race && race.state && race.state() === 'run') { raceTutPending = false; showRaceTut(); } } catch (e) {}
   /* b900: وقوف تام ٤٥ ث جوه السباق = زرار إنهاء (مش قفل أوتوماتيكي). */
   try {
     /* b901 (مينا): العدّاد كان بيعدّ بالفريمات فطلع الزرار عند ٢٦ ث بدل ٤٥. بقى بساعة
