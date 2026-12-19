@@ -324,12 +324,16 @@ export function createEconomy(scene, taxi, hud, jobs, opts) {
     /* b890 (مينا): الضرر كان ١١–١٥٪ لكل خبطة عند أي سرعة (٦ خبطات = ١٠٠٪). المعامل
        نزل من 0.0008 لـ0.00035 — خبطة ٤٥ كم/س ≈ ٥٪، وخبطة ٢٠ كم/س ≈ ١٪ (السرعة تربيع،
        فالفرق بين السريع والبطيء بيبان). */
-    const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.00035), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
+    /* b898 (الإدارة): خبطة الحيطة كانت ٨٫١٪ في المتوسط (مقاسة من dmgLog) — النص بقى
+       0.000175 (≈٤٪ على ٤٥+ كم/س). */
+    const allowRaw = turboOn ? 0 : Math.max(0, Math.min(Math.min(DMG_HIT_CAP, vIn * vIn * 0.000175), DMG_WIN_CAP - spentInWin, DMG_WIN2_CAP - spentInWin2));
     /* b887 (الإدارة/مينا): خبطة المتسابق كانت ربع الضرر — وطلع إن الخصوم هم اللي بيقفلوا
        الجولة (37٪ → 78٪ → 100٪ من خبطات المتسابقين). بقت **ثُمن** الضرر. */
     /* b891 (الإدارة): التخفيف كان زيادة — خبطة متسابق بقت ٠٫٧٪ على ٤٥ كم/س، مش محسوسة.
        المعامل بقى ٠٫٥ = خبطة الخصم ~٢٫٧٪ على ٤٥ (الحيطة ٥٫٤٪). */
-    const allow = rivalHit ? allowRaw * 0.5 : allowRaw;
+    /* b898: خبطة المتسابق كانت ٤٫٦–٥٪ (٨٤٪ من إجمالي ضرر الجولة) — المعامل ٠٫٥×٠٫٣٥ = ٠٫١٧٥
+       يعني ~١٫٦٪ للخبطة. */
+    const allow = rivalHit ? allowRaw * 0.175 : allowRaw;
     if (allow > 0) {
       E.dmg = Math.min(1, E.dmg + allow); dmgWindow.push({ t: h.t, d: allow }); dmgWindow2.push({ t: h.t, d: allow });
       /* b819 (الإدارة): شريط الضرر كان بيقف على رقم قديم بينما سعر التصليح بيعلى
