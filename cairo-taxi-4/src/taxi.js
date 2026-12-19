@@ -77,11 +77,13 @@ export class Taxi {
        خلف فلاج QA بس، الافتراضي زي ما هو. */
     /* b958 (الإدارة): موديل بديل للمقارنة — Yellow Taxi Cab من نفس مصدر Mint (CC0).
        خلف فلاج QA بس (?taximodel=cab)، الافتراضي زي ما هو. */
+    /* b960 (الإدارة): موديل Yellow Taxi Cab (CC0 من Mint) بقى **الافتراضي** — شكله من
+       كاميرا اللعب ومن ٣/٤ أنضف بكتير من السيدان الثمانينات. ?taximodel=old بيرجّع القديم. */
     const MODEL_ALT = (() => {
       try {
-        if (typeof __CT4_QA_BUILD__ === 'undefined' || !__CT4_QA_BUILD__) return null;
-        return /(?:^|[?&])taximodel=cab/.test(location.search) ? 'yellow-taxi-cab.glb' : null;
-      } catch (e) { return null; }
+        const q = new URLSearchParams(location.search).get('taximodel');
+        return q === 'old' ? null : 'yellow-taxi-cab.glb';
+      } catch (e) { return 'yellow-taxi-cab.glb'; }
     })();
     const MODEL_FULL = (() => {
       try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) && /(?:^|[?&])fullmodel=1/.test(location.search); } catch (e) { return false; }
@@ -112,6 +114,52 @@ export class Taxi {
         base.isPickable = false;
         base.receiveShadows = false;
         this.glbBody = base;
+        /* b960: الموديل أصله أصفر (تاكسي نيويورك) — بنعمل نسخة بيضاء من تكستشر البودي
+           بتصفير التشبّع (canvas + filter)، والتفاصيل (زجاج/كشافات/شبكة) بتفضل زي ما هي.
+           التكستشر مضمّنة كـdata: URL فبنقدر نرسمها في كانفس. */
+        if (MODEL_ALT === 'yellow-taxi-cab.glb') {
+          /* b960: فوانيس الفرامل المضافة كانت بتطلع بره بودي الكاب (مؤخرته أضيق) */
+          try { for (const g of (this.brakeGlows || [])) { g.position.x = g.position.x > 0 ? 0.50 : -0.50; g.scaling.set(0.8, 0.85, 1); } } catch (e) {}
+          /* تلوين أبيض قاهري: بنقرا بكسلات التكستشر من الـGPU ونحوّلها رمادي فاتح
+             (التفاصيل: زجاج/كشافات/شبكة/خطوط — بتفضل). */
+          try {
+            const mat = base.material, tx = mat && mat.albedoTexture;
+            if (tx && tx.readPixels) {
+              const size = tx.getSize();
+              const W0 = size.width || 1024, H0 = size.height || 1024;
+              const S = Math.min(1024, W0);
+              Promise.resolve(tx.readPixels()).then((px) => {
+                try {
+                  if (!px || !px.length) return;
+                  const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+                  const cx = cv.getContext('2d'); const id = cx.createImageData(S, S);
+                  const step = Math.max(1, Math.floor(W0 / S));
+                  for (let y = 0; y < S; y++) {
+                    for (let x = 0; x < S; x++) {
+                      const si = ((y * step) * W0 + (x * step)) * 4, di = (y * S + x) * 4;
+                      const r = px[si] || 0, g = px[si + 1] || 0, b = px[si + 2] || 0, a = px[si + 3] === undefined ? 255 : px[si + 3];
+                      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                      const sat = mx - mn;
+                      /* b962: نلوّن **البودي الأصفر بس**. الزجاج والكاوتش والفوانيس
+                         والكروم مش مشبعة، فبتفضل زي ما هي — وإلا العربية كلها بتبقى باهتة. */
+                      if (sat < 34) { id.data[di] = r; id.data[di + 1] = g; id.data[di + 2] = b; id.data[di + 3] = a; continue; }
+                      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                      const v = Math.max(0, Math.min(255, Math.round(lum * 1.16 + 44)));
+                      id.data[di] = v; id.data[di + 1] = v; id.data[di + 2] = Math.min(255, v + 3); id.data[di + 3] = a;
+                    }
+                  }
+                  cx.putImageData(id, 0, 0);
+                  const dt = new DynamicTexture('cabWhite', { width: S, height: S }, scene, true);
+                  dt.getContext().drawImage(cv, 0, 0);
+                  dt.update(false);
+                  dt.hasAlpha = false;
+                  dt.anisotropicFilteringLevel = 4;
+                  mat.albedoTexture = dt;
+                } catch (e) {}
+              }).catch(() => {});
+            }
+          } catch (e) {}
+        }
         /* b949: مادة التاكسي بتتحفظ كـPBR (بماب الـnormal والـroughness) بدل ما تتحول
            Standard على الموبايل — ده اللي كان بيخلي العربية مطفية/كرتونية. */
         try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: true }); } catch (e) {}
@@ -180,9 +228,11 @@ export class Taxi {
       this.brakeGlowMat = new StandardMaterial('taxiBrakeGlow', scene);
       this.brakeGlowMat.diffuseColor = new Color3(0.75, 0.06, 0.05);
       this.brakeGlowMat.emissiveColor = new Color3(0.35, 0.02, 0.02);
+      this.brakeGlows = [];
       for (const sx of [-0.58, 0.58]) {
         const g = MeshBuilder.CreateBox('taxiBrakeGlow', { width: 0.30, height: 0.13, depth: 0.03 }, scene);
         g.parent = root; g.position.set(sx, 0.74, -D.length / 2 - 0.005); g.material = this.brakeGlowMat; g.isPickable = false;
+        this.brakeGlows.push(g);
       }
       this.rearDetails = [sign, signBase, plate, stripe];
     } catch (e) {}

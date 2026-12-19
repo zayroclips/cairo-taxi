@@ -443,7 +443,8 @@ export function buildCity(scene, q, opts = {}) {
   const lineMat = new StandardMaterial('lineMat', scene);
   /* b957: ?lines=1 بيشغّل دهان الطريق الصح (شريط بمنتصف التكستشر بحواف شفافة)
      بدل البلاطة الرمادية المصمتة. الافتراضي لسه القديم لحد ما يتقارن. */
-  const LINES_ON = (() => { try { return new URLSearchParams(location.search).get('lines') === '1'; } catch (e) { return false; } })();
+  /* b960 (الإدارة): دهان الطريق الجديد بقى الافتراضي — ?lines=0 بيرجّع القديم للمقارنة. */
+  const LINES_ON = (() => { try { return new URLSearchParams(location.search).get('lines') !== '0'; } catch (e) { return true; } })();
   lineMat.diffuseTexture = lineWearTex(scene, LINES_ON ? 256 : 128, LINES_ON);
   if (LINES_ON) {
     try {
@@ -504,7 +505,10 @@ export function buildCity(scene, q, opts = {}) {
   }
   for (let i = 0; i < 11; i++) {
     for (let j = 0; j < 11; j++) {
-      roadRects.push({ x: gx(i), z: gz(j), w: wNS(i), d: wEW(j), y: 0.012, u: wNS(i) / TILE, v: wEW(j) / TILE });
+      /* b960 (الإدارة): التقاطعات كانت على y=0.012 وشرق-غرب على y=0.01 — درجتين ارتفاع
+         لنفس السطح = z-fighting ودرزات بتبان وأنت بتعدي بسرعة. المستطيلات مش متراكبة
+         (الشرائح بتتقسم حوالين التقاطعات)، فالارتفاع بقى واحد. */
+      roadRects.push({ x: gx(i), z: gz(j), w: wNS(i), d: wEW(j), y: 0.01, u: wNS(i) / TILE, v: wEW(j) / TILE });
     }
   }
   const roads = floorMesh('roads', roadRects, roadMat, scene, root);
