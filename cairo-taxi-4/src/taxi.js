@@ -118,8 +118,19 @@ export class Taxi {
            بتصفير التشبّع (canvas + filter)، والتفاصيل (زجاج/كشافات/شبكة) بتفضل زي ما هي.
            التكستشر مضمّنة كـdata: URL فبنقدر نرسمها في كانفس. */
         if (MODEL_ALT && MODEL_ALT.indexOf('yellow-taxi-cab') === 0) {
-          /* b960: فوانيس الفرامل المضافة كانت بتطلع بره بودي الكاب (مؤخرته أضيق) */
-          try { for (const g of (this.brakeGlows || [])) { g.position.x = g.position.x > 0 ? 0.50 : -0.50; g.scaling.set(0.8, 0.85, 1); } } catch (e) {}
+          /* b965 (الإدارة): فوانيس الفرامل كانت متعلّقة على أبعاد الجسم المرسوم القديم،
+             فطلعت طايرة **ورا** الكاب وعلى الأرض. بقت مقاسة من صندوق حدود الموديل نفسه:
+             على وش المؤخرة بالظبط، وعلى ارتفاع الفوانيس. */
+          try {
+            const zRear = mn.z * (S.length / l);
+            const gy = (mx.y - mn.y) * 0.58 * (S.height / h);
+            for (const g of (this.brakeGlows || [])) {
+              g.position.x = g.position.x > 0 ? 0.44 : -0.44;
+              g.position.y = gy;
+              g.position.z = zRear + 0.012;
+              g.scaling.set(0.70, 0.78, 1);
+            }
+          } catch (e) {}
           /* تلوين أبيض قاهري: بنقرا بكسلات التكستشر من الـGPU ونحوّلها رمادي فاتح
              (التفاصيل: زجاج/كشافات/شبكة/خطوط — بتفضل). */
           try {
@@ -142,7 +153,15 @@ export class Taxi {
                       const sat = mx - mn;
                       /* b962: نلوّن **البودي الأصفر بس**. الزجاج والكاوتش والفوانيس
                          والكروم مش مشبعة، فبتفضل زي ما هي — وإلا العربية كلها بتبقى باهتة. */
-                      if (sat < 34) { id.data[di] = r; id.data[di + 1] = g; id.data[di + 2] = b; id.data[di + 3] = a; continue; }
+                      /* b965 (الإدارة): الزجاج كان فاتح أوي — الرمادي المحيّد (زجاج/كروم)
+                         بيتغمّق، والأسود (كاوتش) والأبيض (كروم لامع) مش بيتلمسوا. */
+                      if (sat < 34) {
+                        const lum0 = 0.299 * r + 0.587 * g + 0.114 * b;
+                        if (lum0 >= 60 && lum0 <= 205) {
+                          id.data[di] = Math.round(r * 0.42); id.data[di + 1] = Math.round(g * 0.42); id.data[di + 2] = Math.round(b * 0.42);
+                        } else { id.data[di] = r; id.data[di + 1] = g; id.data[di + 2] = b; }
+                        id.data[di + 3] = a; continue;
+                      }
                       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
                       const v = Math.max(0, Math.min(255, Math.round(lum * 1.16 + 44)));
                       id.data[di] = v; id.data[di + 1] = v; id.data[di + 2] = Math.min(255, v + 3); id.data[di + 3] = a;
@@ -168,6 +187,25 @@ export class Taxi {
         /* b919: الموديل الواقعي جواه شنطة تاكسي ولوحة نمرة — بنخفي الإضافات المرسومة
            (كانت بتطلع شنطة تانية طايرة فوق العربية). */
         try { for (const m of (this.rearDetails || [])) m.setEnabled(false); } catch (e) {}
+        /* b965 (الإدارة): لافتة الموديل البيضاء المايلة اتشالت من الميش نفسه (231 مثلث)،
+           فبقى السقف نضيف — بنرجّع لافتتنا الصفراء ومركّبها على سطح السقف بمقاس الموديل. */
+        try {
+          const rd = this.rearDetails || [];
+          if (rd[0] && rd[1]) {
+            const topY = (mx.y - mn.y) * (S.height / h);
+            const midZ = (mx.z + mn.z) / 2 * (S.length / l);
+            rd[0].setEnabled(true); rd[0].position.set(0, topY + 0.075, midZ);
+            rd[1].setEnabled(true); rd[1].position.set(0, topY + 0.005, midZ);
+          }
+        } catch (e) {}
+        /* b965: الدهان كان بيبان بلاستيك مصبوب — roughness أعلى شوية وانعكاس بيئة أهدى. */
+        try {
+          const pm = base.material;
+          if (pm) {
+            pm.roughness = Math.min(1.6, (+pm.roughness || 1) * 1.3);
+            if (pm.environmentIntensity === undefined || pm.environmentIntensity === 1) pm.environmentIntensity = 0.82;
+          }
+        } catch (e) {}
         return true;
       };
       for (let attempt = 0; attempt < 2; attempt++) {
