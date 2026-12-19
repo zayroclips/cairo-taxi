@@ -503,11 +503,18 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       const inst = bm.trim.createInstance('parkedBusTrim');
       inst.parent = node;
       inst.isPickable = false;
-      if (bm.paint) { const pi = bm.paint.createInstance('parkedBusPaint'); pi.parent = node; pi.isPickable = false; }
+      /* b842 (مينا): الـinstance بيطلع isEnabled=false (أبوه مخفي) فالباص كان مش باين على الحي.
+         بنشغّله صريح. */
+      inst.setEnabled(true); inst.isVisible = true;
+      if (bm.paint) { const pi = bm.paint.createInstance('parkedBusPaint'); pi.parent = node; pi.isPickable = false; pi.setEnabled(true); pi.isVisible = true; }
       const sp = bm.spec.collider;
       const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(PX, sp.hy, PZ).setRotation(q));
-      world.createCollider(RAPIER.ColliderDesc.cuboid(sp.hx, sp.hy, sp.hz).setFriction(0.15), rb);
-      parkedInfo = { model: bm.id, x: PX, z: PZ, ry: RY, street: 'شارع قصر النيل', hx: sp.hx, hy: sp.hy, hz: sp.hz };
+      const col = world.createCollider(RAPIER.ColliderDesc.cuboid(sp.hx, sp.hy, sp.hz).setFriction(0.15), rb);
+      /* b842: لازم الكولایدر يتسمّى — collidersNear/physNear بيدوّروا في colliderNames،
+         ومن غير الاسم الفحص بيرجّع فاضي ومينا تشوف «مفيش باص». */
+      try { if (col && col.handle != null && typeof colliderNames !== 'undefined' && colliderNames.set) colliderNames.set(col.handle, 'parkedBus'); } catch (e) {}
+      parkedInfo = { model: bm.id, x: PX, z: PZ, ry: RY, street: 'شارع قصر النيل', hx: sp.hx, hy: sp.hy, hz: sp.hz, collider: !!(col && col.handle != null) };
+      try { node.metadata = parkedInfo; } catch (e) {}
     }
   } catch (e) { parkedInfo = { error: String(e && e.message || e) }; }
 
