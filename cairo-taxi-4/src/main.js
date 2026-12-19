@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b859';
+const BUILD = 'b860';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2167,6 +2167,10 @@ function stuckWatch(dt) {
         try { if (rescue) { rescue.rescue('manual'); if (hud && hud.toast) hud.toast('رجّعتك للطريق — العربية كانت محشورة', 2400, 'warn', 'stuckfull'); } } catch (e) {}
         return;
       }
+    }
+    /* b860 (مينا): غاز مضغوط والسرعة صفر من غير أي تفسير — نقول للاعب إن الحل ريفرس. */
+    if (stuckT >= 2 && stuckT < 3) {
+      if (hud && hud.toast) hud.toast('مش قادر تطلع — ارجع لورا', 1500, 'warn', 'blocked');
     }
     if (stuckT < 3) return;
     stuckT = 0;

@@ -86,7 +86,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         ? `Circuit race · ${laps} ${laps === 1 ? 'lap' : 'laps'} · ${gates.length} gates per lap. Pass the gates in order.`
         : `سباق الحلبة · ${laps === 1 ? 'لفّة واحدة' : digits(laps) + ' لفّات'} · ${digits(gates.length)} بوابات في اللفّة. عدّيهم بالترتيب.`);
   }
-  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false;
+  let finishTimer=0, gates = [], meshes = [], state = 'idle', lap = 1, laps = 2, idx = 0, t0 = 0, cd = 0, finishedSeconds = 0, best = null, bestLoaded = false, lastGateAt = 0;
   /* b426 (خطة ٨٫١/٨٫٢): العد التنازلي ٤٫٢ ث وGO عند ٣٫٠، بداية صاروخ/بداية بدري،
      وأسباب الفشل (timeout / تخلّف / استنفاد الرجوع). */
   const CNT = RACE_CFG.count;
@@ -883,7 +883,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
         try { if (opts.resetDamage) opts.resetDamage(); } catch (e) {}
       }
     } catch (e) {}
-    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastTick = 0; missedAt = 0;
+    idx = 0; lap = 1; state = 'count'; cd = TOTAL_CD; t0 = 0; lastAlong = null; elapsed = 0; lastGateAt = 0; lastTick = 0; missedAt = 0;
     posTick = 0; posShown = 0; posCand = 0; posCandFor = 0;
     tPress = -1; heldSince = -1; perfectStart = false; bogLeft = 0; firstRivalAt = 0; manualResets = 0; autoResets = 0; goShownAt = 0; cd = TOTAL_CD;
     lamps(1);
@@ -1170,8 +1170,8 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     const heading = elimOutCard ? (isEn() ? 'You were eliminated' : 'خرجت في الإقصاء') : dnf ? (isEn() ? 'No prize' : 'مفيش جايزة') : (HEAD[Math.min(myPlace, 4) - 1] || HEAD[3]);
     const REASON = isEn()
       /* b434 (٨٫٢): كل سبب بكلامه — stuck كان بيطلع نفس نص resets */
-      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated' }
-      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء' };
+      ? { timeout: 'Out of time', behind: 'You fell behind the pack', resets: 'Out of resets', stuck: 'Your car got stuck', elim: 'Eliminated', nogate: 'No gate in 60 seconds' }
+      : { timeout: 'الوقت خلص', behind: 'اتأخرت عن الباقي', resets: 'استنفدت محاولات الرجوع', stuck: 'العربية علقت', elim: 'خرجت في الإقصاء', nogate: 'مفيش بوابة اتعدت في ٦٠ ثانية' };
     const failReason = dnf ? (flags.reason === 'lapped' ? (isEn() ? 'The leader was a full lap ahead' : 'المتصدّر سبقك بلفّة كاملة') : (REASON[flags.reason] || REASON.behind)) : '';
     /* b436 (المالك): المركز رجع في هيدر كارت الفشل — اللي اتشال هو سطر التكرار مش المركز.
        اللاعب اللي بيبص على الهيدر لازم يشوف مركزه، حتى لو السباق فشل. */
@@ -1333,6 +1333,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     /* ٨٫٢: الفشل — timeout عند par×2، وتخلّف بعد أول خصم بـ٢٥ ث */
     if (paxMode) samplePaxDamage();
     if (CUM.len && elapsed >= timeLimit()) { fail('timeout'); return; }
+    /* b860 (مينا): اللاعب اللي بيتوه كان بيفضل في السباق للأبد (٣٠ ثانية واقف والسباق run).
+       لو ٦٠ ثانية عدّت من غير بوابة → خسارة برسالة واضحة ورجوع للنتيجة. */
+    if (elapsed - lastGateAt > 60) { fail('nogate'); return; }
     if (!paxMode && !elimMode && firstRivalAt > 0 && elapsed - firstRivalAt > RACE_CFG.dnfGraceSec) { fail('behind'); return; }
     if (bogLeft > 0) bogLeft = Math.max(0, bogLeft - dt);
     if (goShownAt && now() - goShownAt > 700) { lamps(-1); if (box) box.hidden = true; goShownAt = 0; }
@@ -1383,6 +1386,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
     if (crossed) {
       missedAt = 0;
       gatesCrossed++;
+      lastGateAt = elapsed;
       idx++;
       if (rushMode) rushT = Math.min(RUSH_CAP, rushT + RUSH_ADD);   // b708: +١٧ ث لكل بوابة
       resetGateTracker();
