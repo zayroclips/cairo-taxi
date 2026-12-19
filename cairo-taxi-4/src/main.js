@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b858';
+const BUILD = 'b859';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -2157,6 +2157,17 @@ function stuckWatch(dt) {
     const sp = taxi && taxi.speed ? Math.abs(taxi.speed) : 0;
     if (!gas || sp > 1 / 3.6) { stuckT = 0; return; }
     stuckT += dt;
+    /* b859 (مينا): نزحة النص متر مش كفاية لما العربية تتحشر فعلًا (رصيف/ركن/كولایدر).
+       لو البنزين مضغوط ٦ ثواني كاملة والسرعة صفر — إنقاذ كامل لأقرب أسفلت فاضي. */
+    if (stuckT >= 6) {
+      stuckT = 0;
+      const nowMs6 = Date.now();
+      if (nowMs6 - stuckLastAt >= 4000) {
+        stuckLastAt = nowMs6;
+        try { if (rescue) { rescue.rescue('manual'); if (hud && hud.toast) hud.toast('رجّعتك للطريق — العربية كانت محشورة', 2400, 'warn', 'stuckfull'); } } catch (e) {}
+        return;
+      }
+    }
     if (stuckT < 3) return;
     stuckT = 0;
     const nowMs = Date.now();
@@ -2178,7 +2189,7 @@ function stuckWatch(dt) {
 /* b817 (الإدارة): السواقة على الرصيف كانت ببلاش — ٦٥ كم/س على الرصيف من غير أي إشارة.
    مفيش غرامة (قرار المالك)، بس نفس سلوك «رجّعتك للطريق»: تحذير أول ما تطلع،
    ولو فضلت على الرصيف ٦ ثواني بنرجّعك للطريق زي الإنقاذ العادي. */
-let kerbOffT = 0, kerbWarnAt = -1e9;
+let kerbStuckT = 0, kerbOffT = 0, kerbWarnAt = -1e9;
 function offRoadway(x, z) {
   try {
     let best = null;
@@ -2204,8 +2215,13 @@ function kerbWatch(dt) {
       kerbWarnAt = nowMs;
       if (hud && hud.toast) hud.toast('إنت على الرصيف — ارجع للطريق', 2600, 'warn', 'kerbdrive');
     }
-    if (kerbOffT > 6) {
-      kerbOffT = 0;
+    /* b859 (مينا): لو العربية واقفة على الرصيف (أقل من ٥ كم/س) ثانيتين — رجوع فوري،
+       مش استنى ٦ ثواني حركة. ده كان بيخلي اللعبة تقف عند أول تقاطع. */
+    let spNow = 0;
+    try { spNow = Math.abs(taxi && taxi.speed ? taxi.speed : 0) * 3.6; } catch (e) {}
+    if (spNow < 5) kerbStuckT += dt; else kerbStuckT = 0;
+    if (kerbOffT > 6 || kerbStuckT >= 2) {
+      kerbOffT = 0; kerbStuckT = 0;
       if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} }
       if (hud && hud.toast) hud.toast('رجّعتك للطريق', 2400, 'warn', 'kerbback');
     }

@@ -617,9 +617,9 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
       arrowLabel.hidden = false;
       /* b851: شريط فوق بيدي مسافة البوابة (١٨٩م) والسهم بيدي مسافة نقطة المسار (١٣م) —
          رقمين مختلفين في نفس الشاشة بيربكوا. السهم بقى يقول **الاتجاه بس**، والمسافة من الشريط. */
-      const label = guide.offRoute
-        ? (isEn() ? ('Back to route · ' + dirWord) : ('ارجع للمسار · ' + dirWord))
-        : (isEn() ? ('Gate ' + (idx + 1) + ' · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + dirWord));
+      /* b859 (مينا): «ارجع للمسار» كانت بتطلع والعربية على الطريق (offRoute مش دقيق عند
+         التقاطعات). السهم بيقول الاتجاه للبوابة دايمًا — مفيش داعي للبانر ده خالص. */
+      const label = isEn() ? ('Gate ' + (idx + 1) + ' · ' + dirWord) : ('البوابة ' + (idx + 1) + ' · ' + dirWord);
       if (arrowLabel.textContent !== label) arrowLabel.textContent = label;
       arrowEl.classList.toggle('guide-label-left', arrowX > innerWidth / 2 + 5);
       arrowEl.style.color = guide.offRoute ? '#ffd166' : '#51ffb1';
