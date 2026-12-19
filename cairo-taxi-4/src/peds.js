@@ -63,7 +63,10 @@ const SHOES = ['#15171c', '#22262e', '#3a3f48', '#d8d5cc'];
 const HIP_Y = 0.95, SHOULDER_Y = 1.38;
 const THIGH_L = 0.44, SHIN_L = 0.42;
 const UPPER_ARM = 0.26, FORE_ARM = 0.24, ELBOW = 0.30;
-const LEG_X = 0.095, ARM_X = 0.205;
+/* b811 (مينا): كان فيه فراغ ~١٫٨ سم بين الكتف والدراع — الجسم عند ارتفاع الكتف عرضه
+   نصه ١٣٥ مم، والدراع كان عند ٢٠٥ مم بنص قطر ٥٢ مم فطرفه الداخلي ١٥٢ مم = بره الجسم.
+   الدراع بقى ١٧٥ مم وبيبدأ ١٥ مم أعلى فطرفه بيدخل جوّه الكتف. */
+const LEG_X = 0.095, ARM_X = 0.175;
 // مشية: رفع الرجل ~١١ سنتي (كان ٢٧ — مارش عسكري)
 const HIP_SWING = 0.22, KNEE_BEND = 0.55, ARM_SWING = 0.30;
 
@@ -169,10 +172,10 @@ export class Pedestrians {
     this.actorOn = 0;
     /* b808 (الإدارة): القريب جدًا بيبقى الموديل الحقيقي (نفس humanActor بتاع الركاب
        والشرطي) بدل المجسمات — جرجس طلب «موديلات 3D حقيقية مش أشكال هندسية».
-       سقف ٦ نسخ في الكادر، لحد ٣٤ م، والباقي يفضل نسخ خفيفة زي ما هي. */
+       سقف ٦ نسخ في الكادر، لحد ٢٠ م، والباقي يفضل نسخ خفيفة زي ما هي. */
     this.heroes = [];
     this.heroMax = 6;
-    this.heroDist = 34;
+    this.heroDist = 20;
     this.heroOn = 0;
   }
 
@@ -560,8 +563,9 @@ export class Pedestrians {
         const aA = -ARM_SWING * s;
         const aF = aA - ELBOW;
         const ax = ARM_X * sgn;
-        put(this.inst[side ? 'upperR' : 'upperL'][i], ax, shY + (UPPER_ARM / 2) * dirY(aA), (UPPER_ARM / 2) * dirZ(aA), aA, -0.05 * sgn, 1, 1, 1);
-        const eY = shY + UPPER_ARM * dirY(aA), eZ = UPPER_ARM * dirZ(aA);
+        const shY2 = shY + 0.015;   // b811: الكتف أعلى ١٥ مم فطرف العضد جوّه الجسم
+        put(this.inst[side ? 'upperR' : 'upperL'][i], ax, shY2 + (UPPER_ARM / 2) * dirY(aA), (UPPER_ARM / 2) * dirZ(aA), aA, -0.05 * sgn, 1, 1, 1);
+        const eY = shY2 + UPPER_ARM * dirY(aA), eZ = (UPPER_ARM / 2) * 2 * dirZ(aA);
         put(this.inst[side ? 'foreR' : 'foreL'][i], ax, eY + (FORE_ARM / 2) * dirY(aF), eZ + (FORE_ARM / 2) * dirZ(aF), aF, -0.03 * sgn, 1, 1, 1);
         const wY = eY + FORE_ARM * dirY(aF), wZ = eZ + FORE_ARM * dirZ(aF);
         put(this.inst[side ? 'handR' : 'handL'][i], ax, wY + 0.03 * dirY(aF), wZ + 0.03 * dirZ(aF), aF, 0, 1, 1, 1);
@@ -591,7 +595,7 @@ export class Pedestrians {
     }
   }
   /* متوسط تكلفة update على ٦٠ فريم بالمللي — للقياس مش للعب */
-  /* b808: الموديل الحقيقي لأقرب ٦ مشّاة قدام الكاميرا (٣٤ م أو أقل).
+  /* b808/b811: الموديل الحقيقي لأقرب ٦ مشّاة قدام الكاميرا (٢٠ م أو أقل).
      اللي بياخد موديل حقيقي بيتشال جسمه المجسم كله ما عدا الظل. */
   heroPass(viewer) {
     if (!viewer) { for (const h of this.heroes) { try { h.show(false); } catch (e) {} } return; }

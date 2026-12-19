@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b808';
+const BUILD = 'b811';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -1368,11 +1368,18 @@ async function boot() {
     pedsParts: () => (peds && peds.partCost ? peds.partCost() : null),
     /* b808 QA: كام مشّاي شغال عليه الموديل الحقيقي دلوقتي */
     pedsHero: () => (peds && peds.heroOn) || 0,
+    /* b810 QA: مسافة تفعيل الموديل الحقيقي — 0 يعني كل المشاة مجسمات (للمقارنة البصرية) */
+    pedsHeroDist: (m) => { try { peds.heroDist = +m; return peds.heroDist; } catch (e) { return -1; } },
     pedsHeroInfo: () => {
       if (!peds || !peds.heroes) return [];
+      let cp = null, hd = 0;
+      try { cp = taxi.root.position; const r = taxi.body.rotation(); hd = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); } catch (err) {}
       return peds.heroes.map((h, i) => ({
         i, ready: h.ready(), en: h.root.isEnabled(), y: +h.root.position.y.toFixed(2),
         x: +h.root.position.x.toFixed(1), z: +h.root.position.z.toFixed(1),
+        loop: h._ped && h._ped.loop ? [+h._ped.loop.w.toFixed(1), +h._ped.loop.d.toFixed(1)] : null,
+        carLat: (cp && h._ped && typeof h._ped._x === 'number') ? +((-(h._ped._x - cp.x) * Math.cos(hd)) + ((h._ped._z - cp.z) * Math.sin(hd))).toFixed(2) : null,
+        carFwd: (cp && h._ped && typeof h._ped._x === 'number') ? +(((h._ped._x - cp.x) * Math.sin(hd)) + ((h._ped._z - cp.z) * Math.cos(hd))).toFixed(2) : null,
         kids: h.root.getChildMeshes().map(m => {
           let bb = null;
           try { const e = m.getBoundingInfo().boundingBox.extendSize; bb = [+e.x.toFixed(2), +e.y.toFixed(2), +e.z.toFixed(2)]; } catch (err) {}
