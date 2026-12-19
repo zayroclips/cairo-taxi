@@ -17,7 +17,9 @@ const BABYLON = { MeshBuilder, Mesh, TransformNode, VertexData, StandardMaterial
 const WHEEL_R = 0.31, WHEEL_W = 0.22;
 const WHEEL_X = 0.73, WHEEL_Z = 1.34;   // b330: ٠٫٧٦ كانت بتطل العجل بره البودي، ٠٫٧٠ كانت بتخبيه من قدام — ٠٫٧٣ بين الاتنين
 const ABSOLUTE_MAX_SPEED = 200 / 3.6;
-const REVERSE_CAP = 100 / 3.6;   // 100 كم/س للخلف (كان 50)
+/* b891 (الإدارة/مينا): كان ١٠٠ كم/س للخلف — دوسة فرامل مطوّلة والعربية تجري لورا ١٠٠
+   وتعدّي ١٠٠ متر. بقى ٢٠ كم/س زي ما الإدارة طلبت. */
+const REVERSE_CAP = 20 / 3.6;
 
 export class Taxi {
   constructor(scene, world, quality, start = { x: -8, z: 70, yaw: Math.PI }) {
@@ -272,7 +274,9 @@ export class Taxi {
         const t = (this.revHold || 0) - 0.22;
         const ramp = Math.max(0,Math.min(1,t/0.28));
         // رجوع أسرع: كان 4.7 ومعدل تسارع بطيء — بقى 8.0
-        const accel = Math.min(8.0*ramp, Math.max(0, REVERSE_CAP-back)*11+0.3*Math.max(0,back))*Math.min(1.10,this.tuning.power);
+        /* b891: الحد `+0.3*back` كان بيسرّع أكتر كل ما السرعة تزيد (مفيش سقف حقيقي).
+           بقى التسارع يقف عند السقف: (REVERSE_CAP - back) بس. */
+        const accel = Math.min(8.0*ramp, Math.max(0, REVERSE_CAP-back)*11)*Math.min(1.10,this.tuning.power);
         const horizontal=Math.hypot(fx0,fz0);
         const imp=accel*this.body.mass()*dt/Math.max(.8,horizontal);
         if(imp>0&&!inp.handbrake) this.body.applyImpulse({x:-fx0*imp,y:0,z:-fz0*imp},true);

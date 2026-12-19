@@ -578,7 +578,7 @@ export function createRace(scene, taxi, hud, jobs, traffic, opts = {}) {
           /* b890 (مينا): الفحص كان على **نقاط خط الحلبة** بس — والعربية بتمشي على **وتر**
              مستقيم للهدف، فبتخبط في ركن المبنى اللي بينهم. بقى الفحص على الوتر نفسه:
              كل ٤ م على الخط المستقيم من العربية للهدف. */
-          const steps = Math.max(2, Math.round(Math.hypot(q0.x - p.x, q0.z - p.z) / 4));
+          const steps = Math.max(3, Math.round(Math.hypot(q0.x - p.x, q0.z - p.z) / 2));   // b891: كل ٢ م بدل ٤
           for (let i = 1; i <= steps; i++) {
             const fx = p.x + (q0.x - p.x) * (i / steps), fz = p.z + (q0.z - p.z) * (i / steps);
             if (clr(fx, fz) > 0) { ok = false; break; }
