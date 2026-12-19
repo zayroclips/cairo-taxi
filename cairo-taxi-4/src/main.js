@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b944';
+const BUILD = 'b945';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -323,6 +323,10 @@ function menuDiv() { if (!_menuDiv) { let n = 2; try { const v = QP.get('ct4menu
 const FIXED = 1 / 60;
 
 async function boot() {
+  /* b945 (الأداء): كل مادة جديدة بتتخلق أثناء بناء المدينة كانت بتعلّم كل الميشات
+     «متسخة» (markAllSubMeshesAsDirty) — ٣ ثواني في البروفايل. بنقفل الميكانيكا طول
+     البناء ونعلّم مرة واحدة في الآخر. */
+  try { scene.blockMaterialDirtyMechanism = true; } catch (e) {}
   await stage(0.05, 'تحميل الخطوط…');
   try {
     // الخطوط مش شرط للعب: لو التحميل اتعلّق منكملش نستنى (كان ممكن يقف على «جاري التحميل» للأبد)
@@ -1171,6 +1175,10 @@ async function boot() {
      كانت بتأخّر اللعب. اللاعب بيشوف التاكسي المبدئي (موديل اللعبة المرسوم، مش صندوق)
      وأول ما الموديل يوصل بيتحول مكانه. */
   try { window.__ct4ModelSwapAt = null; if (taxi && taxi.modelReady) taxi.modelReady.then((ok) => { if (ok) { try { window.__ct4ModelSwapAt = Math.round(performance.now()); } catch (e) {} } }); } catch (e) {}
+  try {
+    scene.blockMaterialDirtyMechanism = false;
+    scene.markAllMaterialsAsDirty(15);   // MATERIAL_AllDirtyFlag
+  } catch (e) {}
   window.ct4BootPhase?.('ready');
   window.__ct4Ready = true;
   try { window.__ct4ReadyAt = performance.now(); } catch (e) {}
