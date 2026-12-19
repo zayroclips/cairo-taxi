@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b799';
+const BUILD = 'b807';
 import { createRescue } from './rescue.js';
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
@@ -541,6 +541,30 @@ async function boot() {
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
   try { autoTierBoot(); } catch (e) {}
   peds = new Pedestrians(scene, 400, loops);
+  /* b802 (الإدارة): مسارات مشاة على أرصفة كل الشوارع الرئيسية — قبل كده المسارات كانت
+     على شوية شوارع بس، فأي مكان توقف فيه العربية ممكن يكون من غير ولا مسار في الكادر.
+     الشريط ٢٫٦ م على الرصيف، وكل ٦٠ م قطعة، والناس بتتوزّع على طوله مش كتلة واحدة. */
+  try {
+    const extra = [];
+    for (const st of STREETS) {
+      if (!st || !st.w || !isFinite(st.from) || !isFinite(st.to)) continue;
+      const off = st.w / 2 + 1.6;
+      for (let t0 = st.from + 4; t0 + 16 < st.to; t0 += 60) {
+        const a = t0, b = Math.min(st.to - 4, t0 + 60);
+        if (b - a < 16) continue;
+        for (const side of [1, -1]) {
+          const c = st.c + side * off;
+          if (st.axis === 'z') extra.push(makeLoop(c, a, c + 2.6, b));
+          else extra.push(makeLoop(a, c, b, c + 2.6));
+        }
+      }
+    }
+    if (extra.length && peds.addLoops) {
+      peds.addLoops(extra);
+      try { console.log('[ct4] sidewalk loops=' + extra.length + ' total=' + peds.loops.length); } catch (e) {}
+    }
+  } catch (e) {}
+
   peds.setCount(FXP.has('nopeds') ? 0 : q.peds);
   await stage(0.8, 'تجهيز الإضاءة والجو…');
 
@@ -880,6 +904,9 @@ async function boot() {
           if (!m || m.isWorldMatrixFrozen) continue;
           if (skip.test(m.name || '')) { skipped++; continue; }
           if (m.instances && m.instances.length) { skipped++; continue; }
+          /* b807: نسخ المشاة (InstancedMesh) أسماؤها i_<part>_<n> ومش بتطابق الـskip فوق،
+             ومعندهاش m.instances — فكانت بتتجمّد هى كمان، وموقعها المرسوم يثبت. */
+          if (m.sourceMesh || /^i_/.test(m.name || '')) { skipped++; continue; }
           if (m.thinInstanceCount) { skipped++; continue; }
           m.freezeWorldMatrix();
           n++;

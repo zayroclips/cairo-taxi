@@ -326,43 +326,65 @@ export class Pedestrians {
         /* b725: المسارات اللي قُدّام العربية بس — الكثافة كانت بتزيد حوالين اللاعب
            لكن ولا واحد في مجال النظر (قياس: ٢٠ مشّاي حواليه، ٠ قدامه). */
         const ahead = (typeof car.hx === 'number') ? ((c.x - car.x) * car.hx + (c.z - car.z) * car.hz) : d;
-        if (d > 25 && d < 250 && ahead > 5) {
+        if (d > 15 && d < 55 && ahead > 5) {   // b800: مخروط قدام العربية (١٥–٥٥ م)
           near.push(lp);
           /* b728 (المالك): المشّاي في المعبر بيقطع قدامك في وسط الكادر — واحد في
              المعبر بيساوي عشرة على الرصيف. بنرجّحهم في النقل. */
           if (lp.w && lp.d && Math.min(lp.w, lp.d) < 4) nearCross.push(lp);
         }
       }
-      if (near.length) {
-        let moved = 0;
-        for (let i = 0; i < this.count; i++) {
-          const p = this.peds[i];
-          const h = p.loop.at(p.t);
-          /* b796 (الإدارة): العتبة كانت ٢٢٠ م والمدى المرئي ٧٠ م — ففي السباق (خط بداية
-             بعيد عن مسارات المشاة) كان الشارع فاضي: ٢٠٠ متولّد و٠ ظاهر. العتبة بقت ١٢٠ م
-             فالمشاة بيتقرّبوا للعربية في كل الأوضاع. */
-          if (Math.hypot(h.x - car.x, h.z - car.z) > 85) {
-            const useCross = nearCross.length && Math.random() < 0.6;
-            p.loop = useCross ? nearCross[(Math.random() * nearCross.length) | 0] : near[(Math.random() * near.length) | 0];
-            /* b798 (الإدارة/مينا): التوزيع العشوائي على طول المسار كان بيرمي المشّاي على
-               ٧٠–٢٥٠ م، والمدى المرئي ٧٠ م — فالشارع قدام اللاعب فاضي. بقى المشّاي بيتحط
-               على أقرب نقطة في المسار للعربية + ٣٠–٦٥ م، فأغلبهم في الكادر فعلًا. */
-            let bestS = 0, bestD2 = 1e9;
-            const stepS = Math.max(2, p.loop.len / 24);
-            for (let s2 = 0; s2 < p.loop.len; s2 += stepS) {
-              const q2 = p.loop.at(s2);
-              const dd2 = (q2.x - car.x) * (q2.x - car.x) + (q2.z - car.z) * (q2.z - car.z);
-              if (dd2 < bestD2) { bestD2 = dd2; bestS = s2; }
+      /* b804 (الإدارة): خانات على الرصيف قدام الكاميرا. المشّاي اللي بره ٥٥ م بيتنقل على
+         مسار قصير (١٠ م) في خانة قدام العربية — ١٥–٣٠ م يمين وشمال الرصيف — فالمشّاي
+         بيمشي على المسار ويرجع بطبيعته (مش تمثال واقف). الخانات بتتبني من جديد لما
+         العربية تتحرك ١٢ م أو تلف ٠٫٣٥ راديان. */
+      const hxS = (typeof car.hx === 'number') ? car.hx : 0;
+      const hzS = (typeof car.hz === 'number') ? car.hz : 1;
+      const hAng = Math.atan2(hxS, hzS);
+      const movedFar = !this._slotAt || Math.hypot(car.x - this._slotAt.x, car.z - this._slotAt.z) > 12;
+      const turnedFar = !this._slotAt || Math.abs(Math.atan2(Math.sin(hAng - this._slotAt.h), Math.cos(hAng - this._slotAt.h))) > 0.35;
+      if (movedFar || turnedFar) {
+        const slots = [];
+        const pxS = -hzS, pzS = hxS;
+        for (const dist of [15, 20, 25, 30]) {
+          for (const side of [1, -1]) {
+            for (const lat of [9.5, 13]) {
+              const cx = car.x + hxS * dist + pxS * side * lat;
+              const cz = car.z + hzS * dist + pzS * side * lat;
+              const ax = cx - hxS * 5, az = cz - hzS * 5, bx = cx + hxS * 5, bz = cz + hzS * 5;
+              const lp = Math.abs(ax - bx) >= Math.abs(az - bz)
+                ? makeLoop(Math.min(ax, bx), az, Math.max(ax, bx), az + 2.4)
+                : makeLoop(ax, Math.min(az, bz), ax + 2.4, Math.max(az, bz));
+              slots.push({ loop: lp, x: cx, z: cz });
             }
-            const offM = 30 + Math.random() * 35;
-            p.t = (bestS + (Math.random() < 0.85 ? offM : -offM) + p.loop.len) % p.loop.len;
-            p.offX = 0; p.offZ = 0; p.dodging = false;
-            /* مشّاة المعبر بيمشوا أبطأ — اللي بيجري بيعدّي في ثانية ومش بيتشاف */
-            if (useCross && p.speed) p.speed = Math.max(0.6, p.speed * 0.7);
-            moved++;
           }
         }
+        this._slots = slots;
+        this._slotAt = { x: car.x, z: car.z, h: hAng };
+      }
+      if (this._slots && this._slots.length) {
+        /* b805: سقف بشري — لو فيه ٢٦ مشّاي في ٤٥ م حوالين العربية مفيش نقل خالص.
+           من غيره العدد بيزيد لحد ما المثلثات تقرب السقف (١٨٩ ألف). */
+        let nearN = 0;
+        for (let i = 0; i < this.count; i++) {
+          const h = this.peds[i].loop.at(this.peds[i].t);
+          if (Math.hypot(h.x - car.x, h.z - car.z) < 45) nearN++;
+        }
+        let moved = 0;
+        if (nearN >= 26) { this.relocated = 0; }   // b806: ممنوع return هنا — كان بيوقف تحديث كل المشاة في الفريم
+        else {
+        for (let i = 0; i < this.count && moved < 8; i++) {
+          const p = this.peds[i];
+          const h = p.loop.at(p.t);
+          if (Math.hypot(h.x - car.x, h.z - car.z) < 55) continue;
+          const s = this._slots[(moved + (this._slotPick || 0)) % this._slots.length];
+          p.loop = s.loop;
+          p.t = Math.random() * s.loop.len;
+          p.offX = 0; p.offZ = 0; p.dodging = false;
+          moved++;
+        }
+        this._slotPick = ((this._slotPick || 0) + moved) % this._slots.length;
         this.relocated = moved;
+        }
       }
     }
     const carOn = !!(car && car.speed > 1.0 && typeof car.hx === 'number');
