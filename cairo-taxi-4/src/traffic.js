@@ -508,8 +508,14 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       inst.setEnabled(true); inst.isVisible = true;
       if (bm.paint) { const pi = bm.paint.createInstance('parkedBusPaint'); pi.parent = node; pi.isPickable = false; pi.setEnabled(true); pi.isVisible = true; }
       const sp = bm.spec.collider;
-      const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(PX, sp.hy, PZ).setRotation(q));
-      const col = world.createCollider(RAPIER.ColliderDesc.cuboid(sp.hx, sp.hy, sp.hz).setFriction(0.15), rb);
+      /* b843: الكولایدر المستقل (بدون rigid body) بإحداثيات محفوظة جوّاه — الطريقة اللي
+         أثبتت إنها بتظهر في world.forEachCollider (كولایدرات الأرصفة والأسواق). */
+      const col = world.createCollider(
+        RAPIER.ColliderDesc.cuboid(sp.hx, sp.hy, sp.hz)
+          .setTranslation(PX, sp.hy, PZ)
+          .setRotation(q)
+          .setFriction(0.15)
+      );
       /* b842: لازم الكولایدر يتسمّى — collidersNear/physNear بيدوّروا في colliderNames،
          ومن غير الاسم الفحص بيرجّع فاضي ومينا تشوف «مفيش باص». */
       try { if (col && col.handle != null && typeof colliderNames !== 'undefined' && colliderNames.set) colliderNames.set(col.handle, 'parkedBus'); } catch (e) {}
