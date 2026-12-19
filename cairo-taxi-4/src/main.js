@@ -53,7 +53,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b843';
+const BUILD = 'b844';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1410,6 +1410,45 @@ async function boot() {
     tpLog: () => tpLog.slice(-20),
     tpLogClear: () => { tpLog.length = 0; return true; },
     kerbState: () => ({ t: +kerbOffT.toFixed(2) }),
+    /* b844 (المالك/مينا): فحص مسار السباق — يمشي على خط الحلبة ويرجّع كل مصادم أقرب من tol
+       متر، بالاسم والإحداثيات. أي مصادم اسمه '?' (unlabelled) أو 'city block' على الخط
+       = المسار مش جاهز. شغّله قبل أي «تم». */
+    pathAudit: (tol) => {
+      const T = tol || 6;
+      let pts = [];
+      try { const c = race && race.circuitForMap ? race.circuitForMap() : null; pts = (c && c.pts) || []; } catch (e) {}
+      if (!pts.length) return { err: 'no-circuit' };
+      const seen = new Map();
+      let samples = 0;
+      const step = 3;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const n = Math.max(1, Math.round(len / step));
+        for (let k = 0; k < n; k++) {
+          const x = a.x + (b.x - a.x) * (k / n), z = a.z + (b.z - a.z) * (k / n);
+          samples++;
+          try {
+            world.forEachCollider((c) => {
+              try {
+                const t = c.translation();
+                const d = Math.hypot(t.x - x, t.z - z);
+                if (d > T) return;
+                const nm = colliderNames.get(c.handle) || '?';
+                if (/^(ground|road|sidewalk|kerb)$/i.test(nm)) return;
+                if (/^trafficCar/i.test(nm)) return;
+                if (/^parkedBus$/i.test(nm)) return;
+                const key = nm + '|' + Math.round(t.x) + '|' + Math.round(t.z);
+                if (!seen.has(key)) seen.set(key, { name: nm, x: +t.x.toFixed(1), y: +t.y.toFixed(1), z: +t.z.toFixed(1), d: +d.toFixed(1) });
+              } catch (e) {}
+            });
+          } catch (e) {}
+        }
+      }
+      const list = Array.from(seen.values()).sort((a, b) => a.d - b.d);
+      const bad = list.filter((o) => o.name === '?' || /block/i.test(o.name));
+      return { samples, total: list.length, bad: bad.length, ready: bad.length === 0, list: list.slice(0, 40) };
+    },
     /* b814 QA: كوليدرات ثابتة حوالين نقطة — للتحقيق في «حاجز مش مرئي» */
     collidersNear: (x, z, r) => {
       const out = [];
@@ -2303,18 +2342,30 @@ function goMainMenu() {
    برّه السباق: مكان بس والضرر يفضل — عشان ما يبقاش فيه «امشي على الرصيف وصلّح ببلاش».
    الزرارين (القايمة ورسالة التعليق) بيمشوا على نفس القاعدة. */
 function restoreCar() {
-  /* b841 (مينا): لازم نقرا حالة السباق **قبل** أي استعادة — الاستعادة نفسها بتغيّر الحالة
-     فكان الشرط بيفشل والضرر بيفضل ١٠٠٪ جوّه السباق. */
-  let inRace = false;
-  try { inRace = !!(race && race.state && race.state() !== 'idle'); } catch (e) {}
+  /* b844 (مينا): «استعادة العربية» جوّه السباق (عد تنازلي أو جري) كانت بتنادي الإنقاذ اللي
+     بينادي onReset → race.noteReset → السباق بيتلغي (state=idle) وتطلع توست الورشة.
+     جوّه السباق مفيش استعادة خالص: نزحة نص متر + تصفير ضرر، والعربية تفضل في السباق. */
+  let st = 'idle';
+  try { st = (race && race.state) ? race.state() : 'idle'; } catch (e) {}
+  if (st === 'count' || st === 'run') {
+    try {
+      const p = taxi.root.position;
+      const r = taxi.body.rotation();
+      const ry = 2 * Math.atan2(r.y, r.w);
+      taxi.body.setTranslation({ x: p.x - Math.sin(ry) * 0.5, y: (p.y || 1.2), z: p.z - Math.cos(ry) * 0.5 }, true);
+      taxi.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      taxi.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      if (taxi.syncVisual) taxi.syncVisual();
+    } catch (e) {}
+    try {
+      if (eco && eco.state && eco.state().dmg > 0) {
+        eco.workshopRepair();
+        if (hud && hud.toast) hud.toast('الضرر اتصفّر — كمّل السباق', 2400, 'warn', 'racedmg');
+      }
+    } catch (e) {}
+    return;
+  }
   try { if (rescue) rescue.rescue('manual'); else { try { taxi.reset(); } catch (e) {} } } catch (e) {}
-  if (!inRace) return;
-  try {
-    if (eco && eco.state && eco.state().dmg > 0) {
-      eco.workshopRepair();
-      if (hud && hud.toast) hud.toast('الضرر اتصفّر — كمّل السباق', 2400, 'warn', 'racedmg');
-    }
-  } catch (e) {}
 }
 
 function startRace(laps) {
