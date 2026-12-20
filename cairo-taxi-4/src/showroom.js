@@ -1,6 +1,9 @@
 // معرض العربيات: وضع الصور المصغّرة (استوديو) + الصور بتترسم بمشهد اللعبة نفسه
 import { CLASSIC_CARS, buildClassic, carById } from './cars-classic.js';
+import { loadGLB } from './glb-cache.js';
+import { modelUrl } from './character-asset.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -8,6 +11,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 const STUDIO_Y = 1000;
+/* موديلات glTF المسلّمة من فريق المركبات — بتتغطى على الموديل الإجرائي لما موجودة */
+const GLB_SLUG = { lada: 'lada', shahreen: 'fiat', taxi: 'taxi', polonez: null, ashrteen: null, qerda: null, shahin: null, ramses: null, zalmoka: null };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
 
 export function startThumbs(scene, camera, engine) {
@@ -98,16 +103,41 @@ export function startThumbs(scene, camera, engine) {
 
   const api = {
     list: () => CLASSIC_CARS.map((c) => c.id),
-    show(id) {
+    /* b1018 (الإدارة): لو العربية ليها موديل glTF حقيقي في models/ نعرضه، وإلا
+       نرجع للموديل الإجرائي القديم. المابنج بالـid بتاع المعرض → اسم ملف الـGLB. */
+    async show(id) {
       if (current) { current.forEach((m) => m.dispose()); current = null; }
       const spec = carById(id);
       setBackdrop(RARITY_BG[Math.min(4, Math.max(0, spec.rarity - 1))]);
-      const built = buildClassic(scene, id);
-      current = built.root;
-      current.forEach((m) => { m.position.y += STUDIO_Y; m.isPickable = false; });
+      let root = null, src = 'procedural';
+      const slug = GLB_SLUG[id];
+      if (slug) {
+        try {
+          const c = await loadGLB(scene, modelUrl(slug + '-lod.glb'));
+          const raw = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
+          if (raw.length) {
+            const srcs = raw.map((m) => m.clone(slug + ':thumb:src', null, true));
+            const mesh = srcs.length > 1 ? (Mesh.MergeMeshes(srcs, true, true, undefined, false, true) || srcs[0]) : srcs[0];
+            const inst = mesh.clone('thumbGLB:' + id, null, true);
+            inst.parent = null; inst.isVisible = true; inst.isPickable = false;
+            const bb = inst.getBoundingInfo().boundingBox;
+            const len = Math.max(0.001, bb.maximum.z - bb.minimum.z);
+            const k = (spec.L || 4.2) / len;
+            inst.scaling.set(k, k, k);
+            inst.position.set(0, STUDIO_Y - bb.minimum.y * k, 0);
+            root = [inst]; src = 'glb:' + slug;
+          }
+        } catch (e) { console.warn('[THUMB] glb fallback', id, e && e.message); }
+      }
+      if (!root) {
+        const built = buildClassic(scene, id);
+        root = built.root;
+        root.forEach((m) => { m.position.y += STUDIO_Y; m.isPickable = false; });
+      }
+      current = root;
       place();
       scene.render();
-      return JSON.stringify({ id, meshes: current.length, rarity: spec.rarity, color: spec.color });
+      return JSON.stringify({ id, meshes: current.length, rarity: spec.rarity, color: spec.color, src });
     },
     hideFloor(on) { floor.setEnabled(!on); shadow.setEnabled(!on); back.setEnabled(!on); return true; }
   };
