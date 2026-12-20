@@ -79,7 +79,7 @@ const paintNormal = (scene) => {
     }
     ctx.putImageData(img, 0, 0);
     t.update();
-    t.uScale = 7; t.vScale = 7;
+    t.uScale = 26; t.vScale = 26;
     PAINT_NORMAL = t;
   } catch (e) { PAINT_NORMAL = null; }
   return PAINT_NORMAL;
@@ -91,7 +91,7 @@ const paintDetail = (scene, mm) => {
     if (typeof mm.roughness === 'number' && mm.roughness > 0.9) mm.roughness = 0.42;
     if (typeof mm.metallic === 'number' && mm.metallic > 0.9) mm.metallic = 0.12;
     const nt = paintNormal(scene);
-    if (nt && !mm.bumpTexture) { mm.bumpTexture = nt; mm.bumpTexture.level = 0.55; }
+    if (nt && !mm.bumpTexture) { mm.bumpTexture = nt; mm.bumpTexture.level = 0.10; }
   } catch (e) {}
 };
 
