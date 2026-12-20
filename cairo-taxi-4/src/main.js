@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1072';
+const BUILD = 'b1073';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -555,6 +555,23 @@ async function boot() {
           gp.material = gm; gp.isPickable = false; gp.receiveShadows = true;
           window.__ct4ShadowTest = () => ({ box: tb.position.asArray(), casters: shadowGen.getShadowMap().renderList.length });
         }
+      } catch (e) {}
+      /* b1073 (الإدارة): الهوك اللى مينا بيناديه من الكونسول — مفيش URL ولا timing. */
+      try {
+        window.__ct4ForceLight = (amb, sunI) => {
+          window.__ct4LightOverride = { amb: (amb === undefined ? 0 : +amb), sunI: (sunI === undefined ? 2.0 : +sunI) };
+          if (ambLight) ambLight.intensity = window.__ct4LightOverride.amb;
+          if (sun) sun.intensity = window.__ct4LightOverride.sunI;
+          return {
+            amb: ambLight ? ambLight.intensity : null,
+            sun: sun ? sun.intensity : null,
+            casters: shadowGen && shadowGen.getShadowMap() ? shadowGen.getShadowMap().renderList.length : null,
+            shadowsEnabled: scene.shadowsEnabled,
+            mapSize: shadowGen && shadowGen.getShadowMap() ? shadowGen.getShadowMap().getSize() : null,
+            filter: shadowGen ? shadowGen.filter : null
+          };
+        };
+        window.__ct4NoLightOverride = () => { window.__ct4LightOverride = null; return 'cleared'; };
       } catch (e) {}
       /* b1072 (الإدارة): اختبار الإضاءة — ?lighttest=1 بيطفي الـhemispheric تمامًا
          ويرفع الـdirectional. لو الظل ظهر يبقى المشكلة إن الإضاءة الظاهرة كانت من
@@ -2611,6 +2628,16 @@ function applyTime(k) {
   if (sun) { sun.direction = t.sunDir.clone(); sun.intensity = t.sunI; sun.diffuse = Color3.FromHexString(t.sun); }
   if (scene) { scene.fogColor = Color3.FromHexString(t.fog); scene.fogDensity = t.fogD; }
   if (ambLight) ambLight.intensity = t.amb;
+  /* b1073 (الإدارة): الفلاج ?lighttest=1 كان بيتقرا ويتنفّذ مرة واحدة، وبعدها
+     applyTime بيرجّع الشدة الأصلية — فمينا شاف amb 0.71 وsun 3.71. بقى فيه
+     override ثابت بيتطبّق فى آخر applyTime، وبيتنادى من الكونسول:
+     __ct4ForceLight(0, 2) */
+  try {
+    if (window.__ct4LightOverride) {
+      if (ambLight) ambLight.intensity = window.__ct4LightOverride.amb;
+      if (sun) sun.intensity = window.__ct4LightOverride.sunI;
+    }
+  } catch (e) {}
   if (scene)scene.imageProcessingConfiguration.exposure=t.exposure;
   if (glowLayer) glowLayer.intensity = t.glow;
   if (envTex) scene.environmentIntensity = k === 'night' ? 0.25 : k === 'dusk' ? 0.45 : 0.9;
