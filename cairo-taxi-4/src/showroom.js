@@ -238,14 +238,16 @@ export function startThumbs(scene, camera, engine) {
         roots.push(inst);
       }
       current = roots;
-      if (camera) {
-        try { scene.activeCamera = camera; } catch (e) {}
-        camera.fov = 0.66;
-        camera.position.set(0, STUDIO_Y + 7.2, 26);
-        camera.setTarget(new Vector3(0, STUDIO_Y + 1.0, 0));
-        const dir = camera.position.subtract(new Vector3(0, STUDIO_Y + 1, 0)).normalize();
+      /* b1032: الكاميرا المارّة على startThumbs ممكن تكون اتغيّرت بعد كده —
+         بنستخدم الكاميرا النشطة فعليًا وقت الرندر. */
+      const camA = scene.activeCamera || camera;
+      if (camA) {
+        camA.fov = 0.66;
+        camA.position.set(0, STUDIO_Y + 7.2, 26);
+        camA.setTarget(new Vector3(0, STUDIO_Y + 1.0, 0));
+        const dir = camA.position.subtract(new Vector3(0, STUDIO_Y + 1, 0)).normalize();
         back.position = new Vector3(0, STUDIO_Y + 1, 0).add(dir.scale(9.5));
-        back.lookAt(camera.position);
+        back.lookAt(camA.position);
         back.scaling.set(3.2, 3.2, 1);
       }
       for (let i = 0; i < 4; i++) { scene.render(); await new Promise((r) => setTimeout(r, 250)); }
