@@ -182,7 +182,20 @@ export class Pedestrians {
 
   /* إنشاء نسخ الأجزاء لحد العدد المطلوب (مرة واحدة لكل رقم) */
   ensure(n) {
-    if (n <= this._made) return;
+    /* b986 (الإدارة): الإنشاء على الطلب كان بيرفع بس ومش بينزّل. النتيجة: ٢٠٠ نسخة ×
+       ٢٣ جزء = ٤٦٠٠ ميش موجودة في المشهد حتى على «خفيف» اللي بيظهر فيه ٨٠ — بابيلون
+       بيمشي على scene.meshes كلهم كل فريم عشان يقرر مين نشط. دلوقتي الزيادة بتتقفل
+       خالص (dispose) مش بتتخفي، والعدد بيرجع بالظبط للي الـtier بيطلبه. */
+    if (n < this._made) {
+      for (const k in this.master) {
+        const arr = this.inst[k];
+        while (arr.length > n) { const inst = arr.pop(); try { inst.dispose(); } catch (e) {} }
+      }
+      this._made = n;
+      this._colored = Math.min(this._colored || 0, n);
+      return;
+    }
+    if (n === this._made) return;
     for (const k in this.master) {
       const arr = this.inst[k];
       for (let i = arr.length; i < n; i++) {
