@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1068';
+const BUILD = 'b1069';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -516,25 +516,21 @@ async function boot() {
       /* b1066 (الإدارة): اللى طلع لايف كان ١٠٢٤/٢ كاسكيد لأنى كنت بنزّل على الموبايل
          حسب الـuser-agent — والتليفون الحقيقى طلع mobile فخد النسخة الأصغر. المطلوب
          هو ٢٠٤٨ و٣ كاسكيد على كل الأجهزة؛ التخفيض لو لزم بيحصل بالجودة مش بالحجم. */
-      shadowGen = new CascadedShadowGenerator(2048, sun);
-      shadowGen.numCascades = 3;
-      shadowGen.lambda = 0.72;
-      shadowGen.stabilizeCascades = true;   // ده اللي بيمنع رعشة حدود الظل مع الحركة
-      shadowGen.depthClamp = false;
-      shadowGen.autoCalcDepthBounds = false;
-      shadowGen.cascadeBlendPercentage = 0.06;
-      /* b1062: الكاسكيدات مش بتدعم فلتر blur-exponential (بابل بيطبع
-         'Unsupported filter 3' وبعدها مفيش ظل خالص وأداء زي ما هو). الفلاتر
-         المدعومة للكاسكيد: NONE / PCF / PCSS — بنستخدم PCF بجودة عالية. */
-      shadowGen.usePercentageCloserFiltering = true;
-      shadowGen.filteringQuality = 1;
-      shadowGen.darkness = 0.34;
-      shadowGen.bias = 0.004;
-      shadowGen.normalBias = 0.03;
-      shadowGen.transparencyShadow = false;
+      /* b1069 (الإدارة): الكاسكيدات كانت بتتحسب (casters 227) ومفيش ظل بيوصل
+         للأسفلت. رجعنا للمولّد العادى اللى كان شغال فى المشروع قبل b440 — بس
+         بمربّع كبير (٢٠٤٨ على ±٤٢م = ٤٫١ سم/تكسيل) بيمشى مع العربية، وبفلتر
+         PCF (رقمه ٦ فى بابل — ده اللى كان بيقراه الفريق). مفيش كاسكيدات: تمريرة
+         واحدة، أقل مخاطرة، ونفس الظل الظاهرى. */
       sun.autoUpdateExtends = false;
       sun.autoCalcShadowZBounds = false;
-      sun.shadowMinZ = 1; sun.shadowMaxZ = 170;
+      sun.orthoLeft = -42; sun.orthoRight = 42; sun.orthoTop = 42; sun.orthoBottom = -42;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
+      shadowGen = new ShadowGenerator(2048, sun);
+      shadowGen.filter = ShadowGenerator.FILTER_PCF;
+      shadowGen.darkness = 0.35;
+      shadowGen.bias = 0.006;
+      shadowGen.normalBias = 0.03;
+      shadowGen.transparencyShadow = false;
       scene.shadowsEnabled = true;
       /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
          عمق الظل. بنسخّن الشيدر قبل اللعب بمكعّب تحت الأرض (مش باين للاعب) عشان
@@ -1369,6 +1365,18 @@ async function boot() {
           const nm = m && m.name || '';
           if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|actor\d|peds?/i.test(nm)) push(m);
         }
+        /* b1069 (الإدارة): Babylon بيحذّر ٢٨ مرة «Setting receiveShadows on an
+           instanced mesh has no effect» — لأن الاستقبال لازم يتحط على الميش
+           الأصلى قبل النسخ. بنحطه على المصدر، وبنأكد على أرضية المدينة. */
+        try {
+          for (const m of scene.meshes) {
+            try {
+              if (m && m.getClassName && m.getClassName() === 'InstancedMesh' && m.sourceMesh) m.sourceMesh.receiveShadows = true;
+            } catch (e) {}
+          }
+          if (city && city.staticMeshes) for (const m of city.staticMeshes) { try { m.receiveShadows = true; } catch (e) {} }
+          for (const mm of scene.materials) { try { if (mm && mm.markAsDirty) mm.markAsDirty(1); } catch (e) {} }
+        } catch (e) {}
         return n;
       } catch (e) { return 0; }
     };
@@ -3825,12 +3833,16 @@ try {
   window.__ct4SetTier = (n) => {
     try {
       autoTierApply(n, '(manual)');
-      AUTOT.off = true;
+      AUTOT.off = true; AUTOT.manual = true;
       localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, manual: true, fps: 0 }));
       return { ok: true, tier: n };
     } catch (e) { return { ok: false, err: String(e && e.message) }; }
   };
-  window.__ct4Tier = () => ({ level: AUTOT.level, key: AUTOT.key, qTier, off: AUTOT.off, scale: (() => { try { return engine.getHardwareScalingLevel(); } catch (e) { return null; } })() });
+  window.__ct4Tier = () => ({
+    level: AUTOT.picked, key: (AUTO_LEVELS[AUTOT.picked] || {}).key || null,
+    qTier, autoTierOff: !!AUTOT.off, manual: !!AUTOT.manual,
+    scale: (() => { try { return engine.getHardwareScalingLevel(); } catch (e) { return null; } })()
+  });
 } catch (e) {}
 
 function autoTierBoot() {
@@ -3856,7 +3868,10 @@ function autoTierBoot() {
     const v = JSON.parse(raw);
     if (v && typeof v.tier === 'number' && v.tier >= 0 && v.tier < AUTO_LEVELS.length) {
       AUTOT.fps = v.fps || 0; AUTOT.saved = true;
-      autoTierApply(v.tier, '(saved)');
+      /* b1069 (الإدارة): لو المستوى محفوظ بإيد حد (manual) يبقى التدريج التلقائى
+         مقفول خالص — قبل كده كان بيفضل سامع للـbad frames ويرجّعه «خفيف». */
+      if (v.manual) AUTOT.off = true;
+      autoTierApply(v.tier, v.manual ? '(saved manual)' : '(saved)');
     }
   } catch (e) {}
 }
