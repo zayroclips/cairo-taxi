@@ -103,7 +103,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       palN[id] = (palN[id] || 0) + 1;
       root.instancedBuffers.color = Color3.FromHexString(pal[(palN[id] - 1) % pal.length]);
     }
-    const rider=id==='deliverybike'?riderMesh.createInstance('deliveryRider'+i):null;
+    /* b1005 (فريق المركبات): الموتوسيكل بقى موديل glTF فيه الفارس جوه —
+       الراكب المكعّب (٦ صناديق) اتشال. لو الموديل مالوش تحميل، الموتوسيكل
+       المدمج بيظهر لوحده من غير فارس. */
+    const rider=null;
     if(rider){rider.isPickable=false;rider.rotationQuaternion=null;}
     const blob = blobMaster.createInstance('carBlob' + i);
     blob.isPickable = false; blob.rotationQuaternion = null;
