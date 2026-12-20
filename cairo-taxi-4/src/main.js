@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1011';
+const BUILD = 'b1012';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -445,6 +445,7 @@ async function boot() {
   skyDome = MeshBuilder.CreateSphere('sky', { diameter: 1400, segments: 20, sideOrientation: Mesh.BACKSIDE }, scene);
   const skyMat = new StandardMaterial('skyMat', scene);
   skyMat.disableLighting = true; skyMat.emissiveColor = new Color3(1, 1, 1);
+  skyMat.diffuseColor = new Color3(0, 0, 0);   // b1012: مفيش إضاءة على القبة — الإيميسيف بس
   skyMat.backFaceCulling = false;
   skyMat.fogEnabled = false;
   skyMat.fogEnabled = false;

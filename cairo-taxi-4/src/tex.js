@@ -470,6 +470,9 @@ export function skyTex(scene, opt = {}) {
   if (haze > 0) { x.fillStyle = `rgba(224,212,190,${haze})`; x.fillRect(0, H * 0.40, W, H * 0.12); }
   const t = new DynamicTexture('sky', { width: W, height: H }, scene, false);
   t.getContext().drawImage(c, 0, 0); t.update(false);
+  /* b1012: الكانفس بيرجّع ألفا، والـStandardMaterial بيدمج emissiveTexture بالألفا —
+     فالقبة كانت بتبان مغسولة ببياض فوق clearColor بدل التدرّج نفسه. بلا ألفا = معتم. */
+  t.hasAlpha = false;
   return t;
 }
 
