@@ -12,6 +12,12 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 const STUDIO_Y = 1000;
 /* موديلات glTF المسلّمة من فريق المركبات — بتتغطى على الموديل الإجرائي لما موجودة */
+/* موديلات تكسترتها الأساسية ماجنتا (فحص بكسلات: >٥٠٪ ماجنتا في baseColorTexture).
+   بنعرضها بلون مسطّح من جدول المعرض لحد ما فريق المركبات يبعت ملفات نضيفة. */
+const FLAT_COLOR = {
+  lada: 1, taxi: 1, polonez: 1, shahin: 1, ashrteen: 1, americani: 1, camry: 1, prem3: 1,
+  qerda: 1, ramses: 1, verna: 1, zalmoka: 1, microbus: 1, fiat: 1, truck: 1, tuktuk: 1, bus: 1, deliverybike: 1
+};
 const GLB_SLUG = {
   lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
   qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
@@ -134,6 +140,13 @@ export function startThumbs(scene, camera, engine) {
               const multi = Array.isArray(inst.material);
               const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
               inst.material = multi ? ms : ms[0];
+              if (FLAT_COLOR[slug]) {
+                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
+                  if (!mm) continue;
+                  mm.albedoTexture = null;
+                  if (mm.albedoColor) mm.albedoColor = Color3.FromHexString(spec.color || '#e9e7e0');
+                }
+              }
               /* b1027: الـsubMesh بعد النسخ بيبقى من غير مادة (mat:false) وBabylon
                  بيرسمه بمادة «مفقودة» = ماجنتا. بنربط المادة لكل subMesh صريح. */
               for (const sm of (inst.subMeshes || [])) sm.material = inst.material;
