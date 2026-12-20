@@ -8,6 +8,13 @@ export const CLASSIC_CARS = [
   { id: 'lada', ar: 'لادا 2107', en: 'Lada 2107', price: 0, rarity: 1, color: '#f4f4f0',
     L: 4.14, W: 1.62, sill: 0.30, belt: 0.92, roofY: 1.50, hood: 1.26, deck: 1.00, wheelR: 0.30, wb: 2.42,
     rear: 'trunk', power: 1.00, speed: 1.00, grip: 1.00 },
+  /* b1044 (الإدارة): فيات ١٢٨ والميكروباص كانوا ملفات GLB بس من غير كارت فى المعرض. */
+  { id: 'fiat', ar: 'فيات ١٢٨', en: 'FIAT 128', price: 400, rarity: 1, color: '#e6e2d4',
+    L: 3.86, W: 1.60, sill: 0.28, belt: 0.90, roofY: 1.40, hood: 1.06, deck: 0.90, wheelR: 0.28, wb: 2.44,
+    rear: 'trunk', power: 0.98, speed: 1.02, grip: 1.00 },
+  { id: 'microbus', ar: 'ميكروباص', en: 'MICROBUS', price: 2200, rarity: 2, color: '#eeeeea',
+    L: 4.60, W: 1.90, sill: 0.34, belt: 1.02, roofY: 1.90, hood: 1.02, deck: 1.00, wheelR: 0.32, wb: 2.90,
+    rear: 'trunk', power: 0.94, speed: 0.94, grip: 0.96 },
   { id: 'ashrteen', ar: 'عشرتين', en: 'ASHRTEEN', price: 600, rarity: 1, color: '#c9d2d6',
     L: 3.86, W: 1.54, sill: 0.28, belt: 0.88, roofY: 1.42, hood: 1.06, deck: 0.86, wheelR: 0.28, wb: 2.26,
     rear: 'trunk', power: 0.96, speed: 1.03, grip: 0.98 },
