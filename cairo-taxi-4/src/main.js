@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b991';
+const BUILD = 'b992';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3326,6 +3326,7 @@ function saveRenderScale() { try { localStorage.setItem(SCALE_KEY, String(Math.r
 const ADAPT_MAX = 1.3333, ADAPT_MIN_RES = 0.75;
 const ADAPT = { level: 1.0, acc: 0, frames: 0, dir: 0, streak: 0, floorHit: false };
 function tuneAdaptive(dtMs) {
+  if (typeof AUTOT !== 'undefined' && AUTOT.ownsScale) return;   // b992: الدقة ملك الـtier
   if (!engine || !q || q.key !== 'mobile') return;
   if (QP.get('ct4scale') !== null) return;
   try { if (elShown('lobby')) return; } catch (e) { return; }
@@ -3347,6 +3348,7 @@ function tuneAdaptive(dtMs) {
   }
 }
 function tuneRenderScale(dtMs) {
+  if (typeof AUTOT !== 'undefined' && AUTOT.ownsScale) return;   // b992: الدقة ملك الـtier
   if (q && q.key === 'mobile') return;   // b622: الموبايل بقى عند tuneAdaptive
   if (TUNE.done || QP.get('ct4scale') !== null) return;
   if (!engine || !q || q.key !== 'mobile') return;
@@ -3657,7 +3659,11 @@ function autoTierPick(fps) {
   return 2;
 }
 function autoTierApply(n, why) {
-  const L = AUTO_LEVELS[n] || AUTO_LEVELS[2];
+  const L = AUTO_LEVELS[n] || AUTO_LEVELS[3];
+  /* b992 (الإدارة): دقة الرندر بقت ملك الـtier. كان فيه مُعايِرين تانيين (tuneAdaptive و
+     tuneRenderScale) بيكتبوا setHardwareScalingLevel كل شوية، فـ?tier=high كان بيفضل
+     hw=1.333 زي low بالظبط — يعني A/B بين المستويات كان مستحيل. */
+  AUTOT.ownsScale = true;
   const prev = AUTOT.picked;
   AUTOT.picked = n; AUTOT.done = true; AUTOT.level = L.key;
   /* b984 (الإدارة): قرار التدريج بيتسجّل — «من X لـY عند الثانية N بسبب كذا».
@@ -3707,20 +3713,20 @@ function autoTierBoot() {
   } catch (e) {}
 }
 function autoTierTick(dtMs) {
-  if (AUTOT.off) return;
   if (!(dtMs > 0)) return;
-  /* b982: المهلة على ساعة الحقيقة مش مجموع dtMs؛ b984: هيستيريسيس — نزول بعد ٣٠ فريم
-     وحش وطلوع بعد ٣٠٠ فريم حلو، عشان التدريج ميتنططش بين درجتين. */
-  try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) { AUTOT.t0 = 0; return; } } catch (e) { return; }
-  /* b987 (الإدارة): autoTierBoot بيتنادى قبل ما نظام المشاة يتخلق (peds = new Pedestrians
-     بعده بأربع سطور)، فطلب عدد المشاة كان بيضيع بصمت والـtier يفضل على ٢٠٠ مشّاء.
-     بنطبّق العدد أول ما النظام يبقى موجود — مرة واحدة، وبعدين setActorCount بيشتغل عادي. */
+  /* b992: العدد بيتطبّق حتى لو التبديل التلقائي مقفول (?tier= أو ?autotier=0) — قبل كده
+     كان بيرجع قبل السطر ده، فكل مستويات ?tier كانت بتفضل على نفس عدد المشاة (١٤٠). */
   try {
     if (AUTOT.picked !== null && !AUTOT.pedsApplied && typeof peds !== 'undefined' && peds && peds.setActorCount) {
-      peds.setActorCount((AUTO_LEVELS[AUTOT.picked] || AUTO_LEVELS[2]).peds);
+      peds.setActorCount((AUTO_LEVELS[AUTOT.picked] || AUTO_LEVELS[3]).peds);
       AUTOT.pedsApplied = true;
     }
   } catch (e) {}
+  if (AUTOT.off) return;
+  /* b982: المهلة على ساعة الحقيقة مش مجموع dtMs؛ b984: هيستيريسيس — نزول بعد ٣٠ فريم
+     وحش وطلوع بعد ٣٠٠ فريم حلو، عشان التدريج ميتنططش بين درجتين. */
+  try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) { AUTOT.t0 = 0; return; } } catch (e) { return; }
+
   const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   if (!AUTOT.t0) AUTOT.t0 = nowMs;
   AUTOT.t = nowMs - AUTOT.t0;
