@@ -127,6 +127,12 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     fiat: 'fiat', taxi: 'taxi', lada: 'lada', micro: 'microbus',
     hatch: 'teal-compact-hatchback'
   };
+  /* b1045 (الإدارة): من ٣٥–٤٠ متر كل العربيات كانت بتتقري بلوك أبيض واحد. المادة
+     بتتشارك بين كل نسخ الموديل، فالتلوين هنا **لكل موديل** — ٥ ألوان مختلفة تبان
+     من بعيد: أحمر · أبيض · بيج · سماوى · أخضر غامق. */
+  const GLB_TINT = {
+    fiat: '#b8382e', taxi: '#f2f2ee', lada: '#cbb894', micro: '#9fb4c6', hatch: '#2f5d43'
+  };
   const glbDone = [];
   async function swapTrafficToGLB() {
     for (const id of Object.keys(GLB_TRAFFIC)) {
@@ -182,6 +188,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
           if (mat && typeof mat.metallic === 'number' && !mat.metallicTexture && mat.metallic > 0.85) mat.metallic = 0.1;
           if (mat && typeof mat.roughness === 'number' && !mat.metallicTexture && mat.roughness < 0.35) mat.roughness = 0.62;
           if (mat) mat.backFaceCulling = false;
+        } catch (e) {}
+        try {
+          const tint = GLB_TINT[id];
+          if (mat && tint && mat.albedoColor) mat.albedoColor = Color3.FromHexString(tint);
         } catch (e) {}
         target.material = mat;
         for (const car of cars) {
