@@ -127,8 +127,14 @@ export function startThumbs(scene, camera, engine) {
             raw.sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0));
             const inst = raw[0].clone('thumbGLB:' + id, null, true);
             inst.parent = null; inst.isVisible = true; inst.isPickable = false;
-            /* b1023: نسخ المادة كان بيضيّع التكستشر (العربية بتطلع ماجنتا). بنسيب
-               مادة الـGLB الأصلية زي ما هي — الشكل بيرندر صح بيها. */
+            /* b1026: الماجنتا سببها إن المادة المنسوخة بتشاور على تكسترة الحاوية،
+               ولما الحاوية بتتنضّف التكسترة بتروح → ماجنتا. بنعمل clone للمادة
+               **بتكستراتها** (clone(name, true)) فالنسخة بتملك تكسترتها. */
+            try {
+              const multi = Array.isArray(inst.material);
+              const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, true) : mm));
+              inst.material = multi ? ms : ms[0];
+            } catch (e) {}
             /* b1020: ميش الـGLB جاي جوّه root node في الحاوية (ليه تحويل)، فبعد ما
                نفصله موضعه المحلي بيفضل نسبة للأب — كان بيقع على بعد عشرات الأمتار
                بره الاستوديو والعربية مش بتترسم. بنقيس الصندوق **العالمي** بعد الفصل
