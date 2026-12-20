@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b987';
+const BUILD = 'b988';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3030,6 +3030,13 @@ const upd = (n, f) => {
   if (!__CT4_QA_BUILD__) { try { return f(); } finally { sysAdd(n, performance.now() - t0); } }
   try { return f(); } catch (e) { try { console.error('[UPDATE_FAIL] ' + n + ' :: ' + (e && e.message)); } catch (_) {} throw e; } finally { sysAdd(n, performance.now() - t0); }
 };
+/* b988 (الإدارة): تقييم الـactive meshes بيمشي على كل ميش في المشهد كل فريم عشان يقرر
+   مين بيتحرك/بيترسم — بنقيسه كمرحلة لوحده عشان نعرف هو اللي بياكل الوقت ولا لأ. */
+try {
+  let _amT = 0;
+  scene.onBeforeActiveMeshesEvaluationObservable.add(() => { _amT = performance.now(); });
+  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (_amT) sysAdd('activeMeshes', performance.now() - _amT); _amT = 0; });
+} catch (e) {}
 let qaSkipRender = false;
 let guideAcc = 0;
 let physicsTime = 0, groundColliderHandle;
@@ -3730,8 +3737,42 @@ function fpsRingAvg() {
 }
 /* b984 (الإدارة): مسبار الأداء — التفاصيل في src/perf.js. ?perf=1 يفتح أوفيرلاي،
    و__ct4.perfReport() بيرجّع نفس الأرقام JSON (p50/p95/p99/أقصى فريم + هيستوجرام + مراحل). */
-const PERFQ = createPerfProbe({ scene: () => scene, engine: engine, tier: () => qTier, tierLabel: (n) => autoTierLabel(n), build: () => BUILD });
+const PERFQ = createPerfProbe({
+  scene: () => scene, engine: engine, tier: () => qTier, tierLabel: (n) => autoTierLabel(n), build: () => BUILD,
+  /* b988 (الإدارة): أعلى ٦ أنظمة بالـEMA + الـheap — نفس أرقام __ct4.perfSystems()،
+     بس في نفس تقرير الفريم عشان يبقى فيه رقم واحد بيجاوب «مين بياكل الوقت». */
+  systems: () => {
+    try {
+      const o = [];
+      for (const k in SYS) o.push([k, +SYS[k].ema.toFixed(1), +SYS[k].max.toFixed(0)]);
+      o.sort((a, b) => b[1] - a[1]);
+      return o.slice(0, 6);
+    } catch (e) { return []; }
+  },
+  heapMb: () => { try { return performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null; } catch (e) { return null; } }
+});
 try { if (window.__ct4) window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}
+/* b988 (الإدارة): كشف الرندر السوفتوير. لو المتصفح من غير تسريع رسومات، بابيلون بيرندر
+   على المعالج (SwiftShader/llvmpipe) واللعبة تبقى ٢ فريم مهما حسّنا في الكود. بنقولها
+   للمستخدم صراحة بدل ما يفتكر إن اللعبة بايظة — ومرة واحدة في الجلسة. */
+setTimeout(() => {
+  try {
+    const gl = String(glRenderer() || '');
+    if (!/swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(gl)) return;
+    try { if (sessionStorage.getItem('ct4.swwarn') === '1') return; sessionStorage.setItem('ct4.swwarn', '1'); } catch (e) {}
+    const d = document.createElement('div');
+    d.id = 'ct4sw';
+    d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99998;max-width:92vw;background:#1b1f2a;color:#fff;border:1px solid #ffb300;border-radius:10px;padding:12px 34px 12px 14px;font:13px/1.5 system-ui,sans-serif;direction:rtl;text-align:right;box-shadow:0 6px 24px rgba(0,0,0,.45)';
+    d.innerHTML = '<div style="font-weight:700;color:#ffb300;margin-bottom:6px">اللعبة شغالة من غير تسريع رسومات</div>'
+      + '<div>المتصفح بيرسم على المعالج مش على كارت الشاشة، فاللعبة هتبقى بطيئة جدًا مهما حسّناها.</div>'
+      + '<div style="opacity:.85;margin-top:6px;direction:ltr;text-align:left">Enable hardware acceleration: Chrome Settings &rarr; System &rarr; Use graphics acceleration when available, then restart the browser.</div>'
+      + '<div style="opacity:.55;margin-top:6px;font-size:11px;direction:ltr;text-align:left">gl: ' + gl + '</div>'
+      + '<button id="ct4swx" style="position:absolute;left:8px;top:4px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;line-height:1">&times;</button>';
+    (document.body || document.documentElement).appendChild(d);
+    const x = document.getElementById('ct4swx');
+    if (x) x.onclick = () => { try { d.remove(); } catch (e) {} };
+  } catch (e) {}
+}, 2500);
 /* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
    بيرندر بالسوفتوير ومفيش قصّ هندسة هينفع. بيقرا مرة واحدة وبعدين بيتخزن. */
 let glRendererName = null;
@@ -4247,8 +4288,10 @@ function loop() {
       const yaw = Math.atan2(2 * (qq.w * qq.y + qq.x * qq.z), 1 - 2 * (qq.y * qq.y + qq.z * qq.z));
       hx = Math.sin(yaw); hz = Math.cos(yaw);
     } catch (e) {}
-    peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null,
-      (taxi && taxi.root) ? { x: taxi.root.position.x, z: taxi.root.position.z, speed: typeof taxi.speed === 'number' ? taxi.speed : 0, hx, hz } : null);
+    /* b988 (الإدارة): تحديث المشاة بقى مرحلة مقاسة لوحده — ٢٠٠ مشّاء × ٢٣ جزء تحويل في
+       الفريم، وده مرشح أول للتكلفة على الـCPU مش على كرت الشاشة. */
+    upd('peds', () => peds.update(dt, performance.now() / 1000, q.key === 'mobile' ? taxi.root.position : null,
+      (taxi && taxi.root) ? { x: taxi.root.position.x, z: taxi.root.position.z, speed: typeof taxi.speed === 'number' ? taxi.speed : 0, hx, hz } : null));
     /* b676 (المالك/مينا): مشّاي فضل جوّه مساحة العربية → العربية بتفرمل. **مش تصادم**:
        مفيش كوليدر ولا دفع ولا ضرر — بس تخفيض سرعة لحد ما يفتح المسار. متشيلهاش وتقول دي زيادة. */
     try {

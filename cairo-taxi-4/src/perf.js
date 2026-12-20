@@ -78,6 +78,7 @@ export function createPerfProbe(opts = {}) {
       bins: ['0-8', '8-16', '16-33', '33-50', '50-100', '100+'],
       tier: { qTier: opts.tier ? opts.tier() : null, label: opts.tierLabel ? opts.tierLabel(opts.tier()) : null, hw: en ? +en.getHardwareScalingLevel().toFixed(3) : null, log: tierLog },
       scene: { meshes: total, active: active, materials: mats, lights: lights, spots: spots, textures: texs, shadows: sc ? !!sc.shadowsEnabled : null },
+      systems: (opts.systems ? opts.systems() : []), heapMb: (opts.heapMb ? opts.heapMb() : null),
       longTasks: longTasks, gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
       screen: [typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0]
     };
@@ -102,6 +103,7 @@ export function createPerfProbe(opts = {}) {
         'over50 ' + f.over50 + '  hist ' + f.hist.join('/') + '\n' +
         'render p95 ' + rd.p95 + ' max ' + rd.max + '  | physics p95 ' + ph.p95 + ' max ' + ph.max + '\n' +
         'meshes ' + r.scene.active + '/' + r.scene.meshes + '  mat ' + r.scene.materials + '  lights ' + r.scene.lights + ' spot ' + r.scene.spots + '  tex ' + r.scene.textures + '\n' +
+        'cpu ' + (r.systems || []).slice(0, 4).map((x) => x[0] + ' ' + x[1]).join(' | ') + (r.heapMb !== null ? '  heap ' + r.heapMb + 'MB' : '') + '\n' +
         'longtask ' + r.longTasks.count + ' (' + Math.round(r.longTasks.totalMs) + 'ms)  dpr ' + r.dpr + ' ' + r.screen[0] + 'x' + r.screen[1] + '\n' +
         'gl ' + (r.gl || '?') + (last ? '\nTIER ' + last.from + '->' + last.to + ' @' + (last.at / 1000).toFixed(1) + 's ' + last.why : '');
     } catch (e) {}
