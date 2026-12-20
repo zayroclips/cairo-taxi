@@ -57,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b975';
+const BUILD = 'b976';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -657,8 +657,8 @@ async function boot() {
      يبان ملزوق في الأرض من غير z-fighting. */
 /* b975 (الإدارة/مينا): الظل كان **محورين مقلوبين** — ٥٫٦ على x (العرض) و٢٫٦ على z
      (الطول)، والعربية ١٫٧٤ عرض × ٤٫٣١ طول. فالظل كان أوسع ٣٫٢ مرة وأقصر ١٫٧ م.
-     بقى **٢٫٢ عرض × ٤٫٩ طول** = ٢٣ سم بره كل جنب و٣٠ سم بره كل طرف. */
-  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 2.2, height: 4.9 }, scene);;
+     بقى **٢٫٦ عرض × ٥٫٣ طول** = ٤٣ سم بره كل جنب و٥٠ سم بره كل طرف (وسط بين التلاتة). */
+  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 2.6, height: 5.3 }, scene);;
   taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.4, true);
   taxiBlobMesh.isPickable = false;
   taxiBlobMesh.alwaysSelectAsActiveMesh = true;
