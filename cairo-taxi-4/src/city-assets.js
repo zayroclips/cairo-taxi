@@ -71,6 +71,7 @@ function thinInstances(scene, root, mesh, matrices, name) {
 }
 
 export function installCityAssets(scene, root, opts) {
+  try { console.log('[ct4] city assets: installing ' + ((opts && opts.slots) || []).length + ' facade slots'); } catch (e) {}
   const slots = (opts && opts.slots) || [];
   const mobile = !!(opts && opts.mobile);
   const shadowCasters = (opts && opts.shadowCasters) || [];
@@ -80,15 +81,17 @@ export function installCityAssets(scene, root, opts) {
 
   /* ---------- ١) العمارات ---------- */
   jobs.push((async () => {
-    const loaded = [];
-    for (let i = 0; i < FACADES.length; i++) {
+    /* b1068: التحميل بقى متوازى — كان واحد ورا التانى و٢٢ ملف ورا بعض كانوا
+       بياخدوا نص دقيقة، فالـinstaller ما كانش بيخلص قبل ما اللاعب يمشى. */
+    const results = await Promise.all(FACADES.map(async (name) => {
       try {
-        const c = await loadGLB(scene, modelUrl(FACADES[i] + '.glb'));
+        const c = await loadGLB(scene, modelUrl(name + '.glb'));
         const m = measure(c);
-        if (!m || !(m.width > 1)) { counts.failed.push(FACADES[i]); continue; }
-        loaded.push({ name: FACADES[i], ...m });
-      } catch (e) { counts.failed.push(FACADES[i]); }
-    }
+        if (!m || !(m.width > 1)) { counts.failed.push(name); return null; }
+        return { name, ...m };
+      } catch (e) { counts.failed.push(name); return null; }
+    }));
+    const loaded = results.filter(Boolean);
     counts.facadeTypes = loaded.length;
     if (!loaded.length || !slots.length) return;
     /* كل سلوت: خط على الشارع بطول معيّن + اتجاه للخارج. بنمشى على الخط ونحط
