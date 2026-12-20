@@ -430,10 +430,21 @@ export function buildCity(scene, q, opts = {}) {
      بيطلع ٢٥٦ بكسل على المستويات الخفيفة، مع aniso ٤ وalbido بيدبّغه بيج فاتح.
      التكرار بقى ٨ م (زي ما فريق المدينة طلب)، والتكستشر ١٠٢٤ في كل المستويات،
      وaniso ٨، والصبغة البيج اتشالت (كانت بتخلي الأسفلت رمادي فاتح). */
-  const TILE = 8;
+  const TILE = 4;   // b1059: الأسفلت الحقيقى من الحزمة بيتكرر كل 4.0 م (كان 8 مع التكسترة الإجرائية)
 
   // ---------- مواد ----------
-  const asphalt = asphaltTex(scene, 1024);
+  /* b1059 (الإدارة): الأرضية كانت تكسترة إجرائية رمادية = «رمادى مصمت» فى اللقطات.
+     بقت صورة أسفلت حقيقية من حزمة المدينة، مع نفس التكسترة الإجرائية كخطة بديلة لو الملف مانزلش. */
+  function groundPhoto(file, u, v) {
+    const t = new Texture(file, scene, false, false);
+    t.uScale = u; t.vScale = v;
+    t.onError = () => { try { t.dispose(); } catch (e) {} };
+    return t;
+  }
+  const asphalt = groundPhoto('assets/ground/asphalt_albedo.jpg', 1, 1);
+  try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
+  const asphaltFallback = asphaltTex(scene, 1024);
+  asphalt.onError = () => { try { asphalt.dispose(); } catch (e) {} try { roadMat.albedoTexture = asphaltFallback; } catch (e) {} };
   try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
   const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0 });
   // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. تلوين بس،
@@ -645,7 +656,11 @@ export function buildCity(scene, q, opts = {}) {
 
   // ---------- الأرصفة (instancing) ----------
   const sidewalkRects=[],curbRects=[];
-  const swMat=mat('sidewalkTiles',scene,streetPavementTex(scene),{roughness:0.95});
+  /* b1059: رصيف ببلاط حقيقى بدل التكسترة الإجرائية — بيتكرر كل 8.0 م زى ما الحزمة بتقول. */
+  const swTex = new Texture('assets/ground/sidewalk_tiles.jpg', scene, false, false);
+  swTex.uScale = 1; swTex.vScale = 1;
+  swTex.onError = () => { try { swMat.albedoTexture = streetPavementTex(scene); } catch (e) {} };
+  const swMat=mat('sidewalkTiles',scene,swTex,{roughness:0.95});
   const curbPaint = mat('curbPaint',scene,streetPavementTex(scene,true),{roughness:0.9});
   const SW=4;
   function pavement(x0,z0,x1,z1) {

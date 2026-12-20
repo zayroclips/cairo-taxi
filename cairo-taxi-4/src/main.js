@@ -5,6 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
 import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
+import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -58,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1058';
+const BUILD = 'b1061';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -274,9 +275,9 @@ function stopBootTicker() { if (bootTicker) { clearInterval(bootTicker); bootTic
 const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' timed out after ' + ms + 'ms')), ms))]);
 
 const TOD = {
-  morning: { sun: '#ffefd0', sunI: 3.3, sky: { top: '#3170b6', mid: '#aecadb', bot: '#e6d7bb', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#d6cdb8', fogD: 0.0016, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.45, -0.78, -0.42), glow: 0.35, envI: 0.9, sign: 0.82 },
+  morning: { sun: '#ffefd0', sunI: 3.3, sky: { top: '#3170b6', mid: '#aecadb', bot: '#e6d7bb', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#d6cdb8', fogD: 0.0016, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.62, -0.57, -0.54), glow: 0.35, envI: 0.9, sign: 0.82 },
   noon: { sun: '#ffedc4', sunI: 4.0, sky: { top: '#3170b8', mid: '#b3c6d4', bot: '#f0dcb4', sun: '#fff4d8', sunU: 0.5, sunV: 0.12 }, fog: '#dcc9a6', fogD: 0.0016, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
-  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#cd7c4c', bot: '#f4b470', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#cf9463', fogD: 0.00165, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.34, -0.5), glow: 0.7, envI: 0.9, sign: 0.92 },
+  sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#cd7c4c', bot: '#f4b470', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#cf9463', fogD: 0.00165, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.42, -0.55), glow: 0.7, envI: 0.9, sign: 0.92 },
   dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
 };
@@ -505,17 +506,30 @@ async function boot() {
      صغيرة حوالين اللاعب بس (مش المشهد كله) — ده أرخص شكل للظل الاتجاهي. */
   if (SHADOWS_ON) {
     try {
-      /* b984 (الإدارة): ٥١٢ مش ١٠٢٤، ومربّع الظل حوالين العربية ١٥م مش ٢٦ — كل ميش
-         في الـshadow pass بيتحسب مرتين، والمربّع الكبير بيدخّل مباني وعربيات بعيدة. */
-      shadowGen = new ShadowGenerator(512, sun);
+      /* b1060 (الإدارة/فريق المدينة ٢): الظل الاتجاهي بقى كاسكيدين ماشيين مع العربية.
+         المشكلة قبل كده: مولد واحد ٥١٢ على مربّع ±١٥م (٥٫٩ سم/تكسيل) — أي مبنى أبعد
+         من ١٥م كان برّه الصندوق أصلًا فمش بيكاست. دلوقتي:
+           كاسكيد قريب 2048 على ~±٢٨م (٢٫٧ سم/تكسيل) = مبانى + بروبس + عربيات + مشاة
+           كاسكيد بعيد 1024 لآخر مدى الرسم = مبانى بس
+         و«تثبيت الكاسكيدات» بيعمل سنترة على شبكة تلقائيًا (مفيش رعشة وأنت سايق).
+         على الموبايل بينزل لـ١٠٢٤/٥١٢، وعند perfLevel ≥٢ بيتشال خالص. */
+      const shadowMobile = (() => { try { return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || ''); } catch (e) { return false; } })();
+      shadowGen = new CascadedShadowGenerator(shadowMobile ? 1024 : 2048, sun);
+      shadowGen.numCascades = shadowMobile ? 2 : 3;
+      shadowGen.lambda = 0.72;
+      shadowGen.stabilizeCascades = true;   // ده اللي بيمنع رعشة حدود الظل مع الحركة
+      shadowGen.depthClamp = false;
+      shadowGen.autoCalcDepthBounds = false;
+      shadowGen.cascadeBlendPercentage = 0.06;
       shadowGen.useBlurExponentialShadowMap = true;
-      shadowGen.blurKernel = 12;
-      shadowGen.darkness = 0.35;
-      shadowGen.bias = 0.006;
-      shadowGen.normalBias = 0.02;   // b1006: شريط الظل على الأسفلت (acne) بيبان خطوط
+      shadowGen.blurKernel = shadowMobile ? 8 : 16;
+      shadowGen.darkness = 0.34;
+      shadowGen.bias = 0.004;
+      shadowGen.normalBias = 0.03;
+      shadowGen.transparencyShadow = false;
       sun.autoUpdateExtends = false;
-      sun.orthoLeft = -15; sun.orthoRight = 15; sun.orthoTop = 15; sun.orthoBottom = -15;
-      sun.shadowMinZ = 1; sun.shadowMaxZ = 90;
+      sun.autoCalcShadowZBounds = false;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 170;
       scene.shadowsEnabled = true;
       /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
          عمق الظل. بنسخّن الشيدر قبل اللعب بمكعّب تحت الأرض (مش باين للاعب) عشان
@@ -717,7 +731,17 @@ async function boot() {
   });
   // مباني المدينة مش بترمي ظل: الظل بيتبني كل فريم لكل الـcasters وده كان بيقتل الـFPS
   // على الشاشات الكبيرة. ظل العربية والمرور والمشاة كفاية على مستوى الشارع.
-  // if (shadowGen) for (const m of city.shadowCasters) shadowGen.addShadowCaster(m);
+  /* b1060: مبانى المدينة بقت من الـcasters (كان السطر معلّق). الكاسكيد البعيد بياخد
+     المبانى بس، والقريب بياخد مبانى + بروبس + عربيات + مشاة. */
+  try {
+    if (shadowGen && city && city.shadowCasters) {
+      let cn = 0;
+      for (const m of city.shadowCasters) {
+        try { if (m && m.getTotalVertices && m.getTotalVertices() > 0) { shadowGen.addShadowCaster(m, false); cn++; } } catch (e) {}
+      }
+      window.__ct4ShadowCityCasters = cn;
+    }
+  } catch (e) {}
 
   // مسارات المشاة من مولّد المدينة (الشبكة الجديدة) — أي مدينة تدي مساراتها
   const loops = (city.loops && city.loops.length)
@@ -3487,7 +3511,10 @@ function simplifyMaterials() {
    انعكاسات ولا خرائط normal/roughness — ده كان السبب الحقيقي للشكل الكرتوني، مش الموديل.
    b952: الانعكاسات بقت **افتراضية** للتاكسي + أقرب عربيتين مرور بس (٣ مواد)، مش للمشهد
    كله — الانعكاس بيتحط على المادة نفسها مش IBL عام. للإطفاء: ?pbrcars=0 · للكل: ?pbrcars=all */
-const SHADOWS_ON = (() => { try { return new URLSearchParams(location.search).get('shadows') === '1'; } catch (e) { return false; } })();
+/* b1059 (الإدارة): الظل الاتجاهى بقى **مفتوح افتراضيًا** — كان خلف ?shadows=1 فماكانش
+   بيوصل للاعب خالص، وده أكبر فرق بين «لعبة» و«لعبة مسطحة». ?shadows=0 بيرجّعه مقفول،
+   والتبديل التلقائى بيطفيه عند أول مستوى أداء أقل من الأعلى. */
+const SHADOWS_ON = (() => { try { return new URLSearchParams(location.search).get('shadows') !== '0'; } catch (e) { return true; } })();
 const CAR_PBR_MODE = (() => {
   try {
     const v = new URLSearchParams(location.search).get('pbrcars');
@@ -3633,7 +3660,9 @@ function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
   try {
-    if (perfLevel >= (SHADOWS_ON ? 2 : 1)) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
+    /* b1060: الظل بيفضل على المستوى ١ (كان بيتشال من ١ — يعني أي جهاز متوسط كان
+       بيفقد الظل). بيتشال عند ٢ زي ما الخطة قالت. */
+    if (perfLevel >= 2) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
     else { scene.shadowsEnabled = true; }
   } catch (e) {}
   /* ٢ — نص كثافة المرور + مدى رسم أقصر */
