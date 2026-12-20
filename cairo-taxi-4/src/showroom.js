@@ -24,7 +24,8 @@ const GLB_SLUG = {
   lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
   qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
   camry: 'camry', shahreen: 'fiat', taxi: 'taxi',
-  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985'
+  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985',
+  fiat: 'fiat', microbus: 'microbus'
 };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
 /* b1035: ملفات فريق المركبات بتصدّر metallicFactor=1.0 مع metallicRoughnessTexture
@@ -136,7 +137,9 @@ export function startThumbs(scene, camera, engine) {
        نرجع للموديل الإجرائي القديم. المابنج بالـid بتاع المعرض → اسم ملف الـGLB. */
     async show(id) {
       if (current) { current.forEach((m) => m.dispose()); current = null; }
-      const spec = carById(id);
+      /* b1042: عربيات مش فى كارتات المعرض (فيات/ميكروباص) لازمة لصور المصغّرات — بنسمح
+         بالعرض من غير كارت بمواصفة افتراضية بدل ما نرمى. */
+      const spec = carById(id) || { id, ar: id, en: id, rarity: 3, color: '#e9e7e0', price: 0 };
       setBackdrop(RARITY_BG[Math.min(4, Math.max(0, spec.rarity - 1))]);
       let root = null, src = 'procedural';
       const slug = GLB_SLUG[id];
