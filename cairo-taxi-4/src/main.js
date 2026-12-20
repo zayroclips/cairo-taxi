@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b993';
+const BUILD = 'b994';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -4023,7 +4023,11 @@ function loop() {
   glFrames++;
   fpsChipTick(engine.getDeltaTime());   // b436/b439: شيب التشخيص
   fpsRingAdd(engine.getDeltaTime()); autoTierTick(engine.getDeltaTime());
-  try { PERFQ.tick(engine.getDeltaTime()); } catch (e) {}   // b785: نافذة fps + التدريج التلقائي
+  try { PERFQ.tick(engine.getDeltaTime()); } catch (e) {}
+  /* b994 (الإدارة): __ct4.perfReport ماكانش بيتربط — الربط كان في موديول سكوب وقت ما
+     window.__ct4 لسه مش موجود، فكان بيرجع undefined ومينا مش قادرة تبعته JSON.
+     بقى ربط كسول في أول فريم: أول ما __ct4 يبقى موجود، الدالة بتتحط. */
+  try { if (window.__ct4 && typeof window.__ct4.perfReport !== 'function') window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}   // b785: نافذة fps + التدريج التلقائي
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
