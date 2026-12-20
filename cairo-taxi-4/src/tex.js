@@ -452,24 +452,28 @@ export function skyTex(scene, opt = {}) {
   g.addColorStop(0, top); g.addColorStop(0.26, top); g.addColorStop(0.42, mid);
   g.addColorStop(0.48, bot); g.addColorStop(1, bot);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // وهج الشمس — مكانه مربوط بالأفق (٤٨٪) مش بـsunV الخام
-  const sx = sunU * W, sy = (0.16 + sunV * 0.30) * H;
-  const rg = x.createRadialGradient(sx, sy, 2, sx, sy, 300);
-  rg.addColorStop(0, sun); rg.addColorStop(0.10, 'rgba(255,244,214,.62)'); rg.addColorStop(1, 'rgba(255,244,214,0)');
-  x.fillStyle = rg; x.fillRect(0, 0, W, H);
-  // قرص الشمس نفسه
-  x.fillStyle = sun; x.beginPath(); x.arc(sx, sy, 13, 0, 6.284); x.fill();
-  // سحاب رقيق ممدود (مش كتل): طبقتين، الأوضح أعلى
-  const rand = rng(91);
-  for (let i = 0; i < 34; i++) {
-    const yy = H * (0.06 + rand() * 0.36);
-    const a = 0.05 + rand() * 0.12;
-    x.fillStyle = `rgba(255,255,255,${a})`;
-    x.beginPath(); x.ellipse(rand() * W, yy, 60 + rand() * 190, 4 + rand() * 12, 0, 0, 6.284); x.fill();
-  }
-  if (haze > 0) { x.fillStyle = `rgba(224,212,190,${haze})`; x.fillRect(0, H * 0.40, W, H * 0.12); }
+  /* b1013: التكستشر بتتاخد من التدرّج **قبل** أي رسم تاني. أي استثناء بعد كده
+     (وهج بقيمة NaN، سحاب) مبيضيّعش السماء كلها — قبل كده كانت تفضل بيضاء. */
   const t = new DynamicTexture('sky', { width: W, height: H }, scene, false);
   t.getContext().drawImage(c, 0, 0); t.update(false);
+  try {
+    // وهج الشمس — مكانه مربوط بالأفق مش بـsunV الخام
+    const sx = (Number.isFinite(sunU) ? sunU : 0.5) * W;
+    const sy = (0.16 + (Number.isFinite(sunV) ? sunV : 0.4) * 0.30) * H;
+    const rg = x.createRadialGradient(sx, sy, 2, sx, sy, 300);
+    rg.addColorStop(0, sun); rg.addColorStop(0.10, 'rgba(255,244,214,.62)'); rg.addColorStop(1, 'rgba(255,244,214,0)');
+    x.fillStyle = rg; x.fillRect(0, 0, W, H);
+    x.fillStyle = sun; x.beginPath(); x.arc(sx, sy, 13, 0, 6.284); x.fill();
+    // سحاب رقيق ممدود (مش كتل)
+    const rand = rng(91);
+    for (let i = 0; i < 34; i++) {
+      const yy = H * (0.06 + rand() * 0.36);
+      x.fillStyle = `rgba(255,255,255,${0.05 + rand() * 0.12})`;
+      x.beginPath(); x.ellipse(rand() * W, yy, 60 + rand() * 190, 4 + rand() * 12, 0, 0, 6.284); x.fill();
+    }
+    if (haze > 0) { x.fillStyle = `rgba(224,212,190,${haze})`; x.fillRect(0, H * 0.40, W, H * 0.12); }
+    t.getContext().drawImage(c, 0, 0); t.update(false);
+  } catch (e) { try { console.warn('[SKY] overlay skipped:', e.message); } catch (e2) {} }
   /* b1012: الكانفس بيرجّع ألفا، والـStandardMaterial بيدمج emissiveTexture بالألفا —
      فالقبة كانت بتبان مغسولة ببياض فوق clearColor بدل التدرّج نفسه. بلا ألفا = معتم. */
   t.hasAlpha = false;
