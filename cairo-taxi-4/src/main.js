@@ -57,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b981';
+const BUILD = 'b982';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1703,7 +1703,7 @@ async function boot() {
     perf: () => ({
       fps: +fpsRingAvg().toFixed(1), fpsFrames: fpsRingN, fpsWindow: FPS_RING.length,
       tier: qTier, tierLabel: autoTierLabel(qTier), scale: renderScale, preset: q ? q.key : null,
-      autoTier: { done: AUTOT.done, picked: AUTOT.picked, level: AUTOT.level, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames },
+      autoTier: { done: AUTOT.done, picked: AUTOT.picked, level: AUTOT.level, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames, tMs: Math.round(AUTOT.t || 0), warm: AUTOT.warm },
       dc: perf.draws, triangles: Math.round(perf.triangles),
       dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
       dcTotal: perf.draws + perf.sdraws, trianglesTotal: Math.round(perf.triangles + perf.striangles),
@@ -3626,14 +3626,20 @@ function autoTierBoot() {
 }
 function autoTierTick(dtMs) {
   if (AUTOT.off || AUTOT.done) return;
-  if (!(dtMs > 0) || dtMs > 500) return;
-  /* b980 (الإدارة): على جهاز بطيء جدًا الـ٩٠ فريم ممكن تاخد دقيقة — والجهاز بيفضل على
-     «عالي» طول الوقت. لو مقاسش خلال ١٢ ثانية، بينزل «متوسط» بدل ما يفضل على عالي. */
-  AUTOT.t = (AUTOT.t || 0) + dtMs;
-  if (AUTOT.t > 12000 && AUTOT.frames < 90) { autoTierApply(1, '(timeout fallback — measured ' + AUTOT.frames + ' frames)'); return; }
-  try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) return; } catch (e) { return; }
+  if (!(dtMs > 0)) return;
+  /* b982 (الإدارة): الشرط القديم كان `|| dtMs > 500 → return`، والفريم على جهاز ٢ fps
+     ≈ ٥٢٦ مللي — فالـtick كان بيرجع قبل ما عدّاد الـ١٢ ثانية يتحرك أصلًا، والـfallback
+     ماكانش بيوصل أبدًا على الجهاز اللي اتعمل عشانه. المهلة بقت على ساعة الحقيقة،
+     والقياس بيتقصّر عند ٥٠٠ بدل ما يتشال.
+     والـgate (إيقاف/لوبي/تاب مخفي) بقى **قبل** الساعة، فاللوبي مش بينزّل الدرجة. */
+  try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) { AUTOT.t0 = 0; return; } } catch (e) { return; }
+  const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (!AUTOT.t0) AUTOT.t0 = nowMs;
+  AUTOT.t = nowMs - AUTOT.t0;
+  if (AUTOT.t > 12000 && AUTOT.frames < 90) { autoTierApply(1, '(timeout fallback — ' + Math.round(AUTOT.t / 1000) + 's, ' + AUTOT.frames + ' frames)'); return; }
+  const dt = Math.min(dtMs, 500);
   if (AUTOT.warm < 60) { AUTOT.warm++; return; }
-  AUTOT.frames++; AUTOT.acc += dtMs; AUTOT.times.push(dtMs);
+  AUTOT.frames++; AUTOT.acc += dt; AUTOT.times.push(dt);
   if (AUTOT.frames < 90) return;
   /* b795: المتوسط كان بيتأثر بفريمات التحميل الطويلة فنزل بالجهاز لأخف درجة.
      المقياس بقى الوسيط (median) — أعداد قليلة من الفريمات البطيئة مش بتقلبه. */
