@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1069';
+const BUILD = 'b1070';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -532,6 +532,21 @@ async function boot() {
       shadowGen.normalBias = 0.03;
       shadowGen.transparencyShadow = false;
       scene.shadowsEnabled = true;
+      /* b1070 (الإدارة): اختبار حاسم — ?shadowtest=1 بيحط بوكس ٣م فوق الأسفلت
+         بماتيريال StandardMaterial بسيط. لو البوكس عمل ظل تبقى المشكلة فى مواد
+         الأرض/العربية؛ لو ما عملش تبقى فى الـlight أو الـshadow map نفسه. */
+      try {
+        if (/[?&]shadowtest=1/.test(location.search)) {
+          const tb = MeshBuilder.CreateBox('shadowTestBox', { size: 3 }, scene);
+          tb.position.set(0, 3.4, 62);
+          const tm = new StandardMaterial('shadowTestMat', scene);
+          tm.diffuseColor = new Color3(0.85, 0.22, 0.15);
+          tm.specularColor = new Color3(0.1, 0.1, 0.1);
+          tb.material = tm; tb.isPickable = false; tb.receiveShadows = true;
+          shadowGen.addShadowCaster(tb);
+          window.__ct4ShadowTest = () => ({ box: tb.position.asArray(), casters: shadowGen.getShadowMap().renderList.length });
+        }
+      } catch (e) {}
       /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
          عمق الظل. بنسخّن الشيدر قبل اللعب بمكعّب تحت الأرض (مش باين للاعب) عشان
          الكومبايل يحصل في الإقلاع مش في وش اللاعب. */
@@ -1365,6 +1380,9 @@ async function boot() {
           const nm = m && m.name || '';
           if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|actor\d|peds?/i.test(nm)) push(m);
         }
+        /* b1070 (الإدارة): عربية اللاعب بتتبدّل بموديل الـGLB بعد التحميل، فالميشات
+           اللى اتحطت caster وقت الإنشاء بتتشال. بنضيف ميشات العربية الحالية كل مرة. */
+        try { if (taxi && taxi.meshes) for (const m of taxi.meshes) push(m); } catch (e) {}
         /* b1069 (الإدارة): Babylon بيحذّر ٢٨ مرة «Setting receiveShadows on an
            instanced mesh has no effect» — لأن الاستقبال لازم يتحط على الميش
            الأصلى قبل النسخ. بنحطه على المصدر، وبنأكد على أرضية المدينة. */

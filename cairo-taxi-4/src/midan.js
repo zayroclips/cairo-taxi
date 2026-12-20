@@ -79,7 +79,16 @@ export function createMidan(scene) {
     parts.push(b);
   }
 
-  for (const m of parts) { m.isPickable = false; m.parent = null; m.receiveShadows = true; }
+  /* b1070 (الإدارة): التحذير «Setting receiveShadows on an instanced mesh has no
+     effect» كان طالع ٢٨ مرة بالظبط من هنا — ٢٢ شجيرة + ٦ أحواض، كلهم InstancedMesh.
+     Babylon بيطلب تحطها على الميش المصدر قبل عمل النسخ. */
+  for (const m of parts) {
+    m.isPickable = false; m.parent = null;
+    try {
+      if (m.getClassName && m.getClassName() === 'InstancedMesh' && m.sourceMesh) m.sourceMesh.receiveShadows = true;
+      else m.receiveShadows = true;
+    } catch (e) {}
+  }
 
   return { count: parts.length, dispose: () => { for (const m of parts) { try { m.dispose(); } catch (e) {} } } };
 }
