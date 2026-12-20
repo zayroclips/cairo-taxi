@@ -151,7 +151,9 @@ export function startThumbs(scene, camera, engine) {
             inst.scaling.set(k, k, k);
             inst.computeWorldMatrix(true);
             const bb2 = inst.getBoundingInfo().boundingBox;
-            inst.position.y += (STUDIO_Y - bb2.minimum.y);
+            /* b1022: العجل لازم يلمس أرضية الاستوديو — بنحسب من الصندوق العالمي
+               بعد التحجيم، مش من صندوق محلي. */
+            inst.position.y += (STUDIO_Y + 0.02 - bb2.minimumWorld.y);
             root = [inst]; src = 'glb:' + slug;
           }
         } catch (e) { console.warn('[THUMB] glb fallback', id, e && e.message); }
@@ -163,6 +165,9 @@ export function startThumbs(scene, camera, engine) {
       }
       current = root;
       place();
+      /* b1022: الرندر مرة واحدة كان بيطلع قبل ما تكستشرات الـGLB تخلص، فالعربية
+         مش بتترسم في اللقطة. بنرندر ٣ مرات على ٢٥٠ مللي. */
+      for (let i = 0; i < 3; i++) { scene.render(); await new Promise((r) => setTimeout(r, 250)); }
       scene.render();
       return JSON.stringify({ id, meshes: current.length, rarity: spec.rarity, color: spec.color, src });
     },
