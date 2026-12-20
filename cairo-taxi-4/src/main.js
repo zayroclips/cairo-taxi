@@ -58,7 +58,9 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1001';
+const BUILD = 'b1002';
+/* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
+const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -185,6 +187,10 @@ function fail(e) {
   console.error(e);
   /* اللعبة خلصت تحميل = اللاعب شايف المدينة. أي خطأ بعد كده مينفعش يرجّعه لشاشة التحميل
      ولا يعرضله stack (blob: و TypeError) — ده اللي كان بيحصل لما زرار التفويلة كراش. */
+  /* b1002 (الإدارة): شريط «حصل خطأ بسيط» كان بيبلع الخطأ — اللاعب شايف إن فيه مشكلة
+     ومفيش حد عارف هي إيه. بقى فيه سجل آخر ١٠ أخطاء (النوع + الرسالة + أول سطر ستاك +
+     الوقت) يتقري بـ__ct4.errors()، والرسالة الودّية تفضل زي ما هي. */
+  try { ERRLOG.push({ t: Math.round(performance.now()), kind: String((e && e.name) || 'Error'), msg: String((e && e.message) || e).slice(0, 200), stack: String((e && e.stack) || '').split('\n').slice(0, 3).join(' | ').slice(0, 400) }); if (ERRLOG.length > 10) ERRLOG.shift(); } catch (x) {}
   const inBoot = !!(bootEl && bootEl.style.display !== 'none');
   if (!inBoot) {
     const now = Date.now();
@@ -4042,7 +4048,8 @@ function loop() {
   /* b994 (الإدارة): __ct4.perfReport ماكانش بيتربط — الربط كان في موديول سكوب وقت ما
      window.__ct4 لسه مش موجود، فكان بيرجع undefined ومينا مش قادرة تبعته JSON.
      بقى ربط كسول في أول فريم: أول ما __ct4 يبقى موجود، الدالة بتتحط. */
-  try { if (window.__ct4 && typeof window.__ct4.perfReport !== 'function') window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}   // b785: نافذة fps + التدريج التلقائي
+  try { if (window.__ct4 && typeof window.__ct4.perfReport !== 'function') window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}
+  try { if (window.__ct4 && typeof window.__ct4.errors !== 'function') window.__ct4.errors = () => ERRLOG.slice(); } catch (e) {}   // b785: نافذة fps + التدريج التلقائي
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
