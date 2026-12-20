@@ -57,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b980';
+const BUILD = 'b981';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1117,6 +1117,19 @@ async function boot() {
         try {
           if (!m || m.isWorldMatrixFrozen) continue;
           if (skip.test(m.name || '')) { skipped++; continue; }
+          /* b981 (الإدارة/مينا): القائمة بالاسم بتفلت أي ميش جديد اسمه مش فيها — وده اللي
+             خلّى headlamp_merged/indicator_merged/sign-face_merged يتجمّدوا في نقطة السبوّن
+             (مفيهمش كلمة taxi). القرار بقى من **الأب**: أي ميش تحت عربية/مرور/كاميرا
+             مايتجمّدش، مهما كان اسمه. */
+          {
+            let p = m.parent, guard = 0, dyn = false;
+            while (p && guard++ < 10) {
+              const pn = p.name || '';
+              if (/^(taxiRoot|taxi|traffic|carRoot|chase|cameraRoot)/i.test(pn)) { dyn = true; break; }
+              p = p.parent;
+            }
+            if (dyn) { skipped++; continue; }
+          }
           if (m.instances && m.instances.length) { skipped++; continue; }
           /* b807: نسخ المشاة (InstancedMesh) أسماؤها i_<part>_<n> ومش بتطابق الـskip فوق،
              ومعندهاش m.instances — فكانت بتتجمّد هى كمان، وموقعها المرسوم يثبت. */

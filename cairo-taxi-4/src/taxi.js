@@ -232,6 +232,33 @@ export class Taxi {
           const merged = Mesh.MergeMeshes([a1, a2], true, true, undefined, false, false);
           if (merged) { merged.name = 'taxiLamps'; merged.parent = root; merged.material = lm; merged.isPickable = false; }
         } catch (e) {}
+        /* b981 (الإدارة/مينا): **فوانيس قدام حقيقية** — الـGLB مالوش فوانيس emissive،
+           والستة ميشات المرسومة كانت أشباح في نقطة السبوّن (اتقفلت في b979).
+           فانوسين + إشارتين، مدمجين في **ميش واحد** (draw call +١)، ملزوقين على الوش
+           الأمامي: الوش هناك على z = ٢٫١٤٩ و y من ٠٫٢٨ لـ٠٫٧٤. */
+        try {
+          const hlMat = new StandardMaterial('taxiHeadlampMat', scene);
+          hlMat.diffuseColor = new Color3(0.95, 0.92, 0.80);
+          hlMat.emissiveColor = new Color3(1.0, 0.94, 0.76);
+          hlMat.specularColor = new Color3(0.2, 0.2, 0.2);
+          const indMat = new StandardMaterial('taxiIndicatorMat', scene);
+          indMat.diffuseColor = new Color3(0.75, 0.42, 0.05);
+          indMat.emissiveColor = new Color3(0.55, 0.28, 0.03);
+          indMat.specularColor = new Color3(0, 0, 0);
+          const zF = mx.z * (S.length / l) + 0.008;
+          const mkLamp = (nm, w, h, x, y, m2) => {
+            const b2 = MeshBuilder.CreateBox(nm, { width: w, height: h, depth: 0.03 }, scene);
+            b2.position.set(x, y, zF); b2.material = m2; return b2;
+          };
+          const hl1 = mkLamp('taxiHlL', 0.26, 0.11, -0.30, 0.62, hlMat);
+          const hl2 = mkLamp('taxiHlR', 0.26, 0.11, 0.30, 0.62, hlMat);
+          const in1 = mkLamp('taxiIndL', 0.10, 0.07, -0.40, 0.55, indMat);
+          const in2 = mkLamp('taxiIndR', 0.10, 0.07, 0.40, 0.55, indMat);
+          const hlMerged = Mesh.MergeMeshes([hl1, hl2], true, true, undefined, false, false);
+          const indMerged = Mesh.MergeMeshes([in1, in2], true, true, undefined, false, false);
+          if (hlMerged) { hlMerged.name = 'taxiHeadlamps'; hlMerged.parent = root; hlMerged.material = hlMat; hlMerged.isPickable = false; }
+          if (indMerged) { indMerged.name = 'taxiIndicators'; indMerged.parent = root; indMerged.material = indMat; indMerged.isPickable = false; }
+        } catch (e) {}
         /* b978 (الإدارة): شريط غامق رفيع على الإكصدام الخلفي. القياس أثبت إن «الرمادي»
            اللي المالك شافه **مش رمادي في التكستشر** — ده البودي الأبيض وبيبان رمادي من
            الإضاءة (سحبنا ٥١٠ رأس من مثلثات الإكصدام وقرينا الـUV: أصفر وأسود بس، مفيش
