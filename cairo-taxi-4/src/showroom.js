@@ -15,7 +15,8 @@ const STUDIO_Y = 1000;
 const GLB_SLUG = {
   lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
   qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
-  camry: 'camry', shahreen: 'fiat', taxi: 'taxi'
+  camry: 'camry', shahreen: 'fiat', taxi: 'taxi',
+  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham'
 };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
 
