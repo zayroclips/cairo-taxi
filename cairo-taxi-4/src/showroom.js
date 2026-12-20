@@ -116,10 +116,22 @@ export function startThumbs(scene, camera, engine) {
           const c = await loadGLB(scene, modelUrl(slug + '-lod.glb'));
           const raw = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
           if (raw.length) {
-            const srcs = raw.map((m) => m.clone(slug + ':thumb:src', null, true));
-            const mesh = srcs.length > 1 ? (Mesh.MergeMeshes(srcs, true, true, undefined, false, true) || srcs[0]) : srcs[0];
-            const inst = mesh.clone('thumbGLB:' + id, null, true);
+            /* b1019: اللحم بـmultiMaterial كان بيرجّع ميش بيتقفل (وجهه للداخل) — العربية
+               كانت بتترسم غير مرئية. بناخد أكبر ميش فرعي زي ما هو، وبندير الـbackface
+               culling على مواد النسخة (مش على الأصل المشترك). */
+            raw.sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0));
+            const inst = raw[0].clone('thumbGLB:' + id, null, true);
             inst.parent = null; inst.isVisible = true; inst.isPickable = false;
+            try {
+              const multi = Array.isArray(inst.material);
+              const ms = (multi ? inst.material : [inst.material]).map((mm) => {
+                if (!mm) return mm;
+                const c2 = mm.clone ? mm.clone('thumbMat:' + id) : mm;
+                c2.backFaceCulling = false;
+                return c2;
+              });
+              inst.material = multi ? ms : ms[0];
+            } catch (e) {}
             const bb = inst.getBoundingInfo().boundingBox;
             const len = Math.max(0.001, bb.maximum.z - bb.minimum.z);
             const k = (spec.L || 4.2) / len;
