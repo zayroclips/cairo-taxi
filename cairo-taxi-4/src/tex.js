@@ -323,9 +323,27 @@ function signCanvas(opt, W, H, storefront = false) {
   if (sub) { x.fillStyle = accent; x.font = '700 ' + Math.round(44 * s) + 'px Cairo, sans-serif'; x.direction = 'rtl';
     x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(sub, W / 2, 96 * s, W - 60 * s);
     x.fillText(sub, W / 2, 96 * s, W - 60 * s); }
-  if (en) { x.fillStyle = 'rgba(255,255,255,.9)'; x.font = (storefront?'800 ':'700 ') + Math.round((storefront?46:38)*s) + (storefront?'px system-ui, sans-serif':'px Cairo, sans-serif'); x.direction = 'ltr';
-    x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)'; x.strokeText(en, W / 2, enY, W - 50 * s);
-    x.fillText(en, W / 2, enY, W - 50 * s); }
+  if (en) {
+    /* b999 (الإدارة): السطر الإنجليزي كان بيتكتب بـmaxWidth، وmaxWidth في الكانفس
+       **بيضغط** النص أفقيًا مش بيصغّره — والحرف المضغوط بيتقري غلط (HOUSEWARE اتقريت
+       HOUSEHARE). بقى بنقيس العرض ونصغّر الفونت لحد ما يدخل، من غير أي ضغط. */
+    x.fillStyle = 'rgba(255,255,255,.9)';
+    x.direction = 'ltr';
+    const maxW = W - 50 * s;
+    let fs = Math.round((storefront ? 46 : 38) * s);
+    const fam = storefront ? 'px system-ui, sans-serif' : 'px Cairo, sans-serif';
+    const weight = storefront ? '800 ' : '700 ';
+    x.font = weight + fs + fam;
+    let guard = 0;
+    while (fs > 10 && guard++ < 24) {
+      x.font = weight + fs + fam;
+      if (x.measureText(en).width <= maxW) break;
+      fs -= 1;
+    }
+    x.lineWidth = 5 * s; x.strokeStyle = 'rgba(0,0,0,.5)';
+    x.strokeText(en, W / 2, enY);
+    x.fillText(en, W / 2, enY);
+  }
   return c;
 }
 
