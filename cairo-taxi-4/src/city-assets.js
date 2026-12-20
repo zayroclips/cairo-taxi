@@ -74,7 +74,8 @@ export function installCityAssets(scene, root, opts) {
   const slots = (opts && opts.slots) || [];
   const mobile = !!(opts && opts.mobile);
   const shadowCasters = (opts && opts.shadowCasters) || [];
-  const counts = { facades: 0, facadeTypes: 0, palms: 0, props: 0, horizon: 0, failed: [] };
+  const counts = { facades: 0, facadeTypes: 0, palms: 0, props: 0, horizon: 0, failed: [], started: Date.now(), done: false };
+  try { window.__ct4CityAssets = counts; } catch (e) {}   // ظاهر من أول لحظة للـQA
   const jobs = [];
 
   /* ---------- ١) العمارات ---------- */
@@ -213,6 +214,7 @@ export function installCityAssets(scene, root, opts) {
   })());
 
   const done = Promise.all(jobs).then(() => {
+    counts.done = true;
     try {
       window.__ct4CityAssets = counts;
       console.log('[ct4] city assets: facades ' + counts.facades + ' (' + counts.facadeTypes + ' types) · palms '

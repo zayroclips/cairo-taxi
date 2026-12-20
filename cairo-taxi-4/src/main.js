@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1065';
+const BUILD = 'b1066';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -276,7 +276,7 @@ const withTimeout = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => 
 
 const TOD = {
   morning: { sun: '#ffefd0', sunI: 3.3, sky: { top: '#3170b6', mid: '#aecadb', bot: '#e6d7bb', sun: '#fff6dc', sunU: 0.42, sunV: 0.68 }, fog: '#d6cdb8', fogD: 0.0016, amb: 0.55, exposure: 1.0, sunDir: new Vector3(-0.62, -0.57, -0.54), glow: 0.35, envI: 0.9, sign: 0.82 },
-  noon: { sun: '#ffedc4', sunI: 4.0, sky: { top: '#3170b8', mid: '#b3c6d4', bot: '#f0dcb4', sun: '#fff4d8', sunU: 0.5, sunV: 0.12 }, fog: '#dcc9a6', fogD: 0.0016, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.05, -0.99, -0.12), glow: 0.15, envI: 0.9, sign: 0.72 },
+  noon: { sun: '#ffedc4', sunI: 4.0, sky: { top: '#3170b8', mid: '#b3c6d4', bot: '#f0dcb4', sun: '#fff4d8', sunU: 0.5, sunV: 0.12 }, fog: '#dcc9a6', fogD: 0.0016, amb: 0.7, exposure: 0.95, sunDir: new Vector3(0.25, -0.82, -0.52), glow: 0.15, envI: 0.9, sign: 0.72 },
   sunset: { sun: '#ff9a52', sunI: 3.4, sky: { top: '#28407a', mid: '#cd7c4c', bot: '#f4b470', sun: '#ffd08a', sunU: 0.86, sunV: 0.74 }, fog: '#cf9463', fogD: 0.00165, amb: 0.35, exposure: 1.12, sunDir: new Vector3(0.72, -0.42, -0.55), glow: 0.7, envI: 0.9, sign: 0.92 },
   dusk: { sun: '#7f8fd8', sunI: 0.9, sky: { top: '#141a3c', mid: '#3b3468', bot: '#7a4a5e', sun: '#c98a6a', sunU: 0.15, sunV: 0.8 }, fog: '#2b2a45', fogD: 0.0021, amb: 0.22, exposure: 1.22, sunDir: new Vector3(0.45, -0.42, 0.6), glow: 0.85, envI: 0.45, sign: 0.95 },
   night: { sun: '#9fb4ff', sunI: 0.55, sky: { top: '#050a18', mid: '#0d1730', bot: '#1c2438', sun: '#cfd8ff', sunU: 0.3, sunV: 0.2 }, fog: '#0b1300', fogD: 0.0024, amb: 0.12, exposure: 1.35, sunDir: new Vector3(-0.3, -0.8, -0.5), glow: 1.0, envI: 0.25, sign: 1.0 }
@@ -513,9 +513,11 @@ async function boot() {
            كاسكيد بعيد 1024 لآخر مدى الرسم = مبانى بس
          و«تثبيت الكاسكيدات» بيعمل سنترة على شبكة تلقائيًا (مفيش رعشة وأنت سايق).
          على الموبايل بينزل لـ١٠٢٤/٥١٢، وعند perfLevel ≥٢ بيتشال خالص. */
-      const shadowMobile = (() => { try { return /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || ''); } catch (e) { return false; } })();
-      shadowGen = new CascadedShadowGenerator(shadowMobile ? 1024 : 2048, sun);
-      shadowGen.numCascades = shadowMobile ? 2 : 3;
+      /* b1066 (الإدارة): اللى طلع لايف كان ١٠٢٤/٢ كاسكيد لأنى كنت بنزّل على الموبايل
+         حسب الـuser-agent — والتليفون الحقيقى طلع mobile فخد النسخة الأصغر. المطلوب
+         هو ٢٠٤٨ و٣ كاسكيد على كل الأجهزة؛ التخفيض لو لزم بيحصل بالجودة مش بالحجم. */
+      shadowGen = new CascadedShadowGenerator(2048, sun);
+      shadowGen.numCascades = 3;
       shadowGen.lambda = 0.72;
       shadowGen.stabilizeCascades = true;   // ده اللي بيمنع رعشة حدود الظل مع الحركة
       shadowGen.depthClamp = false;
@@ -3679,10 +3681,19 @@ function applyPerfLevel(n) {
   perfLevel = Math.max(0, Math.min(3, n | 0));
   /* ١ — الظلال: أغلى تمريرة (المشهد بيترسم مرتين) وأقل حاجة بتفرق في لعبة سريعة */
   try {
-    /* b1060: الظل بيفضل على المستوى ١ (كان بيتشال من ١ — يعني أي جهاز متوسط كان
-       بيفقد الظل). بيتشال عند ٢ زي ما الخطة قالت. */
-    if (perfLevel >= 2) { scene.shadowsEnabled = false; if (shadowGen) { try { shadowGen.dispose(); } catch (e) {} shadowGen = null; } }
-    else { scene.shadowsEnabled = true; }
+    /* b1066 (الإدارة): نظام الجودة الأوتوماتيك كان بيقفل الظل ويتمسح الـgenerator
+       بعد ~٩٠ ثانية لعب (qTier بينزل ٢). الظل هو الفرق البصرى الأساسى — فبقى
+       **برّه نظام الـtier خالص**: مبيتشالش أبدًا. التخفيض لو لزم بيبقى فى
+       جودة الفلترة وتحديث الخريطة، مش فى وجود الظل نفسه. */
+    scene.shadowsEnabled = true;
+    try {
+      if (shadowGen) {
+        const heavy = perfLevel >= 2;
+        shadowGen.filteringQuality = heavy ? 0 : 1;
+        const sm = shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
+        if (sm) sm.refreshRate = heavy ? 2 : 1;
+      }
+    } catch (e) {}
   } catch (e) {}
   /* ٢ — نص كثافة المرور + مدى رسم أقصر */
   try { window.__ct4TrafficHalf = perfLevel >= 2; } catch (e) {}
