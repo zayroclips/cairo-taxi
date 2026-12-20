@@ -12,6 +12,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './vehicle/traffic-models.js';
 import { STREETS, GRID } from './city.js';
 import { blobShadowMaterial } from './tex.js';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { loadGLB } from './glb-cache.js';
+import { modelUrl } from './character-asset.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
 const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، مش واقف جنبه
@@ -113,6 +116,84 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     blob.scaling.set(m.spec.collider.hx * 1.35, 1, m.spec.collider.hz * 1.12);
     cars.push({ model: id, spec: m.spec, node: root, trimNode, rider, color: 0, blob });
   }
+
+  /* b1038 (الإدارة): عربيات الشارع كانت ميش إجرائى — المالك وصفها «كرتونى».
+     بنستبدل هندسة كل موديل عنده ملف glTF مسلّم بهندسة الملف (كل الأجزاء مدمجة)،
+     والـinstances بترث الهندسة الجديدة تلقائيًا لأنها بتشترك فى نفس المصدر.
+     الإطار واحد: +y فوق · +z قدام · x عرض — نفس إطار موديلات الفريق. */
+  /* b1040: بس الموديلات اللى ملفها نضيف (٠٪ ماجنتا). tuktuk/truck/bus/motorbike
+     ملفاتهم القديمة لسه ٨٤-٩٣٪ ماجنتا، فبيفضلوا إجرائى لحد ما فريق المركبات يبعت v2. */
+  const GLB_TRAFFIC = {
+    fiat: 'fiat', taxi: 'taxi', lada: 'lada', micro: 'microbus',
+    hatch: 'teal-compact-hatchback'
+  };
+  const glbDone = [];
+  async function swapTrafficToGLB() {
+    for (const id of Object.keys(GLB_TRAFFIC)) {
+      try {
+        const entry = models[id];
+        if (!entry) continue;
+        const c = await loadGLB(scene, modelUrl(GLB_TRAFFIC[id] + '-lod.glb'));
+        const parts = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
+        if (!parts.length) continue;
+        const pos = [], nor = [], uvs = [], idx = [], col = [];
+        let base = 0;
+        for (const part of parts) {
+          const P = part.getVerticesData(VertexBuffer.PositionKind);
+          const N = part.getVerticesData(VertexBuffer.NormalKind);
+          const U = part.getVerticesData(VertexBuffer.UVKind);
+          const I = part.getIndices();
+          if (!P || !I) continue;
+          const n = P.length / 3;
+          for (let i = 0; i < P.length; i++) pos.push(P[i]);
+          if (N) { for (let i = 0; i < N.length; i++) nor.push(N[i]); }
+          else { for (let i = 0; i < n * 3; i++) nor.push(0); }
+          if (U) { for (let i = 0; i < U.length; i++) uvs.push(U[i]); }
+          else { for (let i = 0; i < n * 2; i++) uvs.push(0); }
+          for (let i = 0; i < I.length; i++) idx.push(I[i] + base);
+          /* بافر اللون لازم يطابق عدد الرؤوس الجديد: أبيض × الرؤوس (التلوين بقى من التكسترة) */
+          for (let i = 0; i < n; i++) { col.push(1, 1, 1, 1); }
+          base += n;
+        }
+        if (!idx.length) continue;
+        let mnx = Infinity, mxx = -Infinity, mny = Infinity, mnz = Infinity, mxz = -Infinity;
+        for (let i = 0; i < pos.length; i += 3) {
+          if (pos[i] < mnx) mnx = pos[i];
+          if (pos[i] > mxx) mxx = pos[i];
+          if (pos[i + 1] < mny) mny = pos[i + 1];
+          if (pos[i + 2] < mnz) mnz = pos[i + 2];
+          if (pos[i + 2] > mxz) mxz = pos[i + 2];
+        }
+        const L = entry.spec && entry.spec.length ? entry.spec.length : (mxz - mnz);
+        const k = L / Math.max(0.001, mxz - mnz);
+        const cx = (mnx + mxx) / 2, cz = (mnz + mxz) / 2;
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i] = (pos[i] - cx) * k;
+          pos[i + 1] = (pos[i + 1] - mny) * k;
+          pos[i + 2] = (pos[i + 2] - cz) * k;
+        }
+        const target = entry.paint || entry.trim;
+        const vd = new VertexData();
+        vd.positions = pos; vd.normals = nor; vd.uvs = uvs; vd.indices = idx; vd.colors = col;
+        vd.applyToMesh(target, false);
+        target.useVertexColors = true;
+        const mat = parts[0].material;
+        try {
+          if (mat && typeof mat.metallic === 'number' && !mat.metallicTexture && mat.metallic > 0.85) mat.metallic = 0.1;
+          if (mat && typeof mat.roughness === 'number' && !mat.metallicTexture && mat.roughness < 0.35) mat.roughness = 0.62;
+          if (mat) mat.backFaceCulling = false;
+        } catch (e) {}
+        target.material = mat;
+        for (const car of cars) {
+          if (car.model !== id) continue;
+          try { car.node.instancedBuffers.color = new Color3(1, 1, 1); } catch (e) {}
+          if (car.trimNode) car.trimNode.setEnabled(false);
+        }
+        entry.glb = true; glbDone.push(id);
+      } catch (e) { /* سيب الإجرائى */ }
+    }
+  }
+  swapTrafficToGLB();
 
   // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
   const crossStreets = STREETS.filter((s) => s.axis === 'x');
@@ -593,6 +674,7 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     models: modelList.map((m) => m.id),
     /* b348: ميش الموديل نفسه — السباق بيعمل منه instances لعربيات الخصوم بنفس تكلفة المرور */
     modelMesh: (id) => models[id] || null,
+    glbModels: () => glbDone.slice(),
     // عدّاد للأداء: عدد الميشات اللي بترسم للمرور (كل ميش = دراو كول)
     meshCount: modelList.reduce((a, m) => a + (m.paint ? 2 : 1), 0),
     // فحص اتجاه: كل عربية بترجع اتجاه الميش واتجاه الحركة وحاصل الضرب بينهم
