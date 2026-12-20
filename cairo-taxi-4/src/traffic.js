@@ -15,7 +15,10 @@ import { blobShadowMaterial } from './tex.js';
 
 // توزيع الموديلات على المرور: الملاكي والتاكسي أكتر حاجة في القاهرة
 const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، مش واقف جنبه
-const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','hatch','lada','bus','micro','taxi','deliverybike','hatch','fiat','lada','taxired','truck'];
+/* b1004 (مينا): التوك توك كان بيطلع ٥ من ٢٧ عيّنة (١ من كل ٢٢ في الباترن) — والقاهرة
+   شوارعها مليانة توك توك وميكروباص. الباترن بقى ٣٠ مدخل: ميكروباص ٤ · توك ٣ ·
+   موتوسيكل ٣ · أتوبيس ٢ · شاحنة ٢ · والباقي ملاكي/تاكسي بنسب متكافئة. */
+const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','micro','hatch','lada','tuk','deliverybike','bus','micro','taxi','tuk','hatch','fiat','lada','taxired','deliverybike','truck','micro','bus','taxi','hatch'];
 
 export function createTraffic(scene, world, RAPIER, taxi, count) {
   const compact = count <= 48;
