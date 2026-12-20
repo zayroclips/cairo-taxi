@@ -232,30 +232,64 @@ export class Taxi {
           const merged = Mesh.MergeMeshes([a1, a2], true, true, undefined, false, false);
           if (merged) { merged.name = 'taxiLamps'; merged.parent = root; merged.material = lm; merged.isPickable = false; }
         } catch (e) {}
-        /* b981 (الإدارة/مينا): **فوانيس قدام حقيقية** — الـGLB مالوش فوانيس emissive،
-           والستة ميشات المرسومة كانت أشباح في نقطة السبوّن (اتقفلت في b979).
-           فانوسين + إشارتين، مدمجين في **ميش واحد** (draw call +١)، ملزوقين على الوش
-           الأمامي: الوش هناك على z = ٢٫١٤٩ و y من ٠٫٢٨ لـ٠٫٧٤. */
+        /* b983 (الإدارة): الفوانيس كانت **صناديق مسطحة** بارزة ٤–٥ سم فوق بودي منحني —
+           من ٣/٤ بتبان ألواح ملزوقة وطالعة بره الكورنر. والوش مش مستوى: قياس رؤوس ميش
+           الـGLB عند ارتفاع الفانوس: z=٦٤٫١٤٧ في النص، ٦٤٫١٣ عند ±٠٫٢٥، ٦٤٫٠٨ عند ±٠٫٤٥،
+           ٦٣٫٧٣ عند ±٠٫٧٥ — انحناء ٤ سم على نص العرض.
+           الحل: بنقرا **سطح الوش من رؤوس الميش نفسها** (جدول z لكل x في شريط ارتفاع الفانوس)،
+           والفانوس بقى شريحة رقيقة **بتتبع السطح** على ٥ مللي فوقه — مفيش صندوق ولا حرف
+           بارز، ومفيش UV اتلمس ومفيش قص للميش. الأسماء زي ما هي (taxiHeadlamps /
+           taxiIndicators) عشان الـfreeze pass وأدوات الفحص. */
         try {
+          const sxk = S.width / w, szk = S.length / l, yOff = -mn.y * sy - DROP;
+          const NB = 60, BX0 = -0.95, BW = 1.9 / NB;
+          const tab = new Float32Array(NB).fill(-1e9);
+          const P = base.getVerticesData('position');
+          if (P) {
+            for (let i = 0; i < P.length; i += 3) {
+              const X = P[i] * sxk, Y = P[i + 1] * sy + yOff, Z = P[i + 2] * szk;
+              if (Y < 0.34 || Y > 0.66 || Z < 1.45) continue;
+              const bi = Math.floor((X - BX0) / BW);
+              if (bi < 0 || bi >= NB) continue;
+              if (Z > tab[bi]) tab[bi] = Z;
+            }
+          }
+          const noseZ = (x) => {
+            const i = Math.max(0, Math.min(NB - 1, Math.round((x - BX0) / BW)));
+            if (tab[i] > -1e8) return tab[i];
+            for (let d = 1; d < NB; d++) {
+              if (i - d >= 0 && tab[i - d] > -1e8) return tab[i - d];
+              if (i + d < NB && tab[i + d] > -1e8) return tab[i + d];
+            }
+            return mx.z * szk;
+          };
+          const strip = (nm, xa, xb, ya, yb, mat) => {
+            const N = 7, pos = [], idx = [], nor = [], uv = [];
+            for (let i = 0; i <= N; i++) {
+              const x = xa + (xb - xa) * i / N, z = noseZ(x) + 0.005;
+              pos.push(x, ya, z, x, yb, z);
+              nor.push(0, 0, 1, 0, 0, 1);
+              uv.push(i / N, 0, i / N, 1);
+            }
+            for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+            const m2 = new Mesh(nm, scene);
+            const vd = new VertexData();
+            vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv;
+            vd.applyToMesh(m2);
+            m2.material = mat; m2.isPickable = false; return m2;
+          };
           const hlMat = new StandardMaterial('taxiHeadlampMat', scene);
           hlMat.diffuseColor = new Color3(0.95, 0.92, 0.80);
           hlMat.emissiveColor = new Color3(1.0, 0.94, 0.76);
           hlMat.specularColor = new Color3(0.2, 0.2, 0.2);
+          hlMat.backFaceCulling = false;
           const indMat = new StandardMaterial('taxiIndicatorMat', scene);
           indMat.diffuseColor = new Color3(0.75, 0.42, 0.05);
           indMat.emissiveColor = new Color3(0.55, 0.28, 0.03);
           indMat.specularColor = new Color3(0, 0, 0);
-          const zF = mx.z * (S.length / l) + 0.008;
-          const mkLamp = (nm, w, h, x, y, m2) => {
-            const b2 = MeshBuilder.CreateBox(nm, { width: w, height: h, depth: 0.03 }, scene);
-            b2.position.set(x, y, zF); b2.material = m2; return b2;
-          };
-          const hl1 = mkLamp('taxiHlL', 0.26, 0.11, -0.30, 0.62, hlMat);
-          const hl2 = mkLamp('taxiHlR', 0.26, 0.11, 0.30, 0.62, hlMat);
-          const in1 = mkLamp('taxiIndL', 0.10, 0.07, -0.40, 0.55, indMat);
-          const in2 = mkLamp('taxiIndR', 0.10, 0.07, 0.40, 0.55, indMat);
-          const hlMerged = Mesh.MergeMeshes([hl1, hl2], true, true, undefined, false, false);
-          const indMerged = Mesh.MergeMeshes([in1, in2], true, true, undefined, false, false);
+          indMat.backFaceCulling = false;
+          const hlMerged = Mesh.MergeMeshes([strip('taxiHlL', -0.34, -0.10, 0.505, 0.605, hlMat), strip('taxiHlR', 0.10, 0.34, 0.505, 0.605, hlMat)], true, true, undefined, false, false);
+          const indMerged = Mesh.MergeMeshes([strip('taxiIndL', -0.45, -0.35, 0.415, 0.475, indMat), strip('taxiIndR', 0.35, 0.45, 0.415, 0.475, indMat)], true, true, undefined, false, false);
           if (hlMerged) { hlMerged.name = 'taxiHeadlamps'; hlMerged.parent = root; hlMerged.material = hlMat; hlMerged.isPickable = false; }
           if (indMerged) { indMerged.name = 'taxiIndicators'; indMerged.parent = root; indMerged.material = indMat; indMerged.isPickable = false; }
         } catch (e) {}
