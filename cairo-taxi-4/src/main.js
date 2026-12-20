@@ -57,7 +57,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b979';
+const BUILD = 'b980';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3588,7 +3588,11 @@ function autoTierPick(fps) {
 function autoTierApply(n, why) {
   const L = AUTO_LEVELS[n] || AUTO_LEVELS[2];
   AUTOT.picked = n; AUTOT.done = true; AUTOT.level = L.key;
-  try { qTier = 0; } catch (e) {}
+  /* b980 (الإدارة): المستوى التلقائي بقى **بيوصل بسلّم الجودة** كمان (كان بيسيبه على ٠
+     دايمًا = جودة عالية على جهاز ضعيف). السلّم: high→0 · medium→1 · light→2،
+     **وأرضية عند ٢** — مش بننزل لدرجات الطوارئ (٣ و٤: ظلال متشالة ومدى ١٨٠م).
+     السكيل والمشاة بتوع السلّم التلقائي بيتحطوا **بعد** setTier فبيفضلوا هما الحاكمين. */
+  try { setTier(Math.min(2, Math.max(0, n))); } catch (e) { try { qTier = Math.min(2, Math.max(0, n)); } catch (e2) {} }
   try { renderScale = L.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / L.scale)); } catch (e) {}
   try { if (peds && peds.setActorCount) peds.setActorCount(L.peds); } catch (e) {}
   try { if (scene && scene.activeCamera) scene.activeCamera.maxZ = (q && q.key === 'mobile') ? 260 : 320; } catch (e) {}
@@ -3610,6 +3614,10 @@ function autoTierBoot() {
 function autoTierTick(dtMs) {
   if (AUTOT.off || AUTOT.done) return;
   if (!(dtMs > 0) || dtMs > 500) return;
+  /* b980 (الإدارة): على جهاز بطيء جدًا الـ٩٠ فريم ممكن تاخد دقيقة — والجهاز بيفضل على
+     «عالي» طول الوقت. لو مقاسش خلال ١٢ ثانية، بينزل «متوسط» بدل ما يفضل على عالي. */
+  AUTOT.t = (AUTOT.t || 0) + dtMs;
+  if (AUTOT.t > 12000 && AUTOT.frames < 90) { autoTierApply(1, '(timeout fallback — measured ' + AUTOT.frames + ' frames)'); return; }
   try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) return; } catch (e) { return; }
   if (AUTOT.warm < 60) { AUTOT.warm++; return; }
   AUTOT.frames++; AUTOT.acc += dtMs; AUTOT.times.push(dtMs);
