@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1055';
+const BUILD = 'b1056';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -455,11 +455,23 @@ async function boot() {
      بطيء (٤× CPU throttle). بقى بيتأجل لحد ما اللعبة ترسم أول فريمات — الشريط بيكمّل،
      والانعكاسات بتيجي بعدها بلحظة. */
   try {
-    // اسم الملف اللي build.mjs بيشحنه فعلاً — كان 'env.b1.env' فالماب عمره ما اتحمّل (404 كل مرة)
-    envTex = CubeTexture.CreateFromPrefilteredData('environmentSpecular.env', scene);
-    scene.environmentTexture = envTex;
+    /* b1056 (الإدارة/عبده): الـenv (٢٦٤ ك.ب) كان بيتطلب مع أول تحليل للباندل، والكومنت
+       فوق بيقول إنه بيتأجل والكود مكانش بيعمل كده. بقى بيتطلب **بعد أول فريم** — اللاعب
+       يشوف الشارع الأول، والانعكاسات بتيجي بعده بلحظة. */
+    let envLoaded = false;
+    const loadEnvTex = () => {
+      if (envLoaded) return;
+      envLoaded = true;
+      try {
+        // اسم الملف اللي build.mjs بيشحنه فعلاً — كان 'env.b1.env' فالماب عمره ما اتحمّل (404 كل مرة)
+        envTex = CubeTexture.CreateFromPrefilteredData('environmentSpecular.env', scene);
+        scene.environmentTexture = envTex;
+      } catch (e) { console.warn('env', e); }
+      _mark('env');
+    };
+    try { scene.onAfterRenderObservable.addOnce(loadEnvTex); } catch (e) { loadEnvTex(); }
   } catch (e) { console.warn('env', e); }
-  _mark('env');
+  _mark('env-deferred');
 
   skyDome = MeshBuilder.CreateSphere('sky', { diameter: 1400, segments: 20, sideOrientation: Mesh.BACKSIDE }, scene);
   const skyMat = new StandardMaterial('skyMat', scene);
