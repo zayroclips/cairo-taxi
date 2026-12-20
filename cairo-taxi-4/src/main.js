@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1002';
+const BUILD = 'b1003';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -690,7 +690,18 @@ async function boot() {
     : [makeLoop(-12, -100, 92, -16), makeLoop(-12, -8, 92, 80)];
   // المرور كله بيترسم في 6 دراو كولس (instancing لكل موديل)، فنقدر نحط عربيات
   // كتير موزعة على الـ22 شارع من غير ما dc يتحرك
-  traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : (q.key === 'mobile' ? 64 : 112));
+  /* b1003 (المالك): «الشارع فاضي». ١١٢ عربية على شبكة ~١٠٠٠×١٠٠٠م = عربية كل ٩ آلاف متر
+     مربع، فالشارع بيبان ميت. العدد بقى ٢٠٠ على الديسكتوب و٩٦ على الموبايل — كلهم
+     instances على نفس الميشات، فالتكلفة الأساسية مسار كل عربية مش ذاكرة.
+     ?cars=N بيتحكم فيه للفحص. */
+  const CARS_N = (() => {
+    try {
+      const v = new URLSearchParams(location.search).get('cars');
+      if (v !== null) { const n = parseInt(v, 10); if (isFinite(n) && n >= 0) return n; }
+    } catch (e) {}
+    return q.key === 'mobile' ? 96 : 200;
+  })();
+  traffic = createTraffic(scene, world, RAPIER, taxi, FXP.has('notraffic') ? 0 : CARS_N);
   for (const c of traffic.cars) colliderNames.set(c.rb.collider(0).handle, c.node.name + ' (' + c.model + ')');
   /* b847 (المالك): كولایدر الباص الواقف كان بيطلع باسم 'taxi' في physNear — بنسمّيه هنا
      عشان فحص مينا يقول 'parkedBus' بالاسم. */
