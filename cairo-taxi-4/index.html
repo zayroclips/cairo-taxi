@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b988" lang="ar" dir="rtl">
+<html data-build="b989" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1086,7 +1086,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b988';
+  var B = 'b989';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1137,16 +1137,33 @@ function ct4Load() {
         ct4Recover(L('الباندل مش اتحمّل. جرّب إعادة المحاولة.', 'The bundle failed to load. Try again.'));
       };
       (document.body || document.documentElement).appendChild(s);
-      /* b936 (الإدارة): لو الباندل اتحمّل واشتغل بس اللعبة ما قلعتش في ٨ ثواني،
-         الشاشة ما تفضلش صامتة — رسالة واضحة بالنسخة. (كان ممكن يقف من غير أي خطأ.) */
-      setTimeout(function () {
-        try {
-          if (window.__ct4 || window.__ct4MenuReady || window.__ct4Ready) return;
-          if (bootLog.phase === 'bundle-failed') return;
-          window.ct4BootPhase && window.ct4BootPhase('boot-timeout', { src: src });
-          showRetry('اللعبة ما اشتغلتش بعد ٨ ثواني · الإصدار ' + B + ' — جرّب تاني · The game did not start in 8s (' + B + ')');
-        } catch (e) {}
-      }, 8000);
+      /* b989 (الإدارة): الحارس كان بيعد ٨ ثواني من **أول تحميل الصفحة**، والـwasm لوحده
+         بياخد ٨٫٩ ثانية على جهاز بطيء — فاللعبة كانت بتطلع «ما اشتغلتش بعد ٨ ثواني» وهي
+         شغالة تمام. رسالة خطأ على لعبة سليمة أسوأ من مفيش رسالة. بقى:
+         · العدّ من **آخر نشاط تحميل** (كل تغيير في الـphase بيصفّر العدّاد)
+         · المهلة ٢٠ ثانية ساكنة
+         · ولو اللعبة وصلت ready بعد ما الرسالة ظهرت، الرسالة بتتشال */
+      (function () {
+        var lastPhase = bootLog.phase, lastAt = Date.now(), tick = setInterval(function () {
+          try {
+            if (window.__ct4Ready) {
+              clearInterval(tick);
+              var n2 = document.getElementById('bootNote'), r2 = document.getElementById('bootRetry');
+              if (n2) { n2.className = 'note'; }
+              if (r2) { r2.className = 'retry'; }
+              window.__ct4Failed = false;
+              return;
+            }
+            if (bootLog.phase !== lastPhase) { lastPhase = bootLog.phase; lastAt = Date.now(); }
+            if (Date.now() - lastAt < 20000) return;
+            clearInterval(tick);
+            if (window.__ct4 || window.__ct4MenuReady) return;
+            if (bootLog.phase === 'bundle-failed') return;
+            window.ct4BootPhase && window.ct4BootPhase('boot-timeout', { src: src });
+            showRetry('اللعبة واخدة وقت أطول من المتوقع · الإصدار ' + B + ' — جرّب تاني · The game is taking longer than expected (' + B + ')');
+          } catch (e) {}
+        }, 1000);
+      })();
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
