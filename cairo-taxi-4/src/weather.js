@@ -154,7 +154,9 @@ export function makeWeather(opts) {
     p.exposure = p.exposure * (1 + 0.10 * f.cloud + 0.08 * f.storm);
     p.glow = clamp(p.glow + 0.15 * f.dust + 0.2 * f.storm, 0, 1.4);
     p.skyMidHaze = clamp(0.55 * f.dust + 0.35 * f.storm, 0, 0.8);
-    const skyDue = force || Math.abs(W.hour - lastSkyHour) > 0.14;
+    /* b997: توليد تكستشر السما كان بيحصل كل ~٣٫٥ ثانية. بقى كل ~٠٫٦ ساعة (≈١٥ ثانية
+       عند طول اليوم الافتراضي) — الفرق في السما على المدى ده مش محسوس، والقفزة كانت. */
+    const skyDue = force || Math.abs(W.hour - lastSkyHour) > 0.6;
     if (skyDue) lastSkyHour = W.hour;
     p.regenSky = skyDue;
     apply(p, W);
@@ -167,7 +169,10 @@ export function makeWeather(opts) {
     blendWeather(dt);
     updateParticles();
     acc += dt;
-    if (acc >= 1.1) { acc = 0; push(false); }
+    /* b997 (الإدارة): كان بيبعت push كل ١٫١ ثانية، وpush بيعيد حساب الطقس وبيولّد تكستشر
+       السما من جديد — والمولّد ده هو اللي كان بيعمل قفزة ١٦–١٨ مللي في المتوسط على جهاز
+       المالك (EMA). الطقس بيتغيّر ببطء، فكل ٣ ثواني كفاية. */
+    if (acc >= 3.0) { acc = 0; push(false); }
   };
   W.setHour = (h) => { W.hour = ((h % 24) + 24) % 24; W.mode = 'preset'; push(true); };
   W.setLive = (on) => { W.mode = on ? 'live' : 'preset'; if (on) push(true); };

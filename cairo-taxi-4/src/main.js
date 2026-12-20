@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b996';
+const BUILD = 'b997';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3673,6 +3673,8 @@ function autoTierApply(n, why) {
   try { PERFQ.tierChange(prev === null ? '-' : prev, n, why, AUTOT.fps); } catch (e) {}
   try { setTier(Math.min(2, Math.max(0, n))); } catch (e) { try { qTier = Math.min(2, Math.max(0, n)); } catch (e2) {} }   // b991: سلّم الدقة (QTIERS) فضل ٣ درجات، سلّم المشاة بقى ٤
   try { renderScale = L.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / L.scale)); } catch (e) {}
+  /* b997: كارت مدمج = أرضية دقة ١٫٢٥ (٠٫٨ سكيل) مهما كان المستوى — البكسل هو التكلفة. */
+  try { if (isIntegratedGpu()) engine.setHardwareScalingLevel(Math.max(1.25, 1 / L.scale)); } catch (e) {}
   try { if (peds && peds.setActorCount) peds.setActorCount(L.peds); } catch (e) {}
   /* b984: الـpost-processing بيتقفل على MEDIUM وLOW — كل pass بياخد تكلفة على كل بكسل. */
   try {
@@ -3689,6 +3691,15 @@ function autoTierApply(n, why) {
   } catch (e) {}
   try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +(AUTOT.fps || 0).toFixed(1), v: 1 })); } catch (e) {}
   try { console.log('[ct4perf] autoTier=' + L.key + ' peds=' + L.peds + ' scale=' + L.scale + ' fps=' + (AUTOT.fps || 0).toFixed(1) + ' ' + why); } catch (e) {}
+}
+/* b997 (الإدارة): على كارت مدمج (Intel UHD / HD Graphics / Radeon Vega المدمج) الأولوية
+   تنزيل **دقة الرندر** قبل تنزيل الجودة — البكسلات أرخص من المشاة على كارت ضعيف.
+   القياس على جهاز المالك: Intel UHD 630 اختار «متوسط» بـhw=1، وده أعلى دقة على أضعف كارت. */
+function isIntegratedGpu() {
+  try {
+    const gl = String(glRendererFull ? glRendererFull() : '');
+    return /intel|uhd graphics|hd graphics|iris|radeon\(tm\) vega|vega \d|mali|adreno|powervr/i.test(gl);
+  } catch (e) { return false; }
 }
 function autoTierBoot() {
   try {
