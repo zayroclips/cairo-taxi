@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1070';
+const BUILD = 'b1071';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -544,6 +544,15 @@ async function boot() {
           tm.specularColor = new Color3(0.1, 0.1, 0.1);
           tb.material = tm; tb.isPickable = false; tb.receiveShadows = true;
           shadowGen.addShadowCaster(tb);
+          /* b1071 (الإدارة): المستقبل لازم يكون حاجة معروفة — بلاكين رمادى ٤٠×٤٠م
+             فوق الأسفلت بـ٢٠ سم. ظل عليه = الـlight والـmap تمام والعيب فى
+             ماتيريال الأسفلت. مفيش ظل عليه = العيب فى الـlight نفسه. */
+          const gp = MeshBuilder.CreateGround('shadowTestPlane', { width: 40, height: 40 }, scene);
+          gp.position.set(0, 0.2, 62);
+          const gm = new StandardMaterial('shadowTestPlaneMat', scene);
+          gm.diffuseColor = new Color3(0.55, 0.55, 0.55);
+          gm.specularColor = new Color3(0.02, 0.02, 0.02);
+          gp.material = gm; gp.isPickable = false; gp.receiveShadows = true;
           window.__ct4ShadowTest = () => ({ box: tb.position.asArray(), casters: shadowGen.getShadowMap().renderList.length });
         }
       } catch (e) {}
@@ -1393,7 +1402,12 @@ async function boot() {
             } catch (e) {}
           }
           if (city && city.staticMeshes) for (const m of city.staticMeshes) { try { m.receiveShadows = true; } catch (e) {} }
-          for (const mm of scene.materials) { try { if (mm && mm.markAsDirty) mm.markAsDirty(1); } catch (e) {} }
+          for (const mm of scene.materials) {
+            try {
+              if (mm && mm.unfreeze) mm.unfreeze();     // b1071: المادة المتجمدة مش بتعيد كومبايل
+              if (mm && mm.markAsDirty) mm.markAsDirty(1);
+            } catch (e) {}
+          }
         } catch (e) {}
         return n;
       } catch (e) { return 0; }
@@ -3543,7 +3557,10 @@ function simplifyMaterials() {
         if (typeof m.alpha === 'number' && m.alpha < 1) sm.alpha = m.alpha;
         try { if (m.needAlphaBlending && m.needAlphaBlending()) sm.alphaMode = 1; } catch (e) {}
         for (const mesh of scene.meshes) if (mesh && mesh.material === m) mesh.material = sm;
-        try { sm.freeze(); } catch (e) {}          // b438: مواد ثابتة — تتجمّد بعد التحميل
+        /* b1071 (الإدارة): التجميد بيمنع إعادة كومبايل الشيدر لما الـcasters تتضاف
+           بعد كده (٢٫٥–١٨ ثانية) — فالظل بيتحسب ومبيتقراش فى الشيدر أبدًا.
+           مع الظل شغال: مفيش تجميد. */
+        if (!SHADOWS_ON) { try { sm.freeze(); } catch (e) {} }   // b438: مواد ثابتة — تتجمّد بعد التحميل
         /* القديمة بتتشال لو مفيش ميش بيستخدمها — عشان عدّاد المواد يفضل حقيقي */
         try { if (!scene.meshes.some((mm) => mm && mm.material === m)) m.dispose(); } catch (e) {}
         n++;
