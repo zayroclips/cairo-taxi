@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1016" lang="ar" dir="rtl">
+<html data-build="b1017" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1086,7 +1086,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1016';
+  var B = 'b1017';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1167,7 +1167,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 3077033, qa: 3200329, menu: 138142 };
+    var bundleSizes = { normal: 3077033, qa: 3200481, menu: 138142 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

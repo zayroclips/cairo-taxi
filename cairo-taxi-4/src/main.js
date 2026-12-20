@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1016';
+const BUILD = 'b1017';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -2234,10 +2234,16 @@ async function boot() {
        model:'race rival' عشان يتفلتروا لوحدهم. */
     /* b933: عدّاد حقيقي للـdraw calls والمثلثات في الفريم — الحكم على الأداء من الشاشة
        مش من الشجرة (glDraw/glTri بيتقاسوا من نداءات WebGL نفسها). */
+    /* b1017 (مينا): `stats()` كان بيرجّع draw/tri/frames = صفر لأن عدّاد الـGL
+       (glFrames) مش شغال على المسار العادي. بقى بيرجع لعدّاد `perf` اللي بيقيس
+       من `scene.getEngine()._drawCalls` — نفس الرقم اللي الـHUD بيطبعه. */
     stats: () => ({
-      draw: glFrames ? Math.round(glDraw / glFrames) : 0,
-      tri: glFrames ? Math.round(glTri / glFrames) : 0,
-      frames: glFrames, fps: Math.round(fpsLast || 0),
+      draw: glFrames ? Math.round(glDraw / glFrames) : Math.round(perf.draws),
+      tri: glFrames ? Math.round(glTri / glFrames) : Math.round(perf.triangles),
+      frames: glFrames || fpsRingN, fps: Math.round(fpsLast || 0),
+      meshes: scene.meshes.length, active: scene.getActiveMeshes().length,
+      cars: (traffic && typeof traffic.count === 'number') ? traffic.count : null,
+      peds: peds ? peds.count : null,
       perfLevel, tier: qTier, shadows: !!(scene && scene.shadowsEnabled),
       bootMs: (window.__ct4Boot && window.__ct4Boot.bootMs) || null, modelSwapAt: window.__ct4ModelSwapAt || null,
       trafficHalf: !!window.__ct4TrafficHalf, detailK: (window.__ct4DetailK === undefined ? 2 : window.__ct4DetailK),
