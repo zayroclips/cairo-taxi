@@ -15,7 +15,9 @@ const DETAIL_YAW_OFFSET = 0;
 /* b931: موديلات المرور الحقيقية اللي كانت في المشروع من الأول (سيدان/هاتشباك/ميكروباص/
    تاكسي/نقل/أتوبيس) — نفس عالم تاكسي اللاعب. ميزانية المثلثات: عربيتين مفصّلتين
    بالكتير (٢ × ~٣٠ ألف + ٧٤ ألف أساس = ~١٣٤ ألف ≤ ١٥٠ ألف). */
-const TYPES={fiat:'1980s-boxy-sedan',lada:'1980s-boxy-sedan',hatch:'teal-compact-hatchback',taxi:'white-taxi-sedan',taxired:'white-taxi-sedan',micro:'egyptian-microbus',truck:'japanese-kei-truck',bus:'city-transit-bus',tuk:null,deliverybike:'motorbike'};
+/* b1007 (فريق المركبات): الأسطول كله بقى موديلات المشروع الأصلية — ميش واحد +
+   مادة واحدة لكل مركبة (دراو كول واحد). الأطوال من المانيفست بالمتر. */
+const TYPES={fiat:'fiat',lada:'lada',hatch:'teal-compact-hatchback',taxi:'taxi',taxired:'taxi',micro:'microbus',truck:'truck',bus:'bus',tuk:'tuktuk',deliverybike:'motorbike'};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
@@ -65,6 +67,7 @@ export function createTrafficAssets(scene,compact){
         let bodyIdx = -1, bodyCount = -1;
         const subs = base.subMeshes || [];
         for (let i = 0; i < subs.length; i++) { const c = subs[i].indexCount || 0; if (c > bodyCount) { bodyCount = c; bodyIdx = i; } }
+        if (subs.length < 2) throw 0;   // b1007: ميش واحد/مادة واحدة = متلوّنش العربية كلها بلون واحد
         for (let i = 0; i < PAINTS.length; i++) {
           const v = base.clone('trafficGLB:' + slug + ':' + i, null, true);
           v.parent = null; v.rotationQuaternion = null; v.rotation.set(0, 0, 0); v.position.set(0, 0, 0); v.scaling.set(1, 1, 1);
@@ -103,7 +106,7 @@ export function createTrafficAssets(scene,compact){
       /* b926 (الإدارة): التحجيم على **الطول الحقيقي** بس والنسب تتبع — مش كل محور لوحده.
          قبل كده كانت كل محور بيتحجّم بأبعاد من الكود، والموديلات الجديدة (متريق بوحدات
          تانية) كانت بتطلع شرايح مسطحة. والقعدة من أوطى نقطة في الموديل مش من مركزه. */
-      const REAL_LEN = { fiat: 4.6, lada: 4.6, hatch: 4.2, taxi: 4.6, taxired: 4.6, micro: 5.0, truck: 5.5, bus: 12.0, deliverybike: 1.95 };
+      const REAL_LEN = { fiat: 3.89, lada: 4.18, hatch: 4.2, taxi: 4.56, taxired: 4.56, micro: 4.87, truck: 6.45, bus: 11.16, deliverybike: 1.911, tuk: 2.37 };
       const realLen = REAL_LEN[car.model] || 4.5;
       const modelLen = Math.max(0.0001, max.z - min.z);
       const k = realLen / modelLen;
