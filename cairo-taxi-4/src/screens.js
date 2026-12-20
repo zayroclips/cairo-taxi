@@ -93,7 +93,7 @@ export function createScreens(opts) {
     if (name === 'pause') {
       const extra = playRows().map(([act, label]) => '<button class="sbtn" data-act="' + act + '">' + label + '</button>').join('');
       body.innerHTML = '<div class="shead"><div class="stitle">' + t('إيقاف مؤقت') + '</div>' +
-        '<button class="sclose" data-act="resume" aria-label="' + t('قفل') + '">×</button></div>' +
+        '<button class="sclose" data-act="resume" aria-label="' + t('إغلاق') + '">×</button></div>' +
         '<button class="sbtn primary" data-act="resume">' + t('كمّل') + '</button>' +
         '<button class="sbtn" data-act="controls">' + t('التحكم') + '</button>' +
         '<button class="sbtn" data-act="settings">' + t('الإعدادات') + '</button>' +
@@ -129,7 +129,7 @@ export function createScreens(opts) {
         '<div class="stitle">' + t('التحكم') + '</div>' +
         rows +
         '<div class="ssec">' + t('على الموبايل') + '</div>' +
-        '<div class="srow"><b>' + t('بنزين') + '</b><span>' + t('زرار ▲ تحت، أو اسحب على الشاشة (الوضع الافتراضي) — وفيه «غاز مثبّت» بيسيب العربية ماشية لوحدها لحد ما تفرمل') + '</span></div>' +
+        '<div class="srow"><b>' + t('بنزين') + '</b><span>' + t('زرار ▲ تحت، أو اسحب على الشاشة (الوضع الافتراضي) — وفيه «غاز ثابت» بيسيب العربية ماشية لوحدها لحد ما تفرمل') + '</span></div>' +
         '<div class="srow"><b>' + t('توجيه') + '</b><span>' + t('اسحب يمين/شمال على الشاشة، أو أزرار ◀ ▶ تحت') + '</span></div>' +
         '<div class="srow"><b>' + t('فرامل') + '</b><span>' + t('زرار ▼ تحت، أو اسحب لتحت') + '</span></div>' +
         '<div class="srow"><b>' + t('فرامل يد') + '</b><span>' + t('زرار «فرامل يد»، أو خبطة سريعة لتحت بالسحب') + '</span></div>' +
@@ -143,11 +143,12 @@ export function createScreens(opts) {
         '<div class="srow"><b>' + t('المحرك') + '</b><span>Babylon.js + Rapier</span></div>' +
         '<div class="srow"><b>' + t('النسخة') + '</b><span>' + (opts.build ? opts.build() : '') + '</span></div>' +
         '<div class="srow"><b>' + t('الدمج') + '</b><span>' + t('أنظمة 3.1.0 على محرك 4.0') + '</span></div>' +
-        '<div class="srow"><b>' + t('الصور والأصوات') + '</b><span>' + t('الأصوات مولّدة داخليًا · الموديلات والتكسشرات من مصادر مفتوحة (CC0) — التفاصيل في LICENSES') + '</span></div>' +
-        '<div class="srow"><b>' + t('خريطة البيئة') + '</b><span>' + t('أصول Babylon.js — رخصة CC BY 4.0') + '</span></div>' +
+        '<div class="srow"><b>' + t('الصور والأصوات') + '</b><span>' + t('الأصوات مولّدة داخليًا · الموديلات والتكسشرات من مصادر مفتوحة (CC0) — التفاصيل في ملف التراخيص') + '</span></div>' +
+        '<div class="srow"><b>' + t('خريطة البيئة') + '</b><span>' + t('مكوّنات البيئة من Babylon.js — رخصة CC BY 4.0') + '</span></div>' +
         /* b1049 (الإدارة/المراجعة القانونية): سطر إخلاء مسؤولية واحد — الأسماء الحقيقية
            هتتغير قبل النشر على المنصات، والسطر ده بيغطى الشكل لحد ساعتها. */
-        '<div class="srow"><b>' + t('العربيات') + '</b><span>All vehicles are fictional.<br>كل العربيات فى اللعبة خيالية.</span></div>' +
+        '<div class="srow"><b>' + t('العربيات') + '</b><span>' + t('كل العربيات في اللعبة خيالية.') + '</span></div>' +
+        '<div class="srow"><b>ODbL</b><span>' + t('بيانات الخريطة © مساهمو OpenStreetMap، متاحة تحت رخصة Open Database License (ODbL). https://www.openstreetmap.org/copyright') + '</span></div>' +
         '<button class="sbtn" data-act="back">' + t('رجوع') + '</button>';
     }
     // أي شاشة بتتبني بعد startI18n لازم تترجم هنا — الشاشات دي مبنية بالكود

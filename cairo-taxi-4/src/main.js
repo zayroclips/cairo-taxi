@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1057';
+const BUILD = 'b1058';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -2815,9 +2815,9 @@ function showRaceTut() {
   el.id = 'raceTut';
   el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:176px;z-index:8500;max-width:330px;width:calc(100% - 40px);background:#0b141d;border:1px solid #2b4a63;border-radius:14px;padding:12px 14px;color:#e6f1fa;font:600 13.5px/1.7 Cairo,system-ui;pointer-events:none;text-align:right;';
   el.innerHTML = '<div style="font-weight:800;margin-bottom:6px">' + (isEn() ? 'How the race works' : 'إزاي السباق بيمشي') + '</div>'
-    + '<div>' + (isEn() ? '1 · Pass the gates in order' : '١ · عدّي البوابات بالترتيب') + '</div>'
-    + '<div>' + (isEn() ? '2 · The arrow points to the next gate' : '٢ · السهم بيوديك على البوابة الجاية') + '</div>'
-    + '<div>' + (isEn() ? '3 · Hitting walls adds damage' : '٣ · خبطة الحيطة بتزوّد الضرر') + '</div>'
+    + '<div>' + (isEn() ? '1 · Pass the gates in order' : '1 · عدّي البوابات بالترتيب') + '</div>'
+    + '<div>' + (isEn() ? '2 · The arrow points to the next gate' : '2 · السهم بيوديك على البوابة الجاية') + '</div>'
+    + '<div>' + (isEn() ? '3 · Hitting walls adds damage' : '3 · خبطة الحيطة بتزوّد الضرر') + '</div>'
     + '<button id="raceTutOk" style="pointer-events:auto;margin-top:10px;padding:8px 16px;border-radius:10px;border:1px solid #1f6b46;background:#0f2a1e;color:#9cf0c4;font:inherit;font-weight:800;cursor:pointer">' + (isEn() ? 'Got it' : 'فهمت') + '</button>';
   document.body.appendChild(el);
   try { window.__ct4TutLog = (window.__ct4TutLog || []); window.__ct4TutLog.push('created@' + Math.round(performance.now())); } catch (e) {}

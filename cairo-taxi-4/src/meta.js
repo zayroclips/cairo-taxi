@@ -339,7 +339,7 @@ export function createMeta(jobs, taxi, opts) {
       <div class="m-grid" style="grid-template-columns:1fr">
         <div class="m-mode">
           <b>${label('كأس المدينة','City Cup')}</b>
-          <small>${label('٣ سباقات · نقاط 10/6/4/2 · مكافأة 200 في الآخر','3 races · 10/6/4/2 points · 200 bonus at the end')}</small>
+          <small>${label('3 سباقات · نقاط 10/6/4/2 · مكافأة 200 في الآخر','3 races · 10/6/4/2 points · 200 bonus at the end')}</small>
           <div id="cupLine" style="font-size:12px;opacity:.9;margin:6px 0 4px"></div>
           <button class="m-play" type="button" id="cupBtn" style="color:#ffd75a;border-color:#ffd75a;min-height:44px">${label('ابدأ / كمّل الكأس','Start / continue cup')}</button>
         </div>
@@ -545,8 +545,8 @@ export function createMeta(jobs, taxi, opts) {
        دهب ويرجع يلاقي الكارت زي ما هو. بقت بتقرا نفس الحالة من موديول التحديات. */
     /* b718 (مينا): #١٠ كان مبني ومفيش مدخل ليه في الواجهة. بقى أول صف في «كل التحديات». */
     const rushRow = `<li class="m-up m-playable" id="rushRow"><bdi dir="${label('rtl','ltr')}">⏱ ${label('سباق البوابات','Checkpoint Rush')}</bdi>
-      <small>${label('عدّاد ١٧ ث لكل بوابة — لو الوقت خلص، السباق خلص','17s per gate — run out of time and the race ends')}</small>
-      <small style="display:block;margin-top:4px;font-size:11px">${label('٨ بوابات · من غير خصوم · تحدي زمني','8 gates · no rivals · against the clock')}</small>
+      <small>${label('عدّاد 17 ث لكل بوابة — لو الوقت خلص، السباق خلص','17s per gate — run out of time and the race ends')}</small>
+      <small style="display:block;margin-top:4px;font-size:11px">${label('8 بوابات · من غير خصوم · تحدي زمني','8 gates · no rivals · against the clock')}</small>
       <button class="m-play" type="button" id="rushPlay">${label('العب','Play')}</button></li>`;
     const playRows = PLAYABLE.map((c) => {
       const st = medalStateOf(c.id) || { medals: {}, best: null };

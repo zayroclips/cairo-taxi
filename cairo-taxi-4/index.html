@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1057" lang="ar" dir="rtl">
+<html data-build="b1058" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -742,7 +742,7 @@ body.mapbig #ct4toast{display:none !important;}
       <button class="k" id="bg" data-control="forward">▲</button>
       <button class="k" id="bb" data-control="brake">▼</button>
       <button class="k wide" id="bt" data-control="turbo">تربو</button>
-      <button class="k wide" id="bpin" data-control="pinnedgas">غاز مثبّت</button>
+      <button class="k wide" id="bpin" data-control="pinnedgas">غاز ثابت</button>
       <!-- زرار الخريطة بيتضاف هنا من minimap.js -->
     </div>
   </div>
@@ -751,7 +751,7 @@ body.mapbig #ct4toast{display:none !important;}
     <div class="prow"><span class="plabel">الجودة</span><div class="grp" id="qgrp"></div></div>
     <div class="prow"><span class="plabel">الوقت</span><div class="grp" id="tgrp"></div></div>
     <div class="prow"><span class="plabel">الصوت</span><div class="grp" id="sgrp"></div></div>
-    <div class="pfoot"><button id="panelHome">القائمة الرئيسية</button><button id="panelClose">قفل</button></div>
+    <div class="pfoot"><button id="panelHome">القائمة الرئيسية</button><button id="panelClose">إغلاق</button></div>
   </div>
 </div>
     <div id="eco">
@@ -972,11 +972,12 @@ body.mapbig #ct4toast{display:none !important;}
   <button class="retry" id="bootStart" type="button">ابدأ</button>
   <button class="retry" id="bootRetry" type="button">جرّب تاني</button>
   <div class="hint">ميدان التحرير ووسط البلد</div>
+  <div class="hint" id="odblline" style="opacity:.75;font-size:10px;line-height:1.5;max-width:92%;margin:6px auto 0">بيانات الخريطة © مساهمو OpenStreetMap، متاحة تحت رخصة Open Database License (ODbL). https://www.openstreetmap.org/copyright</div>
 </div>
 <div id="screen" hidden><div class="swrap"><div class="sbody"></div></div></div>
-<div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">قفل</button></div></div>
+<div id="chals" hidden><div class="cwrap"><div class="chead">التحديات</div><div class="clist"></div><button class="cclose" data-close="1">إغلاق</button></div></div>
 <div id="race" hidden><div class="rbig"></div><div class="rsub"></div><div class="race-actions" hidden><button type="button" data-race="retry"></button><button type="button" data-race="leave"></button><button type="button" data-race="menu"></button></div></div>
-<div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">قفل</button></div></div>
+<div id="garage" hidden><div class="gwrap"><div class="gbody"></div><button class="gclose" data-close="1">إغلاق</button></div></div>
 <div id="dlg" hidden><div class="card"><div class="who"></div><div class="txt"></div><div class="tap">دوس عشان تكمّل</div></div></div>
 <div id="err"></div>
 <div id="gate" hidden>
@@ -989,6 +990,16 @@ body.mapbig #ct4toast{display:none !important;}
 /* لغة شاشة التحميل: الـi18n بيدخل بعد ما الباندل يتحمّل، فالنصوص اللي هنا
    لازم تختار لغتها بنفسها من ?lang= أو من اختيار اللاعب المحفوظ. */
 var CT4_LANG = 'ar';
+/* b1058 (مرتضى/الإدارة): سطر ترخيص بيانات الخريطة (ODbL) لازم يبان على شاشة التحميل
+   بلغة الواجهة — الرابط لاتينى فى اللغتين لأنه رابط. */
+try {
+  var _odbl = { ar: 'بيانات الخريطة © مساهمو OpenStreetMap، متاحة تحت رخصة Open Database License (ODbL). https://www.openstreetmap.org/copyright',
+                en: 'Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). https://www.openstreetmap.org/copyright' };
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('odblline');
+    if (el) el.textContent = _odbl[CT4_LANG] || _odbl.ar;
+  });
+} catch (e) {}
 var CT4_ORIG_TEXT = new WeakMap();
 try {
   var _params = new URLSearchParams(location.search);
@@ -1086,7 +1097,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1057';
+  var B = 'b1058';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1167,7 +1178,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 3080253, qa: 3208737, menu: 138755 };
+    var bundleSizes = { normal: 3080025, qa: 3208509, menu: 138618 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

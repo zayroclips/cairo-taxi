@@ -480,7 +480,7 @@ for (const st of FIAT_CABIN) st.topW = 0.865;
 
 const FIAT_SPEC = {
   id: 'fiat',
-  ar: 'فيات 128',
+  ar: 'فرفور',
   length: 3.86, width: 1.50, height: 1.37,
   wheelR: 0.285, wheelW: 0.190,
   frontZ: 1.20, rearZ: -1.20, trackX: 0.650,
@@ -570,7 +570,7 @@ for (const st of LADA_CABIN) st.topW = 0.868;
 
 const LADA_SPEC = {
   id: 'lada',
-  ar: 'لادا 2107',
+  ar: 'حجّار',
   length: 4.14, width: 1.61, height: 1.42,
   wheelR: 0.300, wheelW: 0.200,
   frontZ: 1.22, rearZ: -1.21, trackX: 0.700,
