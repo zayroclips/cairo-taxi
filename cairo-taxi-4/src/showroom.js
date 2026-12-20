@@ -132,11 +132,22 @@ export function startThumbs(scene, camera, engine) {
               });
               inst.material = multi ? ms : ms[0];
             } catch (e) {}
+            /* b1020: ميش الـGLB جاي جوّه root node في الحاوية (ليه تحويل)، فبعد ما
+               نفصله موضعه المحلي بيفضل نسبة للأب — كان بيقع على بعد عشرات الأمتار
+               بره الاستوديو والعربية مش بتترسم. بنقيس الصندوق **العالمي** بعد الفصل
+               ونوسّط العربية على نقطة الأصل. */
+            inst.computeWorldMatrix(true);
+            const wb = inst.getBoundingInfo().boundingBox;
+            const wc = wb.center.clone();
+            inst.position.subtractInPlace(wc);
+            inst.computeWorldMatrix(true);
             const bb = inst.getBoundingInfo().boundingBox;
             const len = Math.max(0.001, bb.maximum.z - bb.minimum.z);
             const k = (spec.L || 4.2) / len;
             inst.scaling.set(k, k, k);
-            inst.position.set(0, STUDIO_Y - bb.minimum.y * k, 0);
+            inst.computeWorldMatrix(true);
+            const bb2 = inst.getBoundingInfo().boundingBox;
+            inst.position.y += (STUDIO_Y - bb2.minimum.y);
             root = [inst]; src = 'glb:' + slug;
           }
         } catch (e) { console.warn('[THUMB] glb fallback', id, e && e.message); }
