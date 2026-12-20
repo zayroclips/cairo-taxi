@@ -15,14 +15,16 @@ const STUDIO_Y = 1000;
 /* موديلات تكسترتها الأساسية ماجنتا (فحص بكسلات: >٥٠٪ ماجنتا في baseColorTexture).
    بنعرضها بلون مسطّح من جدول المعرض لحد ما فريق المركبات يبعت ملفات نضيفة. */
 const FLAT_COLOR = {
-  lada: 1, taxi: 1, polonez: 1, shahin: 1, ashrteen: 1, americani: 1, camry: 1, prem3: 1,
-  qerda: 1, ramses: 1, verna: 1, zalmoka: 1, microbus: 1, fiat: 1, truck: 1, tuktuk: 1, bus: 1, deliverybike: 1
+  /* b1033: lada/taxi/polonez/shashin/ashrteen اتصلحت تكسترتهم (بكسلات الماجنتا بقت لون الهيكل)
+     فبقوا بتكسترة كاملة. الباقى لسه ماجنتا. */
+  americani: 1, camry: 1, prem3: 1,
+  qerda: 1, ramses: 1, verna: 1, zalmoka: 1, microbus: 1, truck: 1, tuktuk: 1, bus: 1, deliverybike: 1
 };
 const GLB_SLUG = {
   lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
   qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
   camry: 'camry', shahreen: 'fiat', taxi: 'taxi',
-  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham'
+  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985'
 };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
 
