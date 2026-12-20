@@ -126,16 +126,8 @@ export function startThumbs(scene, camera, engine) {
             raw.sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0));
             const inst = raw[0].clone('thumbGLB:' + id, null, true);
             inst.parent = null; inst.isVisible = true; inst.isPickable = false;
-            try {
-              const multi = Array.isArray(inst.material);
-              const ms = (multi ? inst.material : [inst.material]).map((mm) => {
-                if (!mm) return mm;
-                const c2 = mm.clone ? mm.clone('thumbMat:' + id) : mm;
-                c2.backFaceCulling = false;
-                return c2;
-              });
-              inst.material = multi ? ms : ms[0];
-            } catch (e) {}
+            /* b1023: نسخ المادة كان بيضيّع التكستشر (العربية بتطلع ماجنتا). بنسيب
+               مادة الـGLB الأصلية زي ما هي — الشكل بيرندر صح بيها. */
             /* b1020: ميش الـGLB جاي جوّه root node في الحاوية (ليه تحويل)، فبعد ما
                نفصله موضعه المحلي بيفضل نسبة للأب — كان بيقع على بعد عشرات الأمتار
                بره الاستوديو والعربية مش بتترسم. بنقيس الصندوق **العالمي** بعد الفصل
