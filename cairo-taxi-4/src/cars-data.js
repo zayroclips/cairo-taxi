@@ -2,6 +2,9 @@
 // b578: اتفصلت من cars-classic.js عشان شاشة الميتا (الجراج/المعرض) تقرا الأسعار
 // والأسماء من غير ما تسحب Babylon في الباندل الأولي.
 export const CLASSIC_CARS = [
+  { id: 'taxi', ar: 'تاكسي القاهرة', en: 'CAIRO TAXI', price: 0, rarity: 1, color: '#f2f2ee',
+    L: 4.56, W: 1.74, sill: 0.30, belt: 0.94, roofY: 1.52, hood: 1.24, deck: 1.02, wheelR: 0.31, wb: 2.62,
+    rear: 'trunk', power: 1.00, speed: 1.00, grip: 1.00 },
   { id: 'lada', ar: 'لادا 2107', en: 'Lada 2107', price: 0, rarity: 1, color: '#f4f4f0',
     L: 4.14, W: 1.62, sill: 0.30, belt: 0.92, roofY: 1.50, hood: 1.26, deck: 1.00, wheelR: 0.30, wb: 2.42,
     rear: 'trunk', power: 1.00, speed: 1.00, grip: 1.00 },

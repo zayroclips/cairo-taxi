@@ -406,7 +406,10 @@ export function createMeta(jobs, taxi, opts) {
 
   function showroom() {
     const s = state();
-    const cards = CLASSIC_CARS.slice().sort((a,b) => a.price-b.price).map((c) => {
+    /* b1025 (الإدارة): المعرض بيعرض ٨ عربيات بس — الباقي (٢٢) بيفضل في الزحمة.
+       القايمة في مكان واحد، وزيادة عربية = سطر واحد. */
+    const GALLERY = ['taxi', 'polonez', 'shahin', 'ashrteen', 'benz', 'bmw', 'mercedes1985', 'caterham'];
+    const cards = CLASSIC_CARS.filter((c) => GALLERY.includes(c.id)).sort((a,b) => a.price-b.price).map((c) => {
       const owned = !!s.owned[c.id];
       const driving = s.car === c.id;
       const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i < c.rarity ? 'on' : ''}"></i>`).join('');
