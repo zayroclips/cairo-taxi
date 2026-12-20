@@ -226,6 +226,22 @@ export class Taxi {
           const merged = Mesh.MergeMeshes([a1, a2], true, true, undefined, false, false);
           if (merged) { merged.name = 'taxiLamps'; merged.parent = root; merged.material = lm; merged.isPickable = false; }
         } catch (e) {}
+        /* b978 (الإدارة): شريط غامق رفيع على الإكصدام الخلفي. القياس أثبت إن «الرمادي»
+           اللي المالك شافه **مش رمادي في التكستشر** — ده البودي الأبيض وبيبان رمادي من
+           الإضاءة (سحبنا ٥١٠ رأس من مثلثات الإكصدام وقرينا الـUV: أصفر وأسود بس، مفيش
+           رمادي فاتح). فالحل ميش مش تكستشر: شريط ١٫٣٠ × ٠٫١٥ على وش المؤخرة عند y=٠٫٣٤
+           (الوش هناك على z = −٢٫١٣) — draw call +١، والـUV ما اتلمسش. */
+        try {
+          const bm2 = new StandardMaterial('taxiBumperTrimMat', scene);
+          bm2.diffuseColor = new Color3(0.075, 0.078, 0.085);
+          bm2.specularColor = new Color3(0.05, 0.05, 0.05);
+          const zFace = mn.z * (S.length / l);
+          const trim = MeshBuilder.CreateBox('taxiBumperTrim', { width: 1.30, height: 0.15, depth: 0.03 }, scene);
+          trim.parent = root;
+          trim.position.set(0, 0.34, zFace - 0.018);
+          trim.material = bm2;
+          trim.isPickable = false;
+        } catch (e) {}
         /* b965: الدهان كان بيبان بلاستيك مصبوب — roughness أعلى شوية وانعكاس بيئة أهدى. */
         try {
           const pm = base.material;
