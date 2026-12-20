@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1073';
+const BUILD = 'b1074';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -555,6 +555,62 @@ async function boot() {
           gp.material = gm; gp.isPickable = false; gp.receiveShadows = true;
           window.__ct4ShadowTest = () => ({ box: tb.position.asArray(), casters: shadowGen.getShadowMap().renderList.length });
         }
+      } catch (e) {}
+      /* b1074 (الإدارة): تشخيص الظل بالأرقام + إصلاح شامل بنداء واحد.
+         __ct4ShadowDiag()  -> كل الأرقام اللى الإدارة طلبتها
+         __ct4ShadowBrute() -> يجبر الخريطة تتحدث كل فريم، ويحط كل ميش كـcaster،
+                               ويعلّم كل المواد dirty. لو الظل ظهر بعدها يبقى
+                               المشكلة كانت فى التسجيل، ولو ما ظهرش يبقى فى النور. */
+      try {
+        const smap = () => (shadowGen && shadowGen.getShadowMap ? shadowGen.getShadowMap() : null);
+        window.__ct4ShadowDiag = () => {
+          const sm = smap();
+          let darkMats = 0, receivers = 0;
+          try {
+            for (const m of scene.meshes) {
+              if (!m || !m.receiveShadows) continue;
+              receivers++;
+              const mm = m.material;
+              if (mm && (mm.disableLighting || mm.unlit)) darkMats++;
+            }
+          } catch (e) {}
+          return {
+            hasGen: !!shadowGen,
+            refreshRate: sm ? sm.refreshRate : null,
+            renderList: sm && sm.renderList ? sm.renderList.length : null,
+            lightIsSun: !!(shadowGen && shadowGen.getLight && shadowGen.getLight() === sun),
+            mapSize: sm ? sm.getSize() : null,
+            filter: shadowGen ? shadowGen.filter : null,
+            sunShadowEnabled: sun ? sun.shadowEnabled : null,
+            shadowsEnabled: scene.shadowsEnabled,
+            sunPos: sun ? sun.position.asArray().map((v) => +v.toFixed(1)) : null,
+            sunDir: sun ? sun.direction.asArray().map((v) => +v.toFixed(2)) : null,
+            sunIntensity: sun ? sun.intensity : null,
+            ambIntensity: ambLight ? ambLight.intensity : null,
+            receivers,
+            receiversWithUnlitMaterial: darkMats,
+            ortho: sun ? [sun.orthoLeft, sun.orthoRight, sun.orthoTop, sun.orthoBottom] : null,
+            zRange: sun ? [sun.shadowMinZ, sun.shadowMaxZ] : null
+          };
+        };
+        window.__ct4ShadowBrute = () => {
+          const sm = smap();
+          let added = 0;
+          try {
+            if (sm) sm.refreshRate = 1;
+            if (sun) sun.shadowEnabled = true;
+            scene.shadowsEnabled = true;
+            for (const m of scene.meshes) {
+              try {
+                if (m && m.getTotalVertices && m.getTotalVertices() > 0 && shadowGen) { shadowGen.addShadowCaster(m, false); added++; }
+                if (m && m.getClassName && m.getClassName() === 'InstancedMesh' && m.sourceMesh) m.sourceMesh.receiveShadows = true;
+                else if (m) m.receiveShadows = true;
+              } catch (e) {}
+            }
+            for (const mm of scene.materials) { try { if (mm.unfreeze) mm.unfreeze(); if (mm.markAsDirty) mm.markAsDirty(1); } catch (e) {} }
+          } catch (e) {}
+          return { added, renderList: sm && sm.renderList ? sm.renderList.length : null, refreshRate: sm ? sm.refreshRate : null };
+        };
       } catch (e) {}
       /* b1073 (الإدارة): الهوك اللى مينا بيناديه من الكونسول — مفيش URL ولا timing. */
       try {
@@ -3778,7 +3834,7 @@ function applyPerfLevel(n) {
         const heavy = perfLevel >= 2;
         shadowGen.filteringQuality = heavy ? 0 : 1;
         const sm = shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
-        if (sm) sm.refreshRate = heavy ? 2 : 1;
+        if (sm) sm.refreshRate = 1;   // b1074: مفيش تعطيل لتحديث الخريطة — كانت ٢ على المستويات التقيلة
       }
     } catch (e) {}
   } catch (e) {}
