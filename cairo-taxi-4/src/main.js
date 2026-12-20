@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1014';
+const BUILD = 'b1015';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -450,6 +450,8 @@ async function boot() {
   skyMat.fogEnabled = false;
   skyMat.fogEnabled = false;
   skyDome.material = skyMat; skyDome.isPickable = false; skyDome.infiniteDistance = true;
+  /* b1015: القبة مبتكتبش عمق — أي حاجة بعدها (مبانٍ/مرور) بترسم فوقها مهما كان بعدها. */
+  try { skyMat.disableDepthWrite = true; skyDome.renderingGroupId = 0; } catch (e) {}
   _mark('sky');
 
   sun = new DirectionalLight('sun', TOD[timeKey].sunDir.clone(), scene);
@@ -3996,7 +3998,7 @@ function loop() {
      على ٨٢٪ من مدى الكاميرا، فالتدرّج والشمس والسحاب بقوا جوه المدى. */
   try {
     if (skyDome && cam) {
-      const want = Math.max(0.05, (cam.maxZ * 0.82) / 700);
+      const want = Math.max(0.05, (cam.maxZ * 0.985) / 700);   // b1015: تلامس الـfar plane بدل ما تقصّ مبانٍ بين ١٦٤ و٢٠٠ م
       if (Math.abs(skyDome.scaling.x - want) > 0.002) skyDome.scaling.set(want, want, want);
     }
   } catch (e) {}
