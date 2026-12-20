@@ -585,7 +585,12 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       /* b920 (مينا): كانت الميش بتتشال بالـculling والكوليدر بيفضل في الفيزيا —
          عربية مش باينة على الشاشة وبتخبط فيها. الكوليدر بقى بيتشال مع الميش،
          وبيرجع معاها (وبنعيد تحريكه لنفس مكان الميش قبل ما يتفعّل). */
-      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode)c.trimNode.setEnabled(visible);}
+      /* b1054 (الإدارة ٢٠/١٢ ٥:٠١ظ): «عربية حمرا فى الشارع سقفها أبيض».
+         السبب: ميش الـtrim الإجرائى (السقف/الشبكة) بيتقفل مرة واحدة لما الـGLB يتركب،
+         بس لوب الـculling ده كان بيرجّعه مفتوح تانى أول ما العربية تظهر → سقف أبيض فوق بودى أحمر.
+         دلوقتى لو الموديل بقى GLB، الـtrim بيفضل مقفول. */
+      const _isGlb = !!(models[c.model] && models[c.model].glb);
+      if(c.visible!==visible){c.visible=visible;c.node.setEnabled(visible);if(c.trimNode&&!_isGlb)c.trimNode.setEnabled(visible);}
       /* b921 (مينا): الكوليدر بيتبع **حالة الميش الفعلية** كل فريم — مش بس لحظة التغيير.
          كده لو الميش اتقفلت من أي مسار تاني، الكوليدر بيتقفل معاها في نفس الفريم. */
       if (c.rb) {
