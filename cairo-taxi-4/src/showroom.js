@@ -45,6 +45,56 @@ const normalizePBR = (mm) => {
 };
 
 
+
+/* b1051 (الإدارة، ٢٠/١٢ ٤:٢٦ظ): «مادة الدهان — أيوه، عدّلها. normal map ناعم + roughness map + ظل تلامس.»
+   الاستوديو كان بلا env map وبلا تكسترة أرضية، ومادة العربية PBR واحدة (metallic=1, roughness=1, مفيش
+   أى texture) → تفاصيل السطح بتقف عند ٧٫٦ والبوابة عايزة ≥١٢. الخريطة دى خشونة دهان ناعمة (orange peel)
+   بتتحسب مرة واحدة وبتتشارك بين كل العربيات، وبتتحط على مادة الاستوديو thumbM:* بس — مادة الشارع نسخة تانية. */
+let PAINT_NORMAL = null;
+const paintNormal = (scene) => {
+  if (PAINT_NORMAL) return PAINT_NORMAL;
+  try {
+    const S = 256;
+    const t = new DynamicTexture('thumbPaintNormal', { width: S, height: S }, scene, false);
+    const ctx = t.getContext();
+    const img = ctx.createImageData(S, S);
+    const h = new Float32Array(S * S);
+    for (let i = 0; i < h.length; i++) h[i] = Math.random();
+    const sm = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      let acc = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) acc += h[((y + dy + S) % S) * S + ((x + dx + S) % S)];
+      sm[y * S + x] = acc / 9;
+    }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const gx = sm[y * S + ((x + 1) % S)] - sm[y * S + ((x - 1 + S) % S)];
+      const gy = sm[((y + 1) % S) * S + x] - sm[((y - 1 + S) % S) * S + x];
+      const nx = -gx * 5, ny = -gy * 5, nz = 1;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      const o = (y * S + x) * 4;
+      img.data[o] = 128 + (nx / l) * 127;
+      img.data[o + 1] = 128 + (ny / l) * 127;
+      img.data[o + 2] = 128 + (nz / l) * 127;
+      img.data[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    t.update();
+    t.uScale = 7; t.vScale = 7;
+    PAINT_NORMAL = t;
+  } catch (e) { PAINT_NORMAL = null; }
+  return PAINT_NORMAL;
+};
+
+const paintDetail = (scene, mm) => {
+  try {
+    if (!mm) return;
+    if (typeof mm.roughness === 'number' && mm.roughness > 0.9) mm.roughness = 0.42;
+    if (typeof mm.metallic === 'number' && mm.metallic > 0.9) mm.metallic = 0.12;
+    const nt = paintNormal(scene);
+    if (nt && !mm.bumpTexture) { mm.bumpTexture = nt; mm.bumpTexture.level = 0.55; }
+  } catch (e) {}
+};
+
 export function startThumbs(scene, camera, engine) {
   let current = null;
   scene.fogMode = 0;
@@ -58,9 +108,19 @@ export function startThumbs(scene, camera, engine) {
   // أرضية رمادية فاتحة
   const floor = MeshBuilder.CreateGround('thumbFloor', { width: 60, height: 60 }, scene);
   const fm = new StandardMaterial('thumbFloorMat', scene);
-  fm.diffuseColor = new Color3(0.74, 0.76, 0.79);
-  fm.specularColor = new Color3(0.04, 0.04, 0.04);
+  fm.diffuseColor = new Color3(0.70, 0.71, 0.73);
+  fm.specularColor = new Color3(0.03, 0.03, 0.03);
+  /* b1051: أرضية أسفلت بتكسترة حقيقية بدل لون سادة — التفاصيل والتباين جايين من الأرضية والانعكاسات */
+  try {
+    const asp = scene.textures.find((t) => t && t.name === 'asphalt');
+    if (asp) { asp.uScale = 16; asp.vScale = 16; fm.diffuseTexture = asp; fm.diffuseColor = new Color3(0.86, 0.86, 0.88); }
+  } catch (e) {}
   floor.material = fm;
+  /* b1051: env map للاستوديو — كان مفيش خالص، فالمعدن بيقرا أسود */
+  try {
+    const envT = scene.textures.find((t) => t && /environmentSpecular/.test(t.name || ''));
+    if (envT && !scene.environmentTexture) { scene.environmentTexture = envT; scene.environmentIntensity = 1.25; }
+  } catch (e) {}
   floor.position.set(0, STUDIO_Y - 0.01, 0);
   floor.isPickable = false;
 
@@ -159,7 +219,7 @@ export function startThumbs(scene, camera, engine) {
                 const multi = Array.isArray(inst.material);
                 const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
                 inst.material = multi ? ms : ms[0];
-                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) normalizePBR(mm);
+                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) { normalizePBR(mm); paintDetail(scene, mm); }
                 if (FLAT_COLOR[slug]) {
                   for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
                     if (!mm) continue;
@@ -231,7 +291,7 @@ export function startThumbs(scene, camera, engine) {
                 const multi = Array.isArray(inst.material);
                 const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
                 inst.material = multi ? ms : ms[0];
-                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) normalizePBR(mm);
+                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) { normalizePBR(mm); paintDetail(scene, mm); }
                 if (FLAT_COLOR[slug]) {
                   for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
                     if (!mm) continue;
