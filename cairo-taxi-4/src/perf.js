@@ -123,7 +123,9 @@ export function createPerfProbe(opts = {}) {
         'render p95 ' + rd.p95 + ' max ' + rd.max + '  | physics p95 ' + ph.p95 + ' max ' + ph.max + '\n' +
         'meshes ' + r.scene.active + '/' + r.scene.meshes + '  mat ' + r.scene.materials + '  lights ' + r.scene.lights + ' spot ' + r.scene.spots + '  tex ' + r.scene.textures + '\n' +
         'cpu ' + (r.systems || []).slice(0, 4).map((x) => x[0] + ' ' + x[1]).join(' | ') + (r.heapMb !== null ? '  heap ' + r.heapMb + 'MB' : '') + '\n' +
-        'longtaskPlay ' + r.playTasks.count + ' (' + Math.round(r.playTasks.totalMs) + 'ms)  load ' + r.longTasks.count + ' (' + Math.round(r.longTasks.totalMs) + 'ms)  dpr ' + r.dpr + ' ' + r.screen[0] + 'x' + r.screen[1] + '\n' +
+        /* b1008 (الإدارة): السطر كان `longtaskPlay N (Xms) load M (Yms)` — المالك بيصوّر
+           الـHUD فمحتاج الرقمين بثواني مقروءة وباسم واضح: play (بعد الجاهزية) وload (البوت). */
+        'play ' + r.playTasks.count + ' (' + (r.playTasks.totalMs / 1000).toFixed(1) + 's)  load ' + r.longTasks.count + ' (' + (r.longTasks.totalMs / 1000).toFixed(1) + 's)  dpr ' + r.dpr + ' ' + r.screen[0] + 'x' + r.screen[1] + '\n' +
         'gl ' + (r.gl || '?') + (last ? '\nTIER ' + last.from + '->' + last.to + ' @' + (last.at / 1000).toFixed(1) + 's ' + last.why : '');
     } catch (e) {}
   }
