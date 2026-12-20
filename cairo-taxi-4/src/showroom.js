@@ -132,7 +132,7 @@ export function startThumbs(scene, camera, engine) {
                **بتكستراتها** (clone(name, true)) فالنسخة بتملك تكسترتها. */
             try {
               const multi = Array.isArray(inst.material);
-              const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, true) : mm));
+              const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
               inst.material = multi ? ms : ms[0];
               /* b1027: الـsubMesh بعد النسخ بيبقى من غير مادة (mat:false) وBabylon
                  بيرسمه بمادة «مفقودة» = ماجنتا. بنربط المادة لكل subMesh صريح. */
