@@ -27,6 +27,22 @@ const GLB_SLUG = {
   benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985'
 };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
+/* b1035: ملفات فريق المركبات بتصدّر metallicFactor=1.0 مع metallicRoughnessTexture
+   حمرا (المعدن=1 والعجلة=0) — من غير env map المعدن الكامل بيطلع أزرق/كروم ومش لون
+   العربية. بنهدّى المعدن ونرفع الخشونة لأي مادة جاية كده. */
+const normalizePBR = (mm) => {
+  try {
+    if (!mm) return;
+    /* ملفات v2 عندها metallicRoughnessTexture سليمة (أخضر=140 → خشونة ٠٫٥٥) فبنسيبها.
+       بنهدّى المعدن/نرفع الخشونة بس لو مفيش خريطة، أو لو المادة جاية كروم (خشونة قريبة من صفر)
+       لأن المعدن الناعم من غير env map بيقرا لون خلفية المشهد (أزرق) مش لون العربية. */
+    if (!mm.metallicTexture) {
+      if (typeof mm.metallic === 'number' && mm.metallic > 0.85) mm.metallic = 0.10;
+      if (typeof mm.roughness === 'number' && mm.roughness < 0.35) mm.roughness = 0.62;
+    }
+  } catch (e) {}
+};
+
 
 export function startThumbs(scene, camera, engine) {
   let current = null;
@@ -129,49 +145,50 @@ export function startThumbs(scene, camera, engine) {
           const c = await loadGLB(scene, modelUrl(slug + '-lod.glb'));
           const raw = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
           if (raw.length) {
-            /* b1019: اللحم بـmultiMaterial كان بيرجّع ميش بيتقفل (وجهه للداخل) — العربية
-               كانت بتترسم غير مرئية. بناخد أكبر ميش فرعي زي ما هو، وبندير الـbackface
-               culling على مواد النسخة (مش على الأصل المشترك). */
-            raw.sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0));
-            const inst = raw[0].clone('thumbGLB:' + id, null, true);
-            inst.parent = null; inst.isVisible = true; inst.isPickable = false;
-            /* b1026: الماجنتا سببها إن المادة المنسوخة بتشاور على تكسترة الحاوية،
-               ولما الحاوية بتتنضّف التكسترة بتروح → ماجنتا. بنعمل clone للمادة
-               **بتكستراتها** (clone(name, true)) فالنسخة بتملك تكسترتها. */
-            try {
-              const multi = Array.isArray(inst.material);
-              const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
-              inst.material = multi ? ms : ms[0];
-              if (FLAT_COLOR[slug]) {
-                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
-                  if (!mm) continue;
-                  mm.albedoTexture = null;
-                  if (mm.albedoColor) mm.albedoColor = Color3.FromHexString(spec.color || '#e9e7e0');
+            /* b1036 (الإدارة): الموديلات المسلّمة بتيجي **٥ ميشات** (بودي + إزاز + عجل + فوانيس)،
+               والكود من b1019 كان بياخد أكبر ميش بس → العربية كانت بتظهر قشرة فاضية من غير
+               إزاز ولا فوانيس ولا عجل، وده اللى المالك شافه «كرتونى». بنجمع كل الأجزاء. */
+            const parts = [];
+            for (const srcMesh of raw) {
+              const inst = srcMesh.clone('thumbGLB:' + id + ':' + parts.length, null, true);
+              inst.parent = null; inst.isVisible = true; inst.isPickable = false;
+              try {
+                const multi = Array.isArray(inst.material);
+                const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
+                inst.material = multi ? ms : ms[0];
+                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) normalizePBR(mm);
+                if (FLAT_COLOR[slug]) {
+                  for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
+                    if (!mm) continue;
+                    mm.albedoTexture = null;
+                    if (mm.albedoColor) mm.albedoColor = Color3.FromHexString(spec.color || '#e9e7e0');
+                  }
                 }
+                for (const sm of (inst.subMeshes || [])) sm.material = inst.material;
+              } catch (e) {}
+              parts.push(inst);
+            }
+            /* قياس المجموع مرة واحدة: توسيط، تحجيم لطول العربية، ورصّ العجل على الأرض */
+            const bounds = () => {
+              let mn = null, mx = null;
+              for (const p2 of parts) {
+                p2.computeWorldMatrix(true);
+                const bb = p2.getBoundingInfo().boundingBox;
+                if (!mn) { mn = bb.minimumWorld.clone(); mx = bb.maximumWorld.clone(); }
+                else { mn = Vector3.Minimize(mn, bb.minimumWorld); mx = Vector3.Maximize(mx, bb.maximumWorld); }
               }
-              /* b1027: الـsubMesh بعد النسخ بيبقى من غير مادة (mat:false) وBabylon
-                 بيرسمه بمادة «مفقودة» = ماجنتا. بنربط المادة لكل subMesh صريح. */
-              for (const sm of (inst.subMeshes || [])) sm.material = inst.material;
-            } catch (e) {}
-            /* b1020: ميش الـGLB جاي جوّه root node في الحاوية (ليه تحويل)، فبعد ما
-               نفصله موضعه المحلي بيفضل نسبة للأب — كان بيقع على بعد عشرات الأمتار
-               بره الاستوديو والعربية مش بتترسم. بنقيس الصندوق **العالمي** بعد الفصل
-               ونوسّط العربية على نقطة الأصل. */
-            inst.computeWorldMatrix(true);
-            const wb = inst.getBoundingInfo().boundingBox;
-            const wc = wb.center.clone();
-            inst.position.subtractInPlace(wc);
-            inst.computeWorldMatrix(true);
-            const bb = inst.getBoundingInfo().boundingBox;
-            const len = Math.max(0.001, bb.maximum.z - bb.minimum.z);
+              return { mn, mx };
+            };
+            let b0 = bounds();
+            const ctr = b0.mn.add(b0.mx).scale(0.5);
+            for (const p2 of parts) p2.position.subtractInPlace(ctr);
+            const len = Math.max(0.001, b0.mx.z - b0.mn.z);
             const k = (spec.L || 4.2) / len;
-            inst.scaling.set(k, k, k);
-            inst.computeWorldMatrix(true);
-            const bb2 = inst.getBoundingInfo().boundingBox;
-            /* b1022: العجل لازم يلمس أرضية الاستوديو — بنحسب من الصندوق العالمي
-               بعد التحجيم، مش من صندوق محلي. */
-            inst.position.y += (STUDIO_Y + 0.02 - bb2.minimumWorld.y);
-            root = [inst]; src = 'glb:' + slug;
+            for (const p2 of parts) p2.scaling.set(k, k, k);
+            const b1 = bounds();
+            const dy = STUDIO_Y + 0.02 - b1.mn.y;
+            for (const p2 of parts) p2.position.y += dy;
+            root = parts; src = 'glb:' + slug;
           }
         } catch (e) { console.warn('[THUMB] glb fallback', id, e && e.message); }
       }
@@ -211,6 +228,7 @@ export function startThumbs(scene, camera, engine) {
                 const multi = Array.isArray(inst.material);
                 const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
                 inst.material = multi ? ms : ms[0];
+                for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) normalizePBR(mm);
                 if (FLAT_COLOR[slug]) {
                   for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
                     if (!mm) continue;
