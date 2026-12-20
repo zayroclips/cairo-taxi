@@ -12,7 +12,11 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 const STUDIO_Y = 1000;
 /* موديلات glTF المسلّمة من فريق المركبات — بتتغطى على الموديل الإجرائي لما موجودة */
-const GLB_SLUG = { lada: 'lada', shahreen: 'fiat', taxi: 'taxi', polonez: null, ashrteen: null, qerda: null, shahin: null, ramses: null, zalmoka: null };
+const GLB_SLUG = {
+  lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
+  qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
+  camry: 'camry', shahreen: 'fiat', taxi: 'taxi'
+};
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
 
 export function startThumbs(scene, camera, engine) {
