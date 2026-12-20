@@ -1,0 +1,228 @@
+/* b1065 (الإدارة/فريق المدينة): تركيب أصول المدينة الحقيقية (GLB) جوه البيلد.
+   قبل كده الـ٣٦ ملف كانوا على السيرفر بس مفيش سطر كود بيطلبهم، فالمدينة كلها
+   كانت مولّدة بالكود. الملف ده بيحمّلهم ويحطهم على شبكة المدينة:
+
+   - العمارات (٢٢ نوع facade_*) بتحل محل مبانى الـarchetype فى الخانات اللى
+     على الشارع مباشرة (السلبك بيقول للـinstaller فين الخط وفين الاتجاه).
+     كل نوع بيتحول لـthin instances — ٢٢ نوع × ٢ ميش = ٤٤ draw call للمدينة كلها.
+   - النخل الجديد (palm_tall / palm_stout) على الكورنيش.
+   - البروبس (عمود نور · دكة · أصيص · كشك) على الأرصفة.
+   - الهورايزون (حلقة + مبانى بعيدة) عند أصل المدينة.
+
+   كل حاجة بتتحمّل بعد اللعب (مش بتوقف الإقلاع)، ولو ملف مانزلش بنكمل من غيره. */
+import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
+import { loadGLB } from './glb-cache.js';
+import { modelUrl } from './character-asset.js';
+
+const FACADES = [
+  'facade_01', 'facade_01b', 'facade_02', 'facade_03', 'facade_03b', 'facade_04',
+  'facade_05', 'facade_05b', 'facade_06', 'facade_07', 'facade_07b', 'facade_08',
+  'facade_09', 'facade_09b', 'facade_10', 'facade_10b', 'facade_11', 'facade_12',
+  'facade_13', 'facade_14', 'facade_15', 'facade_16'
+];
+const HORIZON = ['horizon_ring', 'horizon_buildings'];
+const PALMS = ['palm_tall', 'palm_stout'];
+const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk'];
+
+function hash32(n) {
+  let x = n | 0;
+  x = (x ^ 61) ^ (x >>> 16); x = (x + (x << 3)) | 0;
+  x ^= x >>> 4; x = Math.imul(x, 0x27d4eb2d); x ^= x >>> 15;
+  return (x >>> 0) / 4294967296;
+}
+
+/* بياخد حاوية GLB ويطلع منها: ميشات صالحة + مقاسها الحقيقى + أدنى نقطة (عشان
+   المبنى يقف على الأرض بالظبط مش يغرق ولا يطير). */
+function measure(container) {
+  const parts = (container.meshes || []).filter((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
+  let minx = 1e9, maxx = -1e9, miny = 1e9, minz = 1e9, maxz = -1e9;
+  for (const m of parts) {
+    try {
+      m.computeWorldMatrix(true);
+      const bb = m.getBoundingInfo().boundingBox;
+      minx = Math.min(minx, bb.minimumWorld.x); maxx = Math.max(maxx, bb.maximumWorld.x);
+      miny = Math.min(miny, bb.minimumWorld.y);
+      minz = Math.min(minz, bb.minimumWorld.z); maxz = Math.max(maxz, bb.maximumWorld.z);
+    } catch (e) {}
+  }
+  if (!parts.length || minx > maxx) return null;
+  return { parts, width: maxx - minx, depth: maxz - minz, height: -miny + 0, minY: miny };
+}
+
+/* كل ميش بيتحوّل لـthin instances بنفس مصفوفات النسخ. الميش نفسه بيتشال من
+   تحت جذر الحاوية وبيتصفّر تحويله، فالمصفوفة اللى بنبعتها هى المكان النهائى. */
+function thinInstances(scene, root, mesh, matrices, name) {
+  try {
+    mesh.parent = null;
+    mesh.position.setAll(0);
+    if (mesh.rotationQuaternion) mesh.rotationQuaternion = Quaternion.Identity();
+    else mesh.rotation.setAll(0);
+    mesh.scaling.setAll(1);
+    mesh.name = name;
+    const buf = new Float32Array(matrices.length * 16);
+    for (let i = 0; i < matrices.length; i++) matrices[i].copyToArray(buf, i * 16);
+    mesh.thinInstanceSetBuffer('matrix', buf, 16, false);
+    mesh.thinInstanceRefreshBoundingInfo();
+    mesh.isPickable = false;
+    mesh.parent = root;
+    mesh.setEnabled(true);
+    return true;
+  } catch (e) { return false; }
+}
+
+export function installCityAssets(scene, root, opts) {
+  const slots = (opts && opts.slots) || [];
+  const mobile = !!(opts && opts.mobile);
+  const shadowCasters = (opts && opts.shadowCasters) || [];
+  const counts = { facades: 0, facadeTypes: 0, palms: 0, props: 0, horizon: 0, failed: [] };
+  const jobs = [];
+
+  /* ---------- ١) العمارات ---------- */
+  jobs.push((async () => {
+    const loaded = [];
+    for (let i = 0; i < FACADES.length; i++) {
+      try {
+        const c = await loadGLB(scene, modelUrl(FACADES[i] + '.glb'));
+        const m = measure(c);
+        if (!m || !(m.width > 1)) { counts.failed.push(FACADES[i]); continue; }
+        loaded.push({ name: FACADES[i], ...m });
+      } catch (e) { counts.failed.push(FACADES[i]); }
+    }
+    counts.facadeTypes = loaded.length;
+    if (!loaded.length || !slots.length) return;
+    /* كل سلوت: خط على الشارع بطول معيّن + اتجاه للخارج. بنمشى على الخط ونحط
+       واجهات بعرضها الحقيقى لحد ما الطول يخلص. */
+    const perType = new Map();
+    let placed = 0;
+    const cap = mobile ? 130 : 260;
+    for (let s = 0; s < slots.length && placed < cap; s++) {
+      const sl = slots[s];
+      const dx = sl.bx - sl.ax, dz = sl.bz - sl.az;
+      const len = Math.hypot(dx, dz);
+      if (!(len > 4)) continue;
+      const ux = dx / len, uz = dz / len;
+      const yaw = Math.atan2(sl.nx, sl.nz);   // الواجهة الأمامية +z محليًا
+      let cursor = 0;
+      let guard = 0;
+      while (cursor < len - 3.5 && placed < cap && guard++ < 24) {
+        const f = loaded[(Math.floor(hash32(s * 977 + guard * 131) * loaded.length)) % loaded.length];
+        if (!f || f.width > len - cursor) { if (f && f.width > len) break; guard++; if (guard > 24) break; continue; }
+        const t = cursor + f.width / 2;
+        const pos = new Vector3(sl.ax + ux * t, -f.minY, sl.az + uz * t);
+        const mtx = Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0), pos);
+        if (!perType.has(f.name)) perType.set(f.name, []);
+        perType.get(f.name).push(mtx);
+        cursor += f.width + 0.15;
+        placed++;
+      }
+    }
+    for (const f of loaded) {
+      const mats = perType.get(f.name);
+      if (!mats || !mats.length) { for (const p of f.parts) { try { p.setEnabled(false); } catch (e) {} } continue; }
+      for (let k = 0; k < f.parts.length; k++) {
+        if (thinInstances(scene, root, f.parts[k], mats, f.name + '_' + k)) {
+          if (!mobile) shadowCasters.push(f.parts[k]);
+        }
+      }
+    }
+    counts.facades = placed;
+  })());
+
+  /* ---------- ٢) الهورايزون ---------- */
+  jobs.push((async () => {
+    for (const name of HORIZON) {
+      try {
+        const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        const m = measure(c);
+        if (!m) continue;
+        for (const p of m.parts) {
+          try {
+            p.parent = null; p.isPickable = false; p.parent = root;
+            p.position.y -= m.minY;
+            p.setEnabled(true);
+          } catch (e) {}
+        }
+        counts.horizon++;
+      } catch (e) { counts.failed.push(name); }
+    }
+  })());
+
+  /* ---------- ٣) النخل على الكورنيش ---------- */
+  jobs.push((async () => {
+    const mats = { palm_tall: [], palm_stout: [] };
+    const cx = -450;           // أول شارع طول (كورنيش النيل) من شبكة المدينة
+    for (let z = -400; z <= 400; z += 20) {
+      for (const side of [-14.5, 14.5]) {
+        const mtx = Matrix.Compose(new Vector3(1, 1, 1),
+          Quaternion.RotationYawPitchRoll(hash32(z * 31 + side) * 6.28, 0, 0),
+          new Vector3(cx + side, 0, z));
+        const k = hash32(z * 17 + side * 3) < 0.5 ? 'palm_tall' : 'palm_stout';
+        mats[k].push(mtx);
+      }
+    }
+    for (const name of PALMS) {
+      if (!mats[name].length) continue;
+      try {
+        const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        const m = measure(c);
+        if (!m) continue;
+        const shifted = mats[name].map((mm) => {
+          const out = mm.clone();
+          out.setTranslationFromFloats(out.m[12], -m.minY, out.m[14]);
+          return out;
+        });
+        for (let k = 0; k < m.parts.length; k++) {
+          if (thinInstances(scene, root, m.parts[k], shifted, name + '_' + k)) counts.palms += shifted.length;
+        }
+      } catch (e) { counts.failed.push(name); }
+    }
+  })());
+
+  /* ---------- ٤) البروبس على الأرصفة ---------- */
+  jobs.push((async () => {
+    const spots = { prop_lamppost: [], prop_bench: [], prop_planter: [], prop_kiosk: [] };
+    /* أعمدة النور على الشوارع الرئيسية (نفس محاور mainWalks فى city.js) */
+    for (let s = -240; s <= 240; s += 36) {
+      for (const off of [13.6, -13.6]) {
+        spots.prop_lamppost.push([off, s, 0]);
+        spots.prop_lamppost.push([s, off, 0]);
+      }
+    }
+    /* دكات وأصاصيص وأكشاك حوالين وسط البلد (أول ٢٤٠ م حوالين الصفر) */
+    for (let n = 0; n < 40; n++) {
+      const a = hash32(n * 7919), b = hash32(n * 104729);
+      const x = (a * 2 - 1) * 220, z = (b * 2 - 1) * 220;
+      if (Math.abs(x % 90) < 6 || Math.abs(z % 90) < 6) continue;   // مش على تقاطع
+      const kind = n % 3 === 0 ? 'prop_kiosk' : (n % 3 === 1 ? 'prop_bench' : 'prop_planter');
+      spots[kind].push([x, z, hash32(n * 31) * 6.28]);
+    }
+    for (const name of PROPS) {
+      const list = spots[name];
+      if (!list || !list.length) continue;
+      try {
+        const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        const m = measure(c);
+        if (!m) continue;
+        const mm = list.map(([x, z, yaw]) => Matrix.Compose(new Vector3(1, 1, 1),
+          Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(x, -m.minY, z)));
+        for (let k = 0; k < m.parts.length; k++) {
+          if (thinInstances(scene, root, m.parts[k], mm, name + '_' + k)) counts.props += mm.length;
+        }
+      } catch (e) { counts.failed.push(name); }
+    }
+  })());
+
+  const done = Promise.all(jobs).then(() => {
+    try {
+      window.__ct4CityAssets = counts;
+      console.log('[ct4] city assets: facades ' + counts.facades + ' (' + counts.facadeTypes + ' types) · palms '
+        + counts.palms + ' · props ' + counts.props + ' · horizon ' + counts.horizon
+        + (counts.failed.length ? ' · failed ' + counts.failed.join(',') : ''));
+    } catch (e) {}
+    return counts;
+  }).catch((e) => {
+    try { console.warn('[ct4] city assets failed:', e && e.message); } catch (x) {}
+    return counts;
+  });
+  return { counts, done };
+}

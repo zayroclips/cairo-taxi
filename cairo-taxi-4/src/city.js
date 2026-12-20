@@ -13,6 +13,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { asphaltTex, concreteTex, facadeTex, shopSignAtlasTex, billboardTex, museumTex, egyptFlagTex, kioskTex, kerbTex, streetPlateAtlasTex, shopSignTex, streetPavementTex, streetShopWindows, lineWearTex } from './tex.js';
+import { installCityAssets } from './city-assets.js';
 
 // ---------- الشبكة ----------
 export const GRID = { n: 11, sp: 90, g0: -450, edge: 470 };
@@ -906,6 +907,8 @@ export function buildCity(scene, q, opts = {}) {
     for (let k = 0; k < pool.length; k++) { r -= w[k]; if (r <= 0) return pool[k]; }
     return pool[0];
   };
+  /* b1065: خانات على الشارع مباشرة بتتحول لعمارات GLB حقيقية من حزمة المدينة. */
+  const facadeSlots = [];
   for (let i = 0; i < 10; i++) {
     for (let j = 0; j < 10; j++) {
       if (blockSkip(i, j)) continue;
@@ -918,6 +921,18 @@ export function buildCity(scene, q, opts = {}) {
       for (let c = 0; c < cols; c++) {
         for (let r2 = 0; r2 < rows; r2++) {
           const cx = x0 + (c + 0.5) * cw, cz = z0 + (r2 + 0.5) * cd;
+          const onEdge = (c === 0 || c === cols - 1 || r2 === 0 || r2 === rows - 1);
+          if (onEdge && (((i * 73856093) ^ (j * 19349663) ^ (c * 83492791) ^ ((r2 + 1) * 2654435761)) >>> 0) / 4294967296 < 0.22) {
+            const hw = cw / 2, hd = cd / 2;
+            let sa, saz, sb, sbz, snx, snz;
+            if (c === 0) { sa = cx - hw; saz = cz - hd; sb = cx - hw; sbz = cz + hd; snx = -1; snz = 0; }
+            else if (c === cols - 1) { sa = cx + hw; saz = cz - hd; sb = cx + hw; sbz = cz + hd; snx = 1; snz = 0; }
+            else if (r2 === 0) { sa = cx - hw; saz = cz - hd; sb = cx + hw; sbz = cz - hd; snx = 0; snz = -1; }
+            else { sa = cx - hw; saz = cz + hd; sb = cx + hw; sbz = cz + hd; snx = 0; snz = 1; }
+            facadeSlots.push({ ax: sa, az: saz, bx: sb, bz: sbz, nx: snx, nz: snz });
+            bCount++;
+            continue;
+          }
           const a = pickArch(cw, cd, cx, cz);
           const rot = rand() < 0.5;
           const gap = 1.1;
@@ -1337,6 +1352,13 @@ export function buildCity(scene, q, opts = {}) {
   posterPosts.material=mat('posterSteel',scene,null,{color:'#263039',metallic:0.43});
   wallMesh('cornichePosters',panels,posterMat,scene,root);
 
+  /* b1065: تركيب أصول المدينة الحقيقية — عمارات GLB + نخل + بروبس + هورايزون.
+     بيشتغل بعد الإقلاع (promises) فمش بيأخّر اللعب، ولو ملف مانزلش بنكمل من غيره. */
+  let cityAssets = null;
+  try {
+    cityAssets = installCityAssets(scene, root, { slots: facadeSlots, mobile, shadowCasters });
+  } catch (e) { try { console.warn('city assets', e && e.message); } catch (x) {} }
+
   return {
     root, staticMeshes: [ground, roads, marks], signMats, glowMeshes, shadowCasters, trafficLights,
     grassMat, groundMat, paveMat, roadMat, lamps: [], BLOCKS, colliders, palms,
@@ -1356,6 +1378,7 @@ export function buildCity(scene, q, opts = {}) {
       // (كانت المسارات كلها حوالين بلوكات فرعية، فالشوارع الرئيسية كانت فاضية من المشاة)
       ...mainWalks
     ],
-    stats: { blocks: BLOCKS.length, buildings: bCount, shops: shopN, archetypes: ARCH.length }
+    assets: cityAssets,
+    stats: { blocks: BLOCKS.length, buildings: bCount, shops: shopN, archetypes: ARCH.length, facadeSlots: facadeSlots.length }
   };
 }
