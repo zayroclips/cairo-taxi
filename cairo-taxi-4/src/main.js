@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1054';
+const BUILD = 'b1055';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -183,6 +183,9 @@ function markShadowPass() {
 }
 
 let lastErrToast = 0;
+/* b1055 (الإدارة): نفس الخطأ خلال ٦٠ ثانية بيتجمّع فى عدّاد على نفس التوست
+   بدل ما يطلع تانى — ومفيش سطح تانى بيعرض نفس الجملة (كان بيطلع مرتين). */
+let lastErrKey = '', lastErrAt = 0, lastErrN = 0, errShownN = 0;
 function fail(e) {
   console.error(e);
   /* اللعبة خلصت تحميل = اللاعب شايف المدينة. أي خطأ بعد كده مينفعش يرجّعه لشاشة التحميل
@@ -194,10 +197,26 @@ function fail(e) {
   const inBoot = !!(bootEl && bootEl.style.display !== 'none');
   if (!inBoot) {
     const now = Date.now();
+    const plain = isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة';
+    const key = String((e && e.name) || 'Error') + '|' + String((e && e.message) || e).slice(0, 120);
+    // نفس الخطأ تانى خلال دقيقة: عدّاد على التوست الظاهر، مفيش توست جديد
+    if (key === lastErrKey && now - lastErrAt < 60000) {
+      lastErrAt = now;
+      lastErrN++;
+      try {
+        const t = document.getElementById('ct4toast');
+        if (t && String(t.textContent || '').indexOf(plain) === 0) t.textContent = plain + ' (×' + lastErrN + ')';
+      } catch (x) {}
+      try { window.__ct4errN = lastErrN; } catch (x) {}
+      return;
+    }
+    lastErrKey = key; lastErrAt = now; lastErrN = 1;
     if (now - lastErrToast > 5000) {
       lastErrToast = now;
+      errShownN++;
+      try { window.__ct4errShown = errShownN; } catch (x) {}
       try {
-        if (hud && hud.toast) hud.toast(isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة', 3500, 'warn');
+        if (hud && hud.toast) hud.toast(plain, 3500, 'warn');
       } catch (x) {}
     }
     return;
@@ -3525,6 +3544,17 @@ function installErrorBar() {
   let bar = null;
   const show = (kind, msg, stack) => {
     try {
+      /* b525 (المالك): مفيش خطأ خام في وش اللاعب. التفاصيل (النوع + الرسالة + الستاك)
+         بتروح للكونسول. لو المطوّر عايز النص الخام على الشاشة، ?dbg=1 بترجّعه زي الأول.
+         b1055 (الإدارة): فى الوضع العادى الشريط مش بيترسم خالص — كان بيعرض نفس جملة
+         التوست بالحرف، فاللاعب كان بيشوف «حصل خطأ بسيط» مرتين فى نفس اللحظة.
+         السطح الوحيد بقى التوست فى fail(). */
+      const raw = kind + ': ' + String(msg == null ? '' : msg).slice(0, 120) + '\n' +
+        String(stack || '').split('\n')[0].slice(0, 120);
+      try { console.error('[ct4]', raw); } catch (e) {}
+      let dbgRaw = false;
+      try { dbgRaw = new URLSearchParams(location.search).get('dbg') === '1'; } catch (e) {}
+      if (!dbgRaw) return;
       if (!bar) {
         bar = document.createElement('div');
         bar.id = 'errBar';
@@ -3533,23 +3563,7 @@ function installErrorBar() {
           'border:1px solid #ff6a6a;border-radius:8px;padding:6px 8px;white-space:pre-wrap;direction:ltr;text-align:left;line-height:1.35';
         document.body.appendChild(bar);
       }
-      /* b525 (المالك): مفيش خطأ خام في وش اللاعب. البار بيعرض رسالة عادية،
-         والتفاصيل (النوع + الرسالة + الستاك) بتروح للكونسول. لو المطوّر عايز
-         النص الخام على الشاشة، ?dbg=1 بترجّعه زي الأول. */
-      const raw = kind + ': ' + String(msg == null ? '' : msg).slice(0, 120) + '\n' +
-        String(stack || '').split('\n')[0].slice(0, 120);
-      try { console.error('[ct4]', raw); } catch (e) {}
-      let dbgRaw = false;
-      try { dbgRaw = new URLSearchParams(location.search).get('dbg') === '1'; } catch (e) {}
-      if (dbgRaw) { bar.textContent = bar.textContent ? (bar.textContent + '\n---\n' + raw).slice(-900) : raw; return; }
-      const plain = isEn() ? 'Something went wrong — the game keeps going' : 'حصل خطأ بسيط — اللعبة مكمّلة';
-      bar.style.background = 'rgba(20,60,90,.92)';
-      bar.style.borderColor = 'rgba(120,190,235,.9)';
-      bar.style.color = '#e6f4ff';
-      bar.style.font = '700 12px system-ui,sans-serif';
-      bar.style.direction = 'rtl';
-      bar.style.textAlign = 'center';
-      bar.textContent = plain;
+      bar.textContent = bar.textContent ? (bar.textContent + '\n---\n' + raw).slice(-900) : raw;
     } catch (e) {}
   };
   try {
