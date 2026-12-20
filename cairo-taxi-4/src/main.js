@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b986';
+const BUILD = 'b987';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3683,6 +3683,15 @@ function autoTierTick(dtMs) {
   /* b982: المهلة على ساعة الحقيقة مش مجموع dtMs؛ b984: هيستيريسيس — نزول بعد ٣٠ فريم
      وحش وطلوع بعد ٣٠٠ فريم حلو، عشان التدريج ميتنططش بين درجتين. */
   try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) { AUTOT.t0 = 0; return; } } catch (e) { return; }
+  /* b987 (الإدارة): autoTierBoot بيتنادى قبل ما نظام المشاة يتخلق (peds = new Pedestrians
+     بعده بأربع سطور)، فطلب عدد المشاة كان بيضيع بصمت والـtier يفضل على ٢٠٠ مشّاء.
+     بنطبّق العدد أول ما النظام يبقى موجود — مرة واحدة، وبعدين setActorCount بيشتغل عادي. */
+  try {
+    if (AUTOT.picked !== null && !AUTOT.pedsApplied && typeof peds !== 'undefined' && peds && peds.setActorCount) {
+      peds.setActorCount((AUTO_LEVELS[AUTOT.picked] || AUTO_LEVELS[2]).peds);
+      AUTOT.pedsApplied = true;
+    }
+  } catch (e) {}
   const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   if (!AUTOT.t0) AUTOT.t0 = nowMs;
   AUTOT.t = nowMs - AUTOT.t0;
