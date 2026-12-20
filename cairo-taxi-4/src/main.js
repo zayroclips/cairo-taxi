@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1061';
+const BUILD = 'b1063';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -521,8 +521,11 @@ async function boot() {
       shadowGen.depthClamp = false;
       shadowGen.autoCalcDepthBounds = false;
       shadowGen.cascadeBlendPercentage = 0.06;
-      shadowGen.useBlurExponentialShadowMap = true;
-      shadowGen.blurKernel = shadowMobile ? 8 : 16;
+      /* b1062: الكاسكيدات مش بتدعم فلتر blur-exponential (بابل بيطبع
+         'Unsupported filter 3' وبعدها مفيش ظل خالص وأداء زي ما هو). الفلاتر
+         المدعومة للكاسكيد: NONE / PCF / PCSS — بنستخدم PCF بجودة عالية. */
+      shadowGen.usePercentageCloserFiltering = true;
+      shadowGen.filteringQuality = 1;
       shadowGen.darkness = 0.34;
       shadowGen.bias = 0.004;
       shadowGen.normalBias = 0.03;
@@ -543,6 +546,22 @@ async function boot() {
         setTimeout(() => { try { warm.dispose(); } catch (e) {} }, 9000);
       } catch (e) {}
     } catch (e) { try { console.warn('shadows', e && e.message); } catch (x) {} shadowGen = null; }
+    /* b1063 (QA): تشخيص الظل من الكومسول — عشان أى قياس يبقى على حالة حقيقية مش تخمين. */
+    try {
+      window.__ct4ShadowInfo = () => { try {
+        const sm = shadowGen && shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
+        return {
+          on: !!shadowGen, enabled: scene.shadowsEnabled,
+          size: sm ? sm.getSize() : null, casters: sm && sm.renderList ? sm.renderList.length : 0,
+          filter: shadowGen ? shadowGen.filter : null,
+          cascades: shadowGen && shadowGen.numCascades !== undefined ? shadowGen.numCascades : null,
+          cityCasters: window.__ct4ShadowCityCasters || 0,
+          receivers: scene.meshes.filter((m) => m.receiveShadows).length,
+          sunPos: sun.position.asArray().map((v) => +v.toFixed(1)),
+          sunDir: sun.direction.asArray().map((v) => +v.toFixed(2))
+        };
+      } catch (e) { return { err: String(e && e.message) }; } };
+    } catch (e) {}
   }
 
   _mark('lights+shadows');
