@@ -76,7 +76,10 @@ export function createPerfProbe(opts = {}) {
       build: (opts.build && opts.build()) || null,
       frame: stats(ring, rn), render: stats(rend, rrn), physics: stats(phys, prn),
       bins: ['0-8', '8-16', '16-33', '33-50', '50-100', '100+'],
-      tier: { qTier: opts.tier ? opts.tier() : null, label: opts.tierLabel ? opts.tierLabel(opts.tier()) : null, hw: en ? +en.getHardwareScalingLevel().toFixed(3) : null, log: tierLog },
+      /* b995 (الإدارة): رقمين مختلفين كانوا بيتكتبوا تحت اسم واحد — qTier (سلّم الدقة، ٣
+         درجات) وautoLevel (سلّم المشاة، ٤). ?tier=low كان بيطلع qTier=2 و«متوسط».
+         بقوا مفصولين بالاسم، والاسم من نفس رقم المستوى. */
+      tier: { autoLevel: opts.autoLevel ? opts.autoLevel() : null, label: opts.levelLabel ? opts.levelLabel() : null, qTier: opts.tier ? opts.tier() : null, hw: en ? +en.getHardwareScalingLevel().toFixed(3) : null, log: tierLog },
       scene: { meshes: total, active: active, materials: mats, lights: lights, spots: spots, textures: texs, shadows: sc ? !!sc.shadowsEnabled : null },
       systems: (opts.systems ? opts.systems() : []), heapMb: (opts.heapMb ? opts.heapMb() : null),
       longTasks: longTasks, gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
@@ -98,7 +101,7 @@ export function createPerfProbe(opts = {}) {
       const f = r.frame, rd = r.render, ph = r.physics;
       const last = r.tier.log[r.tier.log.length - 1];
       overlay.textContent =
-        'BUILD ' + r.build + '  tier=' + r.tier.label + '(' + r.tier.qTier + ') hw=' + r.tier.hw + '\n' +
+        'BUILD ' + r.build + '  level=' + r.tier.label + '(auto ' + r.tier.autoLevel + ') qTier=' + r.tier.qTier + ' hw=' + r.tier.hw + '\n' +
         'frames ' + f.n + '  p50 ' + f.p50 + '  p95 ' + f.p95 + '  p99 ' + f.p99 + '  max ' + f.max + ' ms\n' +
         'over50 ' + f.over50 + '  hist ' + f.hist.join('/') + '\n' +
         'render p95 ' + rd.p95 + ' max ' + rd.max + '  | physics p95 ' + ph.p95 + ' max ' + ph.max + '\n' +

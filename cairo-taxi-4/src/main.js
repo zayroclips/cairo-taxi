@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b994';
+const BUILD = 'b995';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3769,6 +3769,8 @@ function fpsRingAvg() {
    و__ct4.perfReport() بيرجّع نفس الأرقام JSON (p50/p95/p99/أقصى فريم + هيستوجرام + مراحل). */
 const PERFQ = createPerfProbe({
   scene: () => scene, engine: engine, tier: () => qTier, tierLabel: (n) => autoTierLabel(n), build: () => BUILD,
+  autoLevel: () => AUTOT.picked,
+  levelLabel: () => (AUTOT.picked === null ? '؟' : (AUTO_LEVELS[AUTOT.picked] || {}).label || '؟'),
   /* b988 (الإدارة): أعلى ٦ أنظمة بالـEMA + الـheap — نفس أرقام __ct4.perfSystems()،
      بس في نفس تقرير الفريم عشان يبقى فيه رقم واحد بيجاوب «مين بياكل الوقت». */
   systems: () => {

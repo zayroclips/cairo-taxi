@@ -288,8 +288,21 @@ export class Taxi {
           indMat.emissiveColor = new Color3(0.55, 0.28, 0.03);
           indMat.specularColor = new Color3(0, 0, 0);
           indMat.backFaceCulling = false;
-          const hlMerged = Mesh.MergeMeshes([strip('taxiHlL', -0.34, -0.10, 0.505, 0.605, hlMat), strip('taxiHlR', 0.10, 0.34, 0.505, 0.605, hlMat)], true, true, undefined, false, false);
-          const indMerged = Mesh.MergeMeshes([strip('taxiIndL', -0.45, -0.35, 0.415, 0.475, indMat), strip('taxiIndR', 0.35, 0.45, 0.415, 0.475, indMat)], true, true, undefined, false, false);
+          /* b995 (الإدارة): الإشارة الشمال كانت بتطلع **زجزاج بفتحة V** — الشريحة المولّدة من
+             رؤوس الميش بتلف على نفسها عند الكورنر المنحني. رجعت **صندوق صغير مدوّر** على
+             الناحيتين، مزوّى بزاوية السطح المحلي (من نفس جدول z) عشان يفضل على البودي
+             وميطش بره الكورنر. صندوق صغير نضيف أحسن من شكل مكسور. */
+          const mkInd = (nm, x) => {
+            const dz = noseZ(x + 0.05) - noseZ(x - 0.05);
+            const b2 = MeshBuilder.CreateBox(nm, { width: 0.085, height: 0.052, depth: 0.018 }, scene);
+            b2.position.set(x, 0.445, noseZ(x) + 0.002);
+            b2.rotation.y = -Math.atan2(dz, 0.1);
+            b2.material = indMat; b2.isPickable = false; return b2;
+          };
+          /* b995: الفوانيس ضُيّقت شوية (٠٫٠٨٤ ارتفاع بدل ٠٫١١، و±٠٫٣١ بدل ±٠٫٣٤) عشان
+             الحواف المستقيمة تفضل جوه الشريط مش على الوش الأبيض. */
+          const hlMerged = Mesh.MergeMeshes([strip('taxiHlL', -0.31, -0.13, 0.512, 0.596, hlMat), strip('taxiHlR', 0.13, 0.31, 0.512, 0.596, hlMat)], true, true, undefined, false, false);
+          const indMerged = Mesh.MergeMeshes([mkInd('taxiIndL', -0.40), mkInd('taxiIndR', 0.40)], true, true, undefined, false, false);
           if (hlMerged) { hlMerged.name = 'taxiHeadlamps'; hlMerged.parent = root; hlMerged.material = hlMat; hlMerged.isPickable = false; }
           if (indMerged) { indMerged.name = 'taxiIndicators'; indMerged.parent = root; indMerged.material = indMat; indMerged.isPickable = false; }
         } catch (e) {}
