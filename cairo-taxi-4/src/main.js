@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1074';
+const BUILD = 'b1075';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -525,7 +525,11 @@ async function boot() {
       sun.autoCalcShadowZBounds = false;
       sun.orthoLeft = -42; sun.orthoRight = 42; sun.orthoTop = 42; sun.orthoBottom = -42;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
-      shadowGen = new ShadowGenerator(2048, sun);
+      /* b1075 (الإدارة — الأداء): الظل مش ظاهر لحد دلوقتى، وتمريرة الظل بتتدفع
+         كاملة (٢٠٤٨×٢٠٤٨ = ٤ مليون بكسل عمق كل فريم). نزّلناها لـ١٠٢٤ (٤× أرخص)
+         وقلّلنا الـcasters للى ليه ظل بيتشاف: المبانى والعربية والمرور.
+         لما الظل يشتغل الشكل هيتظبط على ١٠٢٤ من غير ما ندفع تانى. */
+      shadowGen = new ShadowGenerator(1024, sun);
       shadowGen.filter = ShadowGenerator.FILTER_PCF;
       shadowGen.darkness = 0.35;
       shadowGen.bias = 0.006;
@@ -1477,7 +1481,9 @@ async function boot() {
         const push = (mesh) => { try { if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) { shadowGen.addShadowCaster(mesh, false); n++; } } catch (e) {} };
         for (const m of scene.meshes) {
           const nm = m && m.name || '';
-          if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|actor\d|peds?/i.test(nm)) push(m);
+          /* b1075: المشاة والبروبس الصغيرة بتتحسب تمريرة ظل كاملة ومش بتتشاف —
+             بنسيب المبانى والعربية والمرور بس. */
+          if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|facade_|arch_|city/i.test(nm)) push(m);
         }
         /* b1070 (الإدارة): عربية اللاعب بتتبدّل بموديل الـGLB بعد التحميل، فالميشات
            اللى اتحطت caster وقت الإنشاء بتتشال. بنضيف ميشات العربية الحالية كل مرة. */
