@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b989';
+const BUILD = 'b990';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3757,7 +3757,7 @@ try { if (window.__ct4) window.__ct4.perfReport = () => PERFQ.report(); } catch 
    للمستخدم صراحة بدل ما يفتكر إن اللعبة بايظة — ومرة واحدة في الجلسة. */
 setTimeout(() => {
   try {
-    const gl = String(glRenderer() || '');
+    const gl = String(glRendererFull() || '');
     if (!/swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(gl)) return;
     try { if (sessionStorage.getItem('ct4.swwarn') === '1') return; sessionStorage.setItem('ct4.swwarn', '1'); } catch (e) {}
     const d = document.createElement('div');
@@ -3775,7 +3775,20 @@ setTimeout(() => {
 }, 2500);
 /* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
    بيرندر بالسوفتوير ومفيش قصّ هندسة هينفع. بيقرا مرة واحدة وبعدين بيتخزن. */
-let glRendererName = null;
+let glRendererName = null, glRendererRaw = null;
+function glRendererFull() {
+  /* b990 (الإدارة): الاسم الكامل للرندرر — لازم يتقاس من غير قص، لأن القص لـ٣٠ حرف
+     بيقطع كلمة SwiftShader نفسها (اسم ANGLE كامل: "Google, Vulkan 1.3.0 (SwiftShader…")،
+     فكشف الرندر السوفتوير كان بيقول «مفيش» على بيئة سوفتوير حقيقية. */
+  if (glRendererRaw !== null) return glRendererRaw;
+  try {
+    const gl = engine && (engine._gl || (engine.getRenderingCanvas && engine.getRenderingCanvas().getContext('webgl2')));
+    const dbg = gl && gl.getExtension && gl.getExtension('WEBGL_debug_renderer_info');
+    const raw = gl && (dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    glRendererRaw = String(raw || '?').slice(0, 220);
+  } catch (e) { glRendererRaw = '?'; }
+  return glRendererRaw;
+}
 function glRenderer() {
   if (glRendererName !== null) return glRendererName;
   try {
