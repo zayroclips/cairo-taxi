@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b990';
+const BUILD = 'b991';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3626,13 +3626,30 @@ const AUTOT = { frames: 0, acc: 0, warm: 0, done: false, picked: null, fps: 0, s
 /* b795 (الإدارة): التدريج التلقائي ليه سلّمه الخاص — مش سلّم الطوارئ (QTIERS) اللي
    بينزل لـ٦ مشاة. أول تجربة على b794 نزّلت الشارع من ٢٠٠ مشّاي لـ٦ (٣ ظاهرين)،
    والمدينة بقت فاضية. السلّم ده بيحافظ على الشارع: ٢٠٠ / ١٤٠ / ٨٠ كحد أدنى. */
+/* b991 (الإدارة): السلّم كان مكسور — تلات مستويات من أربعة على ٣٠٠–٣٤٠ مشّاء، والرابع
+   بينزل ٧٣٪ مرة واحدة لـ٨٠. يعني درجتين مش سلّم: الشارع بيفضى فجأة عند النزول، وبيزحم
+   فجأة عند الطلوع. السلّم بقى ٣٤٠ · ٣٠٠ · ٢٢٠ · ١٤٠ — كل خطوة ٢٥–٣٠٪.
+   والدقة: ultra hw 0.6 · high 0.75 · medium 1.0 · low 1.5 (نفس أرقام الإدارة للثلاثة). */
 const AUTO_LEVELS = [
-  /* b984 (الإدارة): السلّم ده بقى سلّم الجودة الحقيقي — HIGH = hw 0.75، MEDIUM = 1.0،
-     LOW = 1.5 (٦٧٪ من الدقة). الفرق في عدد البكسلات لوحده بين ٢٠ و٦٠ فريم على شاشة كبيرة. */
-  { key: 'high', label: 'عالي', peds: 200, scale: 1.3333 },
-  { key: 'medium', label: 'متوسط', peds: 140, scale: 1.0 },
-  { key: 'light', label: 'خفيف', peds: 80, scale: 0.6667 }
+  { key: 'ultra', label: 'خرافي', peds: 340, scale: 1.6667 },
+  { key: 'high', label: 'عالي', peds: 300, scale: 1.3333 },
+  { key: 'medium', label: 'متوسط', peds: 220, scale: 1.0 },
+  { key: 'light', label: 'خفيف', peds: 140, scale: 0.6667 }
 ];
+/* b991 (الإدارة): ?tier=low|medium|high|ultra بيفرض المستوى ويقفل التبديل التلقائي —
+   من غيره مفيش A/B جوه نفس البيلد، وأي مقارنة بصرية بين مستويين مستحيلة.
+   ?perf=high (أو أي اسم مستوى) بيشتغل زي ?tier كمان. */
+const TIER_FORCE = (() => {
+  try {
+    const sp = new URLSearchParams(location.search);
+    const raw = sp.get('tier') || sp.get('perf');
+    const v = String(raw || '').toLowerCase();
+    const names = ['ultra', 'high', 'medium', 'light', 'low'];
+    const i = names.indexOf(v);
+    if (i < 0) return null;
+    return i === 4 ? 3 : i;
+  } catch (e) { return null; }
+})();
 function autoTierLabel(n) { return (AUTO_LEVELS[n] || {}).label || '؟'; }
 function autoTierPick(fps) {
   if (fps >= 45) return 0;
@@ -3646,7 +3663,7 @@ function autoTierApply(n, why) {
   /* b984 (الإدارة): قرار التدريج بيتسجّل — «من X لـY عند الثانية N بسبب كذا».
      من غير السطر ده، لو اللعبة بطيئة عند المالك مش بنعرف إذا كان الـtier نزل ولا لأ. */
   try { PERFQ.tierChange(prev === null ? '-' : prev, n, why, AUTOT.fps); } catch (e) {}
-  try { setTier(Math.min(2, Math.max(0, n))); } catch (e) { try { qTier = Math.min(2, Math.max(0, n)); } catch (e2) {} }
+  try { setTier(Math.min(2, Math.max(0, n))); } catch (e) { try { qTier = Math.min(2, Math.max(0, n)); } catch (e2) {} }   // b991: سلّم الدقة (QTIERS) فضل ٣ درجات، سلّم المشاة بقى ٤
   try { renderScale = L.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / L.scale)); } catch (e) {}
   try { if (peds && peds.setActorCount) peds.setActorCount(L.peds); } catch (e) {}
   /* b984: الـpost-processing بيتقفل على MEDIUM وLOW — كل pass بياخد تكلفة على كل بكسل. */
@@ -3654,12 +3671,12 @@ function autoTierApply(n, why) {
     if (pipeline) { const off = n >= 1; pipeline.bloomEnabled = off ? false : !!(q && q.bloom); pipeline.fxaaEnabled = off ? false : !!(q && q.fxaa); }
   } catch (e) {}
   /* b984: صفر سبوت لايت على LOW — الفوانيس emissive بس (كل ضوء حقيقي = تركيبة شيدر جديدة). */
-  try { if (n >= 2 && scene) for (const l of scene.lights) { try { if (l.getClassName && l.getClassName() === 'SpotLight') l.setEnabled(false); } catch (e2) {} } } catch (e) {}
+  try { if (n >= 3 && scene) for (const l of scene.lights) { try { if (l.getClassName && l.getClassName() === 'SpotLight') l.setEnabled(false); } catch (e2) {} } } catch (e) {}
   /* b984: مدى الرؤية — LOW بيقصّه ٢٠٠م؛ اللاعب عايز يشوف اللي قدامه مش الخريطة كلها. */
   try {
     if (scene && scene.activeCamera) {
       const base = (q && q.key === 'mobile') ? 260 : 320;
-      scene.activeCamera.maxZ = n >= 2 ? Math.min(base, 200) : base;
+      scene.activeCamera.maxZ = n >= 3 ? Math.min(base, 200) : base;
     }
   } catch (e) {}
   try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +(AUTOT.fps || 0).toFixed(1), v: 1 })); } catch (e) {}
@@ -3667,18 +3684,23 @@ function autoTierApply(n, why) {
 }
 function autoTierBoot() {
   try {
+    if (TIER_FORCE !== null) {
+      autoTierApply(TIER_FORCE, '(forced by ?tier/' + TIER_FORCE + ')');
+      AUTOT.off = true;
+      return;
+    }
     if (/[?&]autotier=0/.test(location.search)) { AUTOT.off = true; return; }
     if (/[?&]autotier=reset/.test(location.search)) { localStorage.removeItem(AUTOT_KEY); return; }
     const raw = localStorage.getItem(AUTOT_KEY);
     if (!raw) {
       /* b984 (الإدارة): أول تشغيل بيبدأ من **تحت** مش من فوق — أول ١٠ ثواني هي اللي
          بيحكم فيها المالك، ومش عايزينها تقيلة على جهاز ما نعرفوش. الرفع بالقياس. */
-      autoTierApply(2, '(start LOW — no saved tier)');
+      autoTierApply(3, '(start LOW — no saved tier)');
       AUTOT.done = false;
       return;
     }
     const v = JSON.parse(raw);
-    if (v && typeof v.tier === 'number' && v.tier >= 0 && v.tier < QTIERS.length) {
+    if (v && typeof v.tier === 'number' && v.tier >= 0 && v.tier < AUTO_LEVELS.length) {
       AUTOT.fps = v.fps || 0; AUTOT.saved = true;
       autoTierApply(v.tier, '(saved)');
     }
@@ -3708,10 +3730,10 @@ function autoTierTick(dtMs) {
   AUTOT.frames++; AUTOT.acc += dt; AUTOT.times.push(dt);
   if (dt > 33) { AUTOT.bad = (AUTOT.bad || 0) + 1; AUTOT.good = 0; }
   else if (dt <= 20) { AUTOT.good = (AUTOT.good || 0) + 1; AUTOT.bad = 0; }
-  const cur = AUTOT.picked === null ? 2 : AUTOT.picked;
-  if ((AUTOT.bad || 0) >= 30 && cur < 2) {
+  const cur = AUTOT.picked === null ? 3 : AUTOT.picked;
+  if ((AUTOT.bad || 0) >= 30 && cur < AUTO_LEVELS.length - 1) {
     AUTOT.fps = 1000 / dt;
-    autoTierApply(Math.min(2, cur + 1), '(30 bad frames @' + Math.round(dt) + 'ms)');
+    autoTierApply(Math.min(AUTO_LEVELS.length - 1, cur + 1), '(30 bad frames @' + Math.round(dt) + 'ms)');
     AUTOT.done = false; AUTOT.bad = 0; AUTOT.good = 0; return;
   }
   if ((AUTOT.good || 0) >= 300 && cur > 0) {
