@@ -425,14 +425,20 @@ export function buildCity(scene, q, opts = {}) {
   const glowMeshes = [];
   const BLOCKS = [];
   const colliders = [];
-  const TILE = 10;
+  /* b1006 (المالك): الشارع كان بيبان «صاج مضلع» — خطوط طولية متكررة. السبب مش
+     البقع الكبيرة (اتصلحت في b966) ولا الشبكة (١٠م) — السبب إن تكستشر الأسفلت كان
+     بيطلع ٢٥٦ بكسل على المستويات الخفيفة، مع aniso ٤ وalbido بيدبّغه بيج فاتح.
+     التكرار بقى ٨ م (زي ما فريق المدينة طلب)، والتكستشر ١٠٢٤ في كل المستويات،
+     وaniso ٨، والصبغة البيج اتشالت (كانت بتخلي الأسفلت رمادي فاتح). */
+  const TILE = 8;
 
   // ---------- مواد ----------
-  const asphalt = asphaltTex(scene, q.texSize >= 512 ? 512 : 256);
+  const asphalt = asphaltTex(scene, 1024);
+  try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
   const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0 });
   // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. تلوين بس،
   // مفيش تكستشر جديد (نفس الـatlas) فالـdraw calls زي ما هي.
-  roadMat.albedoColor = Color3.FromHexString('#e6dbc4');
+  roadMat.albedoColor = Color3.FromHexString('#f6f4f0');
   roadMat.backFaceCulling = false;
   const paving = concreteTex(scene, q.texSize >= 512 ? 512 : 256);
   const paveMat = mat('paveMat', scene, paving, { roughness: 1.0, metallic: 0.0, env: 0.22 });

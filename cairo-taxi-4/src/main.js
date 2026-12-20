@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1005';
+const BUILD = 'b1006';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -477,7 +477,8 @@ async function boot() {
       shadowGen.useBlurExponentialShadowMap = true;
       shadowGen.blurKernel = 12;
       shadowGen.darkness = 0.35;
-      shadowGen.bias = 0.002;
+      shadowGen.bias = 0.006;
+      shadowGen.normalBias = 0.02;   // b1006: شريط الظل على الأسفلت (acne) بيبان خطوط
       sun.autoUpdateExtends = false;
       sun.orthoLeft = -15; sun.orthoRight = 15; sun.orthoTop = 15; sun.orthoBottom = -15;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 90;
@@ -1042,6 +1043,10 @@ async function boot() {
           if (t.y - he.y > 2.5) return;
           const nm0 = colliderNames.get(c.handle) || '';
           if (/^(ground|map perimeter)$/i.test(nm0)) return;
+          /* b1006 (مينا): أعمدة الإشارة وأعمدة النور واللوحات بتقع **جوه** مربّع التقاطع،
+             فـclipToStreets بيرجّع null والكوليدر بيتشال — فالعربية بتعدّي من نص العمود.
+             الأعمدة الرأسية الرفيعة مش عوائق مرور، مبتتقصّش ومبتتشالش. */
+          if (/^(traffic light post|lamp post|sign post|street sign|poi pole)$/i.test(nm0) || (he.x <= 0.3 && he.z <= 0.3)) return;
           const x0 = t.x - he.x, x1 = t.x + he.x, z0 = t.z - he.z, z1 = t.z + he.z;
           const r = clipToStreets(x0, x1, z0, z1);
           if (!r) { todo.push({ c, t, he, drop: true }); return; }
