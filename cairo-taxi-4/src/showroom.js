@@ -239,6 +239,7 @@ export function startThumbs(scene, camera, engine) {
       }
       current = roots;
       if (camera) {
+        try { scene.activeCamera = camera; } catch (e) {}
         camera.fov = 0.66;
         camera.position.set(0, STUDIO_Y + 7.2, 26);
         camera.setTarget(new Vector3(0, STUDIO_Y + 1.0, 0));
