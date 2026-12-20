@@ -183,7 +183,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
         vd.positions = pos; vd.normals = nor; vd.uvs = uvs; vd.indices = idx; vd.colors = col;
         vd.applyToMesh(target, false);
         target.useVertexColors = true;
-        const mat = parts[0].material;
+        /* b1046: مادة الحاوية مشتركة مع المعرض (نفس كاش loadGLB)، فتلوين الشارع كان
+           بيلوّن كروت المعرض كمان (الفيات طلعت وردى). بناخد نسخة للمرور بس. */
+        let mat = parts[0].material;
+        try { if (mat && mat.clone) mat = mat.clone('trGLB_' + id); } catch (e) {}
         try {
           if (mat && typeof mat.metallic === 'number' && !mat.metallicTexture && mat.metallic > 0.85) mat.metallic = 0.1;
           if (mat && typeof mat.roughness === 'number' && !mat.metallicTexture && mat.roughness < 0.35) mat.roughness = 0.62;
