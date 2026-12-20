@@ -198,6 +198,12 @@ export class Taxi {
         try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: true }); } catch (e) {}
         try { this.taxi.body.setEnabled(false); } catch (e) {}
         try { this.taxi.setWheelVisibility(false); } catch (e) {}
+        /* b979 (مينا): تفاصيل الوش (headlamp/indicator/reverse-lamp/sign-face/sign-side-face/
+           sign-box) ميشات مستقلة عن `body` و`wheels` — فمقفلة `freezeWorldMatrix` وفضلت
+           **واقفة في نقطة السبوّن** (z 59.8–64.2) بدل ما تتحرك مع العربية. العربية كانت
+           بتتحرك بوش فاضي. بنقفل **كل** ميشات الموديل المرسوم لما الـGLB يجهز — الـGLB
+           فيه فوانيسه ولافتته. */
+        try { for (const m of (this.meshes || [])) { try { if (m && m.setEnabled) m.setEnabled(false); } catch (e) {} } } catch (e) {}
         /* b919: الموديل الواقعي جواه شنطة تاكسي ولوحة نمرة — بنخفي الإضافات المرسومة
            (كانت بتطلع شنطة تانية طايرة فوق العربية). */
         try { for (const m of (this.rearDetails || [])) m.setEnabled(false); } catch (e) {}
