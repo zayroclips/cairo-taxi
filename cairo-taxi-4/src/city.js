@@ -536,19 +536,36 @@ export function buildCity(scene, q, opts = {}) {
   for (let i = 0; i < 11; i++) {
     const x = gx(i), w = wNS(i);
     for (let z = -GRID.edge + 6; z < GRID.edge - 6; z += 9) {
-      dashes.push({ x, z: z + 2, w: 0.3, d: 4.2, y: 0.05 });
+      dashes.push({ x, z: z + 2, w: 0.3, d: 4.2, y: 0.012 });
     }
     for (const sgn of [-1, 1]) {
-      dashes.push({ x: x + sgn * (w / 2 - 0.7), z: 0, w: 0.18, d: GRID.edge * 2 - 8, y: 0.05 });
+      dashes.push({ x: x + sgn * (w / 2 - 0.7), z: 0, w: 0.18, d: GRID.edge * 2 - 8, y: 0.012 });
+    }
+    /* b1016 (مينا): الشارع العريض (٢٠–٢٦ م) كان بيبان مساحة بيضا بخط في نصها —
+       مفيش خطوط تقسيم حارات خالص. الحارة المصرية ~٣٫٦ م: بنقسم عرض الشارع على
+       ٣٫٦ ونحط فاصل متقطع عند كل حد، على نفس شبكة الخطوط (صفر draw زيادة). */
+    const lanes = Math.max(1, Math.floor(w / 3.6));
+    for (let k = 1; k < lanes; k++) {
+      for (const sgn of [-1, 1]) {
+        const lx = x + sgn * (k * w / lanes);
+        for (let z = -GRID.edge + 6; z < GRID.edge - 6; z += 9) dashes.push({ x: lx, z: z + 2, w: 0.16, d: 4.2, y: 0.012 });
+      }
     }
   }
   for (let j = 0; j < 11; j++) {
     const z = gz(j), w = wEW(j);
     for (let x = WEST + 6; x < GRID.edge - 6; x += 9) {
-      dashes.push({ x: x + 2, z, w: 4.2, d: 0.3, y: 0.05 });
+      dashes.push({ x: x + 2, z, w: 4.2, d: 0.3, y: 0.012 });
     }
     for (const sgn of [-1, 1]) {
-      dashes.push({ x: (WEST + EW_EAST) / 2, z: z + sgn * (w / 2 - 0.7), w: EW_EAST - WEST, d: 0.18, y: 0.05 });
+      dashes.push({ x: (WEST + EW_EAST) / 2, z: z + sgn * (w / 2 - 0.7), w: EW_EAST - WEST, d: 0.18, y: 0.012 });
+    }
+    const lanesEW = Math.max(1, Math.floor(w / 3.6));
+    for (let k = 1; k < lanesEW; k++) {
+      for (const sgn of [-1, 1]) {
+        const lz = z + sgn * (k * w / lanesEW);
+        for (let xx = WEST + 6; xx < GRID.edge - 6; xx += 9) dashes.push({ x: xx + 2, z: lz, w: 4.2, d: 0.16, y: 0.012 });
+      }
     }
   }
   // ---------- خطوط عرض وخط وقوف عند كل تقاطع (نفس mesh الخطوط = صفر dc زيادة) ----------
@@ -562,17 +579,17 @@ export function buildCity(scene, q, opts = {}) {
           const ez = cz + sgn * (wew / 2 + 0.8);
           if (Math.abs(ez + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              dashes.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.052 });
+              dashes.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.0125 });
             }
-            dashes.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.052 });
+            dashes.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.0125 });
           }
           // معبر عبر شارع شرق-غرب (شرايط بالطول)
           const ex = cx + sgn * (wns / 2 + 0.8);
           if (Math.abs(ex + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              dashes.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.052 });
+              dashes.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.0125 });
             }
-            dashes.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.052 });
+            dashes.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.0125 });
           }
         }
       }
