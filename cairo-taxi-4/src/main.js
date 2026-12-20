@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b984';
+const BUILD = 'b985';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1139,6 +1139,9 @@ async function boot() {
           if (m.sourceMesh || /^i_/.test(m.name || '')) { skipped++; continue; }
           if (m.thinInstanceCount) { skipped++; continue; }
           m.freezeWorldMatrix();
+          /* b985 (الإدارة): الميش الساكن مش محتاج يعيد حساب bounding info كل فريم —
+             توفير CPU صافي، ومش بيلمس المشاة (اللي بيتخطّاهم الشرط فوق). */
+          try { m.doNotSyncBoundingInfo = true; } catch (e2) {}
           n++;
         } catch (e) {}
       }
@@ -1151,6 +1154,30 @@ async function boot() {
      ٣ ث و١٠ ث عشان تلحق أي كوليدر ساكن اتأخر. */
   /* ?nofreeze=1 للفحص: نفس البناء من غير تجميد — A/B نضيف */
   if (QP.get('nofreeze') !== '1') setTimeout(() => { try { freezeStaticMeshes(); } catch (e) {} }, 1500);
+  /* b985 (الإدارة): **تسخين الشيدرز** — التقطيع أول ما اللاعب يبدأ يسوق سببه تجميع شيدر
+     لكل تركيبة (مادة × إضاءة × ظل) أول مرة تظهر على الشاشة. بنجمّعها كلها هنا على شاشة
+     التحميل بدل وش اللاعب. ?warm=0 يرجّعه للسلوك القديم. */
+  try {
+    if (QP.get('warm') !== '0') setTimeout(() => {
+      try {
+        let n = 0;
+        const seen = new Set();
+        for (const m of scene.materials) {
+          try {
+            if (!m || seen.has(m)) continue;
+            seen.add(m);
+            const mesh = scene.meshes.find((x) => x && x.material === m && x.isEnabled && x.getTotalVertices && x.getTotalVertices() > 0);
+            if (!mesh) continue;
+            n++;
+            const pr = m.forceCompilationAsync ? m.forceCompilationAsync(mesh) : m.forceCompilation(mesh);
+            if (pr && pr.catch) pr.catch(() => {});
+          } catch (e2) {}
+        }
+        try { window.__ct4Warm = n; } catch (e2) {}
+        try { console.warn('[WARM] materials queued=' + n); } catch (e2) {}
+      } catch (e) {}
+    }, 4000);
+  } catch (e) {}
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 3000);
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 10000);
   setTimeout(() => { try { clipAllStaticColliders(); } catch (e) {} }, 20000);
