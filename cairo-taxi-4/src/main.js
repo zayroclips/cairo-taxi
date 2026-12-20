@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1000';
+const BUILD = 'b1001';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -3554,6 +3554,8 @@ function patchGLCounters() {
 /* b439 (المالك): سلّم جودة تلقائي — Redmi بـ٢ إطار وموبايل تاني بـ٦٠ محتاجين إعدادين
    مختلفين. بينزل درجة لوحده لو الـfps < ٢٥ لمدة ثانيتين، ومش بيرجع لفوق في نفس
    الجلسة (منع التذبذب). الدرجة بتغيّر دقة الرندر وعدد المشاة. */
+const TRAFFIC_ON = (() => { try { return new URLSearchParams(location.search).get('traffic') !== '0'; } catch (e) { return true; } })();
+const PHYSICS_ON = (() => { try { return new URLSearchParams(location.search).get('physics') !== '0'; } catch (e) { return true; } })();
 const QTIERS = [
   { scale: 0.75, peds: 100, far: 0 },
   { scale: 0.65, peds: 80, far: 0 },
@@ -4075,7 +4077,9 @@ function loop() {
   const racePhase = race?.state();
   const raceLocked = racePhase === 'count' || racePhase === 'done';
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
-  if (traffic) upd('traffic', () => traffic.update(dt));
+  /* b1001 (مينا): مفاتيح عزل — ?traffic=0 و?physics=0 و?peds=0 عشان نقدر نقيس القمامة
+     والتجميد لكل نظام لوحده بدل التخمين. */
+  if (traffic && TRAFFIC_ON) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
   /* b840 (المالك/مينا): عدّاد فريمات في الكونسول كل ٥ ثواني — عشان اللي بيختبر يعرف الجهاز
      بيشيل اللعبة على كام فريم. تحت ١٥ فريم اللعبة بتبقى أبطأ من الوقت الحقيقي. */
@@ -4099,7 +4103,7 @@ function loop() {
     taxi.update(FIXED, driving);
     const v0 = taxi.body.linvel();
     try { PERFQ.physStart(); } catch (e) {}
-    world.step();
+    if (PHYSICS_ON) world.step();
     try { PERFQ.physEnd(); } catch (e) {}
     taxi.postStep(FIXED, driving, v0);
     if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }

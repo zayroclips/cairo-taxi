@@ -345,7 +345,18 @@ export function createRescue(opts) {
         if (sp > 5 || Math.hypot(taxi.root.position.x - spawnAt.x, taxi.root.position.z - spawnAt.z) > 20) everMoved = true;
       } catch (e) {}
     }
-    const autoOk = !playerWorking && everMoved;
+    /* b1001 (المالك): «التاكسى بتاعى فقط هو اللى متاح ليه يمشى فى اى مكان فى الخريطه».
+       الإنقاذ التلقائي كان بيشتغل في اللعب الحر كمان: العربية تطلع على شجرة أو رصيف،
+       بعد ٥ ثواني بيتنقل **لشارع تاني** من غير ما اللاعب يطلب. ده مش إنقاذ، ده سحب
+       من تحت اللاعب. بقى الإنقاذ التلقائي للمشوار/السباق بس — في اللعب الحر العربية
+       حرة تمامًا، والإنقاذ يدوي من الزرار. ?rescue=1 يرجّعه للسلوك القديم (فحص). */
+    const autoAllowed = (() => {
+      try {
+        if (new URLSearchParams(location.search).get('rescue') === '1') return true;
+        return !!(opts.inTrip && opts.inTrip()) || !!(opts.isRace && opts.isRace());
+      } catch (e) { return false; }
+    })();
+    const autoOk = !playerWorking && everMoved && autoAllowed;
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }

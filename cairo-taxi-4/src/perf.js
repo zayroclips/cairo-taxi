@@ -15,14 +15,17 @@ export function createPerfProbe(opts = {}) {
      كأنها تجميد في اللعب — والأرقام اللي وصلت (٢١ ثانية) كانت بتقيس التحميل مش اللعب.
      بقى فيه عدّادين: كل حاجة، واللعب بس (من `ready`). */
   const longTasks = { count: 0, totalMs: 0, maxMs: 0 };
-  const playTasks = { count: 0, totalMs: 0, maxMs: 0 };
-  let playStarted = false;
+  /* b1001 (مينا/الإدارة): العدّاد كان بيعتمد على فلاج جوّه الـobserver، وعند مينا فضل
+     ثابت بعد ready (delta صفر في ٣٠ ثانية سواقة). بقى **فرق لقطتين** بدل فلاج:
+     بنحفظ نسخة العداد لحظة ready، واللعب = الإجمالي ناقص النسخة. مفيش فلاج يتعلق. */
+  const readySnap = { count: 0, totalMs: 0, taken: false };
+  let maxSinceReady = 0;
   try {
     if (typeof PerformanceObserver !== 'undefined') {
       const po = new PerformanceObserver((list) => {
         for (const e of list.getEntries()) {
           longTasks.count++; longTasks.totalMs += e.duration; if (e.duration > longTasks.maxMs) longTasks.maxMs = e.duration;
-          if (playStarted) { playTasks.count++; playTasks.totalMs += e.duration; if (e.duration > playTasks.maxMs) playTasks.maxMs = e.duration; }
+          if (readySnap.taken && e.duration > maxSinceReady) maxSinceReady = e.duration;
         }
       });
       po.observe({ entryTypes: ['longtask'] });
@@ -31,7 +34,9 @@ export function createPerfProbe(opts = {}) {
   let tRender = 0, tPhys = 0, overlay = null, lastPaint = 0;
 
   function tick(dtMs) {
-    if (!playStarted) { try { if (window.__ct4Ready) playStarted = true; } catch (e) {} }
+    try {
+      if (!readySnap.taken && window.__ct4Ready) { readySnap.taken = true; readySnap.count = longTasks.count; readySnap.totalMs = longTasks.totalMs; maxSinceReady = 0; }
+    } catch (e) {}
     if (!(dtMs > 0) || dtMs > 2000) return;
     ring[ri] = dtMs; ri = (ri + 1) % CAP; if (rn < CAP) rn++;
     if (ON) paint();
@@ -91,7 +96,9 @@ export function createPerfProbe(opts = {}) {
       tier: { autoLevel: opts.autoLevel ? opts.autoLevel() : null, label: opts.levelLabel ? opts.levelLabel() : null, qTier: opts.tier ? opts.tier() : null, hw: en ? +en.getHardwareScalingLevel().toFixed(3) : null, log: tierLog },
       scene: { meshes: total, active: active, materials: mats, lights: lights, spots: spots, textures: texs, shadows: sc ? !!sc.shadowsEnabled : null },
       systems: (opts.systems ? opts.systems() : []), heapMb: (opts.heapMb ? opts.heapMb() : null),
-      longTasks: longTasks, playTasks: playTasks, gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
+      longTasks: longTasks,
+      playTasks: { count: Math.max(0, longTasks.count - readySnap.count), totalMs: Math.max(0, Math.round(longTasks.totalMs - readySnap.totalMs)), maxMs: Math.round(maxSinceReady), started: readySnap.taken },
+      gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
       screen: [typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0]
     };
   }
