@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1071';
+const BUILD = 'b1072';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -554,6 +554,23 @@ async function boot() {
           gm.specularColor = new Color3(0.02, 0.02, 0.02);
           gp.material = gm; gp.isPickable = false; gp.receiveShadows = true;
           window.__ct4ShadowTest = () => ({ box: tb.position.asArray(), casters: shadowGen.getShadowMap().renderList.length });
+        }
+      } catch (e) {}
+      /* b1072 (الإدارة): اختبار الإضاءة — ?lighttest=1 بيطفي الـhemispheric تمامًا
+         ويرفع الـdirectional. لو الظل ظهر يبقى المشكلة إن الإضاءة الظاهرة كانت من
+         الـambient والظل بيغمّق مساهمة الشمس بس (فكان غير مرئى). */
+      try {
+        if (/[?&]lighttest=1/.test(location.search)) {
+          if (ambLight) ambLight.intensity = 0;
+          if (sun) sun.intensity = Math.max(sun.intensity, 1.5);
+          window.__ct4LightTest = () => ({
+            sun: sun ? sun.intensity : null,
+            amb: ambLight ? ambLight.intensity : null,
+            casters: shadowGen && shadowGen.getShadowMap() ? shadowGen.getShadowMap().renderList.length : null,
+            shadowsEnabled: scene.shadowsEnabled,
+            mapSize: shadowGen && shadowGen.getShadowMap() ? shadowGen.getShadowMap().getSize() : null,
+            filter: shadowGen ? shadowGen.filter : null
+          });
         }
       } catch (e) {}
       /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
