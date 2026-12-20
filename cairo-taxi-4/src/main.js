@@ -20,6 +20,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 /* b440 (أداء/حجم): الظلال والجلو اتشالوا — على الموبايل الـpreset بيقفلهم أصلاً
    (shadow:0, glow:false) فالملفين كانوا بيتحمّلوا ومش بيشتغلوا. ١١٤ كيلو خام أوفر. */
 import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import { createPerfProbe } from './perf.js';
 
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
@@ -57,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b983';
+const BUILD = 'b984';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -464,14 +465,16 @@ async function boot() {
      صغيرة حوالين اللاعب بس (مش المشهد كله) — ده أرخص شكل للظل الاتجاهي. */
   if (SHADOWS_ON) {
     try {
-      shadowGen = new ShadowGenerator(1024, sun);
+      /* b984 (الإدارة): ٥١٢ مش ١٠٢٤، ومربّع الظل حوالين العربية ١٥م مش ٢٦ — كل ميش
+         في الـshadow pass بيتحسب مرتين، والمربّع الكبير بيدخّل مباني وعربيات بعيدة. */
+      shadowGen = new ShadowGenerator(512, sun);
       shadowGen.useBlurExponentialShadowMap = true;
-      shadowGen.blurKernel = 24;
+      shadowGen.blurKernel = 12;
       shadowGen.darkness = 0.35;
       shadowGen.bias = 0.002;
       sun.autoUpdateExtends = false;
-      sun.orthoLeft = -26; sun.orthoRight = 26; sun.orthoTop = 26; sun.orthoBottom = -26;
-      sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
+      sun.orthoLeft = -15; sun.orthoRight = 15; sun.orthoTop = 15; sun.orthoBottom = -15;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 90;
       scene.shadowsEnabled = true;
       /* b955 (مينا): أول ما العربية تظهر كان فيه ثانية بـ٤ فريم — كومبايل شيدر تمريرة
          عمق الظل. بنسخّن الشيدر قبل اللعب بمكعّب تحت الأرض (مش باين للاعب) عشان
@@ -3339,7 +3342,9 @@ function tuneRenderScale(dtMs) {
 function renderFrame() {
   if (qaSkipRender) return;
   perf.draws = perf.triangles = perf.sdraws = perf.striangles = 0;
+  try { PERFQ.renderStart(); } catch (e) {}
   scene.render();
+  try { PERFQ.renderEnd(); } catch (e) {}
   perf.max = Math.max(perf.draws, perf.max);
 }
 let _bootMarked = false;
@@ -3588,9 +3593,11 @@ const AUTOT = { frames: 0, acc: 0, warm: 0, done: false, picked: null, fps: 0, s
    بينزل لـ٦ مشاة. أول تجربة على b794 نزّلت الشارع من ٢٠٠ مشّاي لـ٦ (٣ ظاهرين)،
    والمدينة بقت فاضية. السلّم ده بيحافظ على الشارع: ٢٠٠ / ١٤٠ / ٨٠ كحد أدنى. */
 const AUTO_LEVELS = [
-  { key: 'high', label: 'عالي', peds: 200, scale: 1.0 },
-  { key: 'medium', label: 'متوسط', peds: 140, scale: 0.9 },
-  { key: 'light', label: 'خفيف', peds: 80, scale: 0.78 }
+  /* b984 (الإدارة): السلّم ده بقى سلّم الجودة الحقيقي — HIGH = hw 0.75، MEDIUM = 1.0،
+     LOW = 1.5 (٦٧٪ من الدقة). الفرق في عدد البكسلات لوحده بين ٢٠ و٦٠ فريم على شاشة كبيرة. */
+  { key: 'high', label: 'عالي', peds: 200, scale: 1.3333 },
+  { key: 'medium', label: 'متوسط', peds: 140, scale: 1.0 },
+  { key: 'light', label: 'خفيف', peds: 80, scale: 0.6667 }
 ];
 function autoTierLabel(n) { return (AUTO_LEVELS[n] || {}).label || '؟'; }
 function autoTierPick(fps) {
@@ -3600,23 +3607,42 @@ function autoTierPick(fps) {
 }
 function autoTierApply(n, why) {
   const L = AUTO_LEVELS[n] || AUTO_LEVELS[2];
+  const prev = AUTOT.picked;
   AUTOT.picked = n; AUTOT.done = true; AUTOT.level = L.key;
-  /* b980 (الإدارة): المستوى التلقائي بقى **بيوصل بسلّم الجودة** كمان (كان بيسيبه على ٠
-     دايمًا = جودة عالية على جهاز ضعيف). السلّم: high→0 · medium→1 · light→2،
-     **وأرضية عند ٢** — مش بننزل لدرجات الطوارئ (٣ و٤: ظلال متشالة ومدى ١٨٠م).
-     السكيل والمشاة بتوع السلّم التلقائي بيتحطوا **بعد** setTier فبيفضلوا هما الحاكمين. */
+  /* b984 (الإدارة): قرار التدريج بيتسجّل — «من X لـY عند الثانية N بسبب كذا».
+     من غير السطر ده، لو اللعبة بطيئة عند المالك مش بنعرف إذا كان الـtier نزل ولا لأ. */
+  try { PERFQ.tierChange(prev === null ? '-' : prev, n, why, AUTOT.fps); } catch (e) {}
   try { setTier(Math.min(2, Math.max(0, n))); } catch (e) { try { qTier = Math.min(2, Math.max(0, n)); } catch (e2) {} }
   try { renderScale = L.scale; engine.setHardwareScalingLevel(Math.max(0.25, 1 / L.scale)); } catch (e) {}
   try { if (peds && peds.setActorCount) peds.setActorCount(L.peds); } catch (e) {}
-  try { if (scene && scene.activeCamera) scene.activeCamera.maxZ = (q && q.key === 'mobile') ? 260 : 320; } catch (e) {}
-  try { console.log('[ct4perf] autoTier=' + L.key + ' peds=' + L.peds + ' scale=' + L.scale + ' fps=' + AUTOT.fps.toFixed(1) + ' ' + why); } catch (e) {}
+  /* b984: الـpost-processing بيتقفل على MEDIUM وLOW — كل pass بياخد تكلفة على كل بكسل. */
+  try {
+    if (pipeline) { const off = n >= 1; pipeline.bloomEnabled = off ? false : !!(q && q.bloom); pipeline.fxaaEnabled = off ? false : !!(q && q.fxaa); }
+  } catch (e) {}
+  /* b984: صفر سبوت لايت على LOW — الفوانيس emissive بس (كل ضوء حقيقي = تركيبة شيدر جديدة). */
+  try { if (n >= 2 && scene) for (const l of scene.lights) { try { if (l.getClassName && l.getClassName() === 'SpotLight') l.setEnabled(false); } catch (e2) {} } } catch (e) {}
+  /* b984: مدى الرؤية — LOW بيقصّه ٢٠٠م؛ اللاعب عايز يشوف اللي قدامه مش الخريطة كلها. */
+  try {
+    if (scene && scene.activeCamera) {
+      const base = (q && q.key === 'mobile') ? 260 : 320;
+      scene.activeCamera.maxZ = n >= 2 ? Math.min(base, 200) : base;
+    }
+  } catch (e) {}
+  try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +(AUTOT.fps || 0).toFixed(1), v: 1 })); } catch (e) {}
+  try { console.log('[ct4perf] autoTier=' + L.key + ' peds=' + L.peds + ' scale=' + L.scale + ' fps=' + (AUTOT.fps || 0).toFixed(1) + ' ' + why); } catch (e) {}
 }
 function autoTierBoot() {
   try {
     if (/[?&]autotier=0/.test(location.search)) { AUTOT.off = true; return; }
     if (/[?&]autotier=reset/.test(location.search)) { localStorage.removeItem(AUTOT_KEY); return; }
     const raw = localStorage.getItem(AUTOT_KEY);
-    if (!raw) return;
+    if (!raw) {
+      /* b984 (الإدارة): أول تشغيل بيبدأ من **تحت** مش من فوق — أول ١٠ ثواني هي اللي
+         بيحكم فيها المالك، ومش عايزينها تقيلة على جهاز ما نعرفوش. الرفع بالقياس. */
+      autoTierApply(2, '(start LOW — no saved tier)');
+      AUTOT.done = false;
+      return;
+    }
     const v = JSON.parse(raw);
     if (v && typeof v.tier === 'number' && v.tier >= 0 && v.tier < QTIERS.length) {
       AUTOT.fps = v.fps || 0; AUTOT.saved = true;
@@ -3625,30 +3651,32 @@ function autoTierBoot() {
   } catch (e) {}
 }
 function autoTierTick(dtMs) {
-  if (AUTOT.off || AUTOT.done) return;
+  if (AUTOT.off) return;
   if (!(dtMs > 0)) return;
-  /* b982 (الإدارة): الشرط القديم كان `|| dtMs > 500 → return`، والفريم على جهاز ٢ fps
-     ≈ ٥٢٦ مللي — فالـtick كان بيرجع قبل ما عدّاد الـ١٢ ثانية يتحرك أصلًا، والـfallback
-     ماكانش بيوصل أبدًا على الجهاز اللي اتعمل عشانه. المهلة بقت على ساعة الحقيقة،
-     والقياس بيتقصّر عند ٥٠٠ بدل ما يتشال.
-     والـgate (إيقاف/لوبي/تاب مخفي) بقى **قبل** الساعة، فاللوبي مش بينزّل الدرجة. */
+  /* b982: المهلة على ساعة الحقيقة مش مجموع dtMs؛ b984: هيستيريسيس — نزول بعد ٣٠ فريم
+     وحش وطلوع بعد ٣٠٠ فريم حلو، عشان التدريج ميتنططش بين درجتين. */
   try { if (qaSkipRender || isPaused() || docHidden || elShown('lobby')) { AUTOT.t0 = 0; return; } } catch (e) { return; }
   const nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   if (!AUTOT.t0) AUTOT.t0 = nowMs;
   AUTOT.t = nowMs - AUTOT.t0;
-  if (AUTOT.t > 12000 && AUTOT.frames < 90) { autoTierApply(1, '(timeout fallback — ' + Math.round(AUTOT.t / 1000) + 's, ' + AUTOT.frames + ' frames)'); return; }
+  if (AUTOT.t > 12000 && AUTOT.frames < 90 && AUTOT.picked === 0) { autoTierApply(1, '(timeout fallback — ' + Math.round(AUTOT.t / 1000) + 's, ' + AUTOT.frames + ' frames)'); return; }
   const dt = Math.min(dtMs, 500);
   if (AUTOT.warm < 60) { AUTOT.warm++; return; }
   AUTOT.frames++; AUTOT.acc += dt; AUTOT.times.push(dt);
-  if (AUTOT.frames < 90) return;
-  /* b795: المتوسط كان بيتأثر بفريمات التحميل الطويلة فنزل بالجهاز لأخف درجة.
-     المقياس بقى الوسيط (median) — أعداد قليلة من الفريمات البطيئة مش بتقلبه. */
-  const sortedT = AUTOT.times.slice().sort((a, b) => a - b);
-  const medMs = sortedT[sortedT.length >> 1] || (AUTOT.acc / AUTOT.frames);
-  AUTOT.fps = medMs > 0 ? 1000 / medMs : 0;
-  const n = autoTierPick(AUTOT.fps);
-  autoTierApply(n, '(90 measured frames)');
-  try { localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, fps: +AUTOT.fps.toFixed(1), v: 1 })); } catch (e) {}
+  if (dt > 33) { AUTOT.bad = (AUTOT.bad || 0) + 1; AUTOT.good = 0; }
+  else if (dt <= 20) { AUTOT.good = (AUTOT.good || 0) + 1; AUTOT.bad = 0; }
+  const cur = AUTOT.picked === null ? 2 : AUTOT.picked;
+  if ((AUTOT.bad || 0) >= 30 && cur < 2) {
+    AUTOT.fps = 1000 / dt;
+    autoTierApply(Math.min(2, cur + 1), '(30 bad frames @' + Math.round(dt) + 'ms)');
+    AUTOT.done = false; AUTOT.bad = 0; AUTOT.good = 0; return;
+  }
+  if ((AUTOT.good || 0) >= 300 && cur > 0) {
+    AUTOT.fps = 1000 / dt;
+    autoTierApply(cur - 1, '(300 good frames @' + Math.round(dt) + 'ms)');
+    AUTOT.done = false; AUTOT.bad = 0; AUTOT.good = 0; return;
+  }
+  if (AUTOT.frames % 90 === 0) AUTOT.fps = 1000 / dt;
 }
 /* نافذة fps لآخر ١٢٠ فريم — الرقم اللي __ct4.perf() بيرجّعه، مش تقدير. */
 const FPS_RING = new Float32Array(120);
@@ -3664,6 +3692,10 @@ function fpsRingAvg() {
   for (let i = 0; i < fpsRingN; i++) sum += FPS_RING[i];
   return sum > 0 ? fpsRingN * 1000 / sum : 0;
 }
+/* b984 (الإدارة): مسبار الأداء — التفاصيل في src/perf.js. ?perf=1 يفتح أوفيرلاي،
+   و__ct4.perfReport() بيرجّع نفس الأرقام JSON (p50/p95/p99/أقصى فريم + هيستوجرام + مراحل). */
+const PERFQ = createPerfProbe({ scene: () => scene, engine: engine, tier: () => qTier, tierLabel: (n) => autoTierLabel(n), build: () => BUILD });
+try { if (window.__ct4) window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}
 /* b462: اسم كارت الشاشة الفعلي — أهم سطر تشخيص: لو SwiftShader/llvmpipe يبقى الجهاز
    بيرندر بالسوفتوير ومفيش قصّ هندسة هينفع. بيقرا مرة واحدة وبعدين بيتخزن. */
 let glRendererName = null;
@@ -3870,7 +3902,8 @@ function loop() {
   perfRefreshTick(engine.getDeltaTime());
   glFrames++;
   fpsChipTick(engine.getDeltaTime());   // b436/b439: شيب التشخيص
-  fpsRingAdd(engine.getDeltaTime()); autoTierTick(engine.getDeltaTime());   // b785: نافذة fps + التدريج التلقائي
+  fpsRingAdd(engine.getDeltaTime()); autoTierTick(engine.getDeltaTime());
+  try { PERFQ.tick(engine.getDeltaTime()); } catch (e) {}   // b785: نافذة fps + التدريج التلقائي
   // واللعبة واقفة (كارت نتيجة/شاشة): المدينة والخريطة بيفضلوا بيتحدّثوا فمش بيبقوا فاضيين
   setZoomable(zoomMenuOpen());
   /* b375: «الرئيسية» في نص السباق كانت بتفتح اللوبي والعدّاد بيكمل وراها (١٨ ثانية اتعدّت
@@ -3928,7 +3961,9 @@ function loop() {
     if (race && race.inputScale) { const sc = race.inputScale(); if (sc !== 1) driving = { ...driving, throttle: (driving.throttle || 0) * sc }; }
     taxi.update(FIXED, driving);
     const v0 = taxi.body.linvel();
+    try { PERFQ.physStart(); } catch (e) {}
     world.step();
+    try { PERFQ.physEnd(); } catch (e) {}
     taxi.postStep(FIXED, driving, v0);
     if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
     physicsTime += FIXED;
