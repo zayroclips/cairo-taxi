@@ -596,6 +596,10 @@ export function buildCity(scene, q, opts = {}) {
           for (const sz of [-1, 1]) {
             const x = cx + sx * ox, z = cz + sz * oz;
             addInst(pI, 'p', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x, 2.2, z)));
+            /* b1000 (المالك): عمود الإشارة **كان بيدخل في سقف عربية اللاعب** — الإشارات
+               وأعمدة النور واللوحات مالهاش أي كوليدر في الفيزيك، فالعربية بتعدّي من نصها.
+               الكوليدر هنا عمود رفيع (١٦ سم) بارتفاع ٤٫٤م عند كل إشارة. */
+            colliders.push({ name: 'traffic light post', x, y: 2.2, z, hw: 0.16, hh: 2.2, hd: 0.16 });
             addInst(hI, 'h', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x, 4.1, z)));
             // عدسة شارع شمال-جنوب بتتقري من ناحية x، وشارع شرق-غرب من ناحية z
             addInst(lnsI, 'l', Matrix.Compose(new Vector3(1, 1, 1), Q, new Vector3(x + sx * 0.2, 4.1, z)));
@@ -1011,6 +1015,8 @@ export function buildCity(scene, q, opts = {}) {
         const z = s.axis === 'z' ? t : s.c + off;
         if (onRoad(x, z, s)) continue;   // عمود في نص تقاطع = عمود في نص الشارع
         addInst(postInst, 'p', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(x, 3.75, z)));
+        /* b1000: عمود النور كمان بقى له كوليدر (١٨ سم، ٧٫٥م). */
+        colliders.push({ name: 'lamp post', x, y: 3.75, z, hw: 0.18, hh: 3.75, hd: 0.18 });
         const hx = s.axis === 'z' ? x - sgn * 0.9 : x;
         const hz = s.axis === 'z' ? z : z - sgn * 0.9;
         addInst(headInst, 'h', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(hx, 7.3, hz)));
