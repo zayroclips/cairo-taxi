@@ -186,6 +186,71 @@ export function startThumbs(scene, camera, engine) {
       scene.render();
       return JSON.stringify({ id, meshes: current.length, rarity: spec.rarity, color: spec.color, src });
     },
+    /* b1030: لقطة جماعية لكل عربيات المعرض في كادر واحد (للعرض على المالك). */
+    async showAll(ids) {
+      if (current) { current.forEach((m) => m.dispose()); current = null; }
+      const roots = [];
+      const n = ids.length;
+      const cols = Math.min(4, n), rows = Math.ceil(n / cols);
+      for (let i = 0; i < n; i++) {
+        const id = ids[i];
+        const spec = carById(id);
+        const slug = GLB_SLUG[id];
+        let inst = null;
+        if (slug) {
+          try {
+            const c = await loadGLB(scene, modelUrl(slug + '-lod.glb'));
+            const raw = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
+            raw.sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0));
+            if (raw.length) {
+              inst = raw[0].clone('thumbGLB:' + id, null, true);
+              inst.parent = null; inst.isVisible = true; inst.isPickable = false;
+              try {
+                const multi = Array.isArray(inst.material);
+                const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, false) : mm));
+                inst.material = multi ? ms : ms[0];
+                if (FLAT_COLOR[slug]) {
+                  for (const mm of (Array.isArray(inst.material) ? inst.material : [inst.material])) {
+                    if (!mm) continue;
+                    mm.albedoTexture = null;
+                    if (mm.albedoColor) mm.albedoColor = Color3.FromHexString(spec.color || '#e9e7e0');
+                  }
+                }
+                for (const sm of (inst.subMeshes || [])) sm.material = inst.material;
+              } catch (e) {}
+            }
+          } catch (e) {}
+        }
+        if (!inst) continue;
+        inst.computeWorldMatrix(true);
+        const wb = inst.getBoundingInfo().boundingBox;
+        inst.position.subtractInPlace(wb.center.clone());
+        inst.computeWorldMatrix(true);
+        const bb = inst.getBoundingInfo().boundingBox;
+        const k = (spec.L || 4.2) / Math.max(0.001, bb.maximum.z - bb.minimum.z);
+        inst.scaling.set(k, k, k);
+        inst.computeWorldMatrix(true);
+        const bb2 = inst.getBoundingInfo().boundingBox;
+        const col = i % cols, row = Math.floor(i / cols);
+        inst.position.x += (col - (cols - 1) / 2) * 5.6;
+        inst.position.z += (row - (rows - 1) / 2) * 7.5;
+        inst.position.y += (STUDIO_Y + 0.02 - bb2.minimumWorld.y);
+        roots.push(inst);
+      }
+      current = roots;
+      if (camera) {
+        camera.fov = 0.66;
+        camera.position.set(0, STUDIO_Y + 7.2, 26);
+        camera.setTarget(new Vector3(0, STUDIO_Y + 1.0, 0));
+        const dir = camera.position.subtract(new Vector3(0, STUDIO_Y + 1, 0)).normalize();
+        back.position = new Vector3(0, STUDIO_Y + 1, 0).add(dir.scale(9.5));
+        back.lookAt(camera.position);
+        back.scaling.set(3.2, 3.2, 1);
+      }
+      for (let i = 0; i < 4; i++) { scene.render(); await new Promise((r) => setTimeout(r, 250)); }
+      scene.render();
+      return JSON.stringify({ count: roots.length, ids });
+    },
     hideFloor(on) { floor.setEnabled(!on); shadow.setEnabled(!on); back.setEnabled(!on); return true; }
   };
   window.__thumbs = api;
