@@ -443,21 +443,31 @@ export function plateTex(scene, text = '2847 ط ق') {
 export function skyTex(scene, opt = {}) {
   const { top = '#2f6fb5', mid = '#a8c8e0', bot = '#e6dcc8', sun = '#fff3d0', sunU = 0.5, sunV = 0.72, haze = 0.0 } = opt;
   const W = 1024, H = 512, c = cv(W, H), x = c.getContext('2d');
+  /* b1010 (المالك): السما كانت لون واحد رمادي فاتح. السبب إن التدرّج كان بيحط
+     اللون الغامق في ٥٥٪ من ارتفاع التكستشر — يعني فوق الأفق بشوية، واللي بيبان
+     في الكادر كله كان بين الـmid والـbot الاتنين فاتحين. التدرّج بقى: أزرق غامق
+     عند القمة، أزرق متوسط في النص، ودفء عند الأفق عند ٤٨٪ — واللي تحت الأفق
+     (مش بيبان) بيفضل لون الأفق. */
   const g = x.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, top); g.addColorStop(0.55, mid); g.addColorStop(0.86, bot); g.addColorStop(1, bot);
+  g.addColorStop(0, top); g.addColorStop(0.26, top); g.addColorStop(0.42, mid);
+  g.addColorStop(0.48, bot); g.addColorStop(1, bot);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
-  // وهج الشمس
-  const sx = sunU * W, sy = sunV * H;
-  const rg = x.createRadialGradient(sx, sy, 2, sx, sy, 260);
-  rg.addColorStop(0, sun); rg.addColorStop(0.12, 'rgba(255,240,200,.55)'); rg.addColorStop(1, 'rgba(255,240,200,0)');
+  // وهج الشمس — مكانه مربوط بالأفق (٤٨٪) مش بـsunV الخام
+  const sx = sunU * W, sy = (0.16 + sunV * 0.30) * H;
+  const rg = x.createRadialGradient(sx, sy, 2, sx, sy, 300);
+  rg.addColorStop(0, sun); rg.addColorStop(0.10, 'rgba(255,244,214,.62)'); rg.addColorStop(1, 'rgba(255,244,214,0)');
   x.fillStyle = rg; x.fillRect(0, 0, W, H);
-  // سحاب خفيف
+  // قرص الشمس نفسه
+  x.fillStyle = sun; x.beginPath(); x.arc(sx, sy, 13, 0, 6.284); x.fill();
+  // سحاب رقيق ممدود (مش كتل): طبقتين، الأوضح أعلى
   const rand = rng(91);
-  for (let i = 0; i < 26; i++) {
-    x.fillStyle = `rgba(255,255,255,${.02 + rand() * .07})`;
-    x.beginPath(); x.ellipse(rand() * W, H * (0.12 + rand() * 0.42), 40 + rand() * 120, 8 + rand() * 22, 0, 0, 6.284); x.fill();
+  for (let i = 0; i < 34; i++) {
+    const yy = H * (0.06 + rand() * 0.36);
+    const a = 0.05 + rand() * 0.12;
+    x.fillStyle = `rgba(255,255,255,${a})`;
+    x.beginPath(); x.ellipse(rand() * W, yy, 60 + rand() * 190, 4 + rand() * 12, 0, 0, 6.284); x.fill();
   }
-  if (haze > 0) { x.fillStyle = `rgba(220,210,190,${haze})`; x.fillRect(0, H * 0.55, W, H * 0.45); }
+  if (haze > 0) { x.fillStyle = `rgba(224,212,190,${haze})`; x.fillRect(0, H * 0.40, W, H * 0.12); }
   const t = new DynamicTexture('sky', { width: W, height: H }, scene, false);
   t.getContext().drawImage(c, 0, 0); t.update(false);
   return t;
