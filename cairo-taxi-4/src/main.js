@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b992';
+const BUILD = 'b993';
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
@@ -1732,7 +1732,9 @@ async function boot() {
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({
       fps: +fpsRingAvg().toFixed(1), fpsFrames: fpsRingN, fpsWindow: FPS_RING.length,
-      tier: qTier, tierLabel: autoTierLabel(qTier), scale: renderScale, preset: q ? q.key : null,
+      /* b993: الاسم المعروض بقى مستوى الـtier الفعلي مش qTier — كان ?tier=high بيطلع
+         «متوسط» في التقرير لأن سلّم الدقة ٣ درجات وسلّم المشاة ٤. */
+      tier: qTier, tierLabel: autoTierLabel(AUTOT.picked === null ? qTier : AUTOT.picked), autoLevel: AUTOT.picked, scale: renderScale, preset: q ? q.key : null,
       autoTier: { done: AUTOT.done, picked: AUTOT.picked, level: AUTOT.level, fps: +AUTOT.fps.toFixed(1), saved: AUTOT.saved, measured: AUTOT.frames, tMs: Math.round(AUTOT.t || 0), warm: AUTOT.warm },
       dc: perf.draws, triangles: Math.round(perf.triangles),
       dcShadow: perf.sdraws, trianglesShadow: Math.round(perf.striangles),
