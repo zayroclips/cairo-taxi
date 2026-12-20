@@ -11,11 +11,19 @@ export function createPerfProbe(opts = {}) {
   const rend = new Float32Array(CAP), phys = new Float32Array(CAP);
   let rri = 0, rrn = 0, pri = 0, prn = 0;
   const tierLog = [];
+  /* b998 (الإدارة/مينا): العداد كان بيعد من أول تحميل الصفحة، فكان بيحسب مرحلة التحميل
+     كأنها تجميد في اللعب — والأرقام اللي وصلت (٢١ ثانية) كانت بتقيس التحميل مش اللعب.
+     بقى فيه عدّادين: كل حاجة، واللعب بس (من `ready`). */
   const longTasks = { count: 0, totalMs: 0, maxMs: 0 };
+  const playTasks = { count: 0, totalMs: 0, maxMs: 0 };
+  let playStarted = false;
   try {
     if (typeof PerformanceObserver !== 'undefined') {
       const po = new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) { longTasks.count++; longTasks.totalMs += e.duration; if (e.duration > longTasks.maxMs) longTasks.maxMs = e.duration; }
+        for (const e of list.getEntries()) {
+          longTasks.count++; longTasks.totalMs += e.duration; if (e.duration > longTasks.maxMs) longTasks.maxMs = e.duration;
+          if (playStarted) { playTasks.count++; playTasks.totalMs += e.duration; if (e.duration > playTasks.maxMs) playTasks.maxMs = e.duration; }
+        }
       });
       po.observe({ entryTypes: ['longtask'] });
     }
@@ -23,6 +31,7 @@ export function createPerfProbe(opts = {}) {
   let tRender = 0, tPhys = 0, overlay = null, lastPaint = 0;
 
   function tick(dtMs) {
+    if (!playStarted) { try { if (window.__ct4Ready) playStarted = true; } catch (e) {} }
     if (!(dtMs > 0) || dtMs > 2000) return;
     ring[ri] = dtMs; ri = (ri + 1) % CAP; if (rn < CAP) rn++;
     if (ON) paint();
@@ -82,7 +91,7 @@ export function createPerfProbe(opts = {}) {
       tier: { autoLevel: opts.autoLevel ? opts.autoLevel() : null, label: opts.levelLabel ? opts.levelLabel() : null, qTier: opts.tier ? opts.tier() : null, hw: en ? +en.getHardwareScalingLevel().toFixed(3) : null, log: tierLog },
       scene: { meshes: total, active: active, materials: mats, lights: lights, spots: spots, textures: texs, shadows: sc ? !!sc.shadowsEnabled : null },
       systems: (opts.systems ? opts.systems() : []), heapMb: (opts.heapMb ? opts.heapMb() : null),
-      longTasks: longTasks, gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
+      longTasks: longTasks, playTasks: playTasks, gl: gl, dpr: (typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : null),
       screen: [typeof innerWidth !== 'undefined' ? innerWidth : 0, typeof innerHeight !== 'undefined' ? innerHeight : 0]
     };
   }
@@ -107,7 +116,7 @@ export function createPerfProbe(opts = {}) {
         'render p95 ' + rd.p95 + ' max ' + rd.max + '  | physics p95 ' + ph.p95 + ' max ' + ph.max + '\n' +
         'meshes ' + r.scene.active + '/' + r.scene.meshes + '  mat ' + r.scene.materials + '  lights ' + r.scene.lights + ' spot ' + r.scene.spots + '  tex ' + r.scene.textures + '\n' +
         'cpu ' + (r.systems || []).slice(0, 4).map((x) => x[0] + ' ' + x[1]).join(' | ') + (r.heapMb !== null ? '  heap ' + r.heapMb + 'MB' : '') + '\n' +
-        'longtask ' + r.longTasks.count + ' (' + Math.round(r.longTasks.totalMs) + 'ms)  dpr ' + r.dpr + ' ' + r.screen[0] + 'x' + r.screen[1] + '\n' +
+        'longtaskPlay ' + r.playTasks.count + ' (' + Math.round(r.playTasks.totalMs) + 'ms)  load ' + r.longTasks.count + ' (' + Math.round(r.longTasks.totalMs) + 'ms)  dpr ' + r.dpr + ' ' + r.screen[0] + 'x' + r.screen[1] + '\n' +
         'gl ' + (r.gl || '?') + (last ? '\nTIER ' + last.from + '->' + last.to + ' @' + (last.at / 1000).toFixed(1) + 's ' + last.why : '');
     } catch (e) {}
   }
