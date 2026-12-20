@@ -97,7 +97,9 @@ export class Pedestrians {
          وبنمنع رندر الأب نفسه بـsetEnabled(false) — النسخ مش بتتأثر بحالة enabled بتاعته. */
       m.isVisible = true;
       m.setEnabled(false);
-      m.alwaysSelectAsActiveMesh = true;
+      /* b1009 (الإدارة): كان `alwaysSelectAsActiveMesh = true` — يعني **مفيش frustum
+         culling خالص** لكل جزء مشاة: ٢٢ جزء × عدد المشاة، و٣٠٧ draw call بيرندروا
+         ~١٤ مشاة بس. اتشال، وبابيلون بقى يقصّ النسخ البعيدة زي أي ميش عادي. */
       return m;
     };
     // صدر وحوض مجسمات بيضاوية (كرة مسطّحة) — مفيش حواف صندوق
@@ -200,7 +202,7 @@ export class Pedestrians {
       const arr = this.inst[k];
       for (let i = arr.length; i < n; i++) {
         const inst = this.master[k].createInstance('i_' + k + '_' + i);
-        inst.isVisible = true; inst.alwaysSelectAsActiveMesh = true;
+        inst.isVisible = true;   // b1009: بلا alwaysSelectAsActiveMesh — الـculling شغال
         inst.rotationQuaternion = null;
         arr.push(inst);
       }
