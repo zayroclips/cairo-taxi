@@ -134,6 +134,9 @@ export function startThumbs(scene, camera, engine) {
               const multi = Array.isArray(inst.material);
               const ms = (multi ? inst.material : [inst.material]).map((mm) => (mm && mm.clone ? mm.clone('thumbM:' + id, true) : mm));
               inst.material = multi ? ms : ms[0];
+              /* b1027: الـsubMesh بعد النسخ بيبقى من غير مادة (mat:false) وBabylon
+                 بيرسمه بمادة «مفقودة» = ماجنتا. بنربط المادة لكل subMesh صريح. */
+              for (const sm of (inst.subMeshes || [])) sm.material = inst.material;
             } catch (e) {}
             /* b1020: ميش الـGLB جاي جوّه root node في الحاوية (ليه تحويل)، فبعد ما
                نفصله موضعه المحلي بيفضل نسبة للأب — كان بيقع على بعد عشرات الأمتار
