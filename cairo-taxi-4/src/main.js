@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1066';
+const BUILD = 'b1067';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -3819,6 +3819,20 @@ function isIntegratedGpu() {
     return /intel|uhd graphics|hd graphics|iris|radeon\(tm\) vega|vega \d|mali|adreno|powervr/i.test(gl);
   } catch (e) { return false; }
 }
+/* b1067 (الإدارة): الفريق كان بيحاول يغيّر المستوى يدوى فبيرجع تانى — مفيش واجهة
+   للتغيير اليدوى. الهوك ده بيثبّت المستوى ويحفظه، وبيقفل التدريج التلقائى. */
+try {
+  window.__ct4SetTier = (n) => {
+    try {
+      autoTierApply(n, '(manual)');
+      AUTOT.off = true;
+      localStorage.setItem(AUTOT_KEY, JSON.stringify({ tier: n, manual: true, fps: 0 }));
+      return { ok: true, tier: n };
+    } catch (e) { return { ok: false, err: String(e && e.message) }; }
+  };
+  window.__ct4Tier = () => ({ level: AUTOT.level, key: AUTOT.key, qTier, off: AUTOT.off, scale: (() => { try { return engine.getHardwareScalingLevel(); } catch (e) { return null; } })() });
+} catch (e) {}
+
 function autoTierBoot() {
   try {
     if (TIER_FORCE !== null) {
@@ -3832,7 +3846,10 @@ function autoTierBoot() {
     if (!raw) {
       /* b984 (الإدارة): أول تشغيل بيبدأ من **تحت** مش من فوق — أول ١٠ ثواني هي اللي
          بيحكم فيها المالك، ومش عايزينها تقيلة على جهاز ما نعرفوش. الرفع بالقياس. */
-      autoTierApply(3, '(start LOW — no saved tier)');
+      /* b1067 (الإدارة): اللعبة كانت بتبدأ من «خفيف» من غير ما حد يختار — يعنى أول
+         ثانية على أى جهاز جديدة كانت أقل دقة وأقل مشاة. بقت تبدأ من «عالي»؛
+         النزول بيحصل بالقياس بعد كده (والظل مش مربوط بالسلّم أصلًا). */
+      autoTierApply(1, '(start HIGH — no saved tier)');
       AUTOT.done = false;
       return;
     }
