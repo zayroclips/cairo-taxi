@@ -3,10 +3,10 @@ import { saveKey } from './qa-mode.js';
 const KEY = 'cairo-taxi4.garage.v1';
 
 export const CARS = [
-  { id: 'lada',     name: 'لادا 2107',        price: 0,    tier: 0, color: '#f2f2ee', power: 1.00, speed: 1.00, grip: 1.00 },
-  { id: 'fiat128',  name: 'Fiat 128',         price: 150,  tier: 1, color: '#e8e0c8', power: 1.05, speed: 1.00, grip: 0.97 },
-  { id: 'verna',    name: 'هيونداي فيرنا',     price: 250,  tier: 1, color: '#8e9aa8', power: 1.12, speed: 1.08, grip: 1.02 },
-  { id: 'camry',    name: 'تويوتا كامري',      price: 500,  tier: 2, color: '#eeeeee', power: 1.25, speed: 1.15, grip: 1.10 },
+  { id: 'lada',     name: 'حجّار',        price: 0,    tier: 0, color: '#f2f2ee', power: 1.00, speed: 1.00, grip: 1.00 },
+  { id: 'fiat128',  name: 'فرفور',         price: 150,  tier: 1, color: '#e8e0c8', power: 1.05, speed: 1.00, grip: 0.97 },
+  { id: 'verna',    name: 'شعبي',     price: 250,  tier: 1, color: '#8e9aa8', power: 1.12, speed: 1.08, grip: 1.02 },
+  { id: 'camry',    name: 'نعيم',      price: 500,  tier: 2, color: '#eeeeee', power: 1.25, speed: 1.15, grip: 1.10 },
   { id: 'cerato',   name: 'كيا سيراتو',        price: 600,  tier: 2, color: '#b22222', power: 1.35, speed: 1.20, grip: 1.08 },
   { id: 'wrangler', name: 'جيب رانجلر',        price: 750,  tier: 3, color: '#2e7d32', power: 1.30, speed: 1.10, grip: 1.20 },
   { id: 'mercedes', name: 'مرسيدس W124',      price: 900,  tier: 3, color: '#d9d9d9', power: 1.40, speed: 1.22, grip: 1.15 },

@@ -408,7 +408,7 @@ export function createMeta(jobs, taxi, opts) {
     const s = state();
     /* b1025 (الإدارة): المعرض بيعرض ٨ عربيات بس — الباقي (٢٢) بيفضل في الزحمة.
        القايمة في مكان واحد، وزيادة عربية = سطر واحد. */
-    const GALLERY = ['taxi', 'lada', 'polonez', 'shahin', 'ashrteen', 'benz', 'bmw', 'prem1', 'fiat', 'microbus'];   // b1044: العشرة (فيات ١٢٨ + ميكروباص)
+    const GALLERY = ['taxi', 'lada', 'polonez', 'shahin', 'ashrteen', 'benz', 'e30', 'prem1', 'fiat', 'microbus'];   // b1044: العشرة (فيات ١٢٨ + ميكروباص)
     const cards = CLASSIC_CARS.filter((c) => GALLERY.includes(c.id)).sort((a,b) => a.price-b.price).map((c) => {
       const owned = !!s.owned[c.id];
       const driving = s.car === c.id;

@@ -24,7 +24,7 @@ const GLB_SLUG = {
   lada: 'lada', polonez: 'polonez', ashrteen: 'ashrteen', shahin: 'shahin', ramses: 'ramses',
   qerda: 'qerda', zalmoka: 'zalmoka', americani: 'americani', prem3: 'prem3', verna: 'verna',
   camry: 'camry', shahreen: 'fiat', taxi: 'taxi',
-  benz: 'benz', bmw: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985',
+  benz: 'benz', bmw: 'bmw', e30: 'bmw', mercedes1985: 'mercedes1985', caterham: 'caterham', prem1: 'mercedes1985',
   fiat: 'fiat', microbus: 'microbus'
 };
 const RARITY_BG = ['#3a4553', '#2f5d43', '#2b4a70', '#4a3a6b', '#6b5324'];
