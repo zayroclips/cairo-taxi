@@ -58,7 +58,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1010';
+const BUILD = 'b1011';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -3989,6 +3989,16 @@ let lodHidden = 0, lodBuilt = false;
 
 function loop() {
   const _t0 = performance.now();
+  /* b1011 (المالك): السماء كانت **لون واحد رمادي** — مش عيب تكستشر. قطر القبة ١٤٠٠م
+     (نصف قطر ٧٠٠) والـmaxZ بيقصّ على ١٩٠–٢٦٠م، فالقبة كانت بتتقصّ خالص واللي بيبان
+     هو `scene.clearColor` (٠٫٥٥، ٠٫٦٥، ٠٫٧٨) — لون واحد مسطح. القبة بتتحجّم كل فريم
+     على ٨٢٪ من مدى الكاميرا، فالتدرّج والشمس والسحاب بقوا جوه المدى. */
+  try {
+    if (skyDome && cam) {
+      const want = Math.max(0.05, (cam.maxZ * 0.82) / 700);
+      if (Math.abs(skyDome.scaling.x - want) > 0.002) skyDome.scaling.set(want, want, want);
+    }
+  } catch (e) {}
   sysFrameTop = ''; sysFrameTopMs = 0;
   if (!_bootMarked) { _bootMarked = true; try { if (window.__ct4) window.__ct4.bootMs = Math.round(performance.now()); } catch (e) {} }
   modalTick();
