@@ -507,8 +507,12 @@ export class Taxi {
 
     this.vc = world.createVehicleController(this.body);
     const pts = [[-WHEEL_X, WHEEL_Z], [WHEEL_X, WHEEL_Z], [-WHEEL_X, -WHEEL_Z], [WHEEL_X, -WHEEL_Z]];
+    /* b1216 (تشخيص): ?axle=+1 بيقلب محور العجل من (−١,٠,٠) لـ(+١,٠,٠) — اختبار إشارة
+       المحور. قياس اللايف: `currentVehicleSpeed` بتاعة Rapier بتقلب إشارتها كل ٥–٨ تيكات
+       والعربية ماشية ١٢٫٥ م/ث فى اتجاه واحد، فلفة العجل بتتجمع بإشارات متعاكسة وتقف. */
+    const AXLE_SIGN = (() => { try { return new URLSearchParams(location.search).get('axle') === '+1' ? 1 : -1; } catch (e) { return -1; } })();
     for (const [x, z] of pts) {
-      this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(-1, 0, 0), 0.34, WHEEL_R);
+      this.vc.addWheel(new RAPIER.Vector3(x, -0.16, z), new RAPIER.Vector3(0, -1, 0), new RAPIER.Vector3(AXLE_SIGN, 0, 0), 0.34, WHEEL_R);
     }
     // ضبط التعليق (قابل للتجربة من الـURL: ?susp=front,rear,travel,comp,relax)
     const _sp = __CT4_QA_BUILD__ && new URLSearchParams(location.search).get('qa')==='1' && new URLSearchParams(location.search).get('susp');
@@ -524,7 +528,9 @@ export class Taxi {
       this.vc.setWheelSuspensionRelaxation(i, SUS.relax);
       this.vc.setWheelMaxSuspensionTravel(i, SUS.trav);
       this.vc.setWheelMaxSuspensionForce(i, SUS.maxF);
-      this.vc.setWheelFrictionSlip(i, 2.4);
+      /* b1216: ?fslip= للتجربة — هل السقف ٤٦ سببه انزلاق الإطار ولا لأ. */
+      const _fs = (() => { try { const v = new URLSearchParams(location.search).get('fslip'); return v === null ? null : Math.max(0.4, Math.min(8, +v)); } catch (e) { return null; } })();
+      this.vc.setWheelFrictionSlip(i, _fs == null ? 2.4 : _fs);
       this.vc.setWheelSideFrictionStiffness(i, 1.5);
     }
     this.reverseSuspensionSpec=SUS;

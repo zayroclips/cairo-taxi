@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1215';
+const BUILD = 'b1216';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1830,9 +1830,12 @@ async function boot() {
         race: r ? { state: r.state, lap: r.lap, laps: r.laps, gate: r.gate, gates: r.gates, elapsed: r.elapsed, position: r.position, racers: r.racers } : null,
         eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null,
         /* b1213 (الإدارة/مينا): العجل — قراءة رقم بدل تخمين من الفريمات. */
-        wheelRad: (() => { try { return taxi && taxi.vc ? +(+taxi.vc.wheelRotation(0)).toFixed(3) : null; } catch (e) { return null; } })(),
-        /* b1214: زاوية العجل **البصرية** (الميشات الأربعة المركّبة) — الفيزيا لسه
-           بترجع صفر، فالمهم نقيس اللى اللاعب شايفه. */
+        /* b1216 (الإدارة/مينا): `wheelRad` بقى يقرا **العجل اللى اللاعب شايفه**.
+           `wheelRotation` بتاعة Rapier مجمّدة فى البيلد ده (قِسنا: على ١٠٠ كم/س لسه
+           [٠٫٠١٨, ٠٫٠١٨, ٠٫٠٣٢, ٠٫٠٣٢])، فكان أى حد يقيس بيشوف صفر ويظن العجل واقف.
+           الرقم الخام لسه موجود فى `wheelRadPhys`. */
+        wheelRad: (() => { try { return taxi && taxi.glbWheelAngle != null ? +(+taxi.glbWheelAngle).toFixed(3) : (taxi && taxi.vc ? +(+taxi.vc.wheelRotation(0)).toFixed(3) : null); } catch (e) { return null; } })(),
+        wheelRadPhys: (() => { try { return taxi && taxi.vc ? +(+taxi.vc.wheelRotation(0)).toFixed(3) : null; } catch (e) { return null; } })(),
         wheelVis: (() => { try { return taxi && taxi.glbWheelAngle != null ? +(+taxi.glbWheelAngle).toFixed(3) : null; } catch (e) { return null; } })(),
         wheelCount: (() => { try { return taxi && taxi.glbWheels ? taxi.glbWheels.length : 0; } catch (e) { return 0; } })(),
         /* b1215 (الإدارة): محور العجل واتجاهه + قوة التعليق — الإدارة طلبتهم صريح
@@ -1846,7 +1849,8 @@ async function boot() {
         wheelR: (() => { try { return taxi && taxi.glbWheels && taxi.glbWheels[0] ? +taxi.glbWheels[0].r.toFixed(3) : null; } catch (e) { return null; } })(),
         wheelRps: (() => { try {
           const now = performance.now();
-          const cur = taxi.vc.wheelRotation(0) || 0;
+          /* b1216: من العجل البصرى — الرقم ده اللى بيوصف اللى اللاعب شايفه */
+          const cur = (taxi.glbWheelAngle != null) ? taxi.glbWheelAngle : (taxi.vc.wheelRotation(0) || 0);
           const dtp = Math.max(1e-3, (now - (taxi._wrAt || now - 16)) / 1000);
           const prev = (taxi._wrPrev == null) ? cur : taxi._wrPrev;
           taxi._wrAt = now; taxi._wrPrev = cur;
@@ -5517,8 +5521,13 @@ function updateCamera(dt) {
   const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8 + turnK * 1.4;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
   /* b1213 (الإدارة): الكاميرا كانت عالية (٤م) فالعجل مستحيل يبان. الارتفاع نزل ٣٧٪
      لـ٢٫٥م، وفيه إزاحة جنب ١٫١م = زاوية ٣/٤ من ورا بدل لقطة عمودية. */
-  const height = camMode === 1 ? 1.65 : 2.5 + speedF * 0.25 + turnK * 0.25;
-  const side = camMode === 1 ? 0 : 1.1;
+  /* b1216 (الإدارة/مينا): «الكاميرا مش ٣/٤، هى ورا العربية بالظبط». الحساب: إزاحة
+     جنب ١٫١م على مسافة ٨م = **زاوية ٧٫٨° بس** — مش ٣/٤. الزاوية الحقيقية ٣/٤
+     (٢٥–٣٠°) على مسافة ٨م محتاجة إزاحة **٣٫٢م**، والارتفاع ٢٫٣م عشان العجل يبان.
+     ?camside= للتجربة. */
+  const _cs = (() => { try { const v = new URLSearchParams(location.search).get('camside'); return v === null ? null : Math.max(0, Math.min(6, +v)); } catch (e) { return null; } })();
+  const height = camMode === 1 ? 1.65 : 2.3 + speedF * 0.22 + turnK * 0.22;
+  const side = camMode === 1 ? 0 : (_cs == null ? 3.2 : _cs);
   const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back + fwd.z * side, p.y + height, p.z - fwd.z * back - fwd.x * side));
   const lerp = 1 - Math.exp(-8 * dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
