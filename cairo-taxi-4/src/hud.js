@@ -876,7 +876,7 @@ export function createHUD(opts) {
     setPaxLock(v) { paxLocked = !!v; if (paxLocked) { paxCollapsed = true; if (paxEl) { paxEl.classList.remove('on'); paxSig = ''; } } },
     paxOpen() { return !!(paxEl && paxEl.classList.contains('on') && !paxCollapsed); },
     closePax() { paxCollapsed = true; paxSig = ''; if (paxEl) paxEl.classList.remove('on'); return true; },
-    setAbandonTimer(sec,delivery=false,warn=false){
+    setAbandonTimer(sec,delivery=false,warn=false,pickup=false){
       if(sec===null){if(abandonEl)abandonEl.hidden=true;abandonKey=null;return;}
       const key=sec+':'+delivery+':'+warn;
       if(key===abandonKey)return;
@@ -891,8 +891,9 @@ export function createHUD(opts) {
       const n=String(sec);   // HUD: أرقام لاتينية دايمًا
       // التحذير كان بيتنادى بـsay() فبيتمسح في نفس الفريم بالرسالة اللي بعدها،
       // فماكانش بيظهر خالص. دلوقتي هو نفسه نص العدّاد اللي على الشاشة.
+      /* b1127: فى مرحلة الالتقاط الراكب لسه بره العربية — «هينزل» غلط، الصح «هيمشى». */
       abandonEl.textContent=warn
-        ? (isEn() ? (delivery?'Parcel cancels in ':'Passenger leaves in ') : (delivery?'الشحنة هتتلغي بعد ':'الراكب هينزل بعد '))+n+(isEn()?' sec':' ث')
+        ? (isEn() ? (delivery?'Parcel cancels in ':'Passenger leaves in ') : (delivery?'الشحنة هتتلغي بعد ':(pickup?'الراكب هيمشي بعد ':'الراكب هينزل بعد ')))+n+(isEn()?' sec':' ث')
         : (isEn() ? (delivery?'Parcel waiting: ':'Passenger waiting: ') : (delivery?'الشحنة مستنية: ':'الراكب مستني: '))+n+(isEn()?' sec':' ث');
       abandonEl.style.font = warn ? '900 16px system-ui,Tahoma,sans-serif' : '800 14px system-ui,Tahoma,sans-serif';
       abandonEl.style.background=warn||sec<=5?'#771c20':'#342017';abandonEl.hidden=false;
@@ -920,7 +921,11 @@ export function createHUD(opts) {
         /* b379: المؤقّت كان شغال والتاب مخفي (المتصفح بينزّله ١ هرتز) فالرقم ينزل طول
            الغياب، ولما ترجع jobs.update يعيد ضبط الـdeadline والشيب ينط لفوق. */
         if (!timerInt) timerInt = setInterval(() => { if (!document.hidden) paintTimer(); }, 250);
-      } catch (e) {}
+      } catch (e) {
+        /* b1127 (الإدارة): الـcatch ده كان بيبلع أى خطأ فى المؤقّت — فالمؤقّت يختفى
+           من الشاشة بصمت. أى حاجة اللاعب بيشوفها لازم تتحذّر فى الكونسول. */
+        try { console.warn('[ct4] timer:', e); } catch (e2) {}
+      }
     },
     setCash(n) { lastCash = n; if (cashEl) cashEl.textContent = money(n, 'hud'); },
     refreshLang() {
@@ -1012,6 +1017,18 @@ export function createHUD(opts) {
       return true;
     },
     setRadio(name, on) { paintRadio(name, on); },
+    /* b1127 (الإدارة): زرار «محطة الراديو» كان نصّه ثابت للأبد، فالضغط عليه مالوش أى
+       أثر مرئى غير tooltip. بقى نصّه هو اسم المحطة الحالية. */
+    setStationLabel(name) {
+      if (!stationBtn) return;
+      /* b1127: النصوص الجديدة بالإنجليزى مكتوبة إنجليزى سليم، مش عربى متحوّل. */
+      stationBtn.textContent = name
+        ? ((isEn() ? 'Radio · ' : tr('محطة راديو · ')) + name)
+        : (isEn() ? 'Radio station' : tr('محطة راديو'));
+      stationBtn.title = name
+        ? ((isEn() ? 'Next station: ' : tr('المحطة الجاية: ')) + name)
+        : (isEn() ? 'Next radio station' : tr('محطة الراديو التالية'));
+    },
     setWeather(w) {
       if (!wxChip || !w) return;
       const hh = Math.floor(w.hour), mm = Math.floor((w.hour - hh) * 60);

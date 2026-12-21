@@ -3468,13 +3468,21 @@ function toggleRadioKey() {
 }
 function nextStationKey() {
   if (!audio) return '';
+  let n = '';
   if (fileRadioOn()) {
-    const n = radio.next();
-    if (hud && hud.setRadio) hud.setRadio(n || radio.state().title || '', true);
-    return n;
+    n = radio.next() || radio.state().title || '';
+    if (hud && hud.setRadio) hud.setRadio(n, true);
+  } else {
+    n = audio.nextStation() || audio.state().stationName || '';
+    if (hud && hud.setRadio) hud.setRadio(n, true);
   }
-  const n = audio.nextStation();
-  if (hud && hud.setRadio) hud.setRadio(n || audio.state().stationName, true);
+  /* b1127 (الإدارة): الزرار كان بيغيّر محطة الراديو من غير أى أثر ملموس على الشاشة —
+     اللاعب يضغط ومفيش اسم ولا رسالة. بقى اسم المحطة الجاية يطلع توست،
+     والزرار نفسه يعرض المحطة الحالية بدل ما يفضل «محطة راديو» ثابت. */
+  if (n && hud && hud.toast) {
+    hud.toast(isEn() ? ('Next station · ' + n) : ('المحطة الجاية · ' + n), 2600, 'good', 'station');
+  }
+  if (hud && hud.setStationLabel) hud.setStationLabel(n);
   return n;
 }
 // فيه لوحة مفتوحة فوق اللعب؟ (جراج/تحديات/كارت نتيجة) — Esc ميفتحش الوقفة فوقها

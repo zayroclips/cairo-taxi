@@ -14,6 +14,12 @@ const KEY = 'cairo-taxi4.wallet.v1';
 // مضاعف أجرة المركبة (توك توك ٠٫٨ · ميكروباص ١٫٣٥ …) — بيتظبط من طبقة الميتا
 let vehFareMul = 1;
 const PICKUP_RANGE=10.0, PICKUP_EPS=.01, BOARD_SPEED=20/3.6, ROAD_EDGE_BUFFER=.35, STREET_PASSENGER_SETBACK=.80, ABANDON_SECONDS=60;
+/* b1127 (الإدارة): صبر الراكب المستنى على الأسفلت — ٩٠ ثانية من لحظة وصول العربية
+   لنقطة الالتقاط، مش من لحظة الركوب. لما يخلص الراكب يمشى والمشوار يتلغى، ومفيش غرامة. */
+const PICKUP_PATIENCE=90;
+/* b1127 (الإدارة): العدّاد يبدأ من ٣٠ متر — حلقة الركوب ١٠ متر والركوب تلقائى جوّاها،
+   فالعدّاد من ١٠ كان هيبقى كود ميت فى اللعب العادى. ٣٠ م = اللاعب بيشوف الرقم وهو قرّب. */
+const PICKUP_NEAR=30;
 // مدى طول المشوار (متر طريق) حسب عدد المشاوير المكتملة: المشوار الأول قصير، وبعده الطول العادي.
 // نفس الجدول بيستخدمه restock (وجهة الزبون المستني) وresetJob، فالأجرة في القائمة = الأجرة الفعلية.
 // لو عايز سلّم تدريجي بدل القفزة: [[160,340],[250,550],[350,750],[420,950]]
@@ -354,7 +360,7 @@ export function createJobs(scene, taxi, hud) {
     J.spec = spec || null;
     J.name = (spec && spec.name) ? spec.name : nameAt((Math.random() * NAMES.length) | 0);
     J.place = PLACES[(Math.random() * PLACES.length) | 0];
-    J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false;
+    J.state = 'pickup'; J.meters = 0; J.fare = 0; J.wait = 0; J.leg = 0; J.failed = false; J.pickWait = 0;
     J.slot = null;
     const kd = (spec && spec.kind) || null;
     J.vehicleFareMul = vehFareMul;
@@ -502,6 +508,20 @@ export function createJobs(scene, taxi, hud) {
   }
 
   // اللاعب ساب المشوار في النص: الراكب بينزل بنفسه، المشوار بيتلغى برسالة واضحة، ومفيش أجرة
+  /* b1127 (الإدارة): الراكب المستنى زهق ومشي. مفيش فلوس بتتغير — خسارة المشوار كفاية. */
+  function pickupTimeout() {
+    if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
+    if (hud && hud.setTimer) hud.setTimer(null);
+    const slot = J.slot;
+    if (aud && aud.say) aud.say(tr('أنا مشيت — بطّلت أستنى'));
+    if (hud && hud.toast) hud.toast(isEn() ? 'The passenger gave up waiting — trip cancelled' : tr('الراكب مشي — المشوار اتلغى'), 4600, 'warn');
+    say(isEn() ? 'The passenger gave up waiting — trip cancelled' : tr('الراكب مشي — المشوار اتلغى'));
+    J.outcome = 'pickup-timeout';
+    J.pickWait = 0;
+    try { if (slot) restock(slot, pos()); } catch (e) {}
+    newJob();
+  }
+
   function abandon() {
     if (J.state !== 'drop') return;
     const meters = Math.round(J.meters);
@@ -777,6 +797,17 @@ export function createJobs(scene, taxi, hud) {
       // الاستلام بمرور بطيء (≤20 كم/س) مش وقوف تام — النص على الشاشة لازم يطابق الشرط
       const slowEnough = Math.abs(taxi.speed) <= 20 / 3.6;
       const close=d<=PICKUP_RANGE, road=onPickupRoad(pos(),J.pick);
+      /* b1127 (الإدارة): عدّاد صبر الراكب المستنى — يبدأ أول ما العربية توصل الحلقة،
+         مش أول ما يركب. ظاهر بنفس شيب صبر الراكب، وبينذّر من ٣٠ ث. */
+      if (d <= PICKUP_NEAR) {
+        J.pickWait = (J.pickWait || 0) + dt;
+        const leftPick = Math.max(0, Math.ceil(PICKUP_PATIENCE - J.pickWait));
+        if (hud && hud.setAbandonTimer) hud.setAbandonTimer(leftPick, J.kind === 'delivery', leftPick <= 30, true);
+        if (leftPick <= 0) { pickupTimeout(); return; }
+      } else if (J.pickWait) {
+        J.pickWait = 0;
+        if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
+      }
       if(close&&slowEnough&&road){
         const taken=J.slot; board();
         if(taken){ restock(taken,pos()); showWaiting(); }   // الخانة اللي اتاخدت بتتبدّل مش بتفضل واقفة
@@ -859,7 +890,12 @@ export function createJobs(scene, taxi, hud) {
           if(aud&&aud.say)aud.say(tr('يلا بينا، أنا مستعجل'));
           say(tr('الراكب زهق، يلا بينا'));
         }
-      }else if(approaching||d<=60||!J.droveSinceBoard){J.idleT=0;J.abandonWarned=false;if(hud.setAbandonTimer)hud.setAbandonTimer(null);}
+      }else if(approaching||d<=60||!J.droveSinceBoard){J.idleT=0;J.abandonWarned=false;
+        /* b1127 (الإدارة): شيب صبر الراكب كان بيختفى لما اللاعب يقرّب من الوجهة —
+           يعنى ماكانش بيبان غير وهو بعيد وماشى. بقى ظاهر طول ما فيه راكب على العربية،
+           والرقم بيقف عند ٦٠ لما الصبر يبقى متجمّد (مفيش صبر بيتاكل وإنت بتقرّب). */
+        if(hud.setAbandonTimer)hud.setAbandonTimer(Math.max(0,Math.ceil(ABANDON_SECONDS-(J.idleT||0))),J.kind==='delivery',false);
+      }
       else{/* واقف ومش بيقرب: متجمّد — بنسيب العدّاد والرسالة زي ما هم */}
       if(J.idleT>=ABANDON_SECONDS){abandon();return;}
       /* b585 (مينا): كانت لازم d<6 والوقوف التام. بقت 9 متر (جوّه الحلقة اللي قطرها 9)
