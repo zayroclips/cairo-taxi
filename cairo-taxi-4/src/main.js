@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1082';
+const BUILD = 'b1083';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -538,7 +538,9 @@ async function boot() {
          وقلّلنا الـcasters للى ليه ظل بيتشاف: المبانى والعربية والمرور.
          لما الظل يشتغل الشكل هيتظبط على ١٠٢٤ من غير ما ندفع تانى. */
       shadowGen = new ShadowGenerator(1024, sun);
-      shadowGen.filter = ShadowGenerator.FILTER_PCF;
+      /* b1083 (الإدارة — اختبار): الفلتر بقى NONE (أرخص وأبسط مسار فى بابل).
+         لو الظل ظهر كده يبقى شيدر الـPCF هو اللى مش موجود فى الباندل المشطوب. */
+      shadowGen.filter = ShadowGenerator.FILTER_NONE;
       shadowGen.darkness = 0.35;
       shadowGen.bias = 0.006;
       shadowGen.normalBias = 0.03;
