@@ -613,10 +613,12 @@ export class Taxi {
         if (je.t >= 1.2 && (je.tries || 0) < 4) {
           je.tries = (je.tries || 0) + 1;
           const sideDir = (je.tries % 2) ? 1 : -1;
-          const m = this.body.mass();
-          const dv = je.tries === 1 ? 3.0 : 4.5;
           const rx = fz0 * sideDir, rz = -fx0 * sideDir;   // اتجاه جنب العربية
-          this.body.applyImpulse({ x: rx * dv * m, y: 0.12 * m, z: rz * dv * m }, true);
+          /* الزقّة الجانبية بالعزم اتقاس إنها بلا فايدة: ٣ م/ث جانبية = ١٢ سم بس،
+             لأن فرد الكاوتش بياكل السرعة الجانبية. الحل: **إزاحة موضعية** صغيرة
+             (٢٢ سم جنب + ١٦ سم لفوق) + سرعة بسيطة — دي الكاوتش مش بياكلها. */
+          this.body.setTranslation({ x: jp.x + rx * 0.22, y: jp.y + 0.16, z: jp.z + rz * 0.22 }, true);
+          this.body.setLinvel({ x: lv.x + rx * 1.2, y: 0.6, z: lv.z + rz * 1.2 }, true);
           je.t = 0; je.x = jp.x; je.z = jp.z;
           try {
             if (typeof window !== 'undefined') {
