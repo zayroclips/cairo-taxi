@@ -146,7 +146,15 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
         if (!entry) continue;
         const c = await loadGLB(scene, modelUrl(GLB_TRAFFIC[id] + '-lod.glb'));
         const parts = c.meshes.filter((m) => m.getTotalVertices && m.getTotalVertices() > 0);
-        if (!parts.length) continue;
+        /* b1088 (الإدارة): الوقوع الصامت على الإجرائى هو اللى خلّى العربية الكرتون
+           تعيش أسبوعين. لو الملف رجع فاضى أو التحميل فشل، لازم يبان كخطأ. */
+        if (!parts.length) {
+          try {
+            console.error('[ct4] traffic GLB has no geometry: ' + GLB_TRAFFIC[id] + '-lod.glb — procedural model stays for ' + id);
+            (window.__ct4TrafficGLBFail = window.__ct4TrafficGLBFail || []).push(id + ':empty');
+          } catch (x) {}
+          continue;
+        }
         const pos = [], nor = [], uvs = [], idx = [], col = [];
         let base = 0;
         for (const part of parts) {
@@ -230,7 +238,13 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
           if (car.trimNode) car.trimNode.setEnabled(false);
         }
         entry.glb = true; glbDone.push(id);
-      } catch (e) { /* سيب الإجرائى */ }
+      } catch (e) {
+        /* b1088: ممنوع السكوت — الأصل الناقص بيتبدّل بموديل إجرائى وده بيتخفى عن اللاعب والQA */
+        try {
+          console.error('[ct4] traffic GLB FAILED for ' + id + ' (' + GLB_TRAFFIC[id] + '-lod.glb): ' + (e && e.message));
+          (window.__ct4TrafficGLBFail = window.__ct4TrafficGLBFail || []).push(id + ':' + (e && e.message));
+        } catch (x) {}
+      }
     }
   }
   swapTrafficToGLB();
