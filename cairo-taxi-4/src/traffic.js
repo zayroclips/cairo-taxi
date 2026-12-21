@@ -669,6 +669,16 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       if (c.trimNode) c.trimNode.position.set(pos.x, 0, pos.z);
       if (c.rider) { c.rider.position.set(pos.x, RIDER_Y, pos.z); c.rider.rotation.y = c.node.rotation.y; c.rider.setEnabled(true); }
       if (c.blob) { c.blob.position.set(pos.x, 0.032, pos.z); c.blob.rotation.y = c.node.rotation.y; c.blob.setEnabled(visible); }
+      /* b1148 (مينا): عربية مرور kinematic مابتتزحزحش — لو التاكسى اتزنق فيها بتفضل سدادة
+         للأبد (مقيس: trafficCar47 impulse 273، العربية ٠ متر). بنزحها بعيد عن التاكسى. */
+      try {
+        if (taxi && taxi.root && Math.abs(taxi.speed || 0) < 3) {
+          const tp = taxi.root.position;
+          const dx = pos.x - tp.x, dz = pos.z - tp.z;
+          const dl = Math.hypot(dx, dz);
+          if (dl < 3.2) { const k = dl > 0.01 ? 0.09 / dl : 0; pos.x += dx * k; pos.z += dz * k; }
+        }
+      } catch (e) {}
       if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
     }
     detail.update(cars,viewpoint,dt);
