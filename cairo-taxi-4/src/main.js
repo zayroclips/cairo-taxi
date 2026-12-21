@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1105';
+const BUILD = 'b1106';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4515,13 +4515,20 @@ function loop() {
       const ca = window.__ct4CityAssets;
       if (ca && !ca.done) {
         driving = { ...driving, throttle: 0, brake: 1, handbrake: true, turbo: false, steer: 0 };
+        /* b1106: الزحف ٠٫٧٧ م اتقاس — بنصفّر السرعة الأفقية كمان (مش الرأسية عشان
+           العربية تنزل على الأرض عادى). */
+        try {
+          const lv0 = taxi.body.linvel();
+          if (Math.abs(lv0.x) > 0.02 || Math.abs(lv0.z) > 0.02) taxi.body.setLinvel({ x: 0, y: lv0.y, z: 0 }, true);
+        } catch (e4) {}
         const nowMs = performance.now();
         if (!window.__ct4LoadHintAt || nowMs - window.__ct4LoadHintAt > 900) {
           window.__ct4LoadHintAt = nowMs;
           const tot = 130 + 1550 + 173 + 5;
           const got = (ca.facades || 0) + (ca.palms || 0) + (ca.props || 0) + (ca.horizon || 0);
           const pct = Math.max(1, Math.min(99, Math.round((got / tot) * 100)));
-          try { if (hud && hud.toast) hud.toast('بنجهّز المدينة · ' + pct + '%', 1400, 'warn', 'cityload'); } catch (e3) {}
+          window.__ct4LoadPct = pct;
+          try { if (hud && hud.hint) hud.hint('cityload', 'بنجهّز المدينة · ' + pct + '%', 2000, 'cityload'); } catch (e3) {}
         }
       } else if (window.__ct4LoadHintAt) {
         window.__ct4LoadHintAt = 0;
