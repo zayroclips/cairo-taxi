@@ -403,7 +403,8 @@ export function createRescue(opts) {
     if (gasOn) {
       if (!wallRef) { wallRef = { x: p.x, z: p.z }; wallT = 0; }
       wallT += dt;
-      if (Math.hypot(p.x - wallRef.x, p.z - wallRef.z) > 0.6) { wallRef = { x: p.x, z: p.z }; wallT = 0; wallHits = 0; }
+      /* b1192: النزحة التلقائية بترجّع العربية ٠٫٥م وترجع تدفعها — ٠٫٦م كانت بتصفّر العدّاد كل دورة. ١٫٥م. */
+      if (Math.hypot(p.x - wallRef.x, p.z - wallRef.z) > 1.5) { wallRef = { x: p.x, z: p.z }; wallT = 0; wallHits = 0; }
     } else { wallRef = null; wallT = 0; }
     /* b1175 (الإدارة/مينا): «ارجع لورا» كانت بتتقال حتى لما الرجوع نفسه مش بيعمل حاجة —
        تعليمات غلط أسوأ من مفيش تعليمات. بنقيس الرجوع فعليًا: عدّاد بيتشغّل والعربية
@@ -413,7 +414,7 @@ export function createRescue(opts) {
       if (!revRef) revRef = { x: p.x, z: p.z };
       revT += dt; revDisp = Math.hypot(p.x - revRef.x, p.z - revRef.z);
     } else if (revT > 0) { revT = 0; revDisp = 0; revRef = null; }
-    if (wallT >= 3) {
+    if (wallT >= 2) {
       const _now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       if (_now - wallAt > 8000) {
         wallAt = _now; wallT = 0;
@@ -433,6 +434,7 @@ export function createRescue(opts) {
         if (opts.onWallPress) { try { opts.onWallPress(wdir, stuckMsg); } catch (e) {} }
       }
     }
+    try { window.__ct4Wall = () => ({ wallT: +wallT.toFixed(2), sp: +sp.toFixed(2), gasOn, hits: wallHits, ref: wallRef ? [+wallRef.x.toFixed(2), +wallRef.z.toFixed(2)] : null, p: [+p.x.toFixed(2), +p.z.toFixed(2)] }); } catch (e) {}
     const kerbNow = kerbT > KERB_TIME;
     kerbShake = kerbNow ? Math.min(0.09, 0.05 + kerbT * 0.01) : 0;
     if (opts.onKerbSpin) { try { opts.onKerbSpin(kerbNow); } catch (e) {} }

@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1191';
+const BUILD = 'b1195';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1134,9 +1134,15 @@ async function boot() {
         if (typeof dir === 'number' && isFinite(dir) && hud && hud.setWallArrow) hud.setWallArrow(dir, 3.5);
         /* b1177 (الإدارة/مينا): «ارجع لورا» اتشالت — الرجوع ساعات مابيعملش حاجة، والتعليمات
            الغلط أسوأ من مفيش. الرسالة بقت بتقول المخرج اللى بيشتغل دايمًا: استعادة من القائمة. */
-        if (hud && hud.toast) hud.toast(isEn()
-          ? 'Stuck? Recover the car from the menu (\u2630)'
-          : 'محشور؟ استعادة العربية من القائمة (\u2630)', 3800, 'warn', 'wall');
+        /* b1195 (الإدارة): التوست كان بيتبلع — الخانتين مشغولين بتوست الكيرب («دوس ▼ للرجوع»)
+           اللى بيطلع فى نفس اللحظة. بقى type=danger (أعلى أولوية) وبتوقيت مقفول كل ٦ ثوانى. */
+        const _n = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        if (_n - wallToastAt > 6000) {
+          wallToastAt = _n;
+          if (hud && hud.toast) hud.toast(isEn()
+            ? 'Stuck? Recover the car from the menu (\u2630)'
+            : 'محشور؟ استعادة العربية من القائمة (\u2630)', 4200, 'danger', 'wall');
+        }
       } catch (e) {}
     }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), inTrip: () => { try { const st = jobs && jobs.state ? jobs.state().state : ''; return st === 'pickup' || st === 'drop' || st === 'chase'; } catch (e) { return false; } }, phase: () => { try { return jobs.state().state; } catch (e) { return null; } }, isRace: () => !!(race && race.state && race.state() !== 'idle'), clearance: (x, z) => clearanceAt(x, z), goal: (position) => { try { if (race?.state() === 'run') return race.guideToGate(position); return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });
@@ -2939,7 +2945,7 @@ function setQuality(k) {
 
 /* b822 (الإدارة): كاشف تعليق — الغاز مفتوح والعربية صفر ٣ ثواني → ترجع ورا نصف متر
    لوحدها بدل ما اللاعب يفضل محبوس في كورنر. */
-let stuckT = 0, stuckLastAt = 0, nudgePrevAt = -1e9;
+let stuckT = 0, stuckLastAt = 0, nudgePrevAt = -1e9, wallToastAt = -1e9;
 function stuckWatch(dt, inp) {
   try {
     /* b867 (مينا): الشرط كان بيقرا input.gas/input.throttle — والحقول دي مش موجودة في
