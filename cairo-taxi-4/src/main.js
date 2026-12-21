@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1095';
+const BUILD = 'b1096';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -3745,7 +3745,15 @@ function simplifyMaterials() {
 /* b1059 (الإدارة): الظل الاتجاهى بقى **مفتوح افتراضيًا** — كان خلف ?shadows=1 فماكانش
    بيوصل للاعب خالص، وده أكبر فرق بين «لعبة» و«لعبة مسطحة». ?shadows=0 بيرجّعه مقفول،
    والتبديل التلقائى بيطفيه عند أول مستوى أداء أقل من الأعلى. */
-const SHADOWS_ON = (() => { try { return new URLSearchParams(location.search).get('shadows') !== '0'; } catch (e) { return true; } })();
+/* b1096 (الإدارة): ?noshadow=1 بيقفل الظل من أصله (مش بيعمل generator خالص) —
+   عشان A/B نضيف: نفس المشهد بالظبط، والفرق هو تكلفة الظل الحقيقية. */
+const SHADOWS_ON = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('noshadow') === '1') return false;
+    return q.get('shadows') !== '0';
+  } catch (e) { return true; }
+})();
 const CAR_PBR_MODE = (() => {
   try {
     const v = new URLSearchParams(location.search).get('pbrcars');
