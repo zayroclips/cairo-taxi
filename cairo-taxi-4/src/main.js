@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1210';
+const BUILD = 'b1213';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1808,6 +1808,16 @@ async function boot() {
         trip: t ? { state: t.state, kind: t.kind, fare: t.fare, meters: t.meters, paid: t.paid, trips: t.trips, leg: t.leg, legs: t.legs } : null,
         race: r ? { state: r.state, lap: r.lap, laps: r.laps, gate: r.gate, gates: r.gates, elapsed: r.elapsed, position: r.position, racers: r.racers } : null,
         eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null,
+        /* b1213 (الإدارة/مينا): العجل — قراءة رقم بدل تخمين من الفريمات. */
+        wheelRad: (() => { try { return taxi && taxi.vc ? +(+taxi.vc.wheelRotation(0)).toFixed(3) : null; } catch (e) { return null; } })(),
+        wheelRps: (() => { try {
+          const now = performance.now();
+          const cur = taxi.vc.wheelRotation(0) || 0;
+          const dtp = Math.max(1e-3, (now - (taxi._wrAt || now - 16)) / 1000);
+          const prev = (taxi._wrPrev == null) ? cur : taxi._wrPrev;
+          taxi._wrAt = now; taxi._wrPrev = cur;
+          return +((cur - prev) / dtp).toFixed(2);
+        } catch (e) { return null; } })(),
         goal: (() => { try {
           const inRace = !!(race && race.state && race.state() !== 'idle' && race.nextGate);
           const g = inRace ? race.nextGate() : (jobs && jobs.goal ? jobs.goal() : null);
@@ -2106,7 +2116,11 @@ async function boot() {
         taxi._slipAt = now; taxi._slipPrev = r.slice();
         const R = taxi.wheelR || 0.34;
         const wheels = r.map((v, i) => { const w = (v - prev[i]) / dt; return { rads: +w.toFixed(1), surf: +(Math.abs(w) * R).toFixed(2) }; });
-        let vcInfo = null; try { vcInfo = { ticks: taxi.vcTicks || 0, dt: +(taxi.vcLastDt || 0).toFixed(4), num: taxi.vc.numWheels ? taxi.vc.numWheels() : null, sus: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionForce(i)).toFixed(0); } catch (e) { return null; } }), cont: [0,1,2,3].map((i) => { try { return !!taxi.vc.wheelIsInContact(i); } catch (e) { return null; } }), fimp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelForwardImpulse(i)).toFixed(0); } catch (e) { return null; } }), simp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSideImpulse(i)).toFixed(0); } catch (e) { return null; } }), len: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionLength(i)).toFixed(3); } catch (e) { return null; } }) }; } catch (e) {}
+        let vcInfo = null; try { vcInfo = { ticks: taxi.vcTicks || 0, dt: +(taxi.vcLastDt || 0).toFixed(4), num: taxi.vc.numWheels ? taxi.vc.numWheels() : null, sus: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionForce(i)).toFixed(0); } catch (e) { return null; } }), cont: [0,1,2,3].map((i) => { try { return !!taxi.vc.wheelIsInContact(i); } catch (e) { return null; } }), fimp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelForwardImpulse(i)).toFixed(0); } catch (e) { return null; } }),
+          nrm: [0,1,2,3].map((i) => { try { const n = taxi.vc.wheelContactNormal(i); return n ? [+n.x.toFixed(3), +n.y.toFixed(3), +n.z.toFixed(3)] : null; } catch (e) { return null; } }),
+          rot2: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelRotation(i)).toFixed(3); } catch (e) { return null; } }),
+          steerW: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSteering(i)).toFixed(4); } catch (e) { return null; } }),
+          angvel: (() => { try { const a = taxi.body.angvel(); return [+a.x.toFixed(3), +a.y.toFixed(4), +a.z.toFixed(3)]; } catch (e) { return null; } })(), simp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSideImpulse(i)).toFixed(0); } catch (e) { return null; } }), len: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionLength(i)).toFixed(3); } catch (e) { return null; } }) }; } catch (e) {}
         let api = null;
         try { api = Object.getOwnPropertyNames(Object.getPrototypeOf(taxi.vc)).filter((n) => /wheel|force|speed|rotation|slip/i.test(n)); } catch (e) {}
         const extra = {};
@@ -5462,8 +5476,11 @@ function updateCamera(dt) {
   const turnYaw = Math.abs(taxi.speed || 0) > 1 ? Math.abs(taxi.body.angvel().y) : 0;
   const turnK = Math.min(1, turnYaw * 0.9);
   const back = camMode === 1 ? 2.4 : 8.0 + speedF * 0.8 + turnK * 1.4;   // patch: مع الـFOV الأوسع العربية كانت بتصغر ٢٤٪؛ ٠.٨ بتخليها ١٧٪
-  const height = camMode === 1 ? 1.65 : 4.0 + speedF * 0.35 + turnK * 0.35;
-  const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back, p.y + height, p.z - fwd.z * back));
+  /* b1213 (الإدارة): الكاميرا كانت عالية (٤م) فالعجل مستحيل يبان. الارتفاع نزل ٣٧٪
+     لـ٢٫٥م، وفيه إزاحة جنب ١٫١م = زاوية ٣/٤ من ورا بدل لقطة عمودية. */
+  const height = camMode === 1 ? 1.65 : 2.5 + speedF * 0.25 + turnK * 0.25;
+  const side = camMode === 1 ? 0 : 1.1;
+  const desired = clipCameraToBlocks(p, new Vector3(p.x - fwd.x * back + fwd.z * side, p.y + height, p.z - fwd.z * back - fwd.x * side));
   const lerp = 1 - Math.exp(-8 * dt);
   camPos = clearCameraPosition(p,Vector3.Lerp(camPos,desired,lerp));
   cam.position.copyFrom(camPos);
@@ -5483,9 +5500,11 @@ function updateCamera(dt) {
   /* وبنرفعها شوية كمان كل ما تقرب، عشان تشوف فوق سقف العربية بدل ما تبص عليه */
   /* b304: الحد ده كان مظبوط على مسافة 11.8؛ بعد ما بقت 8 كان بيلقط في كل لقطة ويرفع الكاميرا
      لـ5+ على طول. بقى 6.5 عشان يشتغل بس لما حيطة/رصيف يقرّبوا الكاميرا فعلاً. */
+  /* b1213 (الإدارة/مينا): الرفعة دى كانت بترفع الكاميرا لـ٤+ متر لما حيطة تقرّبها —
+     فبعد أى خبطة اللقطة بتبقى من فوق. السقف بقى ٢٫٦م والرفعة ١٫٢م. */
   if (camDist < 6.5) {
-    const lift = Math.min(4.0, (6.5 - camDist) * 0.55);
-    if (camPos.y < p.y + 4.0 + lift) { camPos.y = p.y + 4.0 + lift; cam.position.copyFrom(camPos); }
+    const lift = Math.min(1.2, (6.5 - camDist) * 0.22);
+    if (camPos.y < p.y + 2.6 + lift) { camPos.y = p.y + 2.6 + lift; cam.position.copyFrom(camPos); }
   }
   _tmpTarget.set(p.x + fwd.x * lookAhead, p.y + 0.70, p.z + fwd.z * lookAhead);
   camLook = Vector3.Lerp(camLook, _tmpTarget, 1 - Math.exp(-12 * dt));
