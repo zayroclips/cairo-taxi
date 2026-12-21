@@ -456,6 +456,7 @@ export class Taxi {
     this.reverseSuspensionSpec=SUS;
     this.reverseSuspensionBlend=-1;
     // سقف واقعي للتاكسي جوه المدينة: 100 كم/س (قرار إدارة). التربو بيوصل 110 بالكتير.
+    this.wheelR = WHEEL_R;
     this.baseMaxSpeed = 100 / 3.6;
     this.maxSpeed = this.baseMaxSpeed;
     this.tuning = { power: 1, grip: 1, speed: 1 };
@@ -592,6 +593,7 @@ export class Taxi {
         engine *= 0.35;
       }
     }
+    this.lastEngine = engine;
     let throttle = inp.handbrake && !movingHand ? 0 : inp.throttle, brake = inp.brake;
     if (!(brake > 0)) this.revHold = 0;   // عدّاد الرجوع بيبدأ من أول ما تدوس فرامل
     const reverseBraking=throttle>0&&speed<-.5;
@@ -749,6 +751,18 @@ export class Taxi {
       this.reverseSuspensionBlend=suspBlend;
     }
     vc.updateVehicle(dt);
+    this.vcTicks = (this.vcTicks || 0) + 1; this.vcLastDt = dt;
+    /* b1203 (تشخيص): بنقرا حالة الكونترولر **بعد updateVehicle وقبل world.step** —
+       القراءة بعد الخطوة بترجّع أصفار دايمًا (الكونترولر بيصفّر الـimpulses). */
+    try {
+      this.vcSnap = {
+        rot: [0,1,2,3].map((i) => +(+vc.wheelRotation(i)).toFixed(3)),
+        fimp: [0,1,2,3].map((i) => +(+vc.wheelForwardImpulse(i)).toFixed(0)),
+        sus: [0,1,2,3].map((i) => +(+vc.wheelSuspensionForce(i)).toFixed(0)),
+        cvs: +(+vc.currentVehicleSpeed()).toFixed(2),
+        eng: +(+this.lastEngine).toFixed(0)
+      };
+    } catch (e) {}
     // تصحيح لفّة بعد خطوة الفيزيا: الإطار بيسحب جزء من اللف اللي المساعد بيحدده،
     // فنصف القطر بيطلع أوسع من الهندسة. بنعيد تطبيق هدف اللف بعد الخطوة.
     if (Math.abs(spd) > 1 && !this.airborne) {

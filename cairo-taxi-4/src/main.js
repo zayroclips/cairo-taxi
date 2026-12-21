@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1196';
+const BUILD = 'b1206';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -2097,6 +2097,24 @@ async function boot() {
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
+      /* b1197 (تشخيص): انزلاق العجل — سرعة سطح العجل مقابل سرعة الجسم. */
+      slip: () => {
+        const r = [0,1,2,3].map((i) => { try { return taxi.vc.wheelRotation(i) || 0; } catch (e) { return 0; } });
+        const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+        const dt = Math.max(1e-3, (now - (taxi._slipAt || now - 16)) / 1000);
+        const prev = taxi._slipPrev || r.slice();
+        taxi._slipAt = now; taxi._slipPrev = r.slice();
+        const R = taxi.wheelR || 0.34;
+        const wheels = r.map((v, i) => { const w = (v - prev[i]) / dt; return { rads: +w.toFixed(1), surf: +(Math.abs(w) * R).toFixed(2) }; });
+        let vcInfo = null; try { vcInfo = { ticks: taxi.vcTicks || 0, dt: +(taxi.vcLastDt || 0).toFixed(4), num: taxi.vc.numWheels ? taxi.vc.numWheels() : null, sus: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionForce(i)).toFixed(0); } catch (e) { return null; } }), cont: [0,1,2,3].map((i) => { try { return !!taxi.vc.wheelIsInContact(i); } catch (e) { return null; } }), fimp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelForwardImpulse(i)).toFixed(0); } catch (e) { return null; } }), simp: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSideImpulse(i)).toFixed(0); } catch (e) { return null; } }), len: [0,1,2,3].map((i) => { try { return +(+taxi.vc.wheelSuspensionLength(i)).toFixed(3); } catch (e) { return null; } }) }; } catch (e) {}
+        let api = null;
+        try { api = Object.getOwnPropertyNames(Object.getPrototypeOf(taxi.vc)).filter((n) => /wheel|force|speed|rotation|slip/i.test(n)); } catch (e) {}
+        const extra = {};
+        try { extra.eng2 = taxi.vc.wheelEngineForce ? [0,1,2,3].map((i) => +(+taxi.vc.wheelEngineForce(i)).toFixed(0)) : null; } catch (e) {}
+        try { extra.cvs = taxi.vc.currentVehicleSpeed ? +(+taxi.vc.currentVehicleSpeed()).toFixed(2) : null; } catch (e) {}
+        try { extra.rot = taxi.vc.wheelRotation ? [0,1,2,3].map((i) => +(+taxi.vc.wheelRotation(i)).toFixed(3)) : null; } catch (e) {}
+        return { body: +(Math.abs(taxi.speed || 0)).toFixed(2), engine: Math.round(taxi.lastEngine || 0), wheels, vcInfo, extra, snap: taxi.vcSnap || null };
+      },
       reset: () => taxi.reset(),
       resetToStart: () => {
         // «رجوع للبداية» = نقطة الانطلاق فعلًا + مشوار جديد.

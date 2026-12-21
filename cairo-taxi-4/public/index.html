@@ -195,6 +195,7 @@ body.turboboost #boostfx{opacity:1;}
 body.turboboost #speedo .num{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,.75);}
 #ct4arrow svg{width:30px;height:30px;display:block;transform-origin:50% 50%;will-change:transform;}
 /* سهم الاتجاه في نص الشاشة من فوق: صغير ومش بيغطي الطريق، وبيتصغّر أكتر في الأفقي */
+
 @media (max-height:520px){ #ct4arrow{width:36px;height:36px;margin-left:-18px;top:calc(4px + env(safe-area-inset-top));} #ct4arrow svg{width:23px;height:23px;} }
 #speedo{align-self:flex-end;display:flex;align-items:flex-end;gap:6px;background:rgba(8,14,22,.6);border:1px solid rgba(120,190,255,.25);border-radius:14px;padding:6px 12px 4px;}
 #speedo .num{font-family:ui-monospace,monospace;font-size:34px;font-weight:700;line-height:.95;color:#fff;letter-spacing:-1px;}
@@ -552,7 +553,9 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   /* b745: الأب فيه transform فـbottom بيتحسب بالنسبة له مش للشاشة (جربت 30 و26:
      اتحرك ٤ بكسل بس). الحل: نخرجه من النص — على الشمال فوق البادات، بعيد عن العربية. */
   #speedo{position:fixed !important;left:8px !important;transform:none !important;
-          bottom:calc(210px + env(safe-area-inset-bottom)) !important;
+          /* b1204 (فريق المدينة ٢): العدّاد كان فوق شريط النيترو (٢١٠ مقابل ٢٢٢).
+             نزل لـ١٨٦ عشان حدّه العلوى يفضل تحت الشرايط. */
+          bottom:calc(186px + env(safe-area-inset-bottom)) !important;
           align-self:auto !important;padding:3px 10px 2px !important;opacity:.92;z-index:24;}
   #speedo .num{font-size:26px !important;}
   #speedo .u{white-space:nowrap !important;font-size:11px !important;}
@@ -1185,6 +1188,11 @@ function ct4Load() {
       (function () {
         var lastPhase = bootLog.phase, lastAt = Date.now(), tick = setInterval(function () {
           try {
+            /* b1204 (الإدارة/فريق المدينة ٢): الحارس كان بيفضل شغال بعد ما اللوبى يجهز،
+               فبعد ٤٧ ثانية على القائمة كانت شاشة «وقت أطول من المتوقع» بتحل محل اللوبى.
+               دلوقتى بيسكت أول ما اللوبى يبقى جاهز — ومسار المدينة ليه حارسه الخاص
+               (٣ محاولات + مهلة ٣٠ ث فى menu.js). */
+            if (window.__ct4MenuReady) { clearInterval(tick); return; }
             if (window.__ct4Ready) {
               clearInterval(tick);
               var n2 = document.getElementById('bootNote'), r2 = document.getElementById('bootRetry');
@@ -1205,7 +1213,8 @@ function ct4Load() {
             if (window.__ct4Ready) return;
             if (bootLog.phase === 'bundle-failed') return;
             window.ct4BootPhase && window.ct4BootPhase('boot-timeout', { src: src });
-            showRetry('اللعبة واخدة وقت أطول من المتوقع · الإصدار ' + B + ' — جرّب تاني · The game is taking longer than expected (' + B + ')');
+            showRetry(L('اللعبة واخدة وقت أطول من المتوقع · الإصدار ' + B + ' — جرّب تاني',
+              'The game is taking longer than expected (' + B + ') — tap Try again'));
           } catch (e) {}
         }, 1000);
       })();
@@ -1309,7 +1318,7 @@ function ct4Load() {
       if (bb) bb.style.display = 'none';
     } catch (e) {}
     var btn = document.getElementById('bootRetry');
-    if (btn) btn.textContent = 'جرّب تاني · Try again';
+    if (btn) btn.textContent = L('جرّب تاني', 'Try again');
     /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
        زرار «ابدأ» وهو مش شغال ومش شايف «جرّب تاني». في الفشل الكارت بيتخفي خالص. */
     ['intro', 'lobby', 'walletBox'].forEach(function (id) {
@@ -1657,6 +1666,27 @@ function ct4Load() {
 })();
 </script>
 <style>/* b456: 12 بكسل بين شريط البنزين وشيب الضرر — كانوا ٤ */
-#eco{gap:12px!important;}</style>
+#eco{gap:12px!important;}
+@media (max-height:700px) and (max-width:560px){
+  /* b1204 (فريق المدينة ٢): على ٣٦٠×٦٤٠ أربع أزرار كانت بره الشاشة (y=599 و651).
+     القايمة بقت مضغوطة: عمودين، وصف الوصف بيتشال، والهوامش تقل. */
+  .ltop{margin-top:4px;}
+  .ltitle{font-size:21px;}
+  .lsub{font-size:9px;letter-spacing:1.4px;margin-top:1px;}
+  .lq{font-size:11.5px;margin-top:0;}
+  .lwrap{gap:4px;}
+  .lmid{gap:4px;}
+  .lcards{grid-template-columns:1fr 1fr;gap:5px;}
+  .lcard{padding:6px;gap:4px;border-radius:12px;}
+  .lcicon{width:26px;height:26px;font-size:13px;border-radius:8px;}
+  .lcname{font-size:12.5px;}
+  .lcen{font-size:8px;letter-spacing:1.2px;}
+  .lcdesc{display:none;}
+  .lsubs{gap:4px;}
+  .lsub-b{min-height:38px;font-size:11px;}
+  .lfoot{display:none;}
+  .lbtn{min-height:36px;font-size:11px;}
+}
+</style>
 </body>
 </html>
