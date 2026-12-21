@@ -53,6 +53,10 @@ export class Taxi {
     chrome.albedoColor = new Color3(0.85, 0.87, 0.9); chrome.metallic = 1; chrome.roughness = 0.18;
     const rubber = new PBRMaterial('taxiRubber', scene);
     rubber.albedoColor = Color3.FromHexString('#1a1a1c'); rubber.metallic = 0; rubber.roughness = 0.95;
+    /* b1237: مواد التاكسى تتوسم keepPBR عشان تفضل PBR على الموبايل كمان —
+       من غير كده simplifyMaterials بتحوّلها StandardMaterial والعربية بتبان بلاستيك
+       (لمعة ثابتة specular 0.5/power 128 من غير أى انعكاس بيئة). */
+    for (const _m of [paint, dark, glass, chrome, rubber]) { try { _m.metadata = Object.assign({}, _m.metadata || {}, { keepPBR: true }); } catch (e) {} }
 
     // ---------- موديل التاكسي المصري الجاهز ----------
     const headMat = new StandardMaterial('headMat', scene);

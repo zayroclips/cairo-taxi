@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1236';
+const BUILD = 'b1241';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1358,12 +1358,38 @@ async function boot() {
   /* b438: على الموبايل — إطفاء الـIBL وتحويل مواد الـGLB لـStandard بعد ما الموديلات
      تخلص تحميل (بيتعمل مرتين عشان الموديلات بتوصل متأخرة، والتاني مش بيأثر لو خلص). */
   if (isPhone()) {
-    try { scene.environmentTexture = null; } catch (e) {}
+    /* b1237 (الإدارة): الـIBL مبقاش بيتلغى على الموبايل — التاكسى بقى keepPBR،
+       فمحتاج بيئة يعكسها. التكلفة بتقع على بكسل العربية بس لأن باقى المواد بقت
+       StandardMaterial من simplifyMaterials. */
+    try { if (scene.environmentTexture) scene.environmentTexture.level = 0.9; } catch (e) {}
     /* b438: مفيش تحسّس بالماوس على الميشات — اللعب كله من الكانفس والفيزيا،
        والـpicking كان بيكلّف شغل كل حركة إصبع. */
     try { scene.skipPointerMovePicking = true; } catch (e) {}
     setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 2500);
     setTimeout(() => { try { simplifyMaterials(); } catch (e) {} }, 7000);
+    /* b1239: بعد ١٠ ثوانى من اللعب — لو متوسط الفريم فوق ٣٣ مللى (أقل من ٣٠ فريم)
+       نرجّع مواد العربية Standard تلقائيًا ونكمّل. اللاعب مش هيشوف تكسير. */
+    setTimeout(() => {
+      try {
+        /* بنقيس على عدد فريمات مش على الساعة: أول ٦٠ فريم تسخين، وبعدهم ١٢٠ فريم
+           هى اللى بتتحسب. على موبايل ٣٠ فريم ده ~٤ ثوانى، وعلى فريم بطيء بياخد
+           اللى هو محتاجه بدل ما يقيس صفر. */
+        let n = 0, sum = 0, warm = 0; const tStart = performance.now();
+        const obs = scene.onBeforeRenderObservable.add(() => {
+          const d = scene.getEngine().getDeltaTime();
+          if (warm < 60) { warm++; return; }
+          if (d > 0 && d < 500) { sum += d; n++; }
+          if (n >= 120 || performance.now() - tStart > 25000) {
+            scene.onBeforeRenderObservable.remove(obs);
+            const avg = n ? sum / n : 0;
+            const g = { avgMs: +avg.toFixed(1), samples: n, fps: +(n ? 1000 / avg : 0).toFixed(1), reverted: false };
+            if (n >= 20 && avg > 33) { pbrGuardOff = true; try { simplifyMaterials(); } catch (e) {} g.reverted = true; }
+            window.__ct4PbrGuard = g;
+            try { console.log('[ct4] pbrGuard ' + JSON.stringify(g)); } catch (e) {}
+          }
+        });
+      } catch (e) {}
+    }, 3000);
   }
   /* b612 (المالك): بدل ما نلقط كل كوليدر داخل الشارع بالصدفة (blocks · fuel stations ·
      museum · أي معلم جاي)، بنعمل خطوة واحدة بعد بناء الخريطة: أي كوليدر ساكن مستطيل
@@ -2252,6 +2278,8 @@ async function boot() {
       return { x: px2, z: pz2 };
     },
     },
+    /* b1241: اختبار مسار الرجوع — بيفرض الإرجاع فورًا بدل ما نستنى ١٨٠ فريم. */
+    pbrGuardTest: () => { try { pbrGuardOff = true; const n = simplifyMaterials(); const left = scene.materials.filter((m) => m && m.getClassName && m.getClassName() === 'PBRMaterial' && /^(taxi[-_]|trGLB_taxi)/i.test(m.name || '')).length; return { converted: n, taxiStillPBR: left }; } catch (e) { return { err: String(e && e.message) }; } },
     stats: () => ({ cars: (traffic && typeof traffic.count === 'number') ? traffic.count : vehicles.length, parked: (traffic && typeof traffic.parkedCount === 'number') ? traffic.parkedCount : 0, peds: peds.count, phys_bodies: world.bodies.len(), meshes: scene.meshes.length, active: scene.getActiveMeshes().length }),
     quality: () => qualityKey, setQuality: (k) => setQuality(k), setTime: (k) => applyTime(k), screens: () => screens,
     perf: () => ({
@@ -3953,6 +3981,9 @@ function renderFrame() {
   perf.max = Math.max(perf.draws, perf.max);
 }
 let _bootMarked = false;
+/* b1239 (الإدارة): حماية تلقائية — لو الموبايل ضعيف، مواد العربية ترجع Standard لوحدها.
+   بنقيس زمن الفريم الحقيقى من `engine.getDeltaTime()` على أول ١٠ ثوانى لعب. */
+let pbrGuardOff = false;
 /* b438 (أداء — مقاس مش تخمين): الـ٦١ مادة PBR اللي جاية من موديلات الـGLB مع
    environmentTexture (IBL) كانت بتاكل ~٤٥٪ من الفريم. A/B في نفس الجلسة: ١.٩٨ إطار/ث
    بالأساس → ٢.٥٣ بإطفاء الـIBL → ٣.٦٣ بشيل الـPBR خالص (×١.٨٣). بنحوّل الـPBR
@@ -3969,6 +4000,10 @@ function simplifyMaterials() {
          بتفضل PBR — فالعربيات كلها كانت بترندر سودة على الموبايل: المعدن مالوش diffuse،
          كل انعكاسه من الـIBL، فمن غير IBL مفيش لون. القاعدة: مفيش IBL ⇒ مفيش keepPBR. */
       if (m.metadata && m.metadata.keepPBR && scene.environmentTexture) continue;
+      /* b1238: مواد جسم التاكسى (GLB) اسمها بيبدأ بـ`taxi-` أو `trGLB_taxi` وملفوفة
+         من غير keepPBR لو البيئة ما كانتش جاهزة وقت التحميل. بنستثنيها بالاسم —
+         العربية بس — عشان منظرها يفضل PBR على الموبايل. */
+      if (!pbrGuardOff && scene.environmentTexture && /^(taxi[-_]|trGLB_taxi)/i.test(m.name || '')) continue;
       try {
         const sm = new StandardMaterial(m.name + ':std', scene);
         if (m.albedoTexture) { sm.diffuseTexture = m.albedoTexture; if (m.albedoTexture.hasAlpha) sm.useAlphaFromDiffuseTexture = true; }
