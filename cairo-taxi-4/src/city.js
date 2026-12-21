@@ -1387,6 +1387,8 @@ export function buildCity(scene, q, opts = {}) {
      بيشتغل بعد الإقلاع (promises) فمش بيأخّر اللعب، ولو ملف مانزلش بنكمل من غيره. */
   let cityAssets = null;
   try {
+    /* b1169: عرض خانات الواجهات للقياس — «فيه خانة عند النقطة دى؟ وخدت أنهى id؟» */
+    try { window.__ct4FacadeSlots = facadeSlots; } catch (e) {}
     cityAssets = installCityAssets(scene, root, { slots: facadeSlots, mobile, shadowCasters, palmMeshes });
   } catch (e) { try { console.warn('city assets', e && e.message); } catch (x) {} }
 
