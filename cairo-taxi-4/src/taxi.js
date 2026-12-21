@@ -207,7 +207,7 @@ export class Taxi {
         }
         /* b949: مادة التاكسي بتتحفظ كـPBR (بماب الـnormal والـroughness) بدل ما تتحول
            Standard على الموبايل — ده اللي كان بيخلي العربية مطفية/كرتونية. */
-        try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: true }); } catch (e) {}
+        try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: !!scene.environmentTexture }); } catch (e) {}
         try { this.taxi.body.setEnabled(false); } catch (e) {}
         try { this.taxi.setWheelVisibility(false); } catch (e) {}
         /* b979 (مينا): تفاصيل الوش (headlamp/indicator/reverse-lamp/sign-face/sign-side-face/

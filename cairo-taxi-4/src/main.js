@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1113';
+const BUILD = 'b1114';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -3750,7 +3750,11 @@ function simplifyMaterials() {
     for (const m of scene.materials.slice()) {
       if (!m || !m.getClassName || m.getClassName() !== 'PBRMaterial') continue;
       /* b949: مواد العربيات الموسومة keepPBR بتفضل PBR (بماب الـnormal/roughness) */
-      if (m.metadata && m.metadata.keepPBR) continue;
+      /* b1114 (الإدارة/مينا): **معدن من غير IBL = أسود (0,0,0) بالظبط.** على الموبايل
+         الـenvironmentTexture بيتلغى (b438) عشان الأداء، والمواد الموسومة keepPBR كانت
+         بتفضل PBR — فالعربيات كلها كانت بترندر سودة على الموبايل: المعدن مالوش diffuse،
+         كل انعكاسه من الـIBL، فمن غير IBL مفيش لون. القاعدة: مفيش IBL ⇒ مفيش keepPBR. */
+      if (m.metadata && m.metadata.keepPBR && scene.environmentTexture) continue;
       try {
         const sm = new StandardMaterial(m.name + ':std', scene);
         if (m.albedoTexture) { sm.diffuseTexture = m.albedoTexture; if (m.albedoTexture.hasAlpha) sm.useAlphaFromDiffuseTexture = true; }
