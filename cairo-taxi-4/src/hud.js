@@ -268,13 +268,21 @@ export function createHUD(opts) {
     try { paintMute(opts.muted ? !!opts.muted() : false); } catch (e) { paintMute(false); }
   }
   let radioBtn = null, stationBtn = null;
+  /* b1127 (الإدارة): زرار المحطة كان بيقول «محطة راديو» وبس — مش اسم المحطة اللي شغالة.
+     بقى بيعرض اسمها، ولما مفيش اسم بيرجع للنص العام. */
+  function paintStation(name) {
+    if (!stationBtn) return;
+    const nm = name ? String(name).trim() : '';
+    stationBtn.textContent = nm ? (tr('محطة: ') + nm) : tr('محطة راديو');
+    stationBtn.title = nm ? (tr('المحطة الحالية: ') + nm + ' · ' + tr('اضغط للمحطة التالية')) : tr('محطة الراديو التالية');
+  }
   function paintRadio(name, on) {
     if (radioBtn) {
       radioBtn.textContent = on ? tr('راديو · ') + (name || '') : tr('راديو مقفول');
       radioBtn.classList.toggle('act', !!on);
       radioBtn.title = on ? tr('الراديو شغال — ') + (name || '') : tr('الراديو مقفول');
     }
-    if (stationBtn) stationBtn.title = name || '';
+    if (stationBtn) paintStation(name);
   }
   if (sgrp && opts.onRadio) {
     radioBtn = document.createElement('button');
@@ -291,9 +299,10 @@ export function createHUD(opts) {
     stationBtn = document.createElement('button');
     stationBtn.textContent = tr('محطة راديو');   // مش محطة بنزين — دي محطة الراديو
     stationBtn.title = tr('محطة الراديو التالية');
+    try { paintStation(opts.stationName ? opts.stationName() : ''); } catch (e) {}
     stationBtn.onclick = () => {
       const n = opts.onStation();
-      if (n) { stationBtn.title = n; if (radioBtn) paintRadio(n, true); }
+      if (n) { paintStation(n); if (radioBtn) paintRadio(n, true); }
     };
     sgrp.appendChild(markSec(stationBtn));
   }
@@ -332,7 +341,9 @@ export function createHUD(opts) {
   }
   if (sgrp && opts.onGarage) {
     const bg = document.createElement('button');
-    bg.textContent = tr('جراج');
+    /* b1127 (الإدارة): الزرار كان اسمه «جراج» واللاعب بيدوّر على «المعرض» في القائمة.
+       اللي بيفتحه هو المعرض الجديد، فالاسم بقى يطابق الوجهة. */
+    bg.textContent = isEn() ? 'Showroom' : 'المعرض';
     bg.onclick = () => opts.onGarage();
     sgrp.appendChild(markSec(bg));
   }
@@ -654,6 +665,8 @@ export function createHUD(opts) {
   }
 
   function tripResult(r) {
+    /* b1127 (الإدارة): «الوقت 150 ثانية» كان رقم ملخبط. بقى ساعة مقروءة 2:30 (د:ث). */
+    const clock = (s) => { const v = Math.max(0, Math.round(Number(s) || 0)); const m = Math.floor(v / 60); const ss = v % 60; return m + ':' + (ss < 10 ? '0' : '') + ss; };
     for (const slot of TOASTS) {
       clearTimeout(slot.timer); slot.until = 0; slot.pri = -1;
       slot.el.style.opacity = '0';
@@ -689,7 +702,7 @@ export function createHUD(opts) {
       // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
       ((r.mult && r.mult !== 1 && r.bonus) ? row(tr('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
       row(tr('البقشيش'), money(r.tip)) + (r.combo ? row(tr('مكافأة كومبو'), '<bdi dir="ltr">' + (r.combo > 0 ? '+' : '') + money(r.combo) + '</bdi>') : '') + row(tr('المسافة'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.meters + ' ' + tr('م') + '</span>') +
-      row(tr('الوقت'), '<span dir="ltr" style="unicode-bidi:isolate">' + r.secs + ' ' + tr('ثانية') + '</span>') +
+      row(tr('وقت المشوار'), '<span dir="ltr" style="unicode-bidi:isolate">' + clock(r.secs) + '</span> <span style="font-size:11px;color:#8aa0a8">' + (isEn() ? 'min:sec' : 'د:ث') + '</span>') +
       '<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)">' +
         '<div style="display:flex;justify-content:space-between;gap:12px;font-size:15px">' +
           '<span style="color:#9DB2BA">المخالفات</span><b style="color:#eaf2f5">' + (r.viols ? violWord(r.viols) : 'ولا حاجة') + '</b>' +
@@ -812,7 +825,10 @@ export function createHUD(opts) {
     peekViols() {
       // المفاتيح جوّه العدّاد عربي (خبطة/مخالفة) عشان bumpCount يقراها،
       // لكن اللي بيتعرض في الكارت لازم يتبع لغة اللعبة
-      const label = (k) => (isEn() ? ({ 'خبطة': 'Bump', 'مخالفة': 'Violation', 'لجنة': 'Checkpoint' }[k] || k) : k);
+      /* b1127 (الإدارة): كان بيطلع «خبطة 4» — رقم من غير كلمة تدل عليه.
+         بقى «الخبطات 4 · المخالفات 2»: كل رقم جنبه اسمه. */
+      const label = (k) => (isEn() ? ({ 'خبطة': 'Bumps', 'مخالفة': 'Violations', 'لجنة': 'Checkpoints' }[k] || k)
+                                  : ({ 'خبطة': 'الخبطات', 'مخالفة': 'المخالفات', 'لجنة': 'اللجان' }[k] || k));
       const parts = [];
       for (const k in tripKinds) parts.push(label(k) + ' ' + num(tripKinds[k], 'menu'));
       return parts.join(' · ');

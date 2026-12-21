@@ -194,7 +194,7 @@ export function createRescue(opts) {
   }
 
   const goalPt = opts.goal;
-  let sunkT = 0, rescueCool = 0, streak = 0;
+  let sunkT = 0, rescueCool = 0, streak = 0, stopT = 0;
   let noAuto = false;   // للفحص بس: يمنع 'auto' عشان 'hard' يتقاس لوحده
   function rescue(reason) {
     if(reason==='auto'&&noAuto)return null;
@@ -233,56 +233,22 @@ export function createRescue(opts) {
     const maxD = fareOn ? 45 : (tripNow ? 60 : 80);
     // ما نرجعش لنفس المكان ولا لنقطة غير مضمونة على طرف الخريطة.
     // وسط المشوار: نرجّعه لآخر نقطة أسفلت كان عليها (أقرب لهدفه) مش نقطة عشوائية
-    let spot = null;
-    /* b602 (المالك/مينا): الرجوع كان بيرجّعها لنفس نقطة الوقوف (آخر نقطة أسفلت) فبتتزنق
-       تاني بعد ثواني. الإنقاذ التلقائي بقى لازم يبعد ١٠ م على الأقل، والنقطة بتيجي من
-       خط منتصف الشارع (clearSpot) — يعني جوّه الطريق مش على الرصيف. */
-    /* b687 (المالك): الإنقاذ لازم يبعد العربية عن مكان الحشر ١٥ متر على الأقل */
-    /* b691 (المالك): بعد ٣ إنقاذات في المشوار، النقل بيرجع لآخر نقطة أسفلت عدّت عليها
-       (مش نقطة أقرب للهدف) — اللاعب المحشور بيتحل، واللي بيستغل مش بيكسب متر. */
-    const capped = tripRescues >= 3;
-    const minAway = capped ? MIN_MOVE : Math.max(MIN_MOVE, 15);   // b690: اليدوي كمان ١٥م — ١٠م كانت بتسيب العربية في نفس الحشر
-    if (fareOn && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
-        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= minAway) spot = lastValid;
-    if (!spot && !capped) spot = clearSpot(p.x, p.z, maxD, minAway, gpt) || clearSpot(p.x, p.z, maxD, 4, gpt);
-    if (capped) {
-      /* b693 (المالك): النقل لورا أقصى ٢٠ متر — ٤٢٫٨م كانت عقوبة مش إنقاذ */
-      spot = clearSpotBack(p.x, p.z, Math.min(20, maxD), MIN_MOVE, gpt)
-        || ((lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)) ? lastValid : nearestRoad(p.x, p.z));
-      cappedMoves++;
+    /* b1127 (الإدارة، فريق المدينة ٢): الإنقاذ = أقرب نقطة أسفلت صالحة لمكانك الحالى،
+       مسافة ١٠ متر أو أقل، من غير أى شرط على المسافة للهدف. شيلنا lastValid وclearSpotBack
+       وكل قواعد «مش هقرّبك» — كلها كانت بتعنى إن الإنقاذ بيحرّك العربية لورا وخلاص
+       (٤ سحبات في مشوار واحد، ١١١م → ٢٣٨م). مفيش نقطة قريبة = منلمسش العربية. */
+    const searchD = (reason === 'manual') ? 30 : 10;
+    let spot = clearSpot(p.x, p.z, 10, 1.5, null);
+    if (!spot && searchD > 10) spot = clearSpot(p.x, p.z, searchD, 1.5, null);
+    if (!spot) {
+      const nr0 = nearestRoad(p.x, p.z);
+      if (nr0 && Math.hypot(nr0.x - p.x, nr0.z - p.z) <= searchD) spot = nr0;
     }
-    if (!spot && lastValid && inside(lastValid.x, lastValid.z) && roadClear(lastValid.x, lastValid.z)
-        && Math.hypot(lastValid.x - p.x, lastValid.z - p.z) >= MIN_MOVE) spot = lastValid;
-    /* b372: آخر مسار احتياطي كان بيدوّر بمدى ضعف قطر المدينة (~١٣٠٠م) — يعني ~٨٦٠ ألف
-       تكرار في فريم واحد. بقى بمدى معقول ٢٥٠م. */
-    if (!spot) spot = clearSpot(p.x, p.z, Math.min(250, Math.hypot(AREA.x1 - AREA.x0, AREA.z1 - AREA.z0) * 2), MIN_MOVE);
-    /* b379: لو مفيش مكان فاضي (العربية محشورة) الاستعادة كانت ترجع null كل فريم في صمت —
-       اللاعب عالق ومفيش رسالة ولا مخرج. بعد ٣ محاولات بنقوله يعمل إيه. */
     if (!spot) {
       missTries++;
-      if (missTries === 3 && hud && hud.toast) hud.toast('مش لاقي مكان فاضي — جرّب استعادة العربية من القايمة', 7000, 'warn');
+      lastRefused = { reason: 'no-road-nearby', at: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now())) };
+      if (hud && hud.toast) hud.toast('مفيش طريق قريب — لف وارجع', 3000, 'warn', 'rescue');
       return null;
-    }
-    /* b523 (المالك/مينا): الإنقاذ كان بينقل العربية ناحية الوجهة — ١٠٥م في ثانية والعربية واقفة.
-       دلوقتي: وسط المشوار، لو النقطة المختارة أقرب للهدف من مكانه الحالي، مننقلوش.
-       بنصفّر العدّادات وبنقوله يلف — التقدّم في العداد مش بيتحسب لنقلة أكبر من ٢٥م برضه. */
-    if (!capped && fareOn && typeof goalPt === 'function') {
-      try {
-        const g = goalPt();
-        if (g && isFinite(g.x) && isFinite(g.z)) {
-          const dNow = Math.hypot(p.x - g.x, p.z - g.z);
-          const dSpot = Math.hypot(spot.x - g.x, spot.z - g.z);
-          /* b687: كان بيرفض أي نقطة أقرب للهدف — فالإنقاذ يرجع لنفس مكان الحشر ويبقى بلا فايدة.
-             بقى يسمح بالاقتراب لحد ٢٥ متر (حماية من القفز الكبير بس، مش من الإنقاذ نفسه). */
-          if (dSpot < dNow - 25) {
-            stuck = 0; winT = 0; winD = 0; gasT = 0; hardT = 0; offT = 0; flipT = 0; noProgT = 0; creepT = 0; creepRef = null; idleT2 = 0;
-            lastPos = null; anchor = null;
-            lastRefused = { reason: 'closer-to-goal', dNow: Math.round(dNow), dSpot: Math.round(dSpot), at: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now())) };
-            if (hud && hud.toast) hud.toast('مش هقرّبك من غير ما تسوق — لف وارجع للطريق', 3600, 'warn', 'rescue');
-            return null;
-          }
-        }
-      } catch (e) {}
     }
     missTries = 0;
     let yaw = spot.axis === 'z' ? 0 : Math.PI / 2;
@@ -334,6 +300,11 @@ export function createRescue(opts) {
     // تعريفات الإدخال لازم تسبق أي استخدام: كانت متعرّفة بعد الفحصين بتوع flipT/offT
     // فبتضرب TDZ (Cannot access 've' before initialization) وتوقف الإطار كله — الإنقاذ يموت.
     const sp = Math.abs(taxi.speed || 0);
+    /* b1127 (الإدارة، فريق المدينة ٢): الإنقاذ التلقائي بيشتغل لما العربية تكون **واقفة**
+       فعلًا (سرعة ≈ ٠) ٣ ثواني — مش لما تكون ماشية. واقفة ومركونة ومفيش إدخال = حد يساعد؛
+       ماشية = سيبها. شرط «مفيش إدخال» بيحمى الواقف بإيده على الفرامل عند إشارة. */
+    const anyInput = !!(inp && ((inp.throttle || 0) > 0.05 || (inp.brake || 0) > 0.05 || Math.abs(inp.steer || 0) > 0.2 || inp.handbrake));
+    if (sp < 0.3 && !anyInput) stopT += dt; else stopT = 0;
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
     /* b691: `pressing` لازم يتعرّف هنا — كان معرّف تحت وقاعدة «مفيش تقدّم» بتستخدمه فوقه
@@ -356,7 +327,7 @@ export function createRescue(opts) {
         return !!(opts.inTrip && opts.inTrip()) || !!(opts.isRace && opts.isRace());
       } catch (e) { return false; }
     })();
-    const autoOk = !playerWorking && everMoved && autoAllowed;
+    const autoOk = !playerWorking && everMoved && autoAllowed && stopT >= 3;
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
@@ -463,7 +434,7 @@ export function createRescue(opts) {
       if (creepRef.t >= 10) {
         const moved = Math.hypot(p.x - creepRef.x, p.z - creepRef.z);
         creepRef = { x: p.x, z: p.z, t: 0 };
-        if (moved < 6) { creepT = 0; rescue('creep'); return; }
+        if (moved < 6) { creepT = 0; if (autoOk) rescue('creep'); return; }
       }
     } else { creepRef = null; creepT = 0; }
     dbg.creep = creepRef ? +creepRef.t.toFixed(1) : 0;
@@ -479,7 +450,7 @@ export function createRescue(opts) {
       if (creepRef2.t >= 8) {
         const mv = Math.hypot(p.x - creepRef2.x, p.z - creepRef2.z);
         creepRef2 = { x: p.x, z: p.z, t: 0 };
-        if (mv < 2) { rescue('auto'); return; }
+        if (mv < 2) { if (autoOk) rescue('auto'); return; }
       }
       dbg.creep8 = +creepRef2.t.toFixed(1);
     } else { creepRef2 = null; dbg.creep8 = 0; }
@@ -496,7 +467,7 @@ export function createRescue(opts) {
        وبتتحسب من رصيد الإنقاذ التلقائي مش اليدوي عشان ماتستهلكش محاولات اللاعب. */
     const racingNow = !!(opts.isRace && opts.isRace());
     /* b690 (المالك): إدخال + صفر تقدّم ٦ ثواني → نقل فورًا (اللاعب بيدوس وعارف إنه محشور). */
-    if (hardT >= (racingNow ? 1.8 : 6)) { hardT = 0; rescue(racingNow ? 'auto' : 'hard'); return; }
+    if (hardT >= (racingNow ? 1.8 : 6) && everMoved && autoAllowed) { hardT = 0; rescue(racingNow ? 'auto' : 'hard'); return; }
     // stuck = مدة بقاء الإزاحة الفعلية < ٠.٠٥م (نافذة ثانية واحدة من hist).
     // قبل كده كان مبني على sp، وطلع بيكدب في الاتجاهين: ٧.١ ثانية والعربية ماشية، و١.٣ والعربية محبوسة.
     const ref1 = hist.length >= 4 ? hist[hist.length - 4] : null;
@@ -517,13 +488,19 @@ export function createRescue(opts) {
     try { bodyY = taxi.body.translation().y; } catch (e) {}
     /* b536 (المالك/مينا): فرق مطلق مش نزول بس — العربية بتطلع الرصيف على y=1.2
        (الطريق 0.79) وبتقف. فوق أو تحت، الاتنين زنقة. */
-    if (Math.abs(bodyY - 0.79) > 0.2) sunkT += dt; else { sunkT = 0; streak = 0; }
+    /* b1127 (الإدارة): كاشف الارتفاع كان بيسحب العربية وهي ماشية على رصيف عالي
+       (٤ سحبات في مشوار واحد). طالما العربية بتتحرك، مش محشورة — الارتفاع لوحده مش زنقة.
+       الشرط بقى: فرق ارتفاع + سرعة أقل من ١٫٥ م/ث. */
+    const spSunk = Math.abs(taxi.speed || 0);
+    if (autoAllowed && Math.abs(bodyY - 0.79) > 0.2 && spSunk < 1.5) sunkT += dt; else { sunkT = 0; streak = 0; }
     if (rescueCool > 0) rescueCool -= dt;
     if (sunkT >= 0.5 && rescueCool <= 0) {
       sunkT = 0;
       rescueCool = 3;
       streak++;
-      const nr = nearestRoad(p.x, p.z);
+      /* b1127: نفس قاعدة الإنقاذ — أقرب نقطة أسفلت، ١٠ متر أو أقل، من غير شرط مسافة للهدف. */
+      let nr = clearSpot(p.x, p.z, 10, 1.5, null);
+      if (!nr) { const nr2 = nearestRoad(p.x, p.z); if (nr2 && Math.hypot(nr2.x - p.x, nr2.z - p.z) <= 10) nr = nr2; }
       if (nr) {
         place(nr.x, nr.z, nr.axis === 'z' ? 0 : Math.PI / 2);
         count++; sunkCount++; lastRescueKind = 'sunk';

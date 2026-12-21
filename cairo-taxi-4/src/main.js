@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1126';
+const BUILD = 'b1127';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1824,6 +1824,13 @@ async function boot() {
       return scene.meshes.map((m) => ({ n: m.name, mat: m.material ? m.material.name : null, on: m.isEnabled ? m.isEnabled() : null, v: m.getTotalVertices ? m.getTotalVertices() : 0 }));
     } catch (e) { return []; } },
     hide: (name) => { try { if (!qaActive()) return null; const m = scene.getMeshByName(name); if (!m) return false; m.setEnabled(false); return true; } catch (e) { return false; } },
+    /* b1127 (الإدارة): قيم المواد الأرضية **من الجافاسكريبت**، مش من بكسل الشاشة —
+       البكسل = لون المادة × الإضاءة، فمقارنته بلون المادة غلط فى الأساس. */
+    ground: () => { try {
+      if (!qaActive()) return null;
+      const g = (n) => { const m = scene.getMaterialByName(n); if (!m) return null; const c = m.albedoColor || m.diffuseColor; return { name: n, tex: !!(m.albedoTexture || m.diffuseTexture), color: c ? '#' + [c.r, c.g, c.b].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('') : null }; };
+      return { road: g('roadMat'), sidewalk: g('sidewalkTiles'), plaza: g('paveMat') };
+    } catch (e) { return null; } },
     show: (name) => { try { if (!qaActive()) return null; const m = scene.getMeshByName(name); if (!m) return false; m.setEnabled(true); return true; } catch (e) { return false; } },
     peek: () => (window.__ct4Peek ? window.__ct4Peek() : null),
     impact: (h) => (qaActive() ? eco.impact(h) : null),
@@ -3007,6 +3014,19 @@ function kerbWatch(dt) {
 function uiFrozen() {
   try {
     if (hud && hud.panelOpen && hud.panelOpen()) return true;
+    if (screens && screens.isOpen && screens.isOpen()) return true;
+    const el = document.getElementById('screen');
+    if (el && !el.hidden) return true;
+    const panel = document.getElementById('panel');
+    if (panel && !panel.hidden) return true;
+  } catch (e) {}
+  return false;
+}
+/* b1127 (الإدارة): عدّاد المشوار وصبر الراكب كانوا بيتجمّدوا كل ما بانل الزباين يفتح
+   (uiFrozen بيعد البانل شاشة)، فالوقت كان بيمشي بس والعربية ماشية والبانل مقفول.
+   الشاشات المودالية بس هي اللي بتوقّف العدّاد — البانل الجانبي مش منها. */
+function jobsClockFrozen() {
+  try {
     if (screens && screens.isOpen && screens.isOpen()) return true;
     const el = document.getElementById('screen');
     if (el && !el.hidden) return true;
@@ -4749,7 +4769,7 @@ function loop() {
   }
   /* b815 (الإدارة): لو بانتل مفتوح أو شاشة مفتوحة، الزمن بيتجمّد — عدّاد السباق
      وعدّاد المشوار كانوا بيكملوا والقائمة مفتوحة. */
-  if (jobs) upd('jobs', () => jobs.update(uiFrozen() ? 0 : dt));
+  if (jobs) upd('jobs', () => jobs.update(jobsClockFrozen() ? 0 : dt));
   if (!uiFrozen()) { kerbWatch(dt); stuckWatch(dt, inp); }
   /* b875 (مينا): فيه زنقة مش بتعدّي على setLinvel خالص — فبننسجّل من حلقة الرندر:
      بنزين مضغوط + سرعة < ١ لمدة ٠٫٥ ث → سطر فيه المكان والسرعة الفعلية وisSleeping وbodyType.

@@ -570,6 +570,11 @@ export function createJobs(scene, taxi, hud) {
     const partial = prog >= 0.7 ? Math.round((20 + (J.road || J.meters) * 0.045) * (J.fareMul || 1) * 0.55) : 0;
     if (partial > 0) {
       money += partial; writeMoney(money); J.paid = partial;
+      /* b1127 (الإدارة): المشوار اللي دفع جزء من الأجرة كان بيعدّي من غير ما يتحسب في
+         عدّاد المشاوير — اللاعب قبض ١٧ ج.م والعداد فضل ٠/٣ وtrip.trips = ٠.
+         المشوار اتحسب خلاص، فبنزوّد العدّاد هنا زي مسار التسليم بالظبط. */
+      J.trips++; writeTrips(J.trips);
+      J.lastCompleted = { kind: J.kind, inTime: false, tip: 0, meters: Math.round(J.meters), ok: false };
       if (hud.setCash) hud.setCash(money);
       if (hud && hud.tripResult) {
         hud.tripResult({
@@ -828,6 +833,7 @@ export function createJobs(scene, taxi, hud) {
           for (const l of J.legs) { try { Object.freeze(l); } catch (e) {} }
           J.leg = Math.min(J.leg, J.legs.length - 1);
           markAt(J.legs[J.leg], true);
+          J.destLocked = { x: J.legs[J.leg].x, z: J.legs[J.leg].z, place: J.legs[J.leg].place };
           if (hud && hud.toast) hud.toast(tr('الوجهة ثابتة لحد آخر المشوار'), 2600, 'warn');
         }
       }
@@ -862,6 +868,9 @@ export function createJobs(scene, taxi, hud) {
         if (J.leg < J.legs.length - 1) {
           // وقفة زيادة: إعلان واضح + وقت إضافي، مش تغيير ساكت
           J.leg++; markAt(J.legs[J.leg], true);
+          /* b1127: اسم الوجهة بيتقفل من جديد عند كل وقفة معلنة — أي تغيير بيبان في
+             سطر المهمة لازم يبقى هو نفسه اللي اتعمل له توست. */
+          J.destLocked = { x: J.legs[J.leg].x, z: J.legs[J.leg].z, place: J.legs[J.leg].place };
           J.limit += 20;
           J.announceUntil = simMs + 4500;
           if (hud && hud.toast) hud.toast((isEn() ? 'New stop · ' : tr('وقفة جديدة · ')) + plc(J.legs[J.leg].place) + (isEn() ? ' · +20 sec' : tr(' · +20 ثانية')), 4200, 'good');
@@ -873,9 +882,9 @@ export function createJobs(scene, taxi, hud) {
         failLate();
       } else if (simMs >= (J.announceUntil || 0)) {
         say(isEn()
-          ? 'Take ' + (J.kind === 'delivery' ? 'the parcel' : nmOut(J.name)) + ' to ' + plc(leg.place) +
+          ? 'Take ' + (J.kind === 'delivery' ? 'the parcel' : nmOut(J.name)) + ' to ' + plc((J.destLocked && J.destLocked.place) || leg.place) +
             '\u00A0·\u00A0' + Math.round(d) + '\u00A0m\u00A0·\u00A0' + left + ' sec · meter ' + J.fare + ' EGP'
-          : 'ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + plc(leg.place) +
+          : 'ودّي ' + (J.kind === 'delivery' ? 'الشحنة' : J.name) + ' ' + plc((J.destLocked && J.destLocked.place) || leg.place) +
             ' · ' + Math.round(d) + ' م · ' + left + ' ث · العداد ' + J.fare + ' ج.م');
       }
     } else if (J.state === 'chase') {
