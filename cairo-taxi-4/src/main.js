@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1213';
+const BUILD = 'b1214';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -934,8 +934,11 @@ async function boot() {
 /* b975 (الإدارة/مينا): الظل كان **محورين مقلوبين** — ٥٫٦ على x (العرض) و٢٫٦ على z
      (الطول)، والعربية ١٫٧٤ عرض × ٤٫٣١ طول. فالظل كان أوسع ٣٫٢ مرة وأقصر ١٫٧ م.
      بقى **٢٫٦ عرض × ٥٫٣ طول** = ٤٣ سم بره كل جنب و٥٠ سم بره كل طرف (وسط بين التلاتة). */
-  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 2.6, height: 5.3 }, scene);;
-  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.4, true);
+  /* b1214 (فريق المركبات): **مفيش ظل تلامس (AO)** — الظل كان ٠٫٤ ومسطّح ٦٥٪ وبعدها
+     تلاشى خطّى، فبيبان بقعة باهتة. بقى ٠٫٥٥ بتدرّج ناعم ٤ وقفات + ٤ بقع كاوتش غامقة
+     (٠٫٧) تحت العجل بالظبط — ده اللي بيعمل إحساس إن العربية **قاعدة** على الأسفلت. */
+  const taxiBlobMesh = MeshBuilder.CreateGround('taxiBlob', { width: 2.8, height: 5.5 }, scene);;
+  taxiBlobMesh.material = blobShadowMaterial(scene, 'taxiBlob', 0.55, true);
   taxiBlobMesh.isPickable = false;
   taxiBlobMesh.alwaysSelectAsActiveMesh = true;
   taxiBlobMesh.renderingGroupId = 0;
@@ -947,6 +950,24 @@ async function boot() {
       ? Math.atan2(2 * (tq.w * tq.y + tq.x * tq.z), 1 - 2 * (tq.y * tq.y + tq.z * tq.z))
       : (taxi.root.rotation ? taxi.root.rotation.y : 0);
   });
+  /* b1214: ٤ بقع تلامس تحت العجل — بتتحرك مع العربية لوحدها (parent = root) */
+  try {
+    const taxiPads = [];
+    const padMat = blobShadowMaterial(scene, 'taxiPad', 0.72, false);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const pad = MeshBuilder.CreateGround('taxiPad', { width: 0.52, height: 0.36 }, scene);
+      pad.material = padMat;
+      pad.parent = taxi.root;
+      pad.position.set(sx * 0.73, 0.018, sz * 1.34);
+      pad.isPickable = false;
+      pad.alwaysSelectAsActiveMesh = true;
+      pad.renderingGroupId = 0;
+      pad.isVisible = true;
+      taxiPads.push(pad);
+    }
+    window.__ct4TaxiPads = taxiPads.length;
+  } catch (e) {}
+
   // مباني المدينة مش بترمي ظل: الظل بيتبني كل فريم لكل الـcasters وده كان بيقتل الـFPS
   // على الشاشات الكبيرة. ظل العربية والمرور والمشاة كفاية على مستوى الشارع.
   /* b1060: مبانى المدينة بقت من الـcasters (كان السطر معلّق). الكاسكيد البعيد بياخد
@@ -1810,6 +1831,11 @@ async function boot() {
         eco: e ? { fuel: Math.round(e.fuel), dmg: Math.round((e.dmg || 0) * 100) } : null,
         /* b1213 (الإدارة/مينا): العجل — قراءة رقم بدل تخمين من الفريمات. */
         wheelRad: (() => { try { return taxi && taxi.vc ? +(+taxi.vc.wheelRotation(0)).toFixed(3) : null; } catch (e) { return null; } })(),
+        /* b1214: زاوية العجل **البصرية** (الميشات الأربعة المركّبة) — الفيزيا لسه
+           بترجع صفر، فالمهم نقيس اللى اللاعب شايفه. */
+        wheelVis: (() => { try { return taxi && taxi.glbWheelAngle != null ? +(+taxi.glbWheelAngle).toFixed(3) : null; } catch (e) { return null; } })(),
+        wheelCount: (() => { try { return taxi && taxi.glbWheels ? taxi.glbWheels.length : 0; } catch (e) { return 0; } })(),
+        wheelR: (() => { try { return taxi && taxi.glbWheels && taxi.glbWheels[0] ? +taxi.glbWheels[0].r.toFixed(3) : null; } catch (e) { return null; } })(),
         wheelRps: (() => { try {
           const now = performance.now();
           const cur = taxi.vc.wheelRotation(0) || 0;
@@ -3884,8 +3910,13 @@ function simplifyMaterials() {
         else if (m.albedoColor) sm.diffuseColor = m.albedoColor.clone();
         if (m.emissiveTexture) sm.emissiveTexture = m.emissiveTexture;
         else if (m.emissiveColor) sm.emissiveColor = m.emissiveColor.clone();
-        sm.specularColor = new Color3(0.07, 0.07, 0.08);
-        sm.specularPower = 24;
+        /* b1214 (فريق المركبات): **الزجاج كان لوح أسود من غير انعكاس** — على الموبايل
+           الـIBL بيتلغى (b438) وكل مادة بتتحوّل Standard بـspecular ٠٫٠٧ وقوة ٢٤، يعني
+           لمعة ميتة. جسم العربية بقى ليه لمعان حقيقى (specular ٠٫٥٠ وقوة ١٢٨) عشان
+           الزجاج يعكس السما والدهان ياخد تدرّج ناعم بدل حواف حادة بين الوجوه. */
+        const _carBody = /ptaxi_mat|trGLB_|trCar|taxiPaint|taxiGlass|carBody/i.test(m.name || '');
+        if (_carBody) { sm.specularColor = new Color3(0.5, 0.52, 0.56); sm.specularPower = 128; }
+        else { sm.specularColor = new Color3(0.07, 0.07, 0.08); sm.specularPower = 24; }
         sm.backFaceCulling = m.backFaceCulling !== false;
         if (typeof m.alpha === 'number' && m.alpha < 1) sm.alpha = m.alpha;
         try { if (m.needAlphaBlending && m.needAlphaBlending()) sm.alphaMode = 1; } catch (e) {}

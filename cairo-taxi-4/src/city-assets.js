@@ -26,7 +26,13 @@ const FACADES = [
 ];
 const HORIZON = ['horizon_ring', 'horizon_buildings'];
 const PALMS = ['palm_tall', 'palm_stout', 'palm_large', 'palm_medium', 'palm_small'];   // b1076: التلاتة المنشورين بقوا مستخدمين
-const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk', 'prop_bollard', 'prop_busstop'];   // b1076
+/* b1214 (فريق المدينة — حزمة r9): دخلوا ٣ بروبس جديدة من الأرصفة اللى فى
+   placement.md (كلهم "pavement" ومسافة الحرف مكتوبة: علامة شارع ٠٫٤٠ ·
+   حاوية زبالة ٠٫٥٠ · عربية فول ٠٫٥٠). البروبس التانية (مظلة/بلكونة/تكييف/
+   لوحة محل/خزان سطح/طبق دش/أسلاك/قصريّة) ليها تركيب على الحيطة أو السطح —
+   مش على الرصيف — فمش متوصّلة هنا. */
+const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk', 'prop_bollard', 'prop_busstop',
+  'prop_street_sign', 'prop_dumpster', 'prop_vendor_cart'];   // b1214
 
 /* بلب واحد مش لازم يسقّط واجهة للجلسة كلها: ٣ محاولات (0 / 300 / 1200 مللى) قبل
    ما نتسجل الفشل. التحميل متوازى (٢٢ ملف) وأول تحميل بعد النشر بيسقط منه ٥
@@ -540,7 +546,8 @@ export function installCityAssets(scene, root, opts) {
   jobs.push((async () => {
     /* b1078: بولارد وموقف الأتوبيس كانوا بيترموا فى مفاتيح مش موجودة، فـpush
        كانت بترمى وبتوقّف كل الـinstaller (facades ونخل ما كانوش بيوصلوا). */
-    const spots = { prop_lamppost: [], prop_bench: [], prop_planter: [], prop_kiosk: [], prop_bollard: [], prop_busstop: [] };
+    const spots = { prop_lamppost: [], prop_bench: [], prop_planter: [], prop_kiosk: [], prop_bollard: [], prop_busstop: [],
+      prop_street_sign: [], prop_dumpster: [], prop_vendor_cart: [] };
     /* أعمدة النور على الشوارع الرئيسية (نفس محاور mainWalks فى city.js) */
     for (let s = -240; s <= 240; s += 36) {
       for (const off of [13.6, -13.6]) {
@@ -566,6 +573,23 @@ export function installCityAssets(scene, root, opts) {
     for (let n2 = 0; n2 < 6; n2++) {
       const a2 = hash32(n2 * 5171);
       spots.prop_busstop.push([(a2 * 2 - 1) * 160, 13.9, a2 < 0.5 ? 0 : Math.PI]);
+    }
+    /* b1214: البروبس الجديدة من حزمة r9 — كلهم على شريط الرصيف ١٣٫٦–١٥٫٢
+       (mainWalks فى city.js)، فمسافة الحرف مضمونة بالبناء. */
+    for (let s3 = -198; s3 <= 198; s3 += 72) {
+      /* علامة شارع عند نص كل بلوك، على الحرف (٠٫٤٠ من الحرف) */
+      for (const off of [14.05, -14.05]) {
+        spots.prop_street_sign.push([off, s3 + 36, off > 0 ? -Math.PI / 2 : Math.PI / 2]);
+        spots.prop_street_sign.push([s3 + 36, off, off > 0 ? Math.PI : 0]);
+      }
+    }
+    for (let n4 = 0; n4 < 22; n4++) {
+      const a4 = hash32(n4 * 6151), b4 = hash32(n4 * 31337);
+      const x4 = (a4 * 2 - 1) * 200, z4 = (b4 * 2 - 1) * 200;
+      if (Math.abs(x4 % 90) < 8 || Math.abs(z4 % 90) < 8) continue;
+      /* حاوية زبالة على الحرف بالطول، وعربية فول قدام المحلات */
+      spots.prop_dumpster.push([x4 > 0 ? 14.35 : -14.35, z4, Math.PI / 2]);
+      if (n4 % 3 === 0) spots.prop_vendor_cart.push([z4 > 0 ? 14.4 : -14.4, x4, z4 > 0 ? Math.PI : 0]);
     }
     for (const name of PROPS) {
       const list = spots[name];

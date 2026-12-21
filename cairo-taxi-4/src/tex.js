@@ -689,8 +689,11 @@ export function blobShadowMaterial(scene, name = 'blobShadow', strength = 0.55, 
     /* b974 (الإدارة): ظل التلامس لازم يبقى **غامق عند حرف العربية** ويخفّ بره — مش
        أغمق في النص (اللي بيتغطى بالعربية أصلًا). النواة مسطحة لـ٦٥٪ من النص قطر،
        وبعدها تلاشي لـ٠. */
+    /* b1214 (فريق المركبات): التدرّج كان نواة ٦٥٪ وبعدها تلاشى خطّى — بيبان بقعة.
+       بقى ٤ وقفات: نواة ٥٥٪، ٧٨٪ عند ٤٥٪ من القوة، وبعدها تلاشى — ظل تلامس ناعم. */
     g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');
-    g.addColorStop(0.65, 'rgba(0,0,0,' + strength + ')');
+    g.addColorStop(0.55, 'rgba(0,0,0,' + (strength * 0.92).toFixed(3) + ')');
+    g.addColorStop(0.78, 'rgba(0,0,0,' + (strength * 0.45).toFixed(3) + ')');
     g.addColorStop(1, 'rgba(0,0,0,0)');
   } else {
     g.addColorStop(0, 'rgba(0,0,0,' + strength + ')');

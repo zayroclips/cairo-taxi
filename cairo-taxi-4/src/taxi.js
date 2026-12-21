@@ -92,7 +92,12 @@ export class Taxi {
       const once = async () => {
         const url = modelUrl(MODEL_ALT || (MODEL_FULL ? 'white-taxi-sedan-full.glb' : 'white-taxi-sedan-lod.glb')) + (MODEL_FAIL_SIM ? '.missing' : '');
         const c = await loadGLB(scene, url);
-        const src = c.meshes.find((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
+        /* b1214 (الإدارة/فريق المركبات): الموديل فيه **٥ ميش** — `body` + أربع عجل
+           (`wheel_fl/fr/rl/rr`)، والكود كان بياخد **أول ميش بس** ويسيب العجل. النتيجة:
+           العربية ماشية من غير عجل من b960، و`wheelRotation` بتاعت الفيزيا بتفضل صفر
+           (مفيش عجل تشيلها) فالعجل مش بيلف. بنركّب الخمسة كلهم هنا. */
+        const parts = (c.meshes || []).filter((m) => m && m.getTotalVertices && m.getTotalVertices() > 0);
+        const src = parts.slice().sort((a, b) => (b.getTotalVertices() || 0) - (a.getTotalVertices() || 0))[0];
         if (!src) return false;
         const base = src.clone('taxiGLB', null, true);
         base.parent = null;
@@ -121,10 +126,48 @@ export class Taxi {
            كمان كان بيدفن الكاوتش **١٩٫٦ سم تحت الأسفلت** بالحرف.
            القيمة بقت ٠٫٠١ (سُمك الأسفلت) و?cardrop= لسه بيشتغل للفحص. */
         const DROP = (() => { try { const v = new URLSearchParams(location.search).get('cardrop'); return v === null ? 0.01 : Math.max(0, +v || 0); } catch (e) { return 0.01; } })();
-        base.position.set(0, -mn.y * sy - DROP, 0);
+        /* b1214: الإسقاط بقى على **أوطى نقطة فى الموديل كله** (قاع العجل y=٠) مش على
+           قاع الجسم (y=٠٫١٢). قبل كده الجسم كان نازل ١٣٫٣ سم أوطى من تصميمه، والعجل
+           (لما يتركّب) كان هيغرق فى الأسفلت. */
+        let minYAll = mn.y;
+        for (const pm of parts) {
+          try {
+            const pbb = pm.getBoundingInfo().boundingBox;
+            minYAll = Math.min(minYAll, (pm.position ? pm.position.y : 0) + pbb.minimum.y);
+          } catch (e) {}
+        }
+        base.position.set(0, -minYAll * sy - DROP, 0);
         base.isPickable = false;
         base.receiveShadows = false;
         this.glbBody = base;
+        /* الأربع عجل: نفس التحجيم، وموضعها من نود الموديل نفسه */
+        try {
+          const sx2 = S.width / w, sz2 = S.length / l;
+          this.glbWheels = [];
+          const order = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
+          for (const pm of parts) {
+            if (pm === src) continue;
+            const nm = (pm.name || '').toLowerCase();
+            const idx = order.findIndex((o) => nm.indexOf(o) >= 0);
+            const wm = pm.clone('taxiWheel' + (idx >= 0 ? order[idx].slice(6).toUpperCase() : (this.glbWheels.length + 1)), null, true);
+            wm.parent = null;
+            wm.rotationQuaternion = null;
+            wm.rotation.set(0, 0, 0);
+            wm.scaling.set(sx2, sy, sz2);
+            wm.position.set((pm.position ? pm.position.x : 0) * sx2, (pm.position ? pm.position.y : 0) * sy - minYAll * sy - DROP, (pm.position ? pm.position.z : 0) * sz2);
+            wm.parent = root;
+            wm.isPickable = false;
+            wm.receiveShadows = false;
+            wm.isVisible = true;
+            this.glbWheels.push({
+              mesh: wm,
+              r: Math.max(0.12, 0.3 * sy),
+              front: nm.indexOf('wheel_f') === 0 || nm.indexOf('_f') > 0,
+              side: (pm.position ? pm.position.x : 0) >= 0 ? 1 : -1
+            });
+          }
+          this.glbWheelAngle = 0;
+        } catch (e) {}
         /* b960: الموديل أصله أصفر (تاكسي نيويورك) — بنعمل نسخة بيضاء من تكستشر البودي
            بتصفير التشبّع (canvas + filter)، والتفاصيل (زجاج/كشافات/شبكة) بتفضل زي ما هي.
            التكستشر مضمّنة كـdata: URL فبنقدر نرسمها في كانفس. */
@@ -208,6 +251,32 @@ export class Taxi {
         /* b949: مادة التاكسي بتتحفظ كـPBR (بماب الـnormal والـroughness) بدل ما تتحول
            Standard على الموبايل — ده اللي كان بيخلي العربية مطفية/كرتونية. */
         try { if (base.material) base.material.metadata = Object.assign({}, base.material.metadata || {}, { keepPBR: !!scene.environmentTexture }); } catch (e) {}
+        /* b1214 (فريق المركبات): الموديل جاي بمادة PBR واحدة لكل العربية
+           (`ptaxi_mat`: metallic=1 · roughness=1.3 · clearCoat مقفول · مفيش normal map).
+           ده سبب التلات عيوب كلها:
+           • الزجاج لوح أسود — معدن ١٠٠٪ وخشونة ١.٣ (مقصوصة على ١) = مفيش لمعة،
+             فالمربعات الغامقة فى التكستشر بتترندر أسود مسطّح.
+           • الدهان تدرّجه بخط حاد — مفيش لمعة تعمل تدرّج، فالتدرّج هو لون الوجه
+             الواحد (فلات شيدنج) وحوافه حادة.
+           الخشونة بقت ٠٫٤٥ والمعدن ٠٫٥٥ + طبقة clearCoat رقيقة: الزجاج بيعكس السما
+           والدهان بياخد لمعة ناعمة. ?cartune=0 يرجّع الأصلى للمقارنة. */
+        try {
+          const m = base.material;
+          const TUNE = (() => { try { return new URLSearchParams(location.search).get('cartune') !== '0'; } catch (e) { return true; } })();
+          if (m && TUNE) {
+            const isPBR = /PBR/.test(m.getClassName ? m.getClassName() : '');
+            if (isPBR) {
+              m.metallic = 0.55;
+              m.roughness = 0.45;
+              m.environmentIntensity = 1.4;
+              if (m.clearCoat) { m.clearCoat.isEnabled = true; m.clearCoat.intensity = 0.85; m.clearCoat.roughness = 0.06; }
+            } else {
+              m.specularColor = new Color3(0.5, 0.52, 0.56);
+              m.specularPower = 128;
+            }
+            m.metadata = Object.assign({}, m.metadata || {}, { carTuned: true });
+          }
+        } catch (e) {}
         try { this.taxi.body.setEnabled(false); } catch (e) {}
         try { this.taxi.setWheelVisibility(false); } catch (e) {}
         /* b979 (مينا): تفاصيل الوش (headlamp/indicator/reverse-lamp/sign-face/sign-side-face/
@@ -856,6 +925,23 @@ export class Taxi {
     } else {
       this.root.rotationQuaternion = quat;
     }
+    /* b1214: لفّة العجل البصرية — من **المسافة المقطوعة** مش من الوقت، عشان تشتغل
+       نفس الشغل فى اللعب الحقيقى وفى قياس الـQA (خطوات محاكاة ثابتة). */
+    try {
+      if (this.glbWheels && this.glbWheels.length) {
+        const dx = p.x - (this._wpX == null ? p.x : this._wpX);
+        const dz = p.z - (this._wpZ == null ? p.z : this._wpZ);
+        this._wpX = p.x; this._wpZ = p.z;
+        const fw = new Vector3(0, 0, 1).rotateByQuaternionToRef(quat, new Vector3());
+        const sd = dx * fw.x + dz * fw.z;
+        /* التلي بورت/الريسِت بيقفز مسافة كبيرة فى خطوة واحدة — مش لفّة عجل */
+        if (Math.abs(sd) < 2) this.glbWheelAngle = (this.glbWheelAngle || 0) + sd / this.glbWheels[0].r;
+        for (const gw of this.glbWheels) {
+          gw.mesh.rotation.x = this.glbWheelAngle;
+          if (gw.front) gw.mesh.rotation.y = this.steerAngle || 0;
+        }
+      }
+    } catch (e) {}
     const inv = Quaternion.Inverse(quat);
     const downW = new Vector3(0, -1, 0).rotateByQuaternionToRef(quat, new Vector3());
     const locals = [], steer = [], spin = [];
