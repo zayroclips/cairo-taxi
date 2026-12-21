@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1076';
+const BUILD = 'b1077';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -596,6 +596,27 @@ async function boot() {
             ortho: sun ? [sun.orthoLeft, sun.orthoRight, sun.orthoTop, sun.orthoBottom] : null,
             zRange: sun ? [sun.shadowMinZ, sun.shadowMaxZ] : null
           };
+        };
+        /* b1077 (الإدارة): بديل آلى لفحص الـInspector — بنقرا بكسلات خريطة الظل
+           نفسها. لو الخريطة مسطّحة (min == max) يبقى التمريرة مش بترسم حاجة؛
+           لو فيها تباين يبقى التمريرة شغالة والمشكلة فى القراءة (sampling). */
+        window.__ct4ShadowMapStats = async () => {
+          try {
+            const sm = smap();
+            if (!sm) return { err: 'no shadow map' };
+            const sz = sm.getSize();
+            const buf = await sm.readPixels();
+            if (!buf) return { err: 'readPixels returned null', w: sz.width, h: sz.height };
+            const n = buf.length;
+            const step = Math.max(1, Math.floor(n / 200000));
+            let mn = 1e9, mx = -1e9, sum = 0, zeros = 0, c = 0;
+            for (let i = 0; i < n; i += step) {
+              const v = buf[i];
+              if (v < mn) mn = v; if (v > mx) mx = v; sum += v;
+              if (v === 0) zeros++; c++;
+            }
+            return { w: sz.width, h: sz.height, len: n, min: mn, max: mx, mean: +(sum / c).toFixed(3), zeroFrac: +(zeros / c).toFixed(3), head: Array.from(buf.slice(0, 6)) };
+          } catch (e) { return { err: String(e && e.message) }; }
         };
         window.__ct4ShadowBrute = () => {
           const sm = smap();
