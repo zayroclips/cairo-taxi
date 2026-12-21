@@ -100,6 +100,9 @@
   #paxPanel button b,#paxPanel button i,#paxPanel button s{line-height:1.25!important;}
   #paxPanel .ph{padding-left:46px!important;line-height:1.4!important;}
 }
+#deskhint{display:none}
+  body.desk #deskhint{display:block;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;background:rgba(12,16,24,.72);color:#e9eef7;font:600 12px/1.4 system-ui,sans-serif;padding:7px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);pointer-events:none;direction:rtl}
+  body.desk #controls{display:none}
 </style>
 <meta name="ct4-rapier" content="__CT4_RAPIER_WASM__">
 <meta name="theme-color" content="#0d1117">
@@ -743,6 +746,8 @@ body.mapbig #ct4toast{display:none !important;}
     </div>
   <div id="boostfx"></div>
   </div>
+  <!-- b1225: تلميح الكيبورد — بيظهر على الديسكتوب بس (body.desk) -->
+  <div id="deskhint">الأسهم للسواقة · المسافة فرامل يد · M الخريطة</div>
   <div id="controls">
     <div class="pad left">
       <button class="k" id="bl" data-control="left">◀</button>

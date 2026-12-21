@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1224';
+const BUILD = 'b1225';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4485,6 +4485,17 @@ const PERFQ = createPerfProbe({
   heapMb: () => { try { return performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null; } catch (e) { return null; } }
 });
 try { if (window.__ct4) window.__ct4.perfReport = () => PERFQ.report(); } catch (e) {}
+/* b1225 (الإدارة): على الديسكتوب أزرار اللمس بتاخد نص الشاشة ومش ليها لازمة — الكيبورد
+   شغال. بنخفيها ونحط تلميح بالأسهم. التصنيف من SDK المنصة الأول (زى ما الدوكيومنت بيقول)
+   وبعدها من مقاس الشاشة، مش من اللمس. */
+try {
+  const info = (window.CG && window.CG.systemInfo) ? window.CG.systemInfo() : null;
+  const dt = info && info.device && info.device.type;
+  /* المقاس وحده كفاية: نافذة ٦٠٠+ على أى جنب = ديسكتوب. **مش بنسأل عن اللمس** —
+     لابتوبات كتير بشاشة لمس، ودوكيومنت المنصة بيحذر من ده صريح. */
+  const desk = dt ? dt === 'desktop' : (Math.min(window.innerWidth || 0, window.innerHeight || 0) >= 600);
+  if (desk) { try { document.body.classList.add('desk'); } catch (e) {} }
+} catch (e) {}
 /* b988 (الإدارة): كشف الرندر السوفتوير. لو المتصفح من غير تسريع رسومات، بابيلون بيرندر
    على المعالج (SwiftShader/llvmpipe) واللعبة تبقى ٢ فريم مهما حسّنا في الكود. بنقولها
    للمستخدم صراحة بدل ما يفتكر إن اللعبة بايظة — ومرة واحدة في الجلسة. */

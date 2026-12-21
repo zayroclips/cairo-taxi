@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1224" lang="ar" dir="rtl">
+<html data-build="b1225" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -100,6 +100,9 @@
   #paxPanel button b,#paxPanel button i,#paxPanel button s{line-height:1.25!important;}
   #paxPanel .ph{padding-left:46px!important;line-height:1.4!important;}
 }
+#deskhint{display:none}
+  body.desk #deskhint{display:block;position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;background:rgba(12,16,24,.72);color:#e9eef7;font:600 12px/1.4 system-ui,sans-serif;padding:7px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);pointer-events:none;direction:rtl}
+  body.desk #controls{display:none}
 </style>
 <meta name="ct4-rapier" content="rapier_wasm3d_bg-KBVMSLNY.wasm">
 <meta name="theme-color" content="#0d1117">
@@ -743,6 +746,8 @@ body.mapbig #ct4toast{display:none !important;}
     </div>
   <div id="boostfx"></div>
   </div>
+  <!-- b1225: تلميح الكيبورد — بيظهر على الديسكتوب بس (body.desk) -->
+  <div id="deskhint">الأسهم للسواقة · المسافة فرامل يد · M الخريطة</div>
   <div id="controls">
     <div class="pad left">
       <button class="k" id="bl" data-control="left">◀</button>
@@ -1110,7 +1115,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1224';
+  var B = 'b1225';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1221,7 +1226,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 3146505, qa: 3278600, menu: 155124 };
+    var bundleSizes = { normal: 3146736, qa: 3278831, menu: 155124 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
