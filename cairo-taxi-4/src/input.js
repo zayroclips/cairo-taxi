@@ -410,6 +410,18 @@ export function readInput() {
   input.steer = ((k.right ? 1 : 0) - (k.left ? 1 : 0)) + tSteer + dragAdj + (input.gsteer || 0);
   input.steer = Math.max(-1, Math.min(1, input.steer));
   input.handbrake = !!(k.hand || t.hand || input.ghand);
+  /* b1134 (الإدارة): الزرار كان بياخد كلاس `on` لحظة الضغط بس (وكان بيضيع مع أى release)،
+     ومفيش `aria-pressed` خالص — فاللاعب مش شايف إن الفرامل مسحوبة. بقى بيتزامن كل فريم
+     مع حالة الفرامل الفعلية (لمس/كيبورد/يدوى)، وفى الإنجليزى كمان. */
+  try {
+    const bhEl = document.getElementById('bh');
+    if (bhEl) {
+      const on = !!input.handbrake;
+      if (bhEl.classList.contains('on') !== on) bhEl.classList.toggle('on', on);
+      const ap = on ? 'true' : 'false';
+      if (bhEl.getAttribute('aria-pressed') !== ap) bhEl.setAttribute('aria-pressed', ap);
+    }
+  } catch (e) {}
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
   // Moving drift may use held manual throttle; taxi.js still cuts all power at standstill.
   // b880: الفرامل (قدم أو يد) بتفكّ «غاز مثبّت» — اللاعب بيقف لما يفرمل، مش يفضل ماشي
