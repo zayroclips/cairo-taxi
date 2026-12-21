@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1078';
+const BUILD = 'b1080';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -606,10 +606,10 @@ async function boot() {
           let passCount = 0, passDrawn = 0, passLastAt = 0, _d0 = 0;
           shadowGen.onBeforeShadowMapRenderObservable.add(() => {
             passCount++; passLastAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-            try { _d0 = scene.getEngine()._drawCalls || 0; } catch (e) {}
+            try { const dc = scene.getEngine()._drawCalls; _d0 = (dc && typeof dc.current === 'number') ? dc.current : (dc || 0); } catch (e) {}
           });
           shadowGen.onAfterShadowMapRenderObservable.add(() => {
-            try { passDrawn = (scene.getEngine()._drawCalls || 0) - _d0; } catch (e) {}
+            try { const dc = scene.getEngine()._drawCalls; const d1 = (dc && typeof dc.current === 'number') ? dc.current : (dc || 0); passDrawn = d1 - _d0; } catch (e) {}
           });
           window.__ct4ShadowPass = () => ({
             passCount, lastDrawn: passDrawn,

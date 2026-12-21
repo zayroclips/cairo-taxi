@@ -13,6 +13,7 @@ import { TRAFFIC_BUILDERS, modelGeometry, PAINT_COLORS, deliveryRider } from './
 import { STREETS, GRID } from './city.js';
 import { blobShadowMaterial } from './tex.js';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { loadGLB } from './glb-cache.js';
 import { modelUrl } from './character-asset.js';
 
@@ -151,9 +152,31 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
           const I = part.getIndices();
           if (!P || !I) continue;
           const n = P.length / 3;
-          for (let i = 0; i < P.length; i++) pos.push(P[i]);
-          if (N) { for (let i = 0; i < N.length; i++) nor.push(N[i]); }
-          else { for (let i = 0; i < n * 3; i++) nor.push(0); }
+          /* b1080 (الإدارة): الموديلات (تاكسى/فيات/لادا/ميكروباص) خمس عُقد:
+             body + ٤ عجل، وكل عجلة ليها translation خاص بها فى العقدة
+             (مثال: wheel_fl = [0.6655, 0.3, 1.155]). اللحم القديم كان بينسخ
+             إحداثيات الرؤوس الخام وبيتجاهل تحويل العقدة، فالأربع عجل كانوا
+             بيتكدّسوا فى مركز العربية — والنتيجة عربية مايلة/مرفوعة عن الأسفلت.
+             دلوقتى بنحوّل رؤوس كل جزء بمصفوفة العالم بتاعته قبل اللحم. */
+          let wm = null;
+          try { part.computeWorldMatrix(true); wm = part.getWorldMatrix(); } catch (e) { wm = null; }
+          const hasWm = wm && !wm.equals(Matrix.Identity());
+          if (hasWm) {
+            const v = new Vector3(0, 0, 0), nv = new Vector3(0, 0, 0);
+            for (let i = 0; i < P.length; i += 3) {
+              v.set(P[i], P[i + 1], P[i + 2]);
+              Vector3.TransformCoordinatesToRef(v, wm, v);
+              pos.push(v.x, v.y, v.z);
+            }
+            for (let i = 0; i < n * 3; i += 3) {
+              if (N) { nv.set(N[i], N[i + 1], N[i + 2]); Vector3.TransformNormalToRef(nv, wm, nv); nv.normalize(); nor.push(nv.x, nv.y, nv.z); }
+              else nor.push(0, 1, 0);
+            }
+          } else {
+            for (let i = 0; i < P.length; i++) pos.push(P[i]);
+            if (N) { for (let i = 0; i < N.length; i++) nor.push(N[i]); }
+            else { for (let i = 0; i < n * 3; i++) nor.push(0); }
+          }
           if (U) { for (let i = 0; i < U.length; i++) uvs.push(U[i]); }
           else { for (let i = 0; i < n * 2; i++) uvs.push(0); }
           for (let i = 0; i < I.length; i++) idx.push(I[i] + base);

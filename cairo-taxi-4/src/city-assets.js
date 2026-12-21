@@ -171,7 +171,10 @@ export function installCityAssets(scene, root, opts) {
 
   /* ---------- ٣) النخل على الكورنيش ---------- */
   jobs.push((async () => {
-    const mats = { palm_tall: [], palm_stout: [] };
+    /* b1079: الخريطة كانت مكتوبة بالاسم لاتنين بس — لما ضفنا التلاتة التانيين
+       بقى `mats['palm_large']` undefined وقراءة `.length` بترمى وبتوقّف الحزمة. */
+    const mats = {};
+    for (const n of PALMS) mats[n] = [];
     const cx = -450;           // أول شارع طول (كورنيش النيل) من شبكة المدينة
     for (let z = -400; z <= 400; z += 20) {
       for (const side of [-14.5, 14.5]) {
@@ -247,7 +250,10 @@ export function installCityAssets(scene, root, opts) {
     }
   })());
 
-  const done = Promise.all(jobs).then(() => {
+  const done = Promise.all(jobs.map((j) => Promise.resolve(j).catch((e) => {
+    try { console.warn('[ct4] city asset job failed:', e && e.message); counts.failed.push('job:' + String(e && e.message)); } catch (x) {}
+    return null;
+  }))).then(() => {
     counts.done = true;
     try {
       window.__ct4CityAssets = counts;
