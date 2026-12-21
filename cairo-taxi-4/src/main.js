@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1119';
+const BUILD = 'b1121';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1813,6 +1813,18 @@ async function boot() {
   try { if (new URLSearchParams(location.search).get('thumbs') === '1') startThumbs(scene, cam, engine); } catch (e) {}
   window.__ct4 = {
     build: BUILD,
+    /* b1121 (الإدارة): **باب قياس** — من غيره أى تحقيق بصرى بيقف على «شفته حوالين الشارع».
+       كلها مقفولة ورا ?qa=1 وبتفضل فى الكود (مش هتتشال). */
+    mats: () => { try {
+      if (!qaActive()) return null;
+      return scene.materials.map((m) => { const t = (m && (m.albedoTexture || m.diffuseTexture)) || null; return { name: m.name, cls: m.getClassName ? m.getClassName() : '', tex: t ? t.name : null, url: t && t.url ? t.url : null, ready: t ? !!t.isReady() : null, u: t ? t.uScale : null, v: t ? t.vScale : null }; });
+    } catch (e) { return []; } },
+    meshes: () => { try {
+      if (!qaActive()) return null;
+      return scene.meshes.map((m) => ({ n: m.name, mat: m.material ? m.material.name : null, on: m.isEnabled ? m.isEnabled() : null, v: m.getTotalVertices ? m.getTotalVertices() : 0 }));
+    } catch (e) { return []; } },
+    hide: (name) => { try { if (!qaActive()) return null; const m = scene.getMeshByName(name); if (!m) return false; m.setEnabled(false); return true; } catch (e) { return false; } },
+    show: (name) => { try { if (!qaActive()) return null; const m = scene.getMeshByName(name); if (!m) return false; m.setEnabled(true); return true; } catch (e) { return false; } },
     peek: () => (window.__ct4Peek ? window.__ct4Peek() : null),
     impact: (h) => (qaActive() ? eco.impact(h) : null),
     raceApi: () => (qaActive() ? race : null),
