@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1217';
+const BUILD = 'b1219';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -811,6 +811,20 @@ async function boot() {
     /* b822 (الإدارة): احتكاك المباني كان بيخلّي العربية «تلزق» في الحيطة عند الكورنر.
        احتكاك ٠.١٥ = بتزحف على طول الحيطة بدل ما تقف. */
     colliderNames.set(world.createCollider(RAPIER.ColliderDesc.cuboid(w / 2, 1.5, d / 2).setFriction(0.15), rb).handle, 'city block');
+    /* b1219 (الإدارة/مينا): رُكن العربية كان بيتعلّق فى رُكن البلوك — الرُكن الحاد
+       بيدّى نورمال قطرى بيقفل العربية. الحل: تدوير الأركان بأسطوانة ٠٫٤ م على نفس
+       الجسم. الوشوش مكانها بالحرف، والعربية بتتزحلق حوالين الرُكن بدل ما تشبك.
+       ?roundcorners=0 يرجّع الحاد للمقارنة. */
+    try {
+      const ROUND = (() => { try { return new URLSearchParams(location.search).get('roundcorners') !== '0'; } catch (e) { return true; } })();
+      if (ROUND) {
+        const R = 0.4, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        for (const [px, pz] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) {
+          const cc = world.createCollider(RAPIER.ColliderDesc.cylinder(1.5, R).setFriction(0.15).setTranslation(px - cx, 0, pz - cz), rb);
+          colliderNames.set(cc.handle, 'city corner');
+        }
+      }
+    } catch (e) {}
   }
   /* b493 (مينا/المالك): العربية كانت بتطلع الرصيف وتزنق في واجهة المحل — ٣ نقط
      متكررة. الرصيف بقى حاجز صلب للعربية: كولайдер منخفض (٠٫٦م) على حرف الرصيف
