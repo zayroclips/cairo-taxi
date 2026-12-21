@@ -460,12 +460,16 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     }
     // التاكسي لو واقف/ماشي في الحارة
     const p = taxi.root.position;
-    if (c.axis === 'z' && Math.abs(p.x - (c.s.c + c.lane)) < 2.4) {
+    /* b1104 (الإدارة/مينا): اللاعب كان بيتزنق من ورا. السبب: تسامح الحارة كان ٢٫٤ م،
+       فأي وقفة نص-حارة أو على الرصيف بتخلي المرور **مش شايف التاكسي** وبيتقدّم عليه
+       لحد ما يقفل عليه. التسامح بقى ٤٫٢ م (عرض العربية + نص حارة) والمدى ٢٢ م
+       عشان العربية تفرمل بدري بدل ما تلزق. */
+    if (c.axis === 'z' && Math.abs(p.x - (c.s.c + c.lane)) < 4.2) {
       const d = (p.z - c.t) * c.dir;
-      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
-    } else if (c.axis === 'x' && Math.abs(p.z - (c.s.c + c.lane)) < 2.4) {
+      if (d > 0 && d < 22) target = Math.min(target, vFor(d - 6.5, 7.5));
+    } else if (c.axis === 'x' && Math.abs(p.z - (c.s.c + c.lane)) < 4.2) {
       const d = (p.x - c.t) * c.dir;
-      if (d > 0 && d < 16) target = Math.min(target, vFor(d - 6.5, 7.5));
+      if (d > 0 && d < 22) target = Math.min(target, vFor(d - 6.5, 7.5));
     }
     // التقاطعات: الشوارع الفرعية (محور x) بتدي أولوية للرئيسية (محور z)
     if (c.axis === 'x') {
