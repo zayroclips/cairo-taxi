@@ -85,6 +85,13 @@ export function createMinimap(opts) {
     'font:700 12.5px Cairo,system-ui;cursor:pointer';
   recenter.onclick = () => { viewX = null; viewZ = null; zoom = 1; stale = true; draw(true); };
   document.body.appendChild(recenter);
+  /* b1127 (الإدارة/مينا): الزرارين كانوا جوّه الدليل (overflow:hidden) وبعدين جوّه
+     legendFoot — وبرضه الضغط بيروح على #ct4mapback. الحل النهائى: شريط مستقل فى
+     الـbody بـz-index 30، مش جوّه أى عنصر بيتغطى ولا بيتقص. */
+  const mapFoot = document.createElement('div');
+  mapFoot.id = 'ct4mapfoot';
+  mapFoot.style.cssText = 'position:fixed;z-index:30;display:none;gap:8px;pointer-events:auto';
+  document.body.appendChild(mapFoot);
 
 
   /* b496 (المالك): دليل الخريطة — قسم «على الطريق» وقسم «الأماكن» بعدد كل فئة،
@@ -199,8 +206,12 @@ export function createMinimap(opts) {
       closeX.style.display = 'block';
       closeX.style.top = (top + 8) + 'px';
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
-      legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
+      mapFoot.appendChild(recenter); mapFoot.appendChild(menuBtn);
       recenter.style.display = ''; menuBtn.style.display = '';
+      mapFoot.style.display = 'flex';
+      mapFoot.style.left = left + 'px';
+      mapFoot.style.width = s + 'px';
+      mapFoot.style.top = footTop + 'px';
       /* b1127 (مينا): «رجّعني لمكاني» و«القائمة الرئيسية» كانوا جوّه الدليل اللى عليه
          overflow:hidden — فلو الدليل قصير بيتقصّوا، والضغط بيروح على #ct4mapback
          (z-index 21) اللى تحتهم: «element was still obscured». بقوا ثابتين فوق
@@ -226,6 +237,7 @@ export function createMinimap(opts) {
       closeX.style.display = 'none';
       legend.style.display = 'none';
       menuBtn.style.display = 'none'; recenter.style.display = 'none';
+      mapFoot.style.display = 'none';
       legendFoot.style.position = ''; legendFoot.style.zIndex = ''; legendFoot.style.top = '';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = 'calc(12px + env(safe-area-inset-left,0px))';   // b696 (مينا): ١٠ → ١٢ صريحة
