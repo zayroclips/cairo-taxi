@@ -304,7 +304,7 @@ export function createRescue(opts) {
        فعلًا (سرعة ≈ ٠) ٣ ثواني — مش لما تكون ماشية. واقفة ومركونة ومفيش إدخال = حد يساعد؛
        ماشية = سيبها. شرط «مفيش إدخال» بيحمى الواقف بإيده على الفرامل عند إشارة. */
     const anyInput = !!(inp && ((inp.throttle || 0) > 0.05 || (inp.brake || 0) > 0.05 || Math.abs(inp.steer || 0) > 0.2 || inp.handbrake));
-    if (sp < 0.3 && !anyInput) stopT += dt; else stopT = 0;
+    if (sp < 0.3 && anyInput) stopT += dt; else stopT = 0;
     try { dbg.stop = +stopT.toFixed(2); dbg.sp = +sp.toFixed(2); dbg.inp = anyInput; } catch (e) {}
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
@@ -328,11 +328,12 @@ export function createRescue(opts) {
         return !!(opts.inTrip && opts.inTrip()) || !!(opts.isRace && opts.isRace());
       } catch (e) { return false; }
     })();
-    const autoOk = !playerWorking && everMoved && autoAllowed && stopT >= 3;
-    /* b1130 (الإدارة): القاعدة الوحيدة للإنقاذ التلقائى — العربية واقفة ٣ ثوانى ومفيش إدخال.
-       قبل كده كانت stopT مجرد شرط زيادة على قواعد قديمة بتستنى ٥ و٣٠ ثانية، فالإنقاذ
-       ماكانش بيشتغل عند ٣ ثوانى أصلاً. دلوقتى ٣ ثوانى = نداء واحد. */
-    if (autoOk) { stopT = 0; rescue('auto'); return; }
+    const autoOk = !playerWorking && everMoved && autoAllowed;
+    /* b1133 (الإدارة): قاعدة «واقفة ٣ ثوانى = إنقاذ» اتشالت بالكامل. قياس الإدارة على
+       b1131: العربية ٣٫٦ متر فى ٤٫٧ ثانية و٠٫٧٣ متر فى ٢٫٥ ثانية، وتوست «مفيش طريق قريب»
+       بيطلع واللاعب لسه بيحاول يمشى — الإنقاذ نفسه كان بيفضّل السرعة صفر فبيضرب تانى
+       كل ٣ ثوانى. رجعنا محفّزات b1128 (اللى العربية كانت بتمشى عليها ١٧ كم/س) وبنسيب
+       الحمايات بس: مفيش رجوع لورا · أقرب نقطة ≤١٠ متر · «مفيش طريق قريب» بدل نقلة. */
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
