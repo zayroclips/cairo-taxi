@@ -442,12 +442,21 @@ export function buildCity(scene, q, opts = {}) {
     t.onError = () => { try { t.dispose(); } catch (e) {} };
     return t;
   }
-  const asphalt = groundPhoto('assets/ground/asphalt_albedo.jpg', 1, 1);
+  /* b1125: سويتش اختبار دائم — `?notex=1` بيخلّى مسار التكستشر غلط قصدًا،
+     عشان اختبار الـfallback ما يعتمدش على نت وحش. */
+  const NOTEX = (() => { try { return /(?:^|[?&])notex=1/.test(location.search); } catch (e) { return false; } })();
+  const asphalt = groundPhoto(NOTEX ? 'assets/ground/__missing__.jpg' : 'assets/ground/asphalt_albedo.jpg', 1, 1);
   try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
   const asphaltFallback = asphaltTex(scene, 1024);
-  asphalt.onError = () => { try { asphalt.dispose(); } catch (e) {} try { roadMat.albedoTexture = asphaltFallback; } catch (e) {} };
   try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
   const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0 });
+  /* b1125: الـonError كان بيشاور على roadMat قبل تعريفها (TDZ) → fallback ميت. */
+  asphalt.onError = () => {
+    try { console.warn('[ct4] asphalt_albedo.jpg failed - procedural fallback'); } catch (e) {}
+    try { asphalt.dispose(); } catch (e) {}
+    try { roadMat.albedoTexture = asphaltFallback; } catch (e) {}
+    try { roadMat.albedoColor = Color3.FromHexString('#4a4a4d'); } catch (e) {}
+  };
   // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. تلوين بس،
   // مفيش تكستشر جديد (نفس الـatlas) فالـdraw calls زي ما هي.
   roadMat.albedoColor = Color3.FromHexString('#f6f4f0');
@@ -669,10 +678,15 @@ export function buildCity(scene, q, opts = {}) {
   // ---------- الأرصفة (instancing) ----------
   const sidewalkRects=[],curbRects=[];
   /* b1059: رصيف ببلاط حقيقى بدل التكسترة الإجرائية — بيتكرر كل 8.0 م زى ما الحزمة بتقول. */
-  const swTex = new Texture('assets/ground/sidewalk_tiles.jpg', scene, false, false);
+  const swTex = new Texture(NOTEX ? 'assets/ground/__missing__.jpg' : 'assets/ground/sidewalk_tiles.jpg', scene, false, false);
   swTex.uScale = 1; swTex.vScale = 1;
-  swTex.onError = () => { try { swMat.albedoTexture = streetPavementTex(scene); } catch (e) {} };
   const swMat=mat('sidewalkTiles',scene,swTex,{roughness:0.95});
+  /* b1125: نفس عطل الـTDZ — swMat كانت بتتعرف بعد الـonError. */
+  swTex.onError = () => {
+    try { console.warn('[ct4] sidewalk_tiles.jpg failed - procedural fallback'); } catch (e) {}
+    try { swMat.albedoTexture = streetPavementTex(scene); } catch (e) {}
+    try { swMat.albedoColor = Color3.FromHexString('#8d8d8a'); } catch (e) {}
+  };
   const curbPaint = mat('curbPaint',scene,streetPavementTex(scene,true),{roughness:0.9});
   const SW=4;
   function pavement(x0,z0,x1,z1) {
