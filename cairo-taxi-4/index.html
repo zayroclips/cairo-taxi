@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1155" lang="ar" dir="rtl">
+<html data-build="b1156" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1107,7 +1107,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1155';
+  var B = 'b1156';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1212,6 +1212,14 @@ function ct4Load() {
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
     async function download(attempt) {
+      /* b1127 (الإدارة): نت مقطوع من الأول = مش هنضيّع ٤ محاولات على الفاضى.
+         الرسالة بتظهر على طول، وحدث online (تحت) بيعيد لوحده لما الشبكة ترجع. */
+      if (attempt === 0 && navigator.onLine === false) {
+        window.ct4BootPhase('bundle-failed', { reason: 'offline' });
+        showRetry(L('مفيش نت — وصّل الشبكة واللعبة هتبدأ لوحدها. أو دوس «جرّب تاني».',
+          'No connection — reconnect and the game will start by itself, or tap Try again.'));
+        return;
+      }
       var ctrl = new AbortController(), watchdog, idle = false, retryable = false;
       var record = { attempt:attempt + 1, bytes:0, lastChunkMs:null, startMs:Math.round(performance.now()) };
       bootLog.attempts.push(record);
@@ -1224,7 +1232,16 @@ function ct4Load() {
       try {
         var u = new URL(src, location.href);
         if (attempt) u.searchParams.set('ct4retry', String(Date.now()));
-        var r = await fetch(u, { cache:attempt ? 'no-store' : 'force-cache', signal:ctrl.signal });
+        var r;
+        /* b1127 (الإدارة): لما الشبكة تقطع، fetch بيرمى — والكود كان بيروح على
+           'request-error' وretryable بيفضل false، فالإعادة (١/٣/٧ ث) كانت كود ميت
+           بالظبط فى الحالة اللى اتعملت عشانها. فشل شبكة = قابل للإعادة. */
+        try {
+          r = await fetch(u, { cache:attempt ? 'no-store' : 'force-cache', signal:ctrl.signal });
+        } catch (fe) {
+          retryable = true;
+          throw fe;
+        }
         record.status = r.status;
         record.headers = {};
         ['content-type','content-length','content-encoding','cache-control','age','x-cache','x-request-id'].forEach(function (key) {
@@ -1279,6 +1296,13 @@ function ct4Load() {
   /* شاشة التحميل عمرها ما تفضل معلّقة من غير زرار: أي خطأ أو بطء بيعرض «إعادة المحاولة» */
   function showRetry(msg) {
     window.__ct4Failed = true;
+    /* b1127 (الإدارة): سطر «يحمّل…» كان بيفضل تحت العنوان وإحنا فى شاشة الفشل. */
+    try {
+      var bm = document.getElementById('bmsg');
+      if (bm) { bm.textContent = ''; bm.style.display = 'none'; }
+      var bb = document.getElementById('bar');
+      if (bb) bb.style.display = 'none';
+    } catch (e) {}
     var btn = document.getElementById('bootRetry');
     if (btn) btn.textContent = 'جرّب تاني · Try again';
     /* b549 (المالك): كارت البداية كان بيفضل فوق شاشة الخطأ — المستخدم كان شايف
@@ -1398,6 +1422,16 @@ function ct4Load() {
   } catch (e) {}
   var rb = document.getElementById('bootRetry');
   if (rb) rb.addEventListener('click', retry);
+  /* b1127 (الإدارة): الشبكة رجعت واللاعب واقف على شاشة الفشل ⇒ إعادة واحدة أوتوماتيك.
+     من غير polling: المتصفح هو اللى بيطلق الحدث. */
+  var onlineRetried = 0;
+  try {
+    window.addEventListener('online', function () {
+      if (!window.__ct4Failed || onlineRetried) return;
+      onlineRetried = 1;
+      retry();
+    }, false);
+  } catch (e) {}
   /* Bundle, physics and version check start together; only execution waits for the version check. */
   /* b458: الـpreload بتاع الـwasm اتشال — كان بينافس الباندل على نفس الأنبوب
      (على 3G بطيء ده بيطوّل التحميل بدل ما يقصّره). بينزل بعد الباندل دلوقتي.
