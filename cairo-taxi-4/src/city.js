@@ -1069,7 +1069,10 @@ export function buildCity(scene, q, opts = {}) {
         if (onRoad(x, z, s)) continue;   // عمود في نص تقاطع = عمود في نص الشارع
         addInst(postInst, 'p', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(x, 3.75, z)));
         /* b1000: عمود النور كمان بقى له كوليدر (١٨ سم، ٧٫٥م). */
-        colliders.push({ name: 'lamp post', x, y: 3.75, z, hw: 0.18, hh: 3.75, hd: 0.18 });
+        /* b1108 (الإدارة/مينا): الكوليدر بقى أعرض من العمود (٠٫٧٦ م مقابل ٠٫٣٦ م).
+           العمود النحيف كان بيسمح للعربية تدخل **جوّه** الكوليدر عند السرعة، وساعتها
+           المحلّل بيدفعها في الاتجاهين = رجفة في مكانها ومش بتطلع. */
+        colliders.push({ name: 'lamp post', x, y: 3.75, z, hw: 0.38, hh: 3.75, hd: 0.38 });
         const hx = s.axis === 'z' ? x - sgn * 0.9 : x;
         const hz = s.axis === 'z' ? z : z - sgn * 0.9;
         addInst(headInst, 'h', Matrix.Compose(new Vector3(1, 1, 1), Quaternion.Identity(), new Vector3(hx, 7.3, hz)));
