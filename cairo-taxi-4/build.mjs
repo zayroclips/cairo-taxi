@@ -62,7 +62,16 @@ let menuBytes = 0;
 for (const p of [join(root, `menu.${tag}.js`), join(out, `menu.${tag}.js`)]) {
   try { menuBytes = statSync(p).size; break; } catch (e) {}
 }
-if (!menuBytes) menuBytes = 160000;
+/* لو منيو البيلد الجديد لسه مااتبناش، بناخد حجم أحدث منيو موجود — الرقم ده بيستخدمه
+   محمّل index.html ليتأكد إن التحميل كامل، ولو غلط بيعيد المحاولة للأبد واللعبة ما بتقلعش. */
+if (!menuBytes) {
+  try {
+    const cands = readdirSync(out).filter((f) => /^menu\.b[0-9]+\.js$/.test(f))
+      .map((f) => ({ f, t: statSync(join(out, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+    if (cands.length) menuBytes = statSync(join(out, cands[0].f)).size;
+  } catch (e) {}
+}
+if (!menuBytes) throw new Error('menu bundle size unknown — build the menu bundle first');
 const tokenValues = { __CT4_BUILD__: tag, __CT4_PROD_BYTES__: prodBytes, __CT4_QA_BYTES__: qaBytes, __CT4_RAPIER_WASM__: wasm, __CT4_MENU_BYTES__: menuBytes };
 const page = Object.entries(tokenValues).reduce((html, [t, v]) => substitute(html, t, v), htmlTemplate);
 writeFileSync(join(out, 'index.html'), page.replace('<html', '<html data-build="' + tag + '"'));
