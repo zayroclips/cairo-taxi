@@ -285,8 +285,10 @@ export function installCityAssets(scene, root, opts) {
           const P2 = [], N2 = [], I2 = [];
           /* b1181 (الإدارة): شرايط أفقية = كرتون. كل شباك مستطيل لوحده، ١٨٪ من عرض
              الحانة، ٤ شبابيك فى الصف و٤ أدوار، بينهم حيطة. ٣٢ مثلث للحانة (٤×٤×٢). */
-          const COLS = [-0.33, -0.11, 0.11, 0.33], CW = 0.18, WH = 0.9;
-          const ROWS = [2.4, 4.8, 7.2, 9.6];
+          /* b1186 (الإدارة): ٣ شبابيك فى الصف مش ٤، أضيق (٧٪ من الحانة) وأطول (٢٫٦م)
+             عشان يبقوا طول مش عرض. */
+          const COLS = [-0.33, 0, 0.33], CW = 0.07, WH = 2.6;
+          const ROWS = [2.2, 5.8, 9.4];
           for (const ry of ROWS) {
             const y0 = ry / 12 - 0.5, y1 = (ry + WH) / 12 - 0.5;
             for (const cx3 of COLS) {
@@ -325,6 +327,29 @@ export function installCityAssets(scene, root, opts) {
             );
           });
           thinInstances(scene, root, win, bandMats, 'facadeFillWindows');
+          /* b1186 (الإدارة): خط دور أفتح بين الصفوف — ده اللى بيخلى العين تقرا أدوار. */
+          try {
+            const fl = new Mesh('facadeFillFloors', scene);
+            const P3 = [], N3 = [], I3 = [];
+            for (const fy of [5.5, 9.1]) {
+              const y0 = fy / 12 - 0.5, y1 = (fy + 0.2) / 12 - 0.5, bs3 = P3.length / 3, Z3 = 0.62;
+              P3.push(-0.5, y0, Z3, 0.5, y0, Z3, 0.5, y1, Z3, -0.5, y1, Z3);
+              for (let k = 0; k < 4; k++) N3.push(0, 0, 1);
+              I3.push(bs3, bs3 + 1, bs3 + 2, bs3, bs3 + 2, bs3 + 3);
+            }
+            const vd3 = new VertexData(); vd3.positions = P3; vd3.normals = N3; vd3.indices = I3;
+            vd3.applyToMesh(fl, false);
+            const fm = new StandardMaterial('facadeFillFloorMat', scene);
+            fm.diffuseColor = new Color3(0.62, 0.58, 0.50);
+            fm.emissiveColor = new Color3(0.16, 0.15, 0.13);
+            fm.backFaceCulling = false;
+            fl.material = fm;
+            thinInstances(scene, root, fl, bandMats.map((M, i) => Matrix.Compose(
+              new Vector3(wallLen[i] * 0.995, 12, 1.55),
+              Quaternion.RotationYawPitchRoll(wallYaw[i], 0, 0),
+              new Vector3(M.m[12], 6, M.m[14])
+            )), 'facadeFillFloors');
+          } catch (e) {}
           try { window.__ct4FacadeWall = wm; window.__ct4FacadeBands = win; } catch (e) {}
         } catch (e) {}
       }
