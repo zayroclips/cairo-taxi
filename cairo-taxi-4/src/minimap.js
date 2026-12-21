@@ -1,7 +1,7 @@
 // خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
 // بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
 import { STREETS, AREA, SQUARE, streetAt } from './city.js';
-import { roadRoute } from './route.js';   // b1127: مسار الملاحة
+import { roadRoute, nextWaypoint } from './route.js';   // b1127: مسار الملاحة
 import { t as tr, isEn, num } from './i18n.js';
 const streetLabel = s => s ? (isEn() ? s.en : s.ar) : '';
 
@@ -902,12 +902,19 @@ export function createMinimap(opts) {
     const EN = isEn();
     if (dd < 4.5) return EN ? (Math.abs(taxi.speed) < 1.4 ? 'Arrived' : 'Stop here') : (Math.abs(taxi.speed) < 1.4 ? 'وصلت' : 'قف هنا');
     if (dd < 9) return EN ? 'Move closer to the ring' : 'قرّب جوّه الحلقة';
+    /* b1127 (الإدارة/مينا): اللافتة كانت بتحسب اتجاه **مستقيم** للهدف، فبتقول
+       «Straight · Mohamed Ali Street» والعربية باصّة على بلوك. بقت بتقرا من **نفس**
+       مسار route.js اللى السهم والخريطة بيستخدموه — مصدر واحد: أول نقطة على المسار
+       بعيدة ٨ م، واسم الشارع بتاعها هو الشارع اللى هتمشى فيه فعلًا. */
+    const _rt = roadRoute({ x: p.x, z: p.z }, goal);
+    const _wp = nextWaypoint(_rt, { x: p.x, z: p.z }, 8) || goal;
+    const _dx = _wp.x - p.x, _dz = _wp.z - p.z;
     const q = taxi.root.rotationQuaternion;
     const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
-    let diff = Math.atan2(dx, dz) - yaw;
+    let diff = Math.atan2(_dx, _dz) - yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const st = streetAt(goal.x, goal.z);
+    const st = streetAt(_wp.x, _wp.z);
     const nm = st ? ' · ' + streetLabel(st) : '';
     if (Math.abs(diff) < 0.3) return (EN ? 'Straight' : 'على طول') + nm;
     return (EN ? (diff > 0 ? 'Turn right' : 'Turn left') : (diff > 0 ? 'لف يمين' : 'لف شمال')) + nm;

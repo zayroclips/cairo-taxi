@@ -730,6 +730,34 @@ export function createJobs(scene, taxi, hud) {
       }
     }
     if (J.state === 'idle') {
+      /* b1127 (الإدارة/مينا): صبر الراكب المستنى **فى اللعب الحر**. قبل كده المؤقّت كان
+         بيشتغل بس فى حالة 'pickup' (بعد اختيار راكب من البانل)، فكان اللاعب بيقف ١٣ م
+         ومفيش أى حاجة على الشاشة. بقى بيبدأ من ٣٠ م فى الحالة العادية كمان، ولما يخلص
+         الراكب يمشى والخانة تتبدّل مكان تانى — مفيش فلوس بتتغير. */
+      {
+        let near = null, nd2 = 1e9;
+        for (const w of waiting) {
+          if (!w.pick || w.id >= activeWait()) continue;
+          const dd = Math.min(dist(w.pick.walk), dist(w.pick));
+          if (dd < nd2) { nd2 = dd; near = w; }
+        }
+        if (near && nd2 <= PICKUP_NEAR) {
+          if (J.idleWho !== near.id) { J.idleWho = near.id; J.idleWait = 0; }
+          J.idleWait = (J.idleWait || 0) + dt;
+          const leftIdle = Math.max(0, Math.ceil(PICKUP_PATIENCE - J.idleWait));
+          if (hud && hud.setAbandonTimer) hud.setAbandonTimer(leftIdle, false, leftIdle <= 30, true);
+          if (leftIdle <= 0) {
+            if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
+            if (hud && hud.toast) hud.toast(isEn() ? 'The passenger gave up waiting — move to the next one' : tr('الراكب مشي — قرّب من واحد تانى'), 4200, 'warn');
+            say(isEn() ? 'The passenger gave up waiting' : tr('الراكب مشي — بطّل يستنى'));
+            try { restock(near, pos()); } catch (e) {}
+            J.idleWho = null; J.idleWait = 0;
+          }
+        } else if (J.idleWait) {
+          J.idleWait = 0; J.idleWho = null;
+          if (hud && hud.setAbandonTimer) hud.setAbandonTimer(null);
+        }
+      }
       if (!waiting[0].pick) newJob();
       showWaiting();
       let best=null,d0=PICKUP_RANGE+PICKUP_EPS;

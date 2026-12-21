@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1159';
+const BUILD = 'b1161';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -862,6 +862,15 @@ async function boot() {
   }
   // عوائق المدينة (المتحف/المجمع/جزيرة الميدان) بتيجي من city.js عشان تفضل مطابقة للهندسة
   for (const c of (city.colliders || [])) {
+    /* b1161 (الإدارة): عمود نور ٠٫٧٦م على رصيف ٤م كان بيحبس التاكسى بينه وبين الحيطة
+       (أنف على الحيطة ٣سم + ركن على العمود ⇒ مفيش مساحة تلف). العمود بقى sensor:
+       مش بيوقف العربية. الميش والشكل زي ما هو. */
+    if ((c.name || '') === 'lamp post') {
+      const rbP = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(c.x, c.y, c.z));
+      const cP = world.createCollider(RAPIER.ColliderDesc.cuboid(c.hw, c.hh, c.hd).setSensor(true), rbP);
+      colliderNames.set(cP.handle, 'lamp post');
+      continue;
+    }
     let rot = null;
     if (c.rx) { const a = c.rx / 2; rot = { x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) }; }
     else if (c.rz) { const a = c.rz / 2; rot = { x: 0, y: 0, z: Math.sin(a), w: Math.cos(a) }; }
@@ -4026,6 +4035,14 @@ function applyPerfLevel(n) {
           .slice(0, 6);
         return { total: live.length, byModel, buses: byModel.bus || 0, busAt, parked: traffic.parkedCount || 0 };
       } catch (e) { return null; }
+    };
+  } catch (e) {}
+  /* b1161: عدّاد الكولايدرات بالاسم — لكام عمود نور على رصيف أضيق من العربية. */
+  try {
+    window.__ct4ColliderStats = () => {
+      const out = {};
+      try { world.forEachCollider((c) => { const n = colliderNames.get(c.handle) || 'unlabelled'; out[n] = (out[n] || 0) + 1; }); } catch (e) {}
+      return out;
     };
   } catch (e) {}
   try {

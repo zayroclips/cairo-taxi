@@ -491,7 +491,56 @@ export class Taxi {
 
   }
 
+  /* b1160 (الإدارة): تصحيح اختراق — العربية كانت بتفضل جوّه البلوك ٨٨سم والغاز مش
+     بيعمل حاجة: المحرك بيثبّت الاختراق العميق بدل ما يطلّعه. هنا بنحسب أعمق نقطة
+     تلامس مع كولايدر ثابت (مش sensor)، ولو أعمق من ٣سم بندفع بسرعة محدودة ٠٫٢٥ م/ث
+     فى اتجاه الخروج — مش نقل فورى، فمفيش نطّ. */
+  depenetrate(dt) {
+    try {
+      const w = this.world;
+      if (!this.collider || !w || !w.contactPair) return;
+      const here = this.body.translation();
+      let best = null;
+      w.contactPairsWith(this.collider, (other) => {
+        try {
+          if (!other || other.handle === this.collider.handle) return;
+          if (other.isSensor && other.isSensor()) return;
+          let ot = null;
+          try { ot = other.translation(); } catch (e) { return; }
+          if (!ot || Math.abs(ot.y) > 6) return;
+          w.contactPair(this.collider, other, (m) => {
+            const n = m.normal();
+            const cnt = m.numContacts();
+            for (let i = 0; i < cnt; i++) {
+              let d = 0;
+              try { d = m.contactDist(i); } catch (e) { try { d = m.solverContactDist(i); } catch (e2) { d = 0; } }
+              if (d < -0.03) {
+                const depth = -d;
+                if (!best || depth > best.depth) best = { depth, nx: n.x, nz: n.z, ox: ot.x, oz: ot.z };
+              }
+            }
+          });
+        } catch (e) {}
+      });
+      if (!best) return;
+      /* اتجاه الخروج: من الكولايدر التانى ناحية العربية (مستقل عن إشارة النورمال) */
+      let ex = here.x - best.ox, ez = here.z - best.oz;
+      const el = Math.hypot(ex, ez);
+      if (el < 0.05) { ex = best.nx; ez = best.nz; }
+      const en = Math.hypot(ex, ez) || 1;
+      const v = this.body.linvel();
+      const push = 0.25;
+      this.body.setLinvel({ x: v.x + (ex / en) * push * Math.min(1, dt * 60), y: v.y, z: v.z + (ez / en) * push * Math.min(1, dt * 60) }, true);
+      this.depCount = (this.depCount || 0) + 1;
+      this.depLast = { depth: +best.depth.toFixed(3), x: +here.x.toFixed(1), z: +here.z.toFixed(1) };
+      try {
+        window.__ct4Dep = () => ({ count: this.depCount || 0, last: this.depLast || null });
+      } catch (e) {}
+    } catch (e) {}
+  }
+
   update(dt, inp) {
+    this.depenetrate(dt);
     this.braking = !!(inp && (inp.brake > 0 || inp.handbrake));
     const vc = this.vc;
     // السرعة من سرعة الجسم نفسها مسقطة على وش العربية (موجب = لقدام)
