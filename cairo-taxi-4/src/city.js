@@ -545,11 +545,7 @@ export function buildCity(scene, q, opts = {}) {
 
   // ---------- خطوط الطريق ----------
   const dashes = [];
-  /* b1117 (الإدارة/فريق المدينة ٢): **معابر المشاة بقت مادة مسطّحة لوحدها.**
-     كانت بتترسم بـ`lineMat` — تكستشر دهان طريق (شريط فى النص بحواف شفافة، ALPHATEST)
-     وكل quad بياخد UV من ٠ لـ١. فشريط ٠٫٦ م × ١٨–٢٠ م كان بياخد التكستشر مرة واحدة
-     ويتمطّط ويطلع بالشكل البنى اللى فى اللقطات. المادة المسطّحة بتشيل التمطيط خالص. */
-  const zebras = [];
+  const zebra = [];   // b1117: شرايط المشاة وخطوط الوقوف بمادة مسطحة — مش تكستشر دهان الطريق
   for (let i = 0; i < 11; i++) {
     const x = gx(i), w = wNS(i);
     for (let z = -GRID.edge + 6; z < GRID.edge - 6; z += 9) {
@@ -596,17 +592,17 @@ export function buildCity(scene, q, opts = {}) {
           const ez = cz + sgn * (wew / 2 + 0.8);
           if (Math.abs(ez + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              zebras.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.0125 });
+              zebra.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.0125 });
             }
-            dashes.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.0125 });
+            zebra.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.0125 });
           }
           // معبر عبر شارع شرق-غرب (شرايط بالطول)
           const ex = cx + sgn * (wns / 2 + 0.8);
           if (Math.abs(ex + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              zebras.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.0125 });
+              zebra.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.0125 });
             }
-            dashes.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.0125 });
+            zebra.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.0125 });
           }
         }
       }
@@ -658,19 +654,17 @@ export function buildCity(scene, q, opts = {}) {
   // Keep overlapping lane marks and crosswalks a few mm apart at intersections.
   for (const dash of dashes) dash.y += (dash.y > 0.05 ? 0.010 : 0.005);
   const marks = floorMesh('marks', dashes, lineMat, scene, root);
+  /* b1117: كل شريط معبر كان بياخد UV من ٠ لـ١ على تكستشر دهان الطريق (شريط رفيع بحواف
+     شفافة)، فشريط عرضه ٠٫٦ م وطوله ١٨–٢٠ م كان بيتمدّد ويطلع بلطخات. الحل: مادة مسطحة
+     وميش لوحده = +١ draw call للمدينة كلها. */
+  const zebraMat = new StandardMaterial('zebraMat', scene);
+  zebraMat.diffuseColor = new Color3(0.90, 0.89, 0.84);
+  zebraMat.emissiveColor = new Color3(0.16, 0.16, 0.15);
+  zebraMat.specularColor = new Color3(0, 0, 0);
+  zebraMat.zOffset = -2;
+  zebraMat.backFaceCulling = false;
+  floorMesh('zebra', zebra, zebraMat, scene, root);
   marks.receiveShadows = false;
-  /* b1117: المعابر — مادة مسطّحة بدون تكستشر، draw call واحد للمدينة كلها. */
-  if (zebras.length) {
-    for (const zb of zebras) zb.y += (zb.y > 0.05 ? 0.010 : 0.005);
-    const zebraMat = new StandardMaterial('zebraMat', scene);
-    zebraMat.diffuseColor = new Color3(0.90, 0.89, 0.84);
-    zebraMat.emissiveColor = new Color3(0.18, 0.18, 0.17);
-    zebraMat.specularColor = new Color3(0, 0, 0);
-    zebraMat.backFaceCulling = false;
-    zebraMat.zOffset = -2;
-    const zebraMesh = floorMesh('zebra', zebras, zebraMat, scene, root);
-    zebraMesh.receiveShadows = false;
-  }
 
   // ---------- الأرصفة (instancing) ----------
   const sidewalkRects=[],curbRects=[];

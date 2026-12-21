@@ -339,6 +339,8 @@ html[lang="en"] .ltitle-en{display:block;}
 #gate p{font-size:13px;color:#8ea6bd;margin:0;line-height:1.75;max-width:290px;}
 #gate .dot{width:9px;height:9px;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 5px rgba(240,194,75,.14);}
 #job .ar{font-size:12.5px;font-weight:700;color:#fff;max-width:200px;display:block;}
+/* b1117 (الإدارة): التوجيه كان بيتداخل ٧ بكسل مع زر ▼ — ١٩ بكسل فوقه وبيقى فاصل ١٢. */
+#job{translate:0 -19px;}
 /* b698 (مينا): النص الفعلي في span.jline/jtail كان بيورث ١٠٫٥px من #job.jwrap — ١٢ صريحة */
 #job .jline,#job .jtail{font-size:12px;}
 /* b450 (مينا): شارة الفلوس كانت بتطفو في نص الشاشة فوق الكبوت وبتقطع سطر التوجيه.
@@ -511,8 +513,10 @@ html[dir="ltr"] .shead .stitle{direction:ltr}
   /* b431 (المالك): صغيرين، تحت في نص الشاشة، بعيد عن أزرار السواقة */
   /* b433: في الوضع الرأسي بقوا في القاع خالص — القاعدة تحت بعد نهاية البلوك ده */
   #eco{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(176px + env(safe-area-inset-bottom));width:auto;min-width:0;max-width:none;flex-direction:row;gap:6px;z-index:23;}
-  #eco .eb{height:17px;flex:0 0 auto;min-width:74px;border-radius:9px;background:rgba(6,11,18,.88);border-color:rgba(120,190,255,.32);}
-  #eco .eb b{font-size:10px;line-height:15px;font-weight:800;padding:0 6px;}
+  /* b1117 (الإدارة): ١٧ بكسل كانت بتقصّ الحروف العربية من فوق وتحت على ٣٩٠×٨٤٤.
+     الشريط بقى ٣٠ بكسل والخط زى ما هو (مش تصغير خط). */
+  #eco .eb{height:30px;flex:0 0 auto;min-width:96px;border-radius:11px;background:rgba(6,11,18,.88);border-color:rgba(120,190,255,.32);}
+  #eco .eb b{font-size:10px;line-height:28px;font-weight:800;padding:0 10px;}
   #eco .eb.low{box-shadow:0 0 0 2px rgba(255,90,90,.8);}
   #eco #combochip{font-size:11px;}
 }
@@ -760,9 +764,10 @@ body.mapbig #ct4toast{display:none !important;}
       <div class="eb turbo"><i id="turbbar" style="width:100%"></i><b>تربو</b></div>
       <div id="combochip" hidden>كومبو ×2</div>
     </div>
-<div id="bottom">
-  <div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
-</div>
+<div id="bottom"></div>
+<!-- b1117: #speedo كان جوّه #bottom، والأب فيه transform فـposition:fixed بيتحسب بالنسبة له
+     مش للشاشة — فالعداد كان بيقعد فى نص الشاشة فوق العربية. بقى بره #bottom زى #walletBox. -->
+<div id="speedo"><div class="num" id="kmh">0</div><div class="u">كم/س</div></div>
 <!-- b450: شارة الفلوس بره #bottom — الأب فيه transform فبيحوّل position:fixed ليه
      لموضع جوّاه، فكانت بتقعد في نص الشاشة فوق الكبوت. -->
 <div id="walletBox" aria-live="polite"><span class="wcoin">🪙</span><span class="wcol"><span class="wlbl wlbl-ar" data-no-i18n>المحفظة</span><span class="wlbl wlbl-en" data-no-i18n>Wallet</span><span class="badge" id="cash">0 ج.م</span></span></div>
