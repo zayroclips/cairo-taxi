@@ -11,6 +11,7 @@ import { saveKey } from './qa-mode.js';
 const QP = new URLSearchParams(location.search);
 const QA = QP.get('qa') === '1';
 
+let lobbyRef = null;
 function startCity(mode) {
   window.__ct4Mode = mode || 'play';
   window.__ct4FromMenu = true;
@@ -20,11 +21,33 @@ function startCity(mode) {
   if (bar) bar.style.width = '8%';
   if (msg) msg.textContent = t('بنحمّل المدينة…');
   const tag = (document.documentElement.getAttribute('data-build') || '').trim();
-  const s = document.createElement('script');
-  s.src = 'bundle.' + tag + (QA ? '.qa' : '') + '.js';
-  try { window.__ct4CitySrc = s.src; } catch (e) {}
-  s.async = false;
-  document.body.appendChild(s);
+  /* b1196 (الإدارة): الحقن ده كان **من غير onerror ومن غير مهلة** — لو سكربت المدينة
+     فشل (شبكة/CDN/تاج فاضى) مفيش أى حاجة بتحصل: اللوبي مقفول، الشاشة على
+     «بنحمّل المدينة…»، وزرار «ادخل المدينة» مش موجود — اللاعب بيقفل اللعبة.
+     بقى: ٣ محاولات، وبعدها رسالة + **اللوبي يرجع**. */
+  const fail = (why) => {
+    try { if (window.__ct4 || window.__ct4Ready) return; } catch (e) {}
+    try { window.__ct4CityFail = why; } catch (e) {}
+    try { if (msg) msg.textContent = t('التحميل فشل — جرّب تاني'); } catch (e) {}
+    try { if (el) el.style.display = 'none'; } catch (e) {}
+    try { if (lobbyRef) lobbyRef.open(); } catch (e) {}
+  };
+  if (!tag) { fail('no-build-tag'); return; }
+  let n = 0;
+  const attach = () => {
+    const s = document.createElement('script');
+    s.src = 'bundle.' + tag + (QA ? '.qa' : '') + '.js';
+    try { window.__ct4CitySrc = s.src; } catch (e) {}
+    s.async = false;
+    s.onerror = () => {
+      n++;
+      if (n <= 3) { try { if (msg) msg.textContent = t('النت بطيء — بنعيد المحاولة…') + ' (' + n + '/٣)'; } catch (e) {} setTimeout(attach, [1000, 3000, 7000][n - 1] || 7000); }
+      else fail('script-error');
+    };
+    document.body.appendChild(s);
+  };
+  attach();
+  setTimeout(() => { try { if (!window.__ct4 && !window.__ct4Ready) fail('timeout'); } catch (e) {} }, 30000);
   /* b914: اللاعب اختار وضعه خلاص — بوابة «ابدأ» بتاعة المدينة كانت بتطلب ضغطة تانية
      وتقولّه «دوس ابدأ عشان نحمّل المدينة» بعد ما اختار. بنضغطها بدله أول ما تظهر. */
   let tries = 0;
@@ -55,7 +78,7 @@ function boot() {
     screenOpen: () => { try { return !!(screens && screens.isOpen()); } catch (e) { return false; } },
     onMode: (m) => { startCity(m); },
   });
-  if (lobby) lobby.open();
+  if (lobby) { lobbyRef = lobby; lobby.open(); }
   const el = document.getElementById('boot');
   if (el) el.style.display = 'none';
   window.__ct4MenuReady = true;
