@@ -232,9 +232,7 @@ export function installCityAssets(scene, root, opts) {
           if (thinInstances(scene, root, m.parts[k], shifted, name + '_' + k)) counts.palms += shifted.length;
         }
         /* b1085: نخيل الـGLB الحقيقى اتركّب → نخبّى النخل الإجرائى القديم (جريد مسطح). */
-        if (counts.palms > 0) {
-          for (const pm of palmMeshes) { try { if (pm) pm.setEnabled(false); } catch (e) {} }
-        }
+        /* b1090: مفيش إخفاء للنخل الإجرائى لحد ما نخيل الـGLB يثبت إنه بيرندر. */
       } catch (e) { counts.failed.push(name); }
     }
   })());
