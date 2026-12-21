@@ -247,7 +247,8 @@ export function createRescue(opts) {
     if (!spot) {
       missTries++;
       lastRefused = { reason: 'no-road-nearby', at: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now())) };
-      if (hud && hud.toast) hud.toast('مفيش طريق قريب — لف وارجع', 3000, 'warn', 'rescue');
+      /* b1146: الرسالة للإنقاذ اليدوى بس. */
+      if (reason === 'manual' && hud && hud.toast) hud.toast('مفيش طريق قريب — لف وارجع', 3000, 'warn', 'rescue');
       return null;
     }
     missTries = 0;
@@ -498,15 +499,28 @@ export function createRescue(opts) {
        (٤ سحبات في مشوار واحد). طالما العربية بتتحرك، مش محشورة — الارتفاع لوحده مش زنقة.
        الشرط بقى: فرق ارتفاع + سرعة أقل من ١٫٥ م/ث. */
     const spSunk = Math.abs(taxi.speed || 0);
-    if (autoAllowed && Math.abs(bodyY - 0.79) > 0.2 && spSunk < 1.5) sunkT += dt; else { sunkT = 0; streak = 0; }
+    /* b1146 (مينا): كان بيشتغل بمجرد إن العربية تبقى على رصيف وهى واقفة بإرادتها، فبيطلع
+       «مفيش طريق قريب» على رصيف مسموح السواقة عليه. بقى: واقفة فعلاً (سرعة < 0.3) لثانية ونص. */
+    if (autoAllowed && Math.abs(bodyY - 0.79) > 0.2 && spSunk < 0.3) sunkT += dt; else { sunkT = 0; streak = 0; }
     if (rescueCool > 0) rescueCool -= dt;
-    if (sunkT >= 0.5 && rescueCool <= 0) {
+    if (sunkT >= 1.5 && rescueCool <= 0) {
       sunkT = 0;
       rescueCool = 3;
       streak++;
       /* b1127: نفس قاعدة الإنقاذ — أقرب نقطة أسفلت، ١٠ متر أو أقل، من غير شرط مسافة للهدف. */
       let nr = clearSpot(p.x, p.z, 10, 1.5, null);
       if (!nr) { const nr2 = nearestRoad(p.x, p.z); if (nr2 && Math.hypot(nr2.x - p.x, nr2.z - p.z) <= 10) nr = nr2; }
+      /* b1145: العربية لما بتدخل جوّه بلوك بتفضل على y≈0.2 ومفيش نقطة فى ١٠ متر، فكانت
+         بتقعد محشورة ٢٥ ثانية (مقيسة). بنوسّع البحث لـ٣٠ متر بشرط الهدف. */
+      if (!nr) {
+        const g2 = (typeof goalPt === 'function') ? goalPt() : null;
+        const cand = clearSpot(p.x, p.z, 30, 1.5, g2);
+        if (cand) {
+          const dNow2 = g2 ? Math.hypot(p.x - g2.x, p.z - g2.z) : 0;
+          const dCand2 = g2 ? Math.hypot(cand.x - g2.x, cand.z - g2.z) : 0;
+          if (!g2 || dCand2 <= dNow2 + 10) nr = cand;
+        }
+      }
       /* b1130 (الإدارة): ولا نقطة قريبة تبعّد العربية عن الوجهة وهى شايلة راكب. */
       if (nr && tripNow && typeof goalPt === 'function') {
         try {

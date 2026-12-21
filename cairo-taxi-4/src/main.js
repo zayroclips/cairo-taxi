@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1143';
+const BUILD = 'b1146';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -339,6 +339,7 @@ let fuelWarnShown = false;
 const DBG = { x: 0, y: 1.6, z: 0, yaw: 0 };
 let boundsMsgAt = 0, boundsWasOut = false;   // b933: رسالة حدود واحدة، مرة عند الخروج بس
 let physAcc = 0, perchedT = 0, fpsLogN = 0, fpsLogMs = 0, stuckTipT = 0, raceIdleT = 0, raceIdleAt = 0, raceTutPending = false, edgeStuckT = 0, edgeStuckAt = 0;
+let stopDiagT = 0, stopDiagLogged = false;   // b1144
 let menuFrame = 0;
 /* b428: MENU_DIV بيقرا الـquery وقت أول استخدام — QP بيتعرّف بعد مكان ده في الملف. */
 let _menuDiv = 0;
@@ -4581,12 +4582,40 @@ function loop() {
     } catch (e2) {}
     /* ٨٫١: «بدأت بدري» = أول ٠٫٦ ث بعد GO تسارع ×٠٫٦ */
     if (race && race.inputScale) { const sc = race.inputScale(); if (sc !== 1) driving = { ...driving, throttle: (driving.throttle || 0) * sc }; }
+    /* b1144 (مينا): «العربية وقفت والغاز مضغوط» — سطر واحد فى الكونسول بعد ثانية كاملة. */
+    try {
+      const _thr = (driving && driving.throttle) || 0;
+      const _sp = Math.abs(taxi.speed || 0);
+      if (_thr > 0.1 && _sp < 0.05 && !driving.handbrake && !(driving.brake > 0.05)) {
+        stopDiagT += FIXED;
+        if (stopDiagT > 1 && !stopDiagLogged) {
+          stopDiagLogged = true;
+          let _fuel = null, _job = null, _race = null;
+          try { _fuel = eco && eco.state ? Math.round(eco.state().fuel) : null; } catch (e) {}
+          try { _job = jobs && jobs.state ? jobs.state().state : null; } catch (e) {}
+          try { _race = race && race.state ? race.state() : null; } catch (e) {}
+          try { console.warn('[ct4 stop] ' + JSON.stringify({ pos: { x: +taxi.root.position.x.toFixed(1), z: +taxi.root.position.z.toFixed(1), y: +taxi.root.position.y.toFixed(2) }, thr: +_thr.toFixed(2), sp: +_sp.toFixed(2), brake: driving.brake, hand: !!driving.handbrake, steer: driving.steer, fuel: _fuel, job: _job, race: _race, raceLocked, uiFrozen: uiFrozen(), inpBrake: inp && inp.brake, inpHb: !!(inp && inp.handbrake), pinGas: !!(inp && inp.pinGas) })); } catch (e) {}
+        }
+      } else { stopDiagT = 0; stopDiagLogged = false; }
+    } catch (e) {}
     taxi.update(FIXED, driving);
     const v0 = taxi.body.linvel();
     try { PERFQ.physStart(); } catch (e) {}
     if (PHYSICS_ON) world.step();
     try { PERFQ.physEnd(); } catch (e) {}
     taxi.postStep(FIXED, driving, v0);
+    /* b1144 (مينا): العربية بتنزل تحت سطح الطريق (y 0.2–0.43 والطريق 0.79) وبتفضل واقفة
+       والغاز مضغوط — مش قاعدة بتصفّر السرعة، ده غرق فى الأرض. تصحيح ارتفاع: بنرفعها
+       لمستوى الطريق فى نفس مكانها (مش نقلة) وبنصفّر السرعة الرأسية. */
+    try {
+      const _bt = taxi.body.translation();
+      if (_bt.y < 0.55) {
+        taxi.body.setTranslation({ x: _bt.x, y: 0.79, z: _bt.z }, true);
+        const _lv = taxi.body.linvel();
+        taxi.body.setLinvel({ x: _lv.x, y: 0, z: _lv.z }, true);
+        if (taxi.syncVisual) taxi.syncVisual();
+      }
+    } catch (e) {}
     if (taxi.driftActive) { driftAcc += FIXED; driftMeters += taxi.driftSpeed * FIXED; }
     physicsTime += FIXED;
     if (autoOn && qaActive()) taxi.syncVisual();
