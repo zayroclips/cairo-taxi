@@ -177,8 +177,8 @@ export class Pedestrians {
        والشرطي) بدل المجسمات — المالك طلب «موديلات 3D حقيقية مش أشكال هندسية».
        سقف ٦ نسخ في الكادر، لحد ٢٠ م، والباقي يفضل نسخ خفيفة زي ما هي. */
     this.heroes = [];
-    this.heroMax = 6;
-    this.heroDist = 20;
+    this.heroMax = 10;
+    this.heroDist = 26;
     this.heroOn = 0;
   }
 
