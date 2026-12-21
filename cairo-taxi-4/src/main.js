@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1097';
+const BUILD = 'b1098';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1537,11 +1537,30 @@ async function boot() {
       try {
         let n = 0;
         const push = (mesh) => { try { if (mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0) { shadowGen.addShadowCaster(mesh, false); n++; } } catch (e) {} };
+        /* b1098 (الإدارة): باس الظل كان ١٫١٤ مليون مثلث (٥٤٪ من الفريم) لأن كل
+           الـcasters بيترسموا كل فريم، ومربّع الظل ±٤٢م بس. بقى:
+             • عربية اللاعب + المرور + معالم المدينة — دايماً
+             • الواجهات: الأنواع اللى ليها نسخة جوّه ٧٠م من العربية بس
+             • المبانى الإجرائية (arch_) خارجة خالص — مئات النسخ × آلاف المثلثات
+           الهدف: من ١٫١٤ مليون لـ~٣٠٠ ألف. */
+        const px = taxi && taxi.root ? taxi.root.position.x : 0;
+        const pz = taxi && taxi.root ? taxi.root.position.z : 0;
+        const near = window.__ct4FacadeAt || {};
+        const R2 = 70 * 70;
+        const nearTypes = new Set();
+        for (const t in near) {
+          const arr = near[t] || [];
+          for (let i = 0; i < arr.length; i++) {
+            const dx = arr[i][0] - px, dz = arr[i][1] - pz;
+            if (dx * dx + dz * dz <= R2) { nearTypes.add(t); break; }
+          }
+        }
         for (const m of scene.meshes) {
           const nm = m && m.name || '';
-          /* b1075: المشاة والبروبس الصغيرة بتتحسب تمريرة ظل كاملة ومش بتتشاف —
-             بنسيب المبانى والعربية والمرور بس. */
-          if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe|facade_|arch_|city/i.test(nm)) push(m);
+          if (/taxiGLB|trafficGLB|trafficCar|taxi-lower|taxi-stripe/i.test(nm)) { push(m); continue; }
+          const fm = /^(facade_[0-9]+b?)_/.exec(nm);
+          if (fm) { if (nearTypes.has(fm[1])) push(m); continue; }
+          if (/^(musBody|portico|mog|island|poles?$)/i.test(nm)) push(m);
         }
         /* b1070 (الإدارة): عربية اللاعب بتتبدّل بموديل الـGLB بعد التحميل، فالميشات
            اللى اتحطت caster وقت الإنشاء بتتشال. بنضيف ميشات العربية الحالية كل مرة. */
@@ -1567,6 +1586,18 @@ async function boot() {
       } catch (e) { return 0; }
     };
     for (const ms of [2500, 5000, 8000, 12000, 18000]) setTimeout(() => { try { addCasters(); } catch (e) {} }, ms);
+    /* b1098: إعادة بناء قايمة الـcasters كل نص ثانية — العربية بتتحرك ف الأنواع
+       القريبة بتتغيّر. بنصفّر الـrenderList الأول فمفيش تكرار. */
+    try {
+      setInterval(() => {
+        try {
+          const sm = shadowGen && shadowGen.getShadowMap ? shadowGen.getShadowMap() : null;
+          if (!sm || !sm.renderList) return;
+          sm.renderList.length = 0;
+          addCasters();
+        } catch (e) {}
+      }, 500);
+    } catch (e) {}
     try {
       scene.onBeforeRenderObservable.add(() => {
         try {

@@ -125,6 +125,11 @@ export function installCityAssets(scene, root, opts) {
         const mtx = Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0), pos);
         if (!perType.has(f.name)) perType.set(f.name, []);
         perType.get(f.name).push(mtx);
+        /* b1098: بنسجّل مكان كل واجهة — باس الظل بيختار الأنواع القريبة بس. */
+        try {
+          (window.__ct4FacadeAt = window.__ct4FacadeAt || {});
+          (window.__ct4FacadeAt[f.name] = window.__ct4FacadeAt[f.name] || []).push([pos.x, pos.z]);
+        } catch (e) {}
         cursor += f.width + 0.15;
         placed++;
       }
