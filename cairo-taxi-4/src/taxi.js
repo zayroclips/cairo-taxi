@@ -114,7 +114,13 @@ export class Taxi {
            (العجل) كانت على y = ٠٫٢٠٦ والأسفلت عند ٠٫٠١، يعني العجل مش ملامس للأرض،
            وأول حاجة بتبان إنها بتلمس الرصيف هي الشاسيه. بنزّل **الميش نفسه** بس؛
            الكوليدر مش بيتلمس فمفيش خطر إنه يدخل تحت الأرض. ?cardrop=0 يرجّعه للفحص. */
-        const DROP = (() => { try { const v = new URLSearchParams(location.search).get('cardrop'); return v === null ? 0.196 : Math.max(0, +v || 0); } catch (e) { return 0.196; } })();
+        /* b1095 (الإدارة): الـDROP كان ٠٫١٩٦ وده كان **تصحيح مضاعف**. قِست الموديل
+           بنفسى: `white-taxi-sedan-lod.glb` minY = −٠٫٣٧٧٨ · maxY = ٠٫٣٦٣٢ (ارتفاع
+           ٠٫٧٤١). والكود بيحسب `sy = 1.48 / 0.741 = 1.997` وبيحط الميش على
+           `−mn.y*sy = ٠٫٧٥٤٥` — وده لوحده بيخلّى أوطى نقطة عند الصفر. طرح ٠٫١٩٦
+           كمان كان بيدفن الكاوتش **١٩٫٦ سم تحت الأسفلت** بالحرف.
+           القيمة بقت ٠٫٠١ (سُمك الأسفلت) و?cardrop= لسه بيشتغل للفحص. */
+        const DROP = (() => { try { const v = new URLSearchParams(location.search).get('cardrop'); return v === null ? 0.01 : Math.max(0, +v || 0); } catch (e) { return 0.01; } })();
         base.position.set(0, -mn.y * sy - DROP, 0);
         base.isPickable = false;
         base.receiveShadows = false;

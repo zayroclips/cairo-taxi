@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1093';
+const BUILD = 'b1095';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -614,12 +614,21 @@ async function boot() {
            اللى بتتصرف جوه تمريرة الخريطة نفسها (before/after observables). */
         try {
           let passCount = 0, passDrawn = 0, passLastAt = 0, _d0 = 0;
+          /* b1095 (الإدارة): كام فيرتكس بيروح فى باس الظل وكام فى الباس العادى.
+             glTri بيعد من نداءات WebGL نفسها — رقم CPU-side صحيح من أى جهاز. */
+          let _tri0 = 0, shadowTriSum = 0, shadowFrames = 0, shadowTriLast = 0;
           shadowGen.onBeforeShadowMapRenderObservable.add(() => {
             passCount++; passLastAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+            try { _tri0 = glTri; } catch (e) {}
             try { const dc = scene.getEngine()._drawCalls; _d0 = (dc && typeof dc.current === 'number') ? dc.current : (dc || 0); } catch (e) {}
           });
           shadowGen.onAfterShadowMapRenderObservable.add(() => {
             try { const dc = scene.getEngine()._drawCalls; const d1 = (dc && typeof dc.current === 'number') ? dc.current : (dc || 0); passDrawn = d1 - _d0; } catch (e) {}
+            try { const dd = glTri - _tri0; if (dd >= 0) { shadowTriSum += dd; shadowTriLast = dd; shadowFrames++; } } catch (e) {}
+          });
+          window.__ct4ShadowCost = () => ({
+            shadowTriPerFrame: shadowFrames ? Math.round(shadowTriSum / shadowFrames) : null,
+            shadowTriLast, frames: shadowFrames
           });
           window.__ct4ShadowPass = () => ({
             passCount, lastDrawn: passDrawn,
