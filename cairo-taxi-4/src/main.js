@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1104';
+const BUILD = 'b1105';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4507,6 +4507,26 @@ function loop() {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
     let driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
+    /* b1105 (الإدارة/مينا): **ممنوع اللاعب يسوق وإحنا لسه بنحمّل المدينة**. كان بيبدأ
+       يسوق على شارع فاضى ٤٠ ثانية (العمارات والنخل بيوصلوا بعد ما هو مشى).
+       دلوقتى: فرامل ماسكة لحد `__ct4CityAssets.done`، وشريط تقدّم حقيقى من عدّادات
+       الـinstaller (واجهات + نخل + بروبس + هورايزون). */
+    try {
+      const ca = window.__ct4CityAssets;
+      if (ca && !ca.done) {
+        driving = { ...driving, throttle: 0, brake: 1, handbrake: true, turbo: false, steer: 0 };
+        const nowMs = performance.now();
+        if (!window.__ct4LoadHintAt || nowMs - window.__ct4LoadHintAt > 900) {
+          window.__ct4LoadHintAt = nowMs;
+          const tot = 130 + 1550 + 173 + 5;
+          const got = (ca.facades || 0) + (ca.palms || 0) + (ca.props || 0) + (ca.horizon || 0);
+          const pct = Math.max(1, Math.min(99, Math.round((got / tot) * 100)));
+          try { if (hud && hud.toast) hud.toast('بنجهّز المدينة · ' + pct + '%', 1400, 'warn', 'cityload'); } catch (e3) {}
+        }
+      } else if (window.__ct4LoadHintAt) {
+        window.__ct4LoadHintAt = 0;
+      }
+    } catch (e2) {}
     /* ٨٫١: «بدأت بدري» = أول ٠٫٦ ث بعد GO تسارع ×٠٫٦ */
     if (race && race.inputScale) { const sc = race.inputScale(); if (sc !== 1) driving = { ...driving, throttle: (driving.throttle || 0) * sc }; }
     taxi.update(FIXED, driving);
