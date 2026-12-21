@@ -148,7 +148,13 @@ export class Taxi {
              (التفاصيل: زجاج/كشافات/شبكة/خطوط — بتفضل). */
           try {
             const mat = base.material, tx = mat && mat.albedoTexture;
-            if (tx && tx.readPixels) {
+            /* b1111 (الإدارة): **الفلتر الرمادى اتقفل**. الموديل الأبيض أصلاً: تكستشر
+               `yellow-taxi-cab-lod` أغلبه #e0e0e0 (٦٢٫٤٪) والمادة `ptaxi_mat` baseColor
+               [1,1,1,1] — مفيش أصفر يتلوّن. الفلتر كان بيغمّق البودى ٢١٪ ويحط صبغة
+               بنفسجى (قياس من لقطة: البودى #a6a0aa مقابل تاكسى المرور #d2cfd6).
+               اتقفل بالكامل — الكود لسه موجود لو احتجناه لموديل أصفر تانى. */
+            const CAB_WHITEWASH = false;
+            if (CAB_WHITEWASH && tx && tx.readPixels) {
               const size = tx.getSize();
               const W0 = size.width || 1024, H0 = size.height || 1024;
               const S = Math.min(1024, W0);
