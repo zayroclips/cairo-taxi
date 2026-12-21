@@ -90,6 +90,11 @@ export function installCityAssets(scene, root, opts) {
     const results = await Promise.all(FACADES.map(async (name) => {
       try {
         const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        /* b1091 (السبب الجذرى): `LoadAssetContainerAsync` بترجّع الحاوية **من غير ما
+           تضيف ميشاتها للمشهد** — لازم `addAllToScene()`. من غير السطر ده كل حاجة
+           «اتعملت» (العدّاد بيعد) ومفيش ولا ميش بيترسم: ١٥٥٠ نخلة و١٣٠ واجهة
+           مكانوش موجودين فى `scene.meshes` أصلًا. */
+        try { if (c.addAllToScene) c.addAllToScene(); } catch (e) {}
         const m = measure(c);
         if (!m || !(m.width > 1)) { counts.failed.push(name); return null; }
         return { name, ...m };
@@ -141,6 +146,7 @@ export function installCityAssets(scene, root, opts) {
     for (const name of HORIZON) {
       try {
         const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        try { if (c.addAllToScene) c.addAllToScene(); } catch (e) {}
         const m = measure(c);
         if (!m) continue;
         if (name === 'horizon_buildings') {
@@ -221,6 +227,7 @@ export function installCityAssets(scene, root, opts) {
       if (!mats[name].length) continue;
       try {
         const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        try { if (c.addAllToScene) c.addAllToScene(); } catch (e) {}
         const m = measure(c);
         if (!m) continue;
         const shifted = mats[name].map((mm) => {
@@ -273,6 +280,7 @@ export function installCityAssets(scene, root, opts) {
       if (!list || !list.length) continue;
       try {
         const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        try { if (c.addAllToScene) c.addAllToScene(); } catch (e) {}
         const m = measure(c);
         if (!m) continue;
         const mm = list.map(([x, z, yaw]) => Matrix.Compose(new Vector3(1, 1, 1),
