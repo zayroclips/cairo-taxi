@@ -218,6 +218,16 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
         vd.positions = pos; vd.normals = nor; vd.uvs = uvs; vd.indices = idx; vd.colors = col;
         vd.applyToMesh(target, false);
         target.useVertexColors = true;
+        /* b1089 (الإدارة): تقرير تحميل لكل موديل — اسم الأصل، نجح ولا لأ، عدد
+           الميشات، عدد الرؤوس، وأبعاد الموديل بعد التركيب. جدول مش كلام. */
+        try {
+          (window.__ct4TrafficGLBReport = window.__ct4TrafficGLBReport || []).push({
+            id, file: GLB_TRAFFIC[id] + '-lod.glb', ok: true,
+            meshes: parts.length, verts: pos.length / 3,
+            w: +(mxx - mnx).toFixed(2), h: +(-mny + 0).toFixed(2), len: +(mxz - mnz).toFixed(2),
+            k: +k.toFixed(3), baseY: +(0.018 - mny * k).toFixed(3)
+          });
+        } catch (e) {}
         /* b1046: مادة الحاوية مشتركة مع المعرض (نفس كاش loadGLB)، فتلوين الشارع كان
            بيلوّن كروت المعرض كمان (الفيات طلعت وردى). بناخد نسخة للمرور بس. */
         let mat = parts[0].material;
