@@ -47,6 +47,8 @@ import { buildTrackMeshes } from './race/meshes.js';
 import { createAudio } from './audio.js';
 import { createRadio } from './radio.js';   // b342: مدخل راديو الملفات (مفيش ملفات في الـbuild)
 import { createTraffic } from './traffic.js';
+import { loadGLB } from './glb-cache.js';
+import { modelUrl } from './character-asset.js';
 import { STREETS, AREA } from './city.js';
 import { createChallenges } from './challenges.js';
 import { createScreens } from './screens.js';
@@ -59,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1165';
+const BUILD = 'b1166';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -365,6 +367,14 @@ async function boot() {
     // الخطوط مش شرط للعب: لو التحميل اتعلّق منكملش نستنى (كان ممكن يقف على «جاري التحميل» للأبد)
     await withTimeout(Promise.all([document.fonts.load('700 64px Cairo'), document.fonts.load('400 32px Cairo')]).then(() => document.fonts.ready), 1800, 'fonts');
   } catch (e) { console.warn('font', e); }
+
+  /* b1166 (الإدارة): موديلات المرور كانت بتبدأ تتحمّل عند ٧٠٪ من البوت (بعد بناء المدينة)
+     فالشارع يفضل فاضى. بقت تبدأ هنا — مع بناء المدينة، والـloadGLB كاش مشترك فمفيش تحميل مكرر. */
+  try {
+    for (const f of ['fiat', 'taxi', 'lada', 'microbus', 'teal-compact-hatchback', 'motorbike', 'truck', 'bus', 'tuktuk']) {
+      try { loadGLB(scene, modelUrl(f + '-lod.glb')).catch(() => {}); } catch (e) {}
+    }
+  } catch (e) {}
 
   /* b573 (المالك): تحميل المدينة (wasm 523 كيلو + env 264 + موديلات المشاة 488) مبقى
      بيبدأ غير بعد ما اللاعب يدوس «ابدأ» على شاشة التحميل — قبل كده كان كله بيتحمّل
