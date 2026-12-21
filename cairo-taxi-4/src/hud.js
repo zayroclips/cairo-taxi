@@ -165,6 +165,8 @@ export function createHUD(opts) {
   // ---------- سهم اتجاه الهدف (أعلى الشمال) ----------
   // بيلف مع اتجاه العربية: 0° = الهدف قدامك بالظبط، +90° = على يمينك
   let navEl = null, navSvg = null, navPath = null, navA = 0, navShow = false, navCol = '';
+  /* b1127 (الإدارة): سهم «فين أطلع من الحشر» — نفس سهم الملاحة بلون تحذيرى. */
+  let wallUntil = 0, wallDir = 0;
   function ensureNav() {
     if (navEl) return navEl;
     navEl = document.createElement('div');
@@ -177,12 +179,16 @@ export function createHUD(opts) {
     return navEl;
   }
   function setNav(goal, taxi, dt) {
-    if (!goal || !taxi) { if (navShow) { navShow = false; ensureNav().classList.remove('on'); } return; }
+    const wallNow = performance.now() < wallUntil;
+    if (!wallNow && (!goal || !taxi)) { if (navShow) { navShow = false; ensureNav().classList.remove('on'); } return; }
+    if (!taxi) return;
     ensureNav();
     const p = taxi.root.position;
-    const dx = goal.x - p.x, dz = goal.z - p.z;
+    /* b1127: لمدة ٣٫٥ ث بعد تحذير الحيطة، السهم بيشاور على الطريق المفتوح بدل الهدف. */
+    const dx = wallNow ? Math.sin(wallDir) : (goal.x - p.x);
+    const dz = wallNow ? Math.cos(wallDir) : (goal.z - p.z);
     const dist = Math.hypot(dx, dz);
-    if (dist < 3) { if (navShow) { navShow = false; navEl.classList.remove('on'); } return; }
+    if (!wallNow && dist < 3) { if (navShow) { navShow = false; navEl.classList.remove('on'); } return; }
     if (!navShow) { navShow = true; navEl.classList.add('on'); }
     const q = taxi.root.rotationQuaternion;
     const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : taxi.root.rotation.y;
@@ -195,7 +201,7 @@ export function createHUD(opts) {
     while (d < -Math.PI) d += Math.PI * 2;
     navA += d * Math.min(1, (dt || 0.016) * 14);
     navSvg.style.transform = 'rotate(' + (navA * 180 / Math.PI).toFixed(1) + 'deg)';
-    const col = goal.kind === 'drop' ? '#3DDC6A' : '#FFC800';
+    const col = wallNow ? '#ff5a3c' : (goal.kind === 'drop' ? '#3DDC6A' : '#FFC800');
     if (col !== navCol) {
       navCol = col;
       navPath.setAttribute('fill', col);
@@ -1017,6 +1023,14 @@ export function createHUD(opts) {
       return true;
     },
     setRadio(name, on) { paintRadio(name, on); },
+    /* b1127 (الإدارة): سهم اتجاه الخروج من الحشر — بيتعرض ٣٫٥ ث بلون تحذيرى. */
+    setWallArrow(dirRad, secs) {
+      wallDir = (typeof dirRad === 'number' && isFinite(dirRad)) ? dirRad : 0;
+      wallUntil = performance.now() + (secs || 3.5) * 1000;
+      const el = ensureNav();
+      navShow = true;
+      el.classList.add('on');
+    },
     /* b1127 (الإدارة): زرار «محطة الراديو» كان نصّه ثابت للأبد، فالضغط عليه مالوش أى
        أثر مرئى غير tooltip. بقى نصّه هو اسم المحطة الحالية. */
     setStationLabel(name) {

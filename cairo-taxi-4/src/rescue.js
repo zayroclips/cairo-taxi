@@ -29,6 +29,8 @@ export function createRescue(opts) {
   // إحساس «العربية واقفة على الحافة»: صوت عجل بيلف + رجّة خفيفة + سطر يظهر مرة كل ١٠ ثواني
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
+  /* b1127 (الإدارة): «بتبص على حيطة» — إرشاد مش فيزيا: غاز مضغوط ٣ ث والسرعة صفر. */
+  let wallT = 0, wallAt = -1e9;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
@@ -389,6 +391,24 @@ export function createRescue(opts) {
     // بنعرّفه بالإحساس: صوت عجل بيلف + رجّة خفيفة + سطر مرة كل ١٠ ثواني.
     const gasOn = !!(inp && inp.throttle > 0.05);
     if (gasOn && sp < 0.35) kerbT += dt; else kerbT = 0;
+    /* b1127 (الإدارة): العربية بتبص على حيطة (نقطة التقاط جوه البلوك) — اللاعب بيدوس
+       غاز والعربية مش بتتحرك. ده إرشاد: رسالة قصيرة + سهم ناحية الطريق المفتوح. */
+    if (gasOn && sp < 0.35) wallT += dt; else wallT = Math.max(0, wallT - dt * 2);
+    if (wallT >= 3) {
+      const _now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+      if (_now - wallAt > 8000) {
+        wallAt = _now; wallT = 0;
+        let wdir = null;
+        try {
+          const r = taxi.body.rotation();
+          const ry = 2 * Math.atan2(r.y, r.w);
+          const fx = Math.sin(ry), fz = Math.cos(ry);
+          const b = blockAt(p.x + fx * 4, p.z + fz * 4, 1.2) || blockAt(p.x, p.z, 7);
+          if (b) wdir = Math.atan2(p.x - (b.x0 + b.x1) / 2, p.z - (b.z0 + b.z1) / 2);
+        } catch (e) {}
+        if (opts.onWallPress) { try { opts.onWallPress(wdir); } catch (e) {} }
+      }
+    }
     const kerbNow = kerbT > KERB_TIME;
     kerbShake = kerbNow ? Math.min(0.09, 0.05 + kerbT * 0.01) : 0;
     if (opts.onKerbSpin) { try { opts.onKerbSpin(kerbNow); } catch (e) {} }

@@ -621,7 +621,9 @@ export class Taxi {
            من غير ما العربية «تتنقل». */
         if (je.ramp > 0) {
           const r = je.ramp, rx2 = fz0 * je.side, rz2 = -fx0 * je.side;
-          this.body.setTranslation({ x: jp.x + rx2 * 0.08, y: jp.y + (r === 3 ? 0.05 : 0), z: jp.z + rz2 * 0.08 }, true);
+          /* b1127 (الإدارة): الرجّة الرأسية ٥ سم × ٣ إطارات + y=0.35 كانت هى الاهتزاز
+             ٤٤ سم والعربية ساكنة على الحيطة. الفكّ بقى أفقى بحت. */
+          this.body.setTranslation({ x: jp.x + rx2 * 0.08, y: jp.y, z: jp.z + rz2 * 0.08 }, true);
           je.ramp = r - 1;
           if (je.ramp === 0) { je.t = 0; je.x = jp.x; je.z = jp.z; }
         } else if (je.t >= 1.2 && (je.tries || 0) < 4) {
@@ -631,8 +633,8 @@ export class Taxi {
           /* العزم الجانبي اتقاس إنه بلا فايدة (٣ م/ث = ١٢ سم) لأن فرد الكاوتش
              بياكل السرعة الجانبية. الإزاحة الموضعية هي اللي بتنفع — بس متدرجة. */
           je.side = sideDir; je.ramp = 3;
-          this.body.setTranslation({ x: jp.x + rx * 0.08, y: jp.y + 0.05, z: jp.z + rz * 0.08 }, true);
-          this.body.setLinvel({ x: lv.x + rx * 0.7, y: 0.35, z: lv.z + rz * 0.7 }, true);
+          this.body.setTranslation({ x: jp.x + rx * 0.08, y: jp.y, z: jp.z + rz * 0.08 }, true);
+          this.body.setLinvel({ x: lv.x + rx * 0.7, y: lv.y, z: lv.z + rz * 0.7 }, true);
           je.t = 0; je.x = jp.x; je.z = jp.z;
           try {
             if (typeof window !== 'undefined') {
