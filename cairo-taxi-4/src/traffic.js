@@ -130,7 +130,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     /* b1087 (الإدارة): الموتوسيكل الإجرائى (صناديق) كان بيبان فى كل لقطة شارع.
        بقى موديل GLB حقيقى، ومعاه الشاحنة والباص والتوك توك — كلهم ملفات
        الحزمة المنشورة (motorbike/truck/bus/tuktuk -lod.glb). */
-    deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk'
+    deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk',
+    /* b1110 (الإدارة): `taxired` كان النوع الوحيد فى PATTERN من غير مدخل، فبيترسم
+       إجرائى. بقى له ملف GLB جاهز على السايت (cc0-taxi-lod.glb). */
+    taxired: 'cc0-taxi'
   };
   /* b1045 (الإدارة): من ٣٥–٤٠ متر كل العربيات كانت بتتقري بلوك أبيض واحد. المادة
      بتتشارك بين كل نسخ الموديل، فالتلوين هنا **لكل موديل** — ٥ ألوان مختلفة تبان
