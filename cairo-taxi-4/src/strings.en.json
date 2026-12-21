@@ -1,6 +1,6 @@
 {
  "note": "كل نص عربي ظاهر للمستخدم. en = الترجمة الإنجليزية. SKIP = اسم شارع/مكان/محل/لوحة عربية تتسيب زي ما هي. TODO = محتاج سياق من الباني.",
- "count": 700,
+ "count": 770,
  "translation": {
   "translated": 653,
   "skip": 49,
@@ -1205,7 +1205,7 @@
   {
    "key": "s0158",
    "ar": "الكاوتش والفرامل",
-   "en": "Tyres & Brakes",
+   "en": "Tires & Brakes",
    "where": [
     "src/garage.js"
    ]
@@ -1407,14 +1407,6 @@
    "key": "s0183",
    "ar": "م</i>",
    "en": "m</i>",
-   "where": [
-    "src/hud.js"
-   ]
-  },
-  {
-   "key": "s0184",
-   "ar": "<s>عليك",
-   "en": "<s>You owe",
    "where": [
     "src/hud.js"
    ]
@@ -3048,7 +3040,7 @@
   {
    "key": "s0384",
    "ar": "البنزين بيقل — قرّب من محطة بنزين",
-   "en": "Fuel is low — get to a petrol station",
+   "en": "Fuel is low — get to a gas station",
    "where": [
     "src/main.js"
    ]
@@ -3659,7 +3651,7 @@
   {
    "key": "s0462",
    "ar": "<div class=\"srow\"><b>الدمج</b><span>أنظمة 3.1.0 على محرك 4.0</span></div>",
-   "en": "<div class=\"srow\"><b>Merge</b><span>3.1.0 systems on the 4.0 engine</span></div>",
+   "en": "<div class=\"srow\"><b>Combined</b><span>3.1.0 systems on the 4.0 engine</span></div>",
    "where": [
     "src/screens.js"
    ]
@@ -3683,7 +3675,7 @@
   {
    "key": "s0465",
    "ar": "<div class=\"srow\"><b>الرخصة</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
-   "en": "<div class=\"srow\"><b>Licence</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
+   "en": "<div class=\"srow\"><b>License</b><span>ODbL 1.0 — openstreetmap.org/copyright</span></div>",
    "where": [
     "src/screens.js"
    ]
@@ -3796,7 +3788,7 @@
   {
    "key": "s0479",
    "ar": "اركب واقفل الباب، وبلاش تفتح الشباك على البوري.",
-   "en": "Get in and shut the door, and don't open the window on the horn.",
+   "en": "Get in and shut the door, and don't lean on the horn.",
    "where": [
     "src/story-data.js"
    ]
@@ -4584,14 +4576,6 @@
    "key": "s0577",
    "ar": "دي نسخة البناء التجريبية. اللعبة الرسمية على zayroclips.github.io/cairo-taxi",
    "en": "This is the test build. The official game is at zayroclips.github.io/cairo-taxi",
-   "where": [
-    "public/index.html"
-   ]
-  },
-  {
-   "key": "s0578",
-   "ar": "/* التحميل + حارس النسخة — مشترك بين صفحة الديف والصفحة العامة.\n   الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر\n   بيلد منشور، بنعمل replace للينك بـ?v=",
-   "en": "/* Loading + build guard — shared by the dev page and the public page. The guard runs *before* the game loads: if the cached page is older than the last published build, we replace the link with ?v= to force a fresh fetch. */",
    "where": [
     "public/index.html"
    ]
@@ -5535,7 +5519,7 @@
   {
    "key": "ui.b236.env.696",
    "ar": "أصول Babylon.js — رخصة CC BY 4.0",
-   "en": "Babylon.js Assets — CC BY 4.0",
+   "en": "Environment pieces from Babylon.js — CC BY 4.0",
    "where": [
     "src/screens.js"
    ]
@@ -5666,6 +5650,582 @@
    "en": "Hayba",
    "where": [
     "src/garage.js"
+   ]
+  },
+  {
+   "key": "s0701",
+   "ar": "3 سباقات · نقاط 10/6/4/2 · مكافأة 200 في الآخر",
+   "en": "3 races · 10/6/4/2 points · 200 bonus at the end",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0702",
+   "ar": "8 بوابات · من غير خصوم · تحدي زمني",
+   "en": "8 gates · no rivals · time trial",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0703",
+   "ar": "© مساهمو OpenStreetMap",
+   "en": "© OpenStreetMap contributors",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0704",
+   "ar": "إعادة تحميل",
+   "en": "Reload",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0705",
+   "ar": "إقصاء",
+   "en": "Elimination",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0706",
+   "ar": "إنت على الرصيف — ارجع للطريق",
+   "en": "You're on the sidewalk — get back on the road",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0707",
+   "ar": "إيقاف مؤقت",
+   "en": "Paused",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0708",
+   "ar": "ابدأ / كمّل الكأس",
+   "en": "Start / resume the cup",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0709",
+   "ar": "ابدأ من جديد",
+   "en": "Start over",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0710",
+   "ar": "اختار",
+   "en": "Choose",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0711",
+   "ar": "اختبار الغرق: y=0.3 — الحارس لازم يرجّعك للطريق",
+   "en": "[test] Sink test: y=0.3 — the guard should put you back on the road",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0712",
+   "ar": "اسحب يمين/شمال على الشاشة، أو أزرار ◀ ▶ تحت",
+   "en": "Swipe left/right on screen, or the ◀ ▶ buttons below",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0713",
+   "ar": "اضغط على حلبة تفتحها وتبدأ عليها — اللعبة بتعيد التحميل",
+   "en": "Tap a circuit to open it and start — the game reloads",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0714",
+   "ar": "اضغط للمحطة التالية",
+   "en": "Tap for the next station",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0715",
+   "ar": "افتح تحدي اليوم",
+   "en": "Open today's challenge",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0716",
+   "ar": "الأصوات مولّدة داخليًا · الموديلات والتكسشرات من مصادر مفتوحة (CC0) — التفاصيل في ملف التراخيص",
+   "en": "Audio generated in-engine · models and textures from open CC0 sources — details in the licences file",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0717",
+   "ar": "البونص بيتقبض أول ما تخلص الهدف.",
+   "en": "The bonus pays out as soon as you finish the target.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0718",
+   "ar": "التحديات اللي بتتلعب دلوقتي — دوس «العب» على أي واحد. تحتهم قائمة الـ30 هدف، والمكافأة لتحدي اليوم بس.",
+   "en": "Challenges you can play now — tap Play on any of them. Under them is the list of 30 goals; the bonus is for the daily challenge only.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0719",
+   "ar": "التقدّم:",
+   "en": "Progress:",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0720",
+   "ar": "الحارس رجّعها في",
+   "en": "The guard put it back in",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0721",
+   "ar": "الحلبات",
+   "en": "Circuits",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0722",
+   "ar": "الرخصة",
+   "en": "License",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0723",
+   "ar": "الرسم في المتصفح وقف",
+   "en": "Rendering stopped in the browser",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0724",
+   "ar": "السرعة القصوى بدون تطوير",
+   "en": "Top speed without upgrades",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0725",
+   "ar": "الصوت شغال — اضغط للكتم",
+   "en": "Sound on — tap to mute",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0726",
+   "ar": "الصوت مقفول — اضغط للتشغيل",
+   "en": "Sound off — tap to turn on",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0727",
+   "ar": "الضرر اتصفّر — كمّل السباق",
+   "en": "Damage reset — carry on with the race",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0728",
+   "ar": "العربية",
+   "en": "Car",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0729",
+   "ar": "العربية اتدمرت — روح الورشة",
+   "en": "The car is wrecked — head to the workshop",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0730",
+   "ar": "القائمة الرئيسية",
+   "en": "Main menu",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0731",
+   "ar": "الليفل مش كفاية",
+   "en": "Level too low",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0732",
+   "ar": "المحطة التالية",
+   "en": "Next station",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0733",
+   "ar": "المحطة الحالية:",
+   "en": "Current station:",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0734",
+   "ar": "المحفظة",
+   "en": "Wallet",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0735",
+   "ar": "المدينة هتتحمّل بعد الضغط — التحميل بياخد ثواني على الشبكة البطيئة",
+   "en": "The city loads after you tap — it takes a few seconds on a slow connection",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0736",
+   "ar": "الورشة صلّحت العربية بعد السباق — ببلاش",
+   "en": "The workshop fixed the car after the race — free",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0737",
+   "ar": "بالراكب",
+   "en": "With a passenger",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0738",
+   "ar": "بنحمّل المدينة…",
+   "en": "Loading the city…",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0739",
+   "ar": "بنحمّل…",
+   "en": "Loading…",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0740",
+   "ar": "بيانات الخريطة",
+   "en": "Map data",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0741",
+   "ar": "بيانات الخريطة © مساهمو OpenStreetMap، متاحة تحت رخصة Open Database License (ODbL). https://www.openstreetmap.org/copyright",
+   "en": "Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). https://www.openstreetmap.org/copyright",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0742",
+   "ar": "جاهز!",
+   "en": "Ready!",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0743",
+   "ar": "جرّب تاني",
+   "en": "Try again",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0744",
+   "ar": "خلّص اللي في إيدك الأول",
+   "en": "Finish what you're on first",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0745",
+   "ar": "دريفت",
+   "en": "Drift",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0746",
+   "ar": "ده بيحصل لو المتصفح ضيّع كرت الشاشة (تاب كتير مفتوح أو ذاكرة قليلة). اضغط الزرار وهترجع للمشوار.",
+   "en": "This happens when the browser loses the GPU (too many tabs open, or low memory). Tap the button and you're back in the trip.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0747",
+   "ar": "دوس «ابدأ» عشان نحمّل المدينة",
+   "en": "Tap Start and we'll load the city",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0748",
+   "ar": "دوس عشان تكمّل",
+   "en": "Tap to continue",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0749",
+   "ar": "دوس ▼ للرجوع",
+   "en": "Tap ▼ to go back",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0750",
+   "ar": "دي نسخة البناء التجريبية.",
+   "en": "This is the dev build.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0751",
+   "ar": "رجّعتك على خط المسار — كمّل",
+   "en": "Back on the route line — keep going",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0752",
+   "ar": "رجّعتك للطريق — العربية كانت محشورة",
+   "en": "Back on the road — the car was stuck",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0753",
+   "ar": "رجّعتك نص متر — دوس بنزين وكمّل",
+   "en": "Moved you half a meter — tap gas and go",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0754",
+   "ar": "زرار «فرامل يد»، أو خبطة سريعة لتحت بالسحب",
+   "en": "The Handbrake button, or a quick swipe down",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0755",
+   "ar": "زرار ▲ تحت، أو اسحب على الشاشة (الوضع الافتراضي) — وفيه «غاز ثابت» بيسيب العربية ماشية لوحدها لحد ما تفرمل",
+   "en": "The ▲ button below, or swipe on screen (the default) — plus Cruise gas, which keeps the car rolling until you brake",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0756",
+   "ar": "زرار ▼ تحت، أو اسحب لتحت",
+   "en": "The ▼ button below, or swipe down",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0757",
+   "ar": "سباق البوابات",
+   "en": "Gate race",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0758",
+   "ar": "ضرر العربية",
+   "en": "Car damage",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0759",
+   "ar": "عدّاد 17 ث لكل بوابة — لو الوقت خلص، السباق خلص",
+   "en": "17s per gate — run out of time and the race ends",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0760",
+   "ar": "غاز ثابت",
+   "en": "Cruise gas",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0761",
+   "ar": "كأس المدينة",
+   "en": "City Cup",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0762",
+   "ar": "كل التحديات",
+   "en": "All challenges",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0763",
+   "ar": "كل العربيات في اللعبة خيالية.",
+   "en": "All cars in the game are fictional.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0764",
+   "ar": "لف وإنت ضاغط فرامل اليد وماشي لقدّام أسرع من 21.6 كم/س. الوقت بيتجمع.",
+   "en": "Turn with the handbrake held while moving forward faster than 21.6 km/h. Time builds up.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0765",
+   "ar": "محتاجة تطوير موتور.",
+   "en": "Needs an engine upgrade.",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0766",
+   "ar": "محطة:",
+   "en": "Station:",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0767",
+   "ar": "مفيش طريق قريب — لف وارجع",
+   "en": "No road nearby — turn around",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0768",
+   "ar": "مكوّنات البيئة من Babylon.js — رخصة CC BY 4.0",
+   "en": "Environment pieces from Babylon.js — CC BY 4.0",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0769",
+   "ar": "مملوكة",
+   "en": "Owned",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0770",
+   "ar": "من قايمة الإيقاف المؤقت",
+   "en": "From the pause menu",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0771",
+   "ar": "وضع الاختبار: أنت على 10 متر من الراكب",
+   "en": "[test] Test mode: you're 10 m from the passenger",
+   "where": [
+    "b1129-missing-en"
+   ]
+  },
+  {
+   "key": "s0772",
+   "ar": "وضع الاختبار: الراكب راكب وأنت",
+   "en": "[test] Test mode: the passenger is in and you're",
+   "where": [
+    "b1129-missing-en"
    ]
   }
  ]

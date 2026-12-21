@@ -406,11 +406,18 @@ export function installCityAssets(scene, root, opts) {
     }
   })());
 
-  const done = Promise.all(jobs.map((j) => Promise.resolve(j).catch((e) => {
+  /* b1129 (الإدارة): لو `loadGLB` علّق (طلب شبكة واقف مش رافض)، `Promise.all` عمره ما بيحل
+     و`counts.done` يفضل false — العربية تبقى مقفولة للأبد من غير إيرور ولا رسالة.
+     مهلة ٢٠ ثانية: بعدها done = true مهما حصل، والأصل اللي علّق بيتسجل. */
+  const ASSET_TIMEOUT_MS = 20000;
+  let timedOut = false;
+  const timeoutP = new Promise((res) => setTimeout(() => { timedOut = true; res(null); }, ASSET_TIMEOUT_MS));
+  const done = Promise.race([Promise.all(jobs.map((j) => Promise.resolve(j).catch((e) => {
     try { console.warn('[ct4] city asset job failed:', e && e.message); counts.failed.push('job:' + String(e && e.message)); } catch (x) {}
     return null;
-  }))).then(() => {
+  }))), timeoutP]).then(() => {
     counts.done = true;
+    if (timedOut) counts.incomplete = true;
     try {
       window.__ct4CityAssets = counts;
       console.log('[ct4] city assets: facades ' + counts.facades + ' (' + counts.facadeTypes + ' types) · palms '

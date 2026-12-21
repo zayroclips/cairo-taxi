@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1128" lang="ar" dir="rtl">
+<html data-build="b1129" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -212,6 +212,7 @@ body.turboboost #speedo .num{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,
 .pad.right{grid-template-columns:repeat(2,58px);}
 button.k{width:58px;height:58px;border-radius:16px;border:1px solid rgba(140,200,255,.3);background:rgba(12,20,30,.55);color:#dbeaff;font-size:22px;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;transition:background .08s,transform .08s;}
 button.k.on{background:rgba(60,140,220,.55);transform:scale(.96);border-color:#8fd3ff;}
+button.k.gateon{background:rgba(60,140,220,.55);border-color:#8fd3ff;box-shadow:0 0 0 2px rgba(143,211,255,.45) inset;}
 button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #top{pointer-events:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
 #menu{display:flex;gap:6px;flex-wrap:wrap;max-width:100%;}
@@ -1102,7 +1103,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1128';
+  var B = 'b1129';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1183,7 +1184,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 3105876, qa: 3235444, menu: 139036 };
+    var bundleSizes = { normal: 3120993, qa: 3250569, menu: 153807 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }

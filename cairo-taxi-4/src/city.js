@@ -111,7 +111,7 @@ export const SHOPS = [
   { ar:'تكييفات',       sub:'تركيب وشحن فريون', en:'AIR CONDITIONING',bg:'#0e2a45', accent:'#8fd3ff' },
   { ar:'سينما',         sub:'العرض الساعة 8',   en:'CINEMA',          bg:'#1a1a1a', accent:'#ff5a4a' },
   { ar:'ملابس',         sub:'مقاسات كبيرة',     en:'CLOTHING',        bg:'#3a1d24', accent:'#e8c07d' },
-  { ar:'أدوات منزلية',  sub:'كل حاجة للبيت',    en:'HOUSEWARE',       bg:'#2c4a1e', accent:'#e0b64a' }
+  { ar:'أدوات منزلية',  sub:'كل حاجة للبيت',    en:'HOUSEHOLD',       bg:'#2c4a1e', accent:'#e0b64a' }
 ];
 const BILLBOARDS = [
   { ar:'كشري بلدي', sub:'أكلة مصرية على الطريق', bg:'#b3261e', tag:'التوصيل متاح' },

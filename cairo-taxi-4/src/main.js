@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1128';
+const BUILD = 'b1129';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4549,7 +4549,11 @@ function loop() {
        الـinstaller (واجهات + نخل + بروبس + هورايزون). */
     try {
       const ca = window.__ct4CityAssets;
+      /* b1129 (الإدارة): زرار «فرامل يد» كان من غير أى حالة مرئية — واللاعب وقت التحميل
+         بيدوس بنزين ومش عارف إن الحارس ماسك الفرامل. الزرار بقى يعكس حالة الحارس. */
+      const bhEl = (() => { try { return document.getElementById('bh'); } catch (e) { return null; } })();
       if (ca && !ca.done) {
+        if (bhEl && !bhEl.classList.contains('gateon')) { bhEl.classList.add('gateon'); bhEl.setAttribute('aria-pressed', 'true'); }
         driving = { ...driving, throttle: 0, brake: 1, handbrake: true, turbo: false, steer: 0 };
         /* b1106: الزحف ٠٫٧٧ م اتقاس — بنصفّر السرعة الأفقية كمان (مش الرأسية عشان
            العربية تنزل على الأرض عادى). */
@@ -4566,8 +4570,9 @@ function loop() {
           window.__ct4LoadPct = pct;
           try { if (hud && hud.hint) hud.hint('cityload', 'بنجهّز المدينة · ' + pct + '%', 2000, 'cityload'); } catch (e3) {}
         }
-      } else if (window.__ct4LoadHintAt) {
+      } else {
         window.__ct4LoadHintAt = 0;
+        if (bhEl && bhEl.classList.contains('gateon')) { bhEl.classList.remove('gateon'); bhEl.setAttribute('aria-pressed', 'false'); }
       }
     } catch (e2) {}
     /* ٨٫١: «بدأت بدري» = أول ٠٫٦ ث بعد GO تسارع ×٠٫٦ */
