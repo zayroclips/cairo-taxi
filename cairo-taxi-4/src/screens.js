@@ -71,7 +71,8 @@ export function createScreens(opts) {
        («سباق» + «· attempt 1/3») ماكانش بيطابق مفتاح في القاموس فيفضل عربي في
        الوضع الإنجليزي. القاعدة دلوقتي: كل جزء يتترجم قبل ما يتجمّع. */
     const out = [];
-    if (opts.onGarage) out.push(['garage', t('الجراج')]);
+    /* b1141 (الإدارة): اسم واحد للحاجة الواحدة — الزرار بيفتح المعرض، فاسمه المعرض. */
+    if (opts.onGarage) out.push(['garage', t('المعرض')]);
     if (opts.onChallenges) out.push(['chals', t('التحديات')]);
     // «التحديات» بقت تفتح شاشة التحدي اليومي، فالـ٦ تحديات الزمنية محتاجة مدخلها الخاص
     if (opts.onTrials) out.push(['trials', t('تحديات الزمن')]);

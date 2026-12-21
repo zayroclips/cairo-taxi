@@ -690,7 +690,7 @@ export function createHUD(opts) {
         const tipN = Math.round(r.tip) || 0;
         const comboN = Math.round(r.combo) || 0;
         if (tipN <= 0 && comboN <= 0) return '';
-        const J = ' ج.م';
+        const J = isEn() ? ' EGP' : ' ج.م';   // b1141: العملة بلغة الواجهة
         const eq = isEn()
           ? ('Fare ' + fareN + J + (tipN > 0 ? ' + tip ' + tipN : '') + (comboN > 0 ? ' + combo ' + comboN : '') + ' = ' + (fareN + tipN + comboN) + J)
           : ('أجرة ' + fareN + J + (tipN > 0 ? ' + بقشيش ' + tipN : '') + (comboN > 0 ? ' + كومبو ' + comboN : '') + ' = ' + (fareN + tipN + comboN) + J);
