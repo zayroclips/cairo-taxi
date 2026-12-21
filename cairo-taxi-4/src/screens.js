@@ -82,7 +82,10 @@ export function createScreens(opts) {
     const s = aud();
     if (opts.onMute) out.push(['mute', s && s.mute ? t('الصوت: مقفول') : t('الصوت: شغال')]);
     if (opts.onRadio) out.push(['radio', s && s.radioOn ? t('الراديو: شغال') : t('الراديو: مقفول')]);
-    if (opts.onStation) out.push(['station', t('المحطة التالية')]);
+    /* b1127 (الإدارة/مينا): الصف كان بيقول «المحطة التالية» وبس، فالضغط عليه بيغيّر
+       محطة الراديو ومافيش حاجة على الشاشة بتقول إيه المحطة. بقى اسم المحطة الحالية
+       جزء من نص الصف نفسه، والصف بيتعاد رسمه بعد كل ضغطة (render('pause') تحت). */
+    if (opts.onStation) out.push(['station', t('المحطة التالية') + (opts.stationName && opts.stationName() ? ' · ' + opts.stationName() : '')]);
     return out;
   }
 

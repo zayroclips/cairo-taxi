@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1151';
+const BUILD = 'b1152';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1160,6 +1160,8 @@ async function boot() {
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
+    /* b1127: نفس مصدر اسم المحطة اللى بيغذّى الـHUD — عشان صف الوقفة يقول المحطة الحالية. */
+    stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')),
     /* b1142 (الإدارة): الزرار مكتوب عليه Showroom فلازم يفتح Showroom دايمًا — الورشة جوه المعرض. */
     onGarage: () => (screens && screens.close(), meta ? meta.open('showroom') : (garage && garage.open())),
     onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
@@ -4581,7 +4583,8 @@ function loop() {
           const got = (ca.facades || 0) + (ca.palms || 0) + (ca.props || 0) + (ca.horizon || 0);
           const pct = Math.max(1, Math.min(99, Math.round((got / tot) * 100)));
           window.__ct4LoadPct = pct;
-          try { if (hud && hud.hint) hud.hint('cityload', 'بنجهّز المدينة · ' + pct + '%', 2000, 'cityload'); } catch (e3) {}
+          /* b1127 (مينا): كان عربى ثابت — فى وضع EN بقى إنجليزى سليم. */
+          try { if (hud && hud.hint) hud.hint('cityload', (isEn() ? 'Preparing the city · ' : 'بنجهّز المدينة · ') + pct + '%', 2000, 'cityload'); } catch (e3) {}
         }
       } else {
         window.__ct4LoadHintAt = 0;
