@@ -535,6 +535,17 @@ export function createHUD(opts) {
       // b309: كان بيرجع قبل toastUp(true) — فلو الكلاس اتشال بتايمر توست قديم،
       // التوست بيفضل ظاهر والكلاس مش راجع، وأي قاعدة مبنية عليه (تلميح ▲) تفضل مكسورة
       if (s.until > now && s.el.textContent === txt) { s.until = now + ms; toastUp(true); return true; }
+      /* b1168 (فريق المدينة ٢/الإدارة): نفس الـgroup = نفس التوست. «المحطة التالية» بسرعة
+         كان بيطلّع توستين، والقديم بيفضل شايل اسم محطة قديم، لأن النص بيتغيّر كل ضغطة
+         فشرط «النص متطابق» مابيمسكش. */
+      if (group && s.until > now && s.group === group) {
+        s.el.textContent = txt;
+        s.el.style.opacity = '1';
+        s.until = now + ms;
+        toastUp(true);
+        try { repositionToasts(); } catch (e) {}
+        return true;
+      }
     }
     if (!TOASTS.length) {
       for (let i = 0; i < 2; i++) {

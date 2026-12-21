@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1166';
+const BUILD = 'b1168';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4623,8 +4623,19 @@ function loop() {
   if (jobs && jobs.assist && !assistOff) { try { jobs.assist(inp); } catch (e) {} }
   /* b1001 (مينا): مفاتيح عزل — ?traffic=0 و?physics=0 و?peds=0 عشان نقدر نقيس القمامة
      والتجميد لكل نظام لوحده بدل التخمين. */
-  if (traffic && TRAFFIC_ON) upd('traffic', () => traffic.update(dt));
+  /* b1167 (مينا ١٤:٢٠): قائمة الإيقاف كانت مفتوحة والعربية مشيت ٤٤ متر وقبلت راكب —
+     الفيزيا والمرور مكانوش بيتوقفوا خالص. دلوقتى: واجهة مفتوحة ⇒ صفر خطوات فيزيا،
+     المرور واقف، والسرعة الأفقية بتتصفّر مرة واحدة. */
+  const _uiFrozenNow = uiFrozen();
+  if (traffic && TRAFFIC_ON && !_uiFrozenNow) upd('traffic', () => traffic.update(dt));
   physAcc += dt;
+  if (_uiFrozenNow) {
+    physAcc = 0;
+    try {
+      const lvF = taxi.body.linvel();
+      if (Math.abs(lvF.x) > 0.02 || Math.abs(lvF.z) > 0.02) taxi.body.setLinvel({ x: 0, y: lvF.y, z: 0 }, true);
+    } catch (e) {}
+  }
   /* b840 (المالك/مينا): عدّاد فريمات في الكونسول كل ٥ ثواني — عشان اللي بيختبر يعرف الجهاز
      بيشيل اللعبة على كام فريم. تحت ١٥ فريم اللعبة بتبقى أبطأ من الوقت الحقيقي. */
   try {
