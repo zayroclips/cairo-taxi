@@ -15,7 +15,7 @@ function substitute(html, token, value) {
   if (html.split(token).length !== 2) throw new Error(`Expected exactly one ${token} in public/index.html`);
   return html.replace(token, String(value));
 }
-const templateTokens = ['__CT4_BUILD__', '__CT4_PROD_BYTES__', '__CT4_QA_BYTES__', '__CT4_RAPIER_WASM__'];
+const templateTokens = ['__CT4_BUILD__', '__CT4_PROD_BYTES__', '__CT4_QA_BYTES__', '__CT4_RAPIER_WASM__', '__CT4_MENU_BYTES__'];
 for (const token of templateTokens) substitute(htmlTemplate, token, '');
 
 mkdirSync(out, { recursive: true });
@@ -55,7 +55,16 @@ cpSync(join(assets, 'thumbs'), join(out, 'thumbs'), { recursive: true });
 cpSync(join(root, 'models'), join(out, 'models'), { recursive: true });
 cpSync(join(root, 'models'), join(out, 'cairo-taxi-4/models'), { recursive: true });
 
-const page = templateTokens.reduce((html, token, i) => substitute(html, token, [tag, prodBytes, qaBytes, wasm][i]), htmlTemplate);
+/* b1233: `__CT4_MENU_BYTES__` كان فى القالب ومش بيتستبدل — أى بيلد نضيف بيطلع
+   index.html فيه التوكن الخام، فـ`start()` بيرمى ReferenceError واللعبة ما بتقلعش.
+   القياس: بيلد نضيف من HEAD ⇒ `__CT4_MENU_BYTES__ is not defined` عند سطر ١٢٢٩. */
+let menuBytes = 0;
+for (const p of [join(root, `menu.${tag}.js`), join(out, `menu.${tag}.js`)]) {
+  try { menuBytes = statSync(p).size; break; } catch (e) {}
+}
+if (!menuBytes) menuBytes = 160000;
+const tokenValues = { __CT4_BUILD__: tag, __CT4_PROD_BYTES__: prodBytes, __CT4_QA_BYTES__: qaBytes, __CT4_RAPIER_WASM__: wasm, __CT4_MENU_BYTES__: menuBytes };
+const page = Object.entries(tokenValues).reduce((html, [t, v]) => substitute(html, t, v), htmlTemplate);
 writeFileSync(join(out, 'index.html'), page.replace('<html', '<html data-build="' + tag + '"'));
 writeFileSync(join(out, 'version.json'), JSON.stringify({ build: tag, at: new Date().toISOString() }));
 console.log(`Built ${tag} in dist/local/ (${prodBytes} bytes production, ${qaBytes} bytes QA). Deployed files unchanged.`);
