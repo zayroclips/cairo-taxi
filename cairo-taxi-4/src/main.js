@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1161';
+const BUILD = 'b1162';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -865,10 +865,10 @@ async function boot() {
     /* b1161 (الإدارة): عمود نور ٠٫٧٦م على رصيف ٤م كان بيحبس التاكسى بينه وبين الحيطة
        (أنف على الحيطة ٣سم + ركن على العمود ⇒ مفيش مساحة تلف). العمود بقى sensor:
        مش بيوقف العربية. الميش والشكل زي ما هو. */
-    if ((c.name || '') === 'lamp post') {
+    if ((c.name || '') === 'lamp post' || (c.name || '') === 'traffic light post') {
       const rbP = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(c.x, c.y, c.z));
       const cP = world.createCollider(RAPIER.ColliderDesc.cuboid(c.hw, c.hh, c.hd).setSensor(true), rbP);
-      colliderNames.set(cP.handle, 'lamp post');
+      colliderNames.set(cP.handle, c.name);
       continue;
     }
     let rot = null;
@@ -4043,6 +4043,38 @@ function applyPerfLevel(n) {
       const out = {};
       try { world.forEachCollider((c) => { const n = colliderNames.get(c.handle) || 'unlabelled'; out[n] = (out[n] || 0) + 1; }); } catch (e) {}
       return out;
+    };
+  } catch (e) {}
+  /* b1162: كام كيرب على رصيف أضيق من طول العربية (٤٫١٦م)؟ */
+  try {
+    window.__ct4NarrowKerbs = (carLen) => {
+      const L = carLen || 4.16;
+      const kerbs = [], blocks = [];
+      try {
+        world.forEachCollider((c) => {
+          const nm = colliderNames.get(c.handle) || '';
+          const sh = c.shape; if (!sh || !sh.halfExtents) return;
+          const he = sh.halfExtents, t = c.translation();
+          if (nm === 'kerb') kerbs.push({ x: t.x, z: t.z, hx: he.x, hz: he.z });
+          else if (nm === 'city block') blocks.push({ x: t.x, z: t.z, hx: he.x, hz: he.z });
+        });
+      } catch (e) {}
+      let narrow = 0, worst = null;
+      for (const k of kerbs) {
+        const longZ = k.hz > k.hx;
+        let best = 1e9;
+        for (const b of blocks) {
+          if (longZ) {
+            if (k.z < b.z - b.hz || k.z > b.z + b.hz) continue;
+            best = Math.min(best, Math.abs(Math.abs(k.x - b.x) - b.hx));
+          } else {
+            if (k.x < b.x - b.hx || k.x > b.x + b.hx) continue;
+            best = Math.min(best, Math.abs(Math.abs(k.z - b.z) - b.hz));
+          }
+        }
+        if (best < L) { narrow++; if (!worst || best < worst.d) worst = { d: +best.toFixed(2), x: +k.x.toFixed(1), z: +k.z.toFixed(1) }; }
+      }
+      return { kerbs: kerbs.length, blocks: blocks.length, narrow, worst };
     };
   } catch (e) {}
   try {
