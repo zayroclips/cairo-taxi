@@ -1,6 +1,7 @@
 // خريطة مصغّرة: الشوارع والتقاطعات + العربية واتجاهها + الهدف + محطات البنزين
 // بتتفتح كبيرة بـM أو بزرار على الشاشة. الرسم كله 2D على كانفس، بيتحدث 8 مرات في الثانية.
 import { STREETS, AREA, SQUARE, streetAt } from './city.js';
+import { roadRoute } from './route.js';   // b1127: مسار الملاحة
 import { t as tr, isEn, num } from './i18n.js';
 const streetLabel = s => s ? (isEn() ? s.en : s.ar) : '';
 
@@ -683,6 +684,28 @@ export function createMinimap(opts) {
 
     // الهدف
     const goal = jobs && jobs.goal ? jobs.goal() : null;
+    /* b1127 (الإدارة/مينا): خط المسار على الشوارع — اللاعب يشوف إن الطريق بيلف
+       حوالين البلوك، مش خط مستقيم عبر المبنى. */
+    if (goal && taxi) {
+      try {
+        const rt = roadRoute({ x: taxi.root.position.x, z: taxi.root.position.z }, goal);
+        if (rt && rt.length > 1) {
+          g.save();
+          g.strokeStyle = 'rgba(255,200,0,.85)';
+          g.lineWidth = Math.max(1.5, 2.2 * dpr);
+          g.lineJoin = 'round'; g.lineCap = 'round';
+          g.setLineDash([5 * dpr, 4 * dpr]);
+          g.beginPath();
+          for (let i = 0; i < rt.length; i++) {
+            const sx = px(rt[i].x), sz = pz(rt[i].z);
+            if (i === 0) g.moveTo(sx, sz); else g.lineTo(sx, sz);
+          }
+          g.stroke();
+          g.setLineDash([]);
+          g.restore();
+        }
+      } catch (e) {}
+    }
     if (goal) {
       let x = px(goal.x), z = pz(goal.z);
       const m = 8 * dpr;
