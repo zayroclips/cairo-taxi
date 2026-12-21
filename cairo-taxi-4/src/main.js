@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1106';
+const BUILD = 'b1107';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4710,7 +4710,11 @@ function loop() {
       }
     }
   }
-  if (rescue) upd('rescue', () => rescue.update(dt, inp));
+  /* b1107 (الإدارة/مينا): سويتش `?norescue=1` — الإنقاذ التلقائى بيخفى أى قياس زنقة
+     (بيتيليپورت ١١٫٧ م في فريم واحد). السويتش بيقفله خالص؛ الإنقاذ اليدوى شغّال عادى. */
+  const NO_RESCUE = (() => { try { return /(?:^|[?&])norescue=1/.test(location.search); } catch (e) { return false; } })();
+  if (NO_RESCUE) { try { window.__ct4NoRescue = true; } catch (e) {} }
+  if (rescue && !NO_RESCUE) upd('rescue', () => rescue.update(dt, inp));
   if (turbo) {
     upd('turbo', () => turbo.update(dt, raceLocked ? { ...inp, turbo: false } : inp));
     // دفعة التربو: صوت عند البداية + وهج على الشاشة طول الدفعة
