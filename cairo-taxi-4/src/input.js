@@ -416,15 +416,18 @@ export function readInput() {
   try {
     const bhEl = document.getElementById('bh');
     if (bhEl) {
-      const on = !!input.handbrake;
+      /* b1139: الحالة من اللمس أو الكيبورد أو الفلاج — اللمس بيتسجّل فورًا فى pointerdown. */
+      const on = !!input.handbrake || !!(input.touch && input.touch.hand) || !!input.ghand;
       if (bhEl.classList.contains('on') !== on) bhEl.classList.toggle('on', on);
       const ap = on ? 'true' : 'false';
       if (bhEl.getAttribute('aria-pressed') !== ap) bhEl.setAttribute('aria-pressed', ap);
       /* b1135: CSS مش بيوصل للخلفية (قاعدة .k بتغلب)، فبنكتب اللون inline — أوضح إشارة ON. */
-      const wantBg = on ? 'rgba(60,140,220,.88)' : '';
-      if (bhEl.style.backgroundColor !== wantBg) bhEl.style.backgroundColor = wantBg;
-      const wantFg = on ? '#ffffff' : '';
-      if (bhEl.style.color !== wantFg) bhEl.style.color = wantFg;
+      /* b1140: لون الخلفية مش بيوصل (قاعدة تانية بتغلبه). إشارة ON مضمونة: ظل inline + نقطة. */
+      const wantShadow = on ? 'inset 0 0 0 3px #8fd3ff, 0 0 14px rgba(143,211,255,.9)' : '';
+      if (bhEl.style.boxShadow !== wantShadow) bhEl.style.boxShadow = wantShadow;
+      if (bhEl.dataset.base === undefined) bhEl.dataset.base = bhEl.textContent || '';
+      const wantTxt = on ? (bhEl.dataset.base + ' \u25CF') : bhEl.dataset.base;
+      if (bhEl.textContent !== wantTxt) bhEl.textContent = wantTxt;
     }
   } catch (e) {}
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)
