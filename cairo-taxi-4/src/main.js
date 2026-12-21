@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1214';
+const BUILD = 'b1215';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1835,6 +1835,14 @@ async function boot() {
            بترجع صفر، فالمهم نقيس اللى اللاعب شايفه. */
         wheelVis: (() => { try { return taxi && taxi.glbWheelAngle != null ? +(+taxi.glbWheelAngle).toFixed(3) : null; } catch (e) { return null; } })(),
         wheelCount: (() => { try { return taxi && taxi.glbWheels ? taxi.glbWheels.length : 0; } catch (e) { return 0; } })(),
+        /* b1215 (الإدارة): محور العجل واتجاهه + قوة التعليق — الإدارة طلبتهم صريح
+           عشان نعرف ليه Rapier شايف العجل واقف. لو الـgetter مش موجود بيرجع null
+           بدل ما يرمى. */
+        wheelAxes: (() => { try {
+          if (!taxi || !taxi.vc) return null;
+          const f = (i, fn) => { try { const v = taxi.vc[fn] ? taxi.vc[fn](i) : null; return v ? [+(+v.x).toFixed(3), +(+v.y).toFixed(3), +(+v.z).toFixed(3)] : null; } catch (e) { return null; } };
+          return [0, 1, 2, 3].map((i) => ({ i, axle: f(i, 'wheelAxleCs') || f(i, 'wheelAxle'), dir: f(i, 'wheelDirectionCs') || f(i, 'wheelDirection'), sus: (() => { try { return +(+taxi.vc.wheelSuspensionForce(i)).toFixed(0); } catch (e) { return null; } })(), len: (() => { try { return +(+taxi.vc.wheelSuspensionLength(i)).toFixed(3); } catch (e) { return null; } })() }));
+        } catch (e) { return null; } })(),
         wheelR: (() => { try { return taxi && taxi.glbWheels && taxi.glbWheels[0] ? +taxi.glbWheels[0].r.toFixed(3) : null; } catch (e) { return null; } })(),
         wheelRps: (() => { try {
           const now = performance.now();

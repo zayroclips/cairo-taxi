@@ -112,8 +112,13 @@ export class Taxi {
         const w = mx.x - mn.x, h = mx.y - mn.y, l = mx.z - mn.z;
         if (!(w > 0.2 && h > 0.2 && l > 0.2)) return false;
         const S = { width: 1.74, height: 1.48, length: 4.3 };
-        const sy = S.height / h;
-        base.scaling.set(S.width / w, sy, S.length / l);
+        /* b1215 (الإدارة/فريق المركبات): التحجيم بقى **منتظم على الطول** زى عربيات
+           المرور. قبل كده كان كل محور بمعامله (١٫٧٤/١٫٦٣٨ عرض · ١٫٤٨/١٫٣٣١ ارتفاع ·
+           ٤٫٣٠/٤٫٣٠١ طول) فالموديل كان بيتمطّط **+٦٫٢٪ عرض و+١١٪ ارتفاع** — تفاصيل
+           العربية كلها مشوّهة. معامل واحد على الطول = مفيش تشويه. */
+        const K = S.length / l;
+        const sy = K;
+        base.scaling.set(K, K, K);
         base.parent = root;
         /* b967 (الإدارة): الموديل كان واقف **٠٫١٩٦ م فوق الأسفلت** — أقل نقطة في ميش الـGLB
            (العجل) كانت على y = ٠٫٢٠٦ والأسفلت عند ٠٫٠١، يعني العجل مش ملامس للأرض،
@@ -142,7 +147,7 @@ export class Taxi {
         this.glbBody = base;
         /* الأربع عجل: نفس التحجيم، وموضعها من نود الموديل نفسه */
         try {
-          const sx2 = S.width / w, sz2 = S.length / l;
+          const sx2 = K, sz2 = K;
           this.glbWheels = [];
           const order = ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'];
           for (const pm of parts) {
@@ -178,8 +183,8 @@ export class Taxi {
              فطلعت طايرة **ورا** الكاب وعلى الأرض. بقت مقاسة من صندوق حدود الموديل نفسه:
              على وش المؤخرة بالظبط، وعلى ارتفاع الفوانيس. */
           try {
-            const zRear = mn.z * (S.length / l);
-            const gy = (mx.y - mn.y) * 0.58 * (S.height / h);
+            const zRear = mn.z * K;
+            const gy = (mx.y - mn.y) * 0.58 * K;
             for (const g of (this.brakeGlows || [])) {
               g.position.x = g.position.x > 0 ? 0.44 : -0.44;
               g.position.y = gy - DROP;
@@ -293,8 +298,8 @@ export class Taxi {
         try {
           const rd = this.rearDetails || [];
           if (rd[0] && rd[1]) {
-            const topY = (mx.y - mn.y) * (S.height / h);
-            const midZ = (mx.z + mn.z) / 2 * (S.length / l);
+            const topY = (mx.y - mn.y) * K;
+            const midZ = (mx.z + mn.z) / 2 * K;
             rd[0].setEnabled(true); rd[0].position.set(0, topY + 0.075 - DROP, midZ);
             rd[1].setEnabled(true); rd[1].position.set(0, topY + 0.005 - DROP, midZ);
           }
@@ -306,7 +311,7 @@ export class Taxi {
           lm.diffuseColor = new Color3(0.42, 0.04, 0.04);
           lm.emissiveColor = new Color3(0.42, 0.05, 0.04);
           lm.specularColor = new Color3(0, 0, 0);
-          const zL = mn.z * (S.length / l) + 0.014;
+          const zL = mn.z * K + 0.014;
           const a1 = MeshBuilder.CreateBox('taxiLampL', { width: 0.34, height: 0.115, depth: 0.022 }, scene);
           const a2 = MeshBuilder.CreateBox('taxiLampR', { width: 0.34, height: 0.115, depth: 0.022 }, scene);
           a1.position.set(-0.50, 0.855 - DROP, zL); a2.position.set(0.50, 0.855 - DROP, zL);
@@ -322,7 +327,7 @@ export class Taxi {
            بارز، ومفيش UV اتلمس ومفيش قص للميش. الأسماء زي ما هي (taxiHeadlamps /
            taxiIndicators) عشان الـfreeze pass وأدوات الفحص. */
         try {
-          const sxk = S.width / w, szk = S.length / l, yOff = -mn.y * sy - DROP;
+          const sxk = K, szk = K, yOff = -mn.y * sy - DROP;
           const NB = 60, BX0 = -0.95, BW = 1.9 / NB;
           const tab = new Float32Array(NB).fill(-1e9);
           const P = base.getVerticesData('position');
@@ -396,7 +401,7 @@ export class Taxi {
           const bm2 = new StandardMaterial('taxiBumperTrimMat', scene);
           bm2.diffuseColor = new Color3(0.075, 0.078, 0.085);
           bm2.specularColor = new Color3(0.05, 0.05, 0.05);
-          const zFace = mn.z * (S.length / l);
+          const zFace = mn.z * K;
           const trim = MeshBuilder.CreateBox('taxiBumperTrim', { width: 1.30, height: 0.15, depth: 0.03 }, scene);
           trim.parent = root;
           trim.position.set(0, 0.34, zFace - 0.018);
