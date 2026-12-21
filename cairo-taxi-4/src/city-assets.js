@@ -21,8 +21,8 @@ const FACADES = [
   'facade_13', 'facade_14', 'facade_15', 'facade_16'
 ];
 const HORIZON = ['horizon_ring', 'horizon_buildings'];
-const PALMS = ['palm_tall', 'palm_stout'];
-const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk'];
+const PALMS = ['palm_tall', 'palm_stout', 'palm_large', 'palm_medium', 'palm_small'];   // b1076: التلاتة المنشورين بقوا مستخدمين
+const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk', 'prop_bollard', 'prop_busstop'];   // b1076
 
 function hash32(n) {
   let x = n | 0;
@@ -139,6 +139,24 @@ export function installCityAssets(scene, root, opts) {
         const c = await loadGLB(scene, modelUrl(name + '.glb'));
         const m = measure(c);
         if (!m) continue;
+        if (name === 'horizon_buildings') {
+          /* b1076 (الإدارة): الملف الجديد شريط مبانى بعرض ٢٥٣ م وعمق ٢٢ م — لو اتحط
+             عند أصل المدينة هيبقى جوّه المدينة. بنعمله أربع نسخ مدوّرة على ٤٣٠ م
+             من المركز، كل واحدة بتبص على المركز، فتبقى أفق حوالين المدينة. */
+          const R = 430;
+          const one = new Vector3(1, 1, 1);
+          const y = -m.minY;
+          const mats = [
+            Matrix.Compose(one, Quaternion.RotationYawPitchRoll(0, 0, 0), new Vector3(0, y, -R)),
+            Matrix.Compose(one, Quaternion.RotationYawPitchRoll(Math.PI / 2, 0, 0), new Vector3(R, y, 0)),
+            Matrix.Compose(one, Quaternion.RotationYawPitchRoll(Math.PI, 0, 0), new Vector3(0, y, R)),
+            Matrix.Compose(one, Quaternion.RotationYawPitchRoll(-Math.PI / 2, 0, 0), new Vector3(-R, y, 0))
+          ];
+          for (let k = 0; k < m.parts.length; k++) {
+            if (thinInstances(scene, root, m.parts[k], mats, name + '_' + k)) counts.horizon += 4;
+          }
+          continue;
+        }
         for (const p of m.parts) {
           try {
             p.parent = null; p.isPickable = false; p.parent = root;
@@ -199,6 +217,17 @@ export function installCityAssets(scene, root, opts) {
       if (Math.abs(x % 90) < 6 || Math.abs(z % 90) < 6) continue;   // مش على تقاطع
       const kind = n % 3 === 0 ? 'prop_kiosk' : (n % 3 === 1 ? 'prop_bench' : 'prop_planter');
       spots[kind].push([x, z, hash32(n * 31) * 6.28]);
+    }
+    /* b1076: بولارد على حرف الرصيف كل ٢٤م على المحورين، ومواقف أتوبيس عند ٦ تقاطعات */
+    for (let s2 = -216; s2 <= 216; s2 += 24) {
+      for (const off of [12.9, -12.9]) {
+        spots.prop_bollard.push([off, s2, 0]);
+        spots.prop_bollard.push([s2, off, 0]);
+      }
+    }
+    for (let n2 = 0; n2 < 6; n2++) {
+      const a2 = hash32(n2 * 5171);
+      spots.prop_busstop.push([(a2 * 2 - 1) * 160, 13.9, a2 < 0.5 ? 0 : Math.PI]);
     }
     for (const name of PROPS) {
       const list = spots[name];
