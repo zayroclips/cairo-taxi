@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1081';
+const BUILD = 'b1082';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -524,9 +524,15 @@ async function boot() {
       /* b1081 (الإدارة — اختبار): بنسيب بابل يحسب حدود خريطة الظل من الـcasters
          نفسها بدل ما نحطها بالإيد مع هوك بيحرّك النور كل فريم. لو الخريطة بقت
          فيها محتوى، يبقى السبب كان الـfrustum اليدوى. */
-      sun.autoUpdateExtends = true;
-      sun.autoCalcShadowZBounds = true;
-      sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
+      /* b1082 (الإدارة): القياس أثبت إن تمريرة الظل بترسم **draw call واحد** بس
+         من ١٩٣ caster. السبب: النور مكانه (0,0,0) — على الأرض بالحرف — و
+         shadowMinZ=1 بيقص أى حاجة قريبة، فكل المبانى برّه الـfrustum.
+         الحل: النور يتقعد **بعيد فوق** فى اتجاه الشمس بالنسبة للعربية، والمدى
+         يغطى المسافة للنور. */
+      sun.autoUpdateExtends = false;
+      sun.autoCalcShadowZBounds = false;
+      sun.orthoLeft = -42; sun.orthoRight = 42; sun.orthoTop = 42; sun.orthoBottom = -42;
+      sun.shadowMinZ = 1; sun.shadowMaxZ = 320;
       /* b1075 (الإدارة — الأداء): الظل مش ظاهر لحد دلوقتى، وتمريرة الظل بتتدفع
          كاملة (٢٠٤٨×٢٠٤٨ = ٤ مليون بكسل عمق كل فريم). نزّلناها لـ١٠٢٤ (٤× أرخص)
          وقلّلنا الـcasters للى ليه ظل بيتشاف: المبانى والعربية والمرور.
@@ -1554,9 +1560,11 @@ async function boot() {
       scene.onBeforeRenderObservable.add(() => {
         try {
           if (!shadowGen || !taxi || !taxi.root) return;
-          /* b1081: الهوك اللى كان بيحرّك النور كل فريم اتشال — بابل بيحسب مكان
-             الكاميرا من الـcasters. (كان مشتبه رئيسى فى فشل الظل.) */
-          void taxi;
+          /* b1082: النور بيتقعد على مسافة ١٢٠م **فوق** فى اتجاه الشمس من العربية
+             (مش ٤٥م فوقها رأسياً) — كده الكاميرا بتشوف الأرض والمبانى كلها. */
+          const p = taxi.root.position;
+          const d = sun.direction;
+          sun.position.set(p.x - d.x * 120, -d.y * 120, p.z - d.z * 120);
         } catch (e) {}
       });
     } catch (e) {}
