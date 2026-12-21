@@ -59,13 +59,14 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1154';
+const BUILD = 'b1156';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
 import { createRescue } from './rescue.js';
+import { roadRoute, nextWaypoint } from './route.js';   // b1127: مسار على الشوارع
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -4806,7 +4807,8 @@ function loop() {
   }
   /* b1107 (الإدارة/مينا): سويتش `?norescue=1` — الإنقاذ التلقائى بيخفى أى قياس زنقة
      (بيتيليپورت ١١٫٧ م في فريم واحد). السويتش بيقفله خالص؛ الإنقاذ اليدوى شغّال عادى. */
-  const NO_RESCUE = (() => { try { return /(?:^|[?&])norescue=1/.test(location.search); } catch (e) { return false; } })();
+  let navRoute = null, navKey = '', navAt = 0;   // b1127: مسار الملاحة على الشوارع
+const NO_RESCUE = (() => { try { return /(?:^|[?&])norescue=1/.test(location.search); } catch (e) { return false; } })();
   if (NO_RESCUE) { try { window.__ct4NoRescue = true; } catch (e) {} }
   if (rescue && !NO_RESCUE) upd('rescue', () => rescue.update(dt, inp));
   if (turbo) {
@@ -4855,7 +4857,27 @@ function loop() {
     } else stallFastT = 0;
   } catch (e) {}
   if (daily) { dailyAcc += dt; if (dailyAcc >= 0.25) { const accumulated = dailyAcc, drifting = driftAcc; dailyAcc = driftAcc = 0; daily.tick(accumulated, drifting); } }
-  if (hud && hud.setNav) hud.setNav(jobs && jobs.goal ? jobs.goal() : null, taxi, dt);
+  /* b1127 (الإدارة/مينا): السهم كان بيشاور على الهدف بخط مستقيم عبر المبانى، فاللاعب
+     بيمشى وراه ويخبط فى حيطة. بقى بيمشى على شبكة الشوارع: بنحسب مسار من العربية للهدف
+     كل ثانيتين، والسهم بيشاور على أول نقطة على المسار بعيدة ٨ م. */
+  if (hud && hud.setNav) {
+    const _g = (jobs && jobs.goal) ? jobs.goal() : null;
+    let _navG = _g;
+    try {
+      if (_g && taxi) {
+        const _p = taxi.root.position;
+        const _now = performance.now();
+        const _key = Math.round(_g.x) + ',' + Math.round(_g.z);
+        if (!navRoute || navKey !== _key || _now - navAt > 2000) {
+          navKey = _key; navAt = _now;
+          navRoute = roadRoute({ x: _p.x, z: _p.z }, _g);
+        }
+        const _wp = nextWaypoint(navRoute, { x: _p.x, z: _p.z }, 8);
+        if (_wp) _navG = { x: _wp.x, z: _wp.z, kind: _g.kind, place: _g.place };
+      } else if (!_g) { navRoute = null; navKey = ''; }
+    } catch (e) {}
+    hud.setNav(_navG, taxi, dt);
+  }
   if (eco) upd('eco', () => eco.update(dt, inp));
   if (garage) upd('garage', () => garage.update());
   if (race) { if (race.noteInput) { try { race.noteInput(inp); } catch (e) {} } upd('race', () => race.update(uiFrozen() ? 0 : simDt, inp)); }

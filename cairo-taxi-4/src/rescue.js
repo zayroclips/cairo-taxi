@@ -21,6 +21,9 @@ export function createRescue(opts) {
   let missTries = 0;   // b379: محاولات استعادة فاشلة ورا بعض (مفيش مكان فاضي)
   const MIN_MOVE = 9;        // الاستعادة لازم تنقل العربية مش تسبها مكانها
   let stuck = 0, count = 0, last = null, log = [];
+  /* b1127: نافذة تراكم الحشر — مجموع الثوانى البطيئة فى آخر ١٢ ث. */
+  const STUCK_WINDOW = 12, STUCK_SUM_TRIGGER = 11;
+  const slowHist = [];
   /* b439 (مينا): «You were stuck — back on the road» كان بيطلع من أول تحميل من غير أي
      لمس — العربية واقفة ٠ كم/س فعدّاد «عالق» يشتغل قبل ما اللاعب يبدأ. الإنقاذ التلقائي
      بقى ممنوع لحد ما اللاعب يتحرك فعلاً (٥ كم/س أو ٢٠ متر من نقطة البداية). */
@@ -502,7 +505,15 @@ export function createRescue(opts) {
     const d1 = ref1 ? Math.hypot(p.x - ref1.x, p.z - ref1.z) : 0;
     // b497 (مينا): العربية الواقفة من غير أي إدخال كانت بتتنطّ بعد ١٥ ثانية.
     // الإنقاذ التلقائي بقى بس لما البنزين مضغوط فعلاً والعربية مش بتتحرك.
-    if (d1 < 0.05 && pressing) stuck += dt; else stuck = 0;
+    /* b1127 (الإدارة): كان «متواصل» — أى حركة ٥ سم بتصفّره، والعربية المحشورة بتتحرك
+       ٥–١٠ سم كل محاولة، فالعدّاد عمره ما كان بيوصل. بقى **مجموع الثوانى اللى السرعة
+       فيها < ٠٫٣٥ م/ث داخل نافذة ١٢ ث** — التراكم مش بيتصفّر بحركة صغيرة. */
+    const _slowNow = !!(pressing && Math.abs(taxi.speed || 0) < 0.35);
+    if (_slowNow) slowHist.push({ t: nowT, d: dt });
+    while (slowHist.length && nowT - slowHist[0].t > STUCK_WINDOW) slowHist.shift();
+    let _sum = 0;
+    for (let _i = 0; _i < slowHist.length; _i++) _sum += slowHist[_i].d;
+    stuck = _sum;
     /* b534 (المالك/مينا): العربية بتنزل تحت سطح الطريق (y = 0.3 والطريق 0.79) فبتتحشر
        للأبد — الإنقاذ العادي بيرفض ينقلها لأن النقل كان بيقرّبها من الهدف. القاعدة
        الجديدة: تحت الطريق + بتحاول تتسارع ٣ ثواني من غير حركة → نسحبها لأقرب نقطة
@@ -565,7 +576,7 @@ export function createRescue(opts) {
         return;
       }
     }
-    if (stuck >= STUCK_TIME && autoOk) rescue('auto');
+    if (stuck >= STUCK_SUM_TRIGGER && autoOk) rescue('auto');
   }
 
   return {

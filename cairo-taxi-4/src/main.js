@@ -59,14 +59,14 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1156';
+const BUILD = 'b1157';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
    من غير ما يفحص version.json (اللي وقع في فخ كاش الـedge مرتين). */
 try { console.info('[cairo-taxi] build ' + BUILD); } catch (e) {}
 import { createRescue } from './rescue.js';
-import { roadRoute, nextWaypoint } from './route.js';   // b1127: مسار على الشوارع
+import { roadRoute, nextWaypoint, routeLength } from './route.js';   // b1127: مسار على الشوارع
 import { installTestMode } from './testmode.js';
 import { createTurbo } from './turbo.js';
 import { createMinimap } from './minimap.js';
@@ -4012,6 +4012,22 @@ function applyPerfLevel(n) {
   } catch (e) {}
   /* ٢ — نص كثافة المرور + مدى رسم أقصر */
   try { window.__ct4TrafficHalf = perfLevel >= 2; } catch (e) {}
+  /* b1157: الهوك ده كان فى باتش city2 (hunk اتخطّى لأن الكونتكست كان متغيّر) —
+     رجع باليد. عدّاد المرور بدل ما تدور على الباص بالعين. */
+  try {
+    window.__ct4Traffic = () => {
+      try {
+        if (!traffic) return null;
+        const live = (traffic.cars || []).filter((c) => c && c.node && (!c.node.isEnabled || c.node.isEnabled()));
+        const byModel = {};
+        for (const c of live) byModel[c.model] = (byModel[c.model] || 0) + 1;
+        const busAt = live.filter((c) => c.model === 'bus')
+          .map((c) => ({ x: Math.round(c.node.position.x), z: Math.round(c.node.position.z), kmh: +Math.abs((c.speed || 0) * 3.6).toFixed(0) }))
+          .slice(0, 6);
+        return { total: live.length, byModel, buses: byModel.bus || 0, busAt, parked: traffic.parkedCount || 0 };
+      } catch (e) { return null; }
+    };
+  } catch (e) {}
   try {
     if (scene && scene.activeCamera) {
       const base = q && q.drawDist ? q.drawDist * 3.2 : 250;
@@ -4808,6 +4824,46 @@ function loop() {
   /* b1107 (الإدارة/مينا): سويتش `?norescue=1` — الإنقاذ التلقائى بيخفى أى قياس زنقة
      (بيتيليپورت ١١٫٧ م في فريم واحد). السويتش بيقفله خالص؛ الإنقاذ اليدوى شغّال عادى. */
   let navRoute = null, navKey = '', navAt = 0;   // b1127: مسار الملاحة على الشوارع
+/* b1127 (الإدارة/ماركو): هوك التحقق من السهم — نقاط المسار الحالى، النقطة اللى السهم
+   بيشاور عليها، والاتجاه بالدرجات من العربية للنقطة دى (نفس مرجع nav().deg). */
+try {
+  window.__ct4Nav = () => {
+    try {
+      const g = (jobs && jobs.goal) ? jobs.goal() : null;
+      const p = (taxi && taxi.root) ? taxi.root.position : null;
+      const wp = (navRoute && p) ? nextWaypoint(navRoute, { x: p.x, z: p.z }, 8) : null;
+      return {
+        goal: g ? { x: Math.round(g.x), z: Math.round(g.z) } : null,
+        car: p ? { x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 } : null,
+        route: (navRoute || []).map((q) => ({ x: Math.round(q.x), z: Math.round(q.z) })),
+        routeLen: Math.round(routeLength(navRoute || [])),
+        next: wp ? { x: Math.round(wp.x), z: Math.round(wp.z) } : null,
+        nextDeg: (wp && p) ? Math.round((Math.atan2(wp.x - p.x, wp.z - p.z) * 180 / Math.PI) * 10) / 10 : null,
+        /* nav().deg هو زاوية السهم **بالنسبة لاتجاه العربية** (rel = atan2(dx,dz) − yaw)
+           — مش زاوية عالمية. فمقارنته بـnextDeg لوحده مش هتطابق أبدًا. الرقم اللى
+           يتقارن هو expectRelDeg ده. */
+        carYawDeg: (() => {
+          try {
+            const q = taxi.root.rotationQuaternion;
+            const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : (taxi.root.rotation ? taxi.root.rotation.y : 0);
+            return Math.round((yaw * 180 / Math.PI) * 10) / 10;
+          } catch (e) { return null; }
+        })(),
+        expectRelDeg: (() => {
+          try {
+            if (!wp || !p) return null;
+            const q = taxi.root.rotationQuaternion;
+            const yaw = q ? Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)) : (taxi.root.rotation ? taxi.root.rotation.y : 0);
+            let rel = Math.atan2(wp.x - p.x, wp.z - p.z) - yaw;
+            while (rel > Math.PI) rel -= Math.PI * 2;
+            while (rel < -Math.PI) rel += Math.PI * 2;
+            return Math.round((rel * 180 / Math.PI) * 10) / 10;
+          } catch (e) { return null; }
+        })()
+      };
+    } catch (e) { return null; }
+  };
+} catch (e) {}
 const NO_RESCUE = (() => { try { return /(?:^|[?&])norescue=1/.test(location.search); } catch (e) { return false; } })();
   if (NO_RESCUE) { try { window.__ct4NoRescue = true; } catch (e) {} }
   if (rescue && !NO_RESCUE) upd('rescue', () => rescue.update(dt, inp));
