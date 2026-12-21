@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1234';
+const BUILD = 'b1236';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -556,13 +556,17 @@ async function boot() {
          كاملة (٢٠٤٨×٢٠٤٨ = ٤ مليون بكسل عمق كل فريم). نزّلناها لـ١٠٢٤ (٤× أرخص)
          وقلّلنا الـcasters للى ليه ظل بيتشاف: المبانى والعربية والمرور.
          لما الظل يشتغل الشكل هيتظبط على ١٠٢٤ من غير ما ندفع تانى. */
-      shadowGen = new ShadowGenerator(1024, sun);
+      shadowGen = new ShadowGenerator(2048, sun);
       /* b1083 (الإدارة — اختبار): الفلتر بقى NONE (أرخص وأبسط مسار فى بابل).
          لو الظل ظهر كده يبقى شيدر الـPCF هو اللى مش موجود فى الباندل المشطوب. */
+      /* b1235: الظل بقى يبان (b1234) بس بحواف مكسّرة — ١٠٢٤ فوق ٨٤ م = ٨ سم/بكسل.
+         خريطة ٢٠٤٨ + PCF. التكلفة المقاسة: tri +0.19% بس. */
+      shadowGen.usePercentageCloserFiltering = true;
+      shadowGen.filteringQuality = 1;
       shadowGen.filter = ShadowGenerator.FILTER_NONE;
       /* b1234: bias 0.006 + normalBias 0.03 على خريطة ١٠٢٤ فوق ٨٤ متر (٨ سم/بكسل)
          كان بيبعد الظل كله. الأرقام دى اتقاست بالعين: قبلها ولا ظل، بعدها ظل واضح. */
-      shadowGen.darkness = 0.6;
+      shadowGen.darkness = 0.8;
       shadowGen.bias = 0.00005;
       shadowGen.normalBias = 0.0;
       shadowGen.transparencyShadow = false;
