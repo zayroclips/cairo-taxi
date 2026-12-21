@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1141';
+const BUILD = 'b1142';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1017,7 +1017,7 @@ async function boot() {
   driftHud = document.createElement("div"); driftHud.id = "ct4-drift"; driftHud.hidden = true;
   driftHud.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:35;pointer-events:none;background:#153632;color:#a9f9cf;border:1px solid #42d698;border-radius:12px;padding:5px 12px;font:800 13px Cairo,system-ui";
   document.body.appendChild(driftHud);
-  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())), onRace: () => startRace(1), raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
+  hud = createHUD({ onMap: () => (map && map.toggle ? map.toggle() : null), onQuality: (k) => setQuality(k), onTime: (k) => applyTime(k), onLive: () => weather && weather.setLive(true), onStory: startStoryMode, onGarage: () => (meta ? meta.open('showroom') : (garage && garage.open())), onRace: () => startRace(1), raceAttempts: () => (race && race.attemptsLabel ? race.attemptsLabel() : ''), onChallenges: () => (meta ? meta.open('challenges') : (chals && chals.open())), onPause: () => screens && screens.open('pause'), onControls: () => screens && screens.open('controls'), onLobby: () => goLobby(), onMute: () => toggleMute(), muted: () => (audio ? !!audio.state().mute : false), onRadio: () => toggleRadioKey(), onStation: () => nextStationKey(), stationName: () => (fileRadioOn() ? (radio.state().title || '') : (audio ? audio.state().stationName : '')), perf, jobsRef: () => jobs });
   // Babylon passes instance counts to these same two draw calls.
   for (const name of ['drawElementsType', 'drawArraysType']) {
     const draw = engine[name].bind(engine);
@@ -1159,7 +1159,8 @@ async function boot() {
     onMute: () => toggleMute(),
     onRadio: () => toggleRadioKey(),
     onStation: () => nextStationKey(),
-    onGarage: () => (screens && screens.close(), meta ? meta.open((eco && eco.state().dmg > 0) ? 'workshop' : 'showroom') : (garage && garage.open())),
+    /* b1142 (الإدارة): الزرار مكتوب عليه Showroom فلازم يفتح Showroom دايمًا — الورشة جوه المعرض. */
+    onGarage: () => (screens && screens.close(), meta ? meta.open('showroom') : (garage && garage.open())),
     onChallenges: () => (screens && screens.close(), meta ? meta.open('challenges') : (chals && chals.open())),
     onTrials: () => (screens && screens.close(), chals && chals.open()),
     challengeActive: () => !!chals?.active(),
