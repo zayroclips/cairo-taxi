@@ -592,6 +592,42 @@ export class Taxi {
       const hold = Math.abs(speed) < 2.5 ? 700 : 8;
       for (let i = 0; i < 4; i++) { vc.setWheelEngineForce(i, 0); vc.setWheelBrake(i, hold); }
     }
+    /* b1101 (الإدارة/مينا): **الزنقة الدائمة**. مينا اتزنق عند {x:102,z:-32}: ٣ ثواني ريفرس
+       و٤ ثواني بنزين والعربية ما اتحركتش متر في الاتجاهين — عمود نور قدامها وعربية مرور ورا.
+       المحرك والريفرس نفسهم سليمين (اتقاسوا لايف: ريفرس من نفس النقطة بيرجّع ١٢ متر)،
+       بس مفيش قوة بتفكّ الحشر لما الجسمين قافلين على العربية.
+       الحل: **زقّة فكّ حشر جانبية** — لو اللاعب داس بنزين أو فرامل ١٫٢ ثانية والعربية
+       ما اتحركتش ١٢ سم، بنزقّها **جنب** (مش لقدام) مع رفعة خفيفة عشان تفلت من حرف العمود
+       أو من جنب العربية اللي ورا. جانبية عن قصد: الزقّة لقدام كانت هتعدّي اللاعب من
+       عربية واقفة قدامه في إشارة. مفيش أي تغيير في أرقام المحرك/الفرامل/الريفرس. */
+    try {
+      const jp = this.body.translation();
+      const pressing = throttle > 0 || brake > 0;
+      const je = this._jam;
+      if (!pressing) {
+        this._jam = { x: jp.x, z: jp.z, t: 0, tries: 0 };
+      } else if (!je || Math.hypot(jp.x - je.x, jp.z - je.z) > 0.12) {
+        this._jam = { x: jp.x, z: jp.z, t: 0, tries: 0 };
+      } else {
+        je.t += dt;
+        if (je.t >= 1.2 && (je.tries || 0) < 4) {
+          je.tries = (je.tries || 0) + 1;
+          const sideDir = (je.tries % 2) ? 1 : -1;
+          const m = this.body.mass();
+          const dv = je.tries === 1 ? 3.0 : 4.5;
+          const rx = fz0 * sideDir, rz = -fx0 * sideDir;   // اتجاه جنب العربية
+          this.body.applyImpulse({ x: rx * dv * m, y: 0.12 * m, z: rz * dv * m }, true);
+          je.t = 0; je.x = jp.x; je.z = jp.z;
+          try {
+            if (typeof window !== 'undefined') {
+              window.__ct4Jam = window.__ct4Jam || [];
+              window.__ct4Jam.push({ t: +(performance.now() / 1000).toFixed(1), x: +jp.x.toFixed(1), z: +jp.z.toFixed(1), side: sideDir, tries: je.tries, pressing: brake > 0 ? 'rev' : 'fwd' });
+              if (window.__ct4Jam.length > 20) window.__ct4Jam.shift();
+            }
+          } catch (e2) {}
+        }
+      }
+    } catch (e1) {}
     const braking = reverseBraking || (inp.brake > 0 && Math.abs(this.speed) > 0.5 && !reverseAssist);
     const BRAKE_GRIP = 1.28;
     const slipF = (braking ? 1.45 * BRAKE_GRIP : 4.1) * this.tuning.grip;
