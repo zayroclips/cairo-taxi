@@ -305,6 +305,7 @@ export function createRescue(opts) {
        ماشية = سيبها. شرط «مفيش إدخال» بيحمى الواقف بإيده على الفرامل عند إشارة. */
     const anyInput = !!(inp && ((inp.throttle || 0) > 0.05 || (inp.brake || 0) > 0.05 || Math.abs(inp.steer || 0) > 0.2 || inp.handbrake));
     if (sp < 0.3 && !anyInput) stopT += dt; else stopT = 0;
+    try { dbg.stop = +stopT.toFixed(2); dbg.sp = +sp.toFixed(2); dbg.inp = anyInput; } catch (e) {}
     const trying = !!(inp && (inp.throttle > 0.05 || inp.brake > 0.05 || Math.abs(inp.steer || 0) > 0.2));
     const playerWorking = !!(inp && (inp.handbrake || Math.abs(inp.steer || 0) > 0.2));
     /* b691: `pressing` لازم يتعرّف هنا — كان معرّف تحت وقاعدة «مفيش تقدّم» بتستخدمه فوقه
@@ -328,6 +329,10 @@ export function createRescue(opts) {
       } catch (e) { return false; }
     })();
     const autoOk = !playerWorking && everMoved && autoAllowed && stopT >= 3;
+    /* b1130 (الإدارة): القاعدة الوحيدة للإنقاذ التلقائى — العربية واقفة ٣ ثوانى ومفيش إدخال.
+       قبل كده كانت stopT مجرد شرط زيادة على قواعد قديمة بتستنى ٥ و٣٠ ثانية، فالإنقاذ
+       ماكانش بيشتغل عند ٣ ثوانى أصلاً. دلوقتى ٣ ثوانى = نداء واحد. */
+    if (autoOk) { stopT = 0; rescue('auto'); return; }
     // القاعدة 0: مقلوبة أو مايلة أكتر من 55° لمدة 3 ث → استعادة
     if (tiltDeg() > 55) flipT += dt; else flipT = 0;
     if (flipT > 3 && autoOk) { flipT = 0; rescue('auto'); return; }
@@ -501,6 +506,16 @@ export function createRescue(opts) {
       /* b1127: نفس قاعدة الإنقاذ — أقرب نقطة أسفلت، ١٠ متر أو أقل، من غير شرط مسافة للهدف. */
       let nr = clearSpot(p.x, p.z, 10, 1.5, null);
       if (!nr) { const nr2 = nearestRoad(p.x, p.z); if (nr2 && Math.hypot(nr2.x - p.x, nr2.z - p.z) <= 10) nr = nr2; }
+      /* b1130 (الإدارة): ولا نقطة قريبة تبعّد العربية عن الوجهة وهى شايلة راكب. */
+      if (nr && tripNow && typeof goalPt === 'function') {
+        try {
+          const gs = goalPt();
+          if (gs && isFinite(gs.x) && isFinite(gs.z)) {
+            const dN = Math.hypot(p.x - gs.x, p.z - gs.z), dS2 = Math.hypot(nr.x - gs.x, nr.z - gs.z);
+            if (dS2 > dN + 10) nr = null;
+          }
+        } catch (e) {}
+      }
       if (nr) {
         place(nr.x, nr.z, nr.axis === 'z' ? 0 : Math.PI / 2);
         count++; sunkCount++; lastRescueKind = 'sunk';
