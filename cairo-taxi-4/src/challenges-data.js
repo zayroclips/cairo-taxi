@@ -4,12 +4,17 @@
 import { saveKey } from './qa-mode.js';
 export const KEY = 'cairo-taxi4.chal.v1';
 export const CHALLENGES = [
-  { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 95, prize: 60, desc: '3 بوابات ورا بعض. كل ثانية بتفرق.' },
-  { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 130, prize: 90, desc: '4 بوابات في شوارع وسط البلد.' },
-  { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 400, prize: 80, desc: 'وصّل من غير ولا خبطة.' },
-  { id: 'drift-night', kind: 'drift', night: true, name: 'دريفت الليل', icon: '↯', duration: 60, target: 1200, prize: 70, desc: 'دقيقة كاملة اجمع فيها أعلى سكور دريفت.' },
-  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 45, target: 900, prize: 80, desc: '45 ثانية في الزحمة.' },
-  { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 160, prize: 110, desc: '5 بوابات على أطول شارع.' }
+  /* b1223 (الإدارة): **كل مستوى ٣ دقايق.** كان: تحدي الكورنيش ٩٥ ث · وسط البلد ١٣٠ ث ·
+     بدون خدش ٤٠٠ م · دريفت ٦٠ و٤٥ ث · لفّة المعادي ١٦٠ ث — يعنى المستويات من ٤٥ ثانية
+     لدقيقتين و٤٠. بقوا كلهم نافذة **١٨٠ ثانية**: التحديات الزمنية `target: 180`،
+     الدريفت `duration: 180` والسكور اتضرب ×٣ (٦٠ث=١٢٠٠ ⇒ ١٨٠ث=٣٦٠٠ · ٤٥ث=٩٠٠ ⇒ ٣٦٠٠)،
+     وبدون خدش بقى **١٥٠٠ م** (≈ ٣ دقايق سواقة على ٣٠ كم/س). */
+  { id: 'trial-corniche', kind: 'trial', name: 'تحدي الكورنيش', icon: '⏱', gates: 3, target: 180, prize: 60, desc: '٣ بوابات ورا بعض. ٣ دقايق على الساعة.' },
+  { id: 'trial-downtown', kind: 'trial', name: 'وسط البلد في نص الليل', icon: '⏱', gates: 4, target: 180, prize: 90, desc: '٤ بوابات في شوارع وسط البلد. ٣ دقايق.' },
+  { id: 'nodamage-zamalek', kind: 'nodamage', name: 'بدون خدش', icon: '🛡', target: 1500, prize: 80, desc: '٣ دقايق سواقة من غير ولا خبطة.' },
+  { id: 'drift-night', kind: 'drift', night: true, name: 'دريفت الليل', icon: '↯', duration: 180, target: 3600, prize: 70, desc: '٣ دقايق اجمع فيها أعلى سكور دريفت.' },
+  { id: 'drift-market', kind: 'drift', name: 'دريفت السوق', icon: '↯', duration: 180, target: 3600, prize: 80, desc: '٣ دقايق في الزحمة.' },
+  { id: 'trial-long', kind: 'trial', name: 'لفّة المعادي', icon: '⏱', gates: 5, target: 180, prize: 110, desc: '٥ بوابات على أطول شارع. ٣ دقايق.' }
 ];
 
 const readRec = () => { try { return JSON.parse(localStorage.getItem(saveKey(KEY)) || '{}') || {}; } catch (e) { return {}; } };

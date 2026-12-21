@@ -213,7 +213,10 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
       {
         const f0 = route[0], l0 = route[route.length - 1];
         const spanUsed = Math.hypot(l0.x - f0.x, l0.z - f0.z);
-        st.target = Math.min(c.target, Math.max(40, Math.round(spanUsed / 2.2) + 20));
+        /* b1223: كان بيسقّف الهدف الزمنى على طول المسار (`spanUsed/2.2 + 20`) فالتحدى
+           كان بيبقى ~١١٠ ث مهما كتبنا. بقى **نافذة المستوى** (`c.target` = ١٨٠ ث) هو
+           السقف، والمسار الطويل بس هو اللى يمدّها لو احتاج أكتر. */
+        st.target = Math.max(c.target, Math.max(60, Math.round(spanUsed / 2.2) + 20));
       }
       for (const [i,g] of route.entries()) {
         const ring = MeshBuilder.CreateTorus('chGate' + i, { diameter: 11, thickness: 0.6, tessellation: 24 }, scene);
@@ -515,6 +518,9 @@ export function createChallenges(scene, taxi, hud, jobs, opts) {
     medalState,
     /* b395: توزيع أفضل النتايج لكل تحدي — بيتقرا من الكونسول أو من الهوك عشان نراجع
        العتبات على بيانات حقيقية بعد أسبوع لعب. */
+    /* b1223: بنرجّع **مدة المستوى** كمان (`target` للزمنى و`duration` للدريفت) عشان
+       أى حد يتأكد إن كل مستوى ٣ دقايق من غير ما يلعبه. */
+    levels: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, target: c.target ?? null, duration: c.duration ?? null, gates: c.gates ?? null, prize: c.prize })),
     stats: () => CHALLENGES.map((c) => ({ id: c.id, kind: c.kind, best: bestFor(c), medals: readMedals()[c.id] || {},
       live: (st.id === c.id) ? { hitThreshold: opts?.hitThreshold?.() ?? null, hitsCounted: st.hits || 0, hitsDisplayed: st.hits || 0, damage: +(st.damage || 0).toFixed(1), elapsed: +(st.elapsed || 0).toFixed(1) } : null })),
     /* b398: التشخيص — نفس الرقم اللي على الشاشة ونفس اللي الميدالية بتقراه. */

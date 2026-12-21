@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1222';
+const BUILD = 'b1223';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -2164,6 +2164,8 @@ async function boot() {
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
+      /* b1223: مدة كل مستوى — ٣ دقايق لكل واحد. */
+      levels: () => (qaActive() && chals && chals.levels ? chals.levels() : null),
       /* b1220 (الإدارة): أزواج التلامس الفعلية — أى كوليدر لامس العربية دلوقتى وبأى
          عمق، مع اسمه. ده اللى بيقول مين ماسك العربية لما تبقى واقفة على أرض مستوية
          والعجل شايل والغاز مفتوح. */
