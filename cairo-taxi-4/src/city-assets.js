@@ -289,16 +289,23 @@ export function installCityAssets(scene, root, opts) {
              عشان يبقوا طول مش عرض. */
           const COLS = [-0.33, 0, 0.33], CW = 0.07, WH = 2.6;
           const ROWS = [2.2, 5.8, 9.4];
+          /* b1188 (الإدارة): كل شباك بدرجة مختلفة ١٠–١٥٪ (نمط ثابت، مش بيتغير كل فريم) —
+             الشبكة الموحّدة كانت بتتقري مطبوعة. صفر مثلثات: لون رؤوس بس. */
+          const TONE = [1.0, 0.84, 1.14, 0.90, 1.08, 0.86, 1.16, 0.94, 1.02];
+          let wi = 0;
+          const C3 = [], C2 = [];
           for (const ry of ROWS) {
             const y0 = ry / 12 - 0.5, y1 = (ry + WH) / 12 - 0.5;
             for (const cx3 of COLS) {
+              const tv = TONE[(wi++) % TONE.length];
+              C2.push(tv, tv, tv, 1);
               const x0 = cx3 - CW / 2, x1 = cx3 + CW / 2;
               /* b1181: شباك بصندوق رفيع (وش + ٤ جوانب) مش مستطيل مسطح — المستطيل
                  المسطح كان بيختفى جوه وش الحيطة. */
               const z0 = 0.45, z1 = 0.65;
               const fq = (a, b, c4, d, n) => {
                 const bs = P2.length / 3;
-                for (const v3 of [a, b, c4, d]) { P2.push(v3[0], v3[1], v3[2]); N2.push(n[0], n[1], n[2]); }
+                for (const v3 of [a, b, c4, d]) { P2.push(v3[0], v3[1], v3[2]); N2.push(n[0], n[1], n[2]); C3.push(C2[C2.length - 4], C2[C2.length - 3], C2[C2.length - 2], 1); }
                 I2.push(bs, bs + 1, bs + 2, bs, bs + 2, bs + 3);
               };
               fq([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
@@ -308,10 +315,11 @@ export function installCityAssets(scene, root, opts) {
               fq([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[0,1,0]);
             }
           }
-          const vd2 = new VertexData(); vd2.positions = P2; vd2.normals = N2; vd2.indices = I2;
+          const vd2 = new VertexData(); vd2.positions = P2; vd2.normals = N2; vd2.indices = I2; vd2.colors = C3;
           vd2.applyToMesh(win, false);
+          win.useVertexColors = true;
           const bm2 = new StandardMaterial('facadeFillWindowMat', scene);
-          bm2.diffuseColor = new Color3(0.17, 0.21, 0.26);
+          bm2.diffuseColor = new Color3(0.19, 0.23, 0.29);
           bm2.emissiveColor = new Color3(0.10, 0.12, 0.15);
           bm2.specularColor = new Color3(0.35, 0.35, 0.35);
           /* b1183 (الإدارة): اللفّة نفسها هى المشكلة، مش الـwinding — بنقفل الـculling

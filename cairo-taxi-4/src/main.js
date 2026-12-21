@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1186';
+const BUILD = 'b1188';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4065,6 +4065,22 @@ function applyPerfLevel(n) {
       const out = {};
       try { world.forEachCollider((c) => { const n = colliderNames.get(c.handle) || 'unlabelled'; out[n] = (out[n] || 0) + 1; }); } catch (e) {}
       return out;
+    };
+  } catch (e) {}
+  /* b1187 (QA): قوائم الكيرب والبلوكات كاملة — لحساب الفوهات المسدودة. */
+  try {
+    window.__ct4KerbsRaw = () => {
+      const kerbs = [], blocks = [];
+      try {
+        world.forEachCollider((c) => {
+          const nm = colliderNames.get(c.handle) || '';
+          const sh = c.shape; if (!sh || !sh.halfExtents) return;
+          const he = sh.halfExtents, t = c.translation();
+          if (nm === 'kerb') kerbs.push({ x: +t.x.toFixed(2), z: +t.z.toFixed(2), hx: +he.x.toFixed(2), hz: +he.z.toFixed(2) });
+          else if (nm === 'city block') blocks.push({ x: +t.x.toFixed(2), z: +t.z.toFixed(2), hx: +he.x.toFixed(2), hz: +he.z.toFixed(2) });
+        });
+      } catch (e) {}
+      return { kerbs, blocks };
     };
   } catch (e) {}
   /* b1162: كام كيرب على رصيف أضيق من طول العربية (٤٫١٦م)؟ */
