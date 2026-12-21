@@ -7,6 +7,9 @@ for (const s of (DATA && DATA.strings) || []) {
   const ar = (s.ar || '').trim();
   const en = (s.en || '').trim();
   if (!ar || !en || en.toUpperCase() === 'SKIP') continue;
+  /* b1132 (الإدارة): كومنت كود دخل جدول النصوص كأنه نص للاعب (s0578). الفلتر هنا بيمنع
+     أى مدخل بيبدأ بـ/* أو // من إنه يبقى مفتاح ترجمة، حتى لو المولّد رجّعه تانى. */
+  if (/^(\/\*|\/\/)/.test(ar)) continue;
   if (!MAP.has(ar)) MAP.set(ar, en);
 }
 
@@ -90,7 +93,23 @@ export const num = (n, where = 'menu') => {
 // من غير حروف عزل (U+2066/2069): بعض الخطوط بترسمها كعلامة «،» وسط النص.
 // الترتيب بيتظبط في الـHTML بـ<bdi dir="ltr"> حوالين المبلغ.
 export const money = (n, where = 'menu') => num(n, where) + (isEn() ? ' EGP' : ' ج.م');
-export const t = (ar) => (lang === 'en' ? (MAP.get(String(ar).trim()) || ar) : ar);
+/* b1132 (الإدارة): `t()` كانت بترجّع العربي فى صمت لما المفتاح ناقص، فالوضع الإنجليزى
+   بيتكسر من غير ما حد يعرف. دلوقتى: فى وضع التطوير/الفحص بيطبع تحذير بالمفتاح الناقص
+   (مرة واحدة لكل مفتاح)، والمفاتيح بتتجمّع فى __ct4MissingEn() عشان تتنضف دفعة واحدة. */
+const MISSING_EN = new Set();
+const WARN_MISSING = (() => { try { return (typeof __CT4_QA_BUILD__ !== 'undefined' && __CT4_QA_BUILD__) || /(?:^|[?&])(qa|dev)=1/.test(location.search); } catch (e) { return false; } })();
+try { globalThis.__ct4MissingEn = () => Array.from(MISSING_EN); } catch (e) {}
+export const t = (ar) => {
+  if (lang !== 'en') return ar;
+  const k = String(ar).trim();
+  const hit = MAP.get(k);
+  if (hit) return hit;
+  if (k && !MISSING_EN.has(k)) {
+    MISSING_EN.add(k);
+    if (WARN_MISSING) { try { console.warn('[i18n] missing EN key:', k.slice(0, 90)); } catch (e) {} }
+  }
+  return ar;
+};
 // ترجمة أي جملة مركّبة: بنقسّمها على الفواصل ونترجم الأجزاء المعروفة
 export function tLine(str) {
   if (lang !== 'en' || !str) return str;
