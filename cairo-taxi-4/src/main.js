@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1172';
+const BUILD = 'b1180';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1125,12 +1125,14 @@ async function boot() {
     islands: [{ x0: SQUARE.cx - 23, x1: SQUARE.cx + 23, z0: SQUARE.cz - 14, z1: SQUARE.cz + 14 }] });
   rescue = createRescue({ taxi, hud, snapCamera, isPaused, isCountdown: () => !!(race && race.state && race.state() === 'count'), onKerbSpin: (on) => { if (audio && audio.setSpin) audio.setSpin(on); },
     /* b1127 (الإدارة): «بتبص على حيطة» — رسالة قصيرة + سهم ناحية الطريق المفتوح. */
-    onWallPress: (dir) => {
+    onWallPress: (dir, stuck) => {
       try {
         if (typeof dir === 'number' && isFinite(dir) && hud && hud.setWallArrow) hud.setWallArrow(dir, 3.5);
+        /* b1177 (الإدارة/مينا): «ارجع لورا» اتشالت — الرجوع ساعات مابيعملش حاجة، والتعليمات
+           الغلط أسوأ من مفيش. الرسالة بقت بتقول المخرج اللى بيشتغل دايمًا: استعادة من القائمة. */
         if (hud && hud.toast) hud.toast(isEn()
-          ? 'You are facing a wall — reverse (▼) and go around the block'
-          : 'إنت باصص على حيطة — ارجع لورا (▼) ولف حوالين البلوك', 3800, 'warn', 'wall');
+          ? 'Stuck? Recover the car from the menu (\u2630)'
+          : 'محشور؟ استعادة العربية من القائمة (\u2630)', 3800, 'warn', 'wall');
       } catch (e) {}
     }, onReset: (kind) => { if (race && race.noteReset) race.noteReset(kind); }, blocks: city.BLOCKS.filter(b => !b.skip), inFare: () => !!(jobs && jobs.state && jobs.state().state === 'drop'), inTrip: () => { try { const st = jobs && jobs.state ? jobs.state().state : ''; return st === 'pickup' || st === 'drop' || st === 'chase'; } catch (e) { return false; } }, phase: () => { try { return jobs.state().state; } catch (e) { return null; } }, isRace: () => !!(race && race.state && race.state() !== 'idle'), clearance: (x, z) => clearanceAt(x, z), goal: (position) => { try { if (race?.state() === 'run') return race.guideToGate(position); return jobs && jobs.goal ? jobs.goal() : null; } catch (e) { return null; } } });
   turbo = createTurbo({ taxi, hud });
@@ -2933,7 +2935,7 @@ function setQuality(k) {
 
 /* b822 (الإدارة): كاشف تعليق — الغاز مفتوح والعربية صفر ٣ ثواني → ترجع ورا نصف متر
    لوحدها بدل ما اللاعب يفضل محبوس في كورنر. */
-let stuckT = 0, stuckLastAt = 0;
+let stuckT = 0, stuckLastAt = 0, nudgePrevAt = -1e9;
 function stuckWatch(dt, inp) {
   try {
     /* b867 (مينا): الشرط كان بيقرا input.gas/input.throttle — والحقول دي مش موجودة في
@@ -2991,7 +2993,13 @@ function stuckWatch(dt, inp) {
     if (taxi.syncVisual) taxi.syncVisual();
     /* b850 (مينا): «اتنقلت ورا شوية عشان تطلع من الزاوية» جملة مش مفهومة. بقى أمر واضح
        بالمتر والاتجاه. */
-    if (hud && hud.toast) hud.toast('رجّعتك نص متر — دوس بنزين وكمّل', 1800, 'warn', 'stuck');
+    /* b1177: لو النزحة اتعادت خلال ١٢ ثانية، معناها إن الرجوع نص متر مش مخرج —
+       الرسالة بتبقى المخرج اللى بيشتغل: استعادة العربية من القائمة. */
+    const repeatNudge = (nowMs - nudgePrevAt) < 12000;
+    nudgePrevAt = nowMs;
+    if (hud && hud.toast) hud.toast(repeatNudge
+      ? (isEn() ? 'Stuck? Recover the car from the menu (\u2630)' : 'محشور؟ استعادة العربية من القائمة (\u2630)')
+      : 'رجّعتك نص متر — دوس بنزين وكمّل', 1800, 'warn', 'stuck');
   } catch (e) {}
 }
 

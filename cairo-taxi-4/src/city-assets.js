@@ -218,7 +218,7 @@ export function installCityAssets(scene, root, opts) {
     let missing = 0, stillEmpty = 0;
     let FILL_ON = true;
     try { FILL_ON = new URLSearchParams(location.search).get('facadefill') !== '0'; } catch (e) {}
-    const wallMats = [];
+    const wallMats = [], wallYaw = [], wallLen = [];
     for (let s = 0; FILL_ON && s < slots.length; s++) {
       if (slotPlaced[s] > 0) continue;
       const sl = slots[s];
@@ -231,9 +231,11 @@ export function installCityAssets(scene, root, opts) {
       const mtx = Matrix.Compose(
         new Vector3(len, 12, 1.0),
         Quaternion.RotationYawPitchRoll(yaw, 0, 0),
-        new Vector3(cx - sl.nx * 0.5, 6, cz - sl.nz * 0.5)
+        new Vector3(cx - sl.nx * 1.0, 6, cz - sl.nz * 1.0)
       );
       wallMats.push(mtx);
+      wallYaw.push(yaw);
+      wallLen.push(len);
       if (wallMats.length === 1) stillEmpty = 0;
     }
     try {
@@ -257,11 +259,65 @@ export function installCityAssets(scene, root, opts) {
         const vd = new VertexData(); vd.positions = P; vd.normals = N; vd.indices = I;
         vd.applyToMesh(wm, false);
         const mat = new StandardMaterial('facadeFillMat', scene);
-        mat.diffuseColor = new Color3(0.72, 0.66, 0.58);
+        mat.diffuseColor = new Color3(1, 1, 1);
         mat.specularColor = new Color3(0.04, 0.04, 0.04);
-        mat.emissiveColor = new Color3(0.16, 0.14, 0.12);
+        mat.emissiveColor = new Color3(0.12, 0.11, 0.10);
         wm.material = mat;
+        wm.useVertexColors = true;
         thinInstances(scene, root, wm, wallMats, 'facadeFillWall');
+        /* b1173: تلوين لكل حانة + شريطين شبابيك — التمن ١٦ مثلث للحانة فوق الـ١٢.
+           b1174: الشريط الأول كان بمقاس مطلق (٠٫٩٨م×٠٫٤٢م) وبـyaw معكوس، فماكانش بيتشاف.
+           دلوقتي المقاس نسبى لطول الحانة والـyaw متخزّن وقت البناء. */
+        try {
+          const cols = new Float32Array(wallMats.length * 4);
+          const tones = [[0.82,0.75,0.63],[0.60,0.56,0.50],[0.74,0.61,0.47],[0.52,0.50,0.48],[0.68,0.66,0.60],[0.63,0.49,0.41]];
+          for (let i = 0; i < wallMats.length; i++) {
+            const t = tones[i % tones.length];
+            cols[i*4] = t[0]; cols[i*4+1] = t[1]; cols[i*4+2] = t[2]; cols[i*4+3] = 1;
+          }
+          wm.thinInstanceSetBuffer('color', cols, 4, true);
+        } catch (e) {}
+        try {
+          const band = new Mesh('facadeFillBands', scene);
+          const P2 = [], N2 = [], I2 = [];
+          /* هندسة محلية فى مكعب الوحدة: x و z من -0.5 لـ0.5، و y من -0.5 لـ0.5.
+             الـinstance بيضرب x فى طول الحانة و y فى ١٢م و z فى سمك الشريط. */
+          const box = (y0, y1) => {
+            const faces = [
+              [[-0.5,y0, 0.5],[ 0.5,y0, 0.5],[ 0.5,y1, 0.5],[-0.5,y1, 0.5],[0,0,1]],
+              [[ 0.5,y0,-0.5],[-0.5,y0,-0.5],[-0.5,y1,-0.5],[ 0.5,y1,-0.5],[0,0,-1]],
+              [[-0.5,y0,-0.5],[-0.5,y0, 0.5],[-0.5,y1, 0.5],[-0.5,y1,-0.5],[-1,0,0]],
+              [[ 0.5,y0, 0.5],[ 0.5,y0,-0.5],[ 0.5,y1,-0.5],[ 0.5,y1, 0.5],[1,0,0]],
+            ];
+            for (const f of faces) {
+              const n = f[4], base = P2.length / 3;
+              for (let k = 0; k < 4; k++) { P2.push(f[k][0], f[k][1], f[k][2]); N2.push(n[0], n[1], n[2]); }
+              I2.push(base, base+1, base+2, base, base+2, base+3);
+            }
+          };
+          /* b1180: أربع أدوار شبابيك ٠٫٨م كل واحد (٢٫٢ · ٤٫٦ · ٧٫٠ · ٩٫٤م) —
+             الشريطين السميكين كانوا بيقروا كراية مش مبنى. ٣٢ مثلث للحانة. */
+          for (const y0 of [2.2, 4.6, 7.0, 9.4]) box(y0 / 12 - 0.5, (y0 + 0.8) / 12 - 0.5);
+          const vd2 = new VertexData(); vd2.positions = P2; vd2.normals = N2; vd2.indices = I2;
+          vd2.applyToMesh(band, false);
+          const bm2 = new StandardMaterial('facadeFillBandMat', scene);
+          bm2.diffuseColor = new Color3(0.16, 0.20, 0.25);
+          bm2.emissiveColor = new Color3(0.09, 0.11, 0.14);
+          bm2.specularColor = new Color3(0.25, 0.25, 0.25);
+          band.material = bm2;
+          const bandMats = wallMats.map((M, i) => {
+            const L = wallLen[i], yw = wallYaw[i];
+            const nx = Math.sin(yw), nz = Math.cos(yw);
+            const cx2 = M.m[12], cz2 = M.m[14];
+            return Matrix.Compose(
+              new Vector3(L * 0.995, 12, 1.12),
+              Quaternion.RotationYawPitchRoll(yw, 0, 0),
+              new Vector3(cx2 + nx * 0.35, 6, cz2 + nz * 0.35)
+            );
+          });
+          thinInstances(scene, root, band, bandMats, 'facadeFillBands');
+          try { window.__ct4FacadeWall = wm; window.__ct4FacadeBands = band; } catch (e) {}
+        } catch (e) {}
       }
     } catch (e) {}
     try { window.__ct4FacadeMissing = stillEmpty; } catch (e) {}

@@ -33,7 +33,7 @@ export function createRescue(opts) {
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
   /* b1127 (الإدارة): «بتبص على حيطة» — إرشاد مش فيزيا: غاز مضغوط ٣ ث والسرعة صفر. */
-  let wallT = 0, wallAt = -1e9;
+  let wallT = 0, wallAt = -1e9, wallHits = 0, revT = 0, revDisp = 0, revRef = null;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
@@ -396,7 +396,15 @@ export function createRescue(opts) {
     if (gasOn && sp < 0.35) kerbT += dt; else kerbT = 0;
     /* b1127 (الإدارة): العربية بتبص على حيطة (نقطة التقاط جوه البلوك) — اللاعب بيدوس
        غاز والعربية مش بتتحرك. ده إرشاد: رسالة قصيرة + سهم ناحية الطريق المفتوح. */
-    if (gasOn && sp < 0.35) wallT += dt; else wallT = Math.max(0, wallT - dt * 2);
+    if (gasOn && sp < 0.35) wallT += dt; else { wallT = Math.max(0, wallT - dt * 2); if (sp >= 0.35) wallHits = 0; }
+    /* b1175 (الإدارة/مينا): «ارجع لورا» كانت بتتقال حتى لما الرجوع نفسه مش بيعمل حاجة —
+       تعليمات غلط أسوأ من مفيش تعليمات. بنقيس الرجوع فعليًا: عدّاد بيتشغّل والعربية
+       بترجع وواقفة، ولو مسافة الرجوع < ٠٫٦م يبقى الرجوع مش مخرج ⇒ رسالة الاستعادة. */
+    const revOn = !!(inp && inp.brake > 0.05);
+    if (revOn && sp < 0.6) {
+      if (!revRef) revRef = { x: p.x, z: p.z };
+      revT += dt; revDisp = Math.hypot(p.x - revRef.x, p.z - revRef.z);
+    } else if (revT > 0) { revT = 0; revDisp = 0; revRef = null; }
     if (wallT >= 3) {
       const _now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       if (_now - wallAt > 8000) {
@@ -409,7 +417,12 @@ export function createRescue(opts) {
           const b = blockAt(p.x + fx * 4, p.z + fz * 4, 1.2) || blockAt(p.x, p.z, 7);
           if (b) wdir = Math.atan2(p.x - (b.x0 + b.x1) / 2, p.z - (b.z0 + b.z1) / 2);
         } catch (e) {}
-        if (opts.onWallPress) { try { opts.onWallPress(wdir); } catch (e) {} }
+        /* b1175: أول مرة «ارجع لورا» (نصيحة لسه ما اتجربتش). تانى مرة — أو لو اللاعب
+           جرّب الرجوع فعلًا ومتحركش — «محشور؟ استعادة العربية من القائمة». */
+        const revDead = revT > 0.8 && revDisp < 0.6;
+        const stuckMsg = revDead || wallHits >= 1;
+        wallHits++;
+        if (opts.onWallPress) { try { opts.onWallPress(wdir, stuckMsg); } catch (e) {} }
       }
     }
     const kerbNow = kerbT > KERB_TIME;
