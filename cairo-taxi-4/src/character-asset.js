@@ -36,7 +36,7 @@ export function humanActor(scene, opts) {
   const root = new TransformNode('humanActor'+(++id),scene);
   root.setEnabled(false);
   let ready=false, current=null, groups=[], outfit=null, request='idle', enabled=false;
-  let style=id%6, toneEpoch=0;
+  let style=id%18, toneEpoch=0;
   function play(name, speed=1){
     request=name; if(!ready || !enabled)return;
     const next=groups.find(g=>g.name.endsWith(':'+name)) || groups.find(g=>g.name.endsWith(':idle'));
@@ -49,7 +49,7 @@ export function humanActor(scene, opts) {
     if(on)play(request);else if(current){current.stop();current=null;}
   }
   function tone(i){
-    style=(i>>>0)%6;
+    style=(i>>>0)%18;
     if(!outfit)return;
     const epoch=++toneEpoch,t=outfitTexture(scene,style);
     const apply=()=>{if(toneEpoch===epoch)outfit.albedoTexture=t;};
