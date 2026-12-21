@@ -545,6 +545,11 @@ export function buildCity(scene, q, opts = {}) {
 
   // ---------- خطوط الطريق ----------
   const dashes = [];
+  /* b1117 (الإدارة/فريق المدينة ٢): **معابر المشاة بقت مادة مسطّحة لوحدها.**
+     كانت بتترسم بـ`lineMat` — تكستشر دهان طريق (شريط فى النص بحواف شفافة، ALPHATEST)
+     وكل quad بياخد UV من ٠ لـ١. فشريط ٠٫٦ م × ١٨–٢٠ م كان بياخد التكستشر مرة واحدة
+     ويتمطّط ويطلع بالشكل البنى اللى فى اللقطات. المادة المسطّحة بتشيل التمطيط خالص. */
+  const zebras = [];
   for (let i = 0; i < 11; i++) {
     const x = gx(i), w = wNS(i);
     for (let z = -GRID.edge + 6; z < GRID.edge - 6; z += 9) {
@@ -591,7 +596,7 @@ export function buildCity(scene, q, opts = {}) {
           const ez = cz + sgn * (wew / 2 + 0.8);
           if (Math.abs(ez + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              dashes.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.0125 });
+              zebras.push({ x: cx, z: ez + sgn * (CD / 2 + k * (CD + CG)), w: wns - 1.8, d: CD, y: 0.0125 });
             }
             dashes.push({ x: cx, z: ez + sgn * (band + 0.9), w: wns - 1.4, d: 0.4, y: 0.0125 });
           }
@@ -599,7 +604,7 @@ export function buildCity(scene, q, opts = {}) {
           const ex = cx + sgn * (wns / 2 + 0.8);
           if (Math.abs(ex + sgn * band) < GRID.edge - 2) {
             for (let k = 0; k < CN; k++) {
-              dashes.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.0125 });
+              zebras.push({ x: ex + sgn * (CD / 2 + k * (CD + CG)), z: cz, w: CD, d: wew - 1.8, y: 0.0125 });
             }
             dashes.push({ x: ex + sgn * (band + 0.9), z: cz, w: 0.4, d: wew - 1.4, y: 0.0125 });
           }
@@ -654,6 +659,18 @@ export function buildCity(scene, q, opts = {}) {
   for (const dash of dashes) dash.y += (dash.y > 0.05 ? 0.010 : 0.005);
   const marks = floorMesh('marks', dashes, lineMat, scene, root);
   marks.receiveShadows = false;
+  /* b1117: المعابر — مادة مسطّحة بدون تكستشر، draw call واحد للمدينة كلها. */
+  if (zebras.length) {
+    for (const zb of zebras) zb.y += (zb.y > 0.05 ? 0.010 : 0.005);
+    const zebraMat = new StandardMaterial('zebraMat', scene);
+    zebraMat.diffuseColor = new Color3(0.90, 0.89, 0.84);
+    zebraMat.emissiveColor = new Color3(0.18, 0.18, 0.17);
+    zebraMat.specularColor = new Color3(0, 0, 0);
+    zebraMat.backFaceCulling = false;
+    zebraMat.zOffset = -2;
+    const zebraMesh = floorMesh('zebra', zebras, zebraMat, scene, root);
+    zebraMesh.receiveShadows = false;
+  }
 
   // ---------- الأرصفة (instancing) ----------
   const sidewalkRects=[],curbRects=[];
