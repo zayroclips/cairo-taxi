@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1219';
+const BUILD = 'b1221';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -816,7 +816,12 @@ async function boot() {
        الجسم. الوشوش مكانها بالحرف، والعربية بتتزحلق حوالين الرُكن بدل ما تشبك.
        ?roundcorners=0 يرجّع الحاد للمقارنة. */
     try {
-      const ROUND = (() => { try { return new URLSearchParams(location.search).get('roundcorners') !== '0'; } catch (e) { return true; } })();
+      /* b1221: **الافتراضى رجع حاد.** القياس A/B على نفس المكان: بالأسطوانات
+         (٠٫٤ م بارزة من الرُكن) العربية وقفت عند (−١٤٫٦,−١٨٫٢) صفر كم/س والمحرك
+         ٨١٩١ نيوتن، والتلامس اسمه `city corner` بنورمال (٠٫٢٦, ٠, −٠٫٩٦) — يعنى
+         **الأسطوانة نفسها بقت الحاجز**. من غيرها: ١٨٫٢ متر و١٤ كم/س من غير وقفة.
+         فالتدوير بقى **اختيارى** `?roundcorners=1` ومش افتراضى. */
+      const ROUND = (() => { try { return new URLSearchParams(location.search).get('roundcorners') === '1'; } catch (e) { return false; } })();
       if (ROUND) {
         const R = 0.4, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
         for (const [px, pz] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) {
@@ -2159,6 +2164,29 @@ async function boot() {
       heading: () => { const r = taxi.body.rotation(); const yaw = Math.atan2(2 * (r.w * r.y + r.x * r.z), 1 - 2 * (r.y * r.y + r.z * r.z)); return yaw; },
       velRaw: () => { const v = taxi.body.linvel(); return { x: v.x, z: v.z }; },
       wheelContact: () => [0, 1, 2, 3].map((i) => !!taxi.vc.wheelIsInContact(i)),
+      /* b1220 (الإدارة): أزواج التلامس الفعلية — أى كوليدر لامس العربية دلوقتى وبأى
+         عمق، مع اسمه. ده اللى بيقول مين ماسك العربية لما تبقى واقفة على أرض مستوية
+         والعجل شايل والغاز مفتوح. */
+      contacts: () => { try {
+        if (!qaActive() || !taxi || !taxi.collider || !world) return null;
+        const rows = [];
+        world.contactPairsWith(taxi.collider, (other) => {
+          try {
+            if (!other || other.handle === taxi.collider.handle) return;
+            const nm = colliderNames.get(other.handle) || ('?' + (other.shape ? other.shape.type : ''));
+            let depth = 0, nrm = null, cnt = 0;
+            world.contactPair(taxi.collider, other, (m) => {
+              try {
+                const nn = m.normal(); nrm = [+(+nn.x).toFixed(2), +(+nn.y).toFixed(2), +(+nn.z).toFixed(2)];
+                cnt = m.numContacts();
+                for (let i = 0; i < cnt; i++) { let d = 0; try { d = m.contactDist(i); } catch (e) {} if (d < depth) depth = d; }
+              } catch (e) {}
+            });
+            rows.push({ name: nm, depth: +depth.toFixed(3), n: nrm, contacts: cnt });
+          } catch (e) {}
+        });
+        return { engine: Math.round(taxi.lastEngine || 0), speed: +(taxi.speed || 0).toFixed(2), rows };
+      } catch (e) { return null; } },
       /* b1197 (تشخيص): انزلاق العجل — سرعة سطح العجل مقابل سرعة الجسم. */
       slip: () => {
         const r = [0,1,2,3].map((i) => { try { return taxi.vc.wheelRotation(i) || 0; } catch (e) { return 0; } });
