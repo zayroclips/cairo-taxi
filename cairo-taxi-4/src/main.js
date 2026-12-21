@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1223';
+const BUILD = 'b1224';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4490,6 +4490,10 @@ try { if (window.__ct4) window.__ct4.perfReport = () => PERFQ.report(); } catch 
    للمستخدم صراحة بدل ما يفتكر إن اللعبة بايظة — ومرة واحدة في الجلسة. */
 setTimeout(() => {
   try {
+    /* b1224 (الإدارة): **الشريط ده ممنوع يظهر للاعب.** «اللعبة بطيئة» إعلان ضد اللعبة
+       على منصة زى كريزى جيم — بيقراها كإن اللعبة مش شغالة. بقى للتطوير بس على
+       localhost/127.0.0.1. */
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return;
     const gl = String(glRendererFull() || '');
     if (!/swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(gl)) return;
     try { if (sessionStorage.getItem('ct4.swwarn') === '1') return; sessionStorage.setItem('ct4.swwarn', '1'); } catch (e) {}
