@@ -502,7 +502,10 @@ export class Taxi {
          بدل ما تلزق. احتكاك العجل (الجر) بيتحسب في vehicle controller مش من الرقم ده. */
       .setMass(1250).setFriction(0.12).setRestitution(0.0)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-      .setTranslation(0, -0.26, 0);
+      /* b1230 (تشخيص): قاع صندوق الشاسيه كان عند −0.68 والعجل بيلمس عند −0.50 ⇒
+         البطن بتحك فى الأسفلت أول ما التعليق ينضغط تحت الغاز، والعجل بيطلع من الأرض
+         والعربية بتلف لوحدها. رفعناه لـ−0.06 (قاع −0.48، فوق العجل بـ٢ سم). */
+      .setTranslation(0, -0.06, 0);
     this.collider = world.createCollider(colDesc, this.body);
 
     this.vc = world.createVehicleController(this.body);
