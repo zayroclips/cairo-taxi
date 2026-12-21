@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1164';
+const BUILD = 'b1165';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4332,11 +4332,9 @@ setTimeout(() => {
     try { if (sessionStorage.getItem('ct4.swwarn') === '1') return; sessionStorage.setItem('ct4.swwarn', '1'); } catch (e) {}
     const d = document.createElement('div');
     d.id = 'ct4sw';
-    d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99998;max-width:92vw;background:#1b1f2a;color:#fff;border:1px solid #ffb300;border-radius:10px;padding:12px 34px 12px 14px;font:13px/1.5 system-ui,sans-serif;direction:rtl;text-align:right;box-shadow:0 6px 24px rgba(0,0,0,.45)';
-    d.innerHTML = '<div style="font-weight:700;color:#ffb300;margin-bottom:6px">اللعبة شغالة من غير تسريع رسومات</div>'
-      + '<div>المتصفح بيرسم على المعالج مش على كارت الشاشة، فاللعبة هتبقى بطيئة جدًا مهما حسّناها.</div>'
-      + '<div style="opacity:.85;margin-top:6px;direction:ltr;text-align:left">Enable hardware acceleration: Chrome Settings &rarr; System &rarr; Use graphics acceleration when available, then restart the browser.</div>'
-      + '<div style="opacity:.55;margin-top:6px;font-size:11px;direction:ltr;text-align:left">gl: ' + gl + '</div>'
+    /* b1165 (الإدارة): البوكس كان بيغطى تلث الشاشة فوق النص — بقى شريط رفيع فوق. */
+    d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99998;background:#1b1f2a;color:#fff;border-bottom:1px solid #ffb300;padding:5px 30px 5px 10px;font:11px/1.35 system-ui,sans-serif;direction:rtl;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    d.innerHTML = '<span style="font-weight:700;color:#ffb300">من غير تسريع رسومات</span> · المتصفح بيرسم على المعالج فاللعبة بطيئة · فعّل Hardware acceleration من إعدادات كروم'
       + '<button id="ct4swx" style="position:absolute;left:8px;top:4px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;line-height:1">&times;</button>';
     (document.body || document.documentElement).appendChild(d);
     const x = document.getElementById('ct4swx');

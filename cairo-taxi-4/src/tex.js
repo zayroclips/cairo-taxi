@@ -614,8 +614,9 @@ export function streetPavementTex(scene, curb = false) {
   const w=128,h=curb?16:128;
   const t=new DynamicTexture(curb?'curbPaint':'sidewalkPavers',{width:w,height:h},scene,true);
   const g=t.getContext();g.fillStyle='#665c57';g.fillRect(0,0,w,h);
-  // b329: كيرب قاهري — أزرق/أبيض (كان أسود/أصفر = أوروبي)
-  if(curb){g.fillStyle='#1f4f96';g.fillRect(0,0,64,h);g.fillStyle='#dfe3e8';g.fillRect(64,0,64,h);}
+  /* b1165 (الإدارة): الشريط الأزرق/الأبيض (b329) طلع شكل حلبة سباق مش شارع قاهرة —
+     أول حاجة بتشد العين وبتقول «لعبة كارتون». رصيف القاهرة أسمنت سادة. */
+  if(curb){g.fillStyle='#8b867f';g.fillRect(0,0,w,h);g.fillStyle='#807b74';g.fillRect(0,0,w,3);g.fillStyle='#948f88';g.fillRect(0,h-3,w,3);}
   else for(let y=0;y<8;y++) for(let x=-1;x<8;x++){
     // بلاط رمادي مكسر زي أرصفة القاهرة (كان أحمر/بني = أوروبي)
     const colors=['#9b9892','#8d8a85','#a6a39d','#84817c'];
