@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1152" lang="ar" dir="rtl">
+<html data-build="b1153" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -1107,7 +1107,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1152';
+  var B = 'b1153';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1137,6 +1137,7 @@ function ct4Load() {
     if (started) return;
     started = true;
     var src = bundleSrc();
+    var injectTries = 0;   // b1127: عدّاد محاولات حقن الباندل (إعادة تلقائية)
     var bar = document.getElementById('bar'), msg = document.getElementById('bmsg');
     function paint(pct, text) {
       /* b575 (مينا): الشريط كان بيوصل 100٪ أول ما الباندل يخلص وبعدها يرجع 30٪ — قفزة
@@ -1155,7 +1156,19 @@ function ct4Load() {
       s.onload = function () { if (blobSrc) URL.revokeObjectURL(blobSrc); };
       s.onerror = function () {
         if (blobSrc) { URL.revokeObjectURL(blobSrc); inject(); return; }
-        ct4Recover(L('الباندل مش اتحمّل. جرّب إعادة المحاولة.', 'The bundle failed to load. Try again.'));
+        /* b1127 (الإدارة): فشل تحميل <script> واحد كان بيوقف اللعبة على الشريط من غير
+           إعادة محاولة. بقى: ٣ محاولات تلقائية بانتظار متزايد (١/٣/٧ ث)، وبعدها رسالة
+           صريحة إن التحميل فشل — مش شاشة ميتة. */
+        injectTries++;
+        if (injectTries <= 3) {
+          var waitMs = [1000, 3000, 7000][injectTries - 1] || 7000;
+          try { window.ct4BootPhase && window.ct4BootPhase('bundle-retry', { attempt: injectTries }); } catch (e) {}
+          if (msg) msg.textContent = L('النت بطيء — بنعيد المحاولة… (' + injectTries + '/٣)', 'Slow connection — retrying… (' + injectTries + '/3)');
+          setTimeout(function () { inject(); }, waitMs);
+          return;
+        }
+        ct4Recover(L('التحميل فشل — جرّب تاني. لو المشكلة مستمرة اقفل الصفحة وافتحها من جديد.',
+          'Loading failed — try again. If it keeps failing, close the page and reopen it.'));
       };
       (document.body || document.documentElement).appendChild(s);
       /* b989 (الإدارة): الحارس كان بيعد ٨ ثواني من **أول تحميل الصفحة**، والـwasm لوحده
@@ -1176,9 +1189,15 @@ function ct4Load() {
               return;
             }
             if (bootLog.phase !== lastPhase) { lastPhase = bootLog.phase; lastAt = Date.now(); }
-            if (Date.now() - lastAt < 20000) return;
+            /* b1127 (الإدارة): كان هنا `if (window.__ct4 || __ct4MenuReady) return;` —
+               يعنى أول ما الباندل يشتغل الحارس بيسكت، وأى تعليق بعده (تحميل المدينة،
+               الـWebGL، كارت البداية) بيسيب اللاعب على شاشة ميتة بلا رسالة.
+               بقى بيفضل شغال لحد __ct4Ready، ومهلته أطول بعد ما الباندل يشتغل. */
+            var started = !!(window.__ct4 || window.__ct4MenuReady);
+            var limitMs = started ? 45000 : 20000;
+            if (Date.now() - lastAt < limitMs) return;
             clearInterval(tick);
-            if (window.__ct4 || window.__ct4MenuReady) return;
+            if (window.__ct4Ready) return;
             if (bootLog.phase === 'bundle-failed') return;
             window.ct4BootPhase && window.ct4BootPhase('boot-timeout', { src: src });
             showRetry('اللعبة واخدة وقت أطول من المتوقع · الإصدار ' + B + ' — جرّب تاني · The game is taking longer than expected (' + B + ')');
@@ -1188,7 +1207,7 @@ function ct4Load() {
     }
     /* b914: المقارنة بقت بحجم الباندل اللي بينزل فعلًا. قبل كده باندل اللوبي
        (138 كيلو) كان بيتقارن بحجم المدينة (2.9 ميجا) فبيطلع «ناقص» ويعيد ويعفشل. */
-    var bundleSizes = { normal: 3126545, qa: 3256109, menu: 154374 };
+    var bundleSizes = { normal: 3126654, qa: 3256218, menu: 154374 };
     var total = src.indexOf('.qa.') !== -1 ? bundleSizes.qa : (src.indexOf('menu.') === 0 ? bundleSizes.menu : bundleSizes.normal);
     if (!window.fetch || !window.ReadableStream || !window.Blob) { inject(); return; }
     if (!window.AbortController) { inject(); return; }
@@ -1241,14 +1260,17 @@ function ct4Load() {
         record.error = idle ? 'idle' : (retryable ? 'interrupted' : 'request-error');
         /* b548 (المالك): ٣ محاولات بفاصل قصير قبل ما نقول إن التحميل فشل —
            الخادم بيرجّع 503 لحظي وبعدها 200، والمستخدم مكانش بيشوف غير شاشة فاضية. */
-        if (attempt < 2 && (idle || retryable)) {
-          paint(0, L('بنعيد تحميل اللعبة…', 'Retrying the game download…'));
+        /* b1127 (الإدارة): كانت ٣ محاولات بفاصل ٠٫٦ و١٫٢ ث — قصير أوى على نت بيفصل
+           لحظة. بقى ٤ محاولات بانتظار متزايد ١/٣/٧ ث، والرسالة الأخيرة صريحة. */
+        if (attempt < 3 && (idle || retryable)) {
+          paint(0, L('بنعيد تحميل اللعبة… (' + (attempt + 1) + '/٣)', 'Retrying the game download… (' + (attempt + 1) + '/3)'));
           var next = attempt + 1;
-          setTimeout(function () { download(next); }, 600 + attempt * 600);
+          setTimeout(function () { download(next); }, [1000, 3000, 7000][attempt] || 7000);
           return;
         }
         window.ct4BootPhase('bundle-failed', { reason:record.error });
-        showRetry('تحميل اللعبة ما كملش — جرّب تاني · The game did not load — try again');
+        showRetry(L('تحميل اللعبة فشل — جرّب تاني. لو المشكلة مستمرة اقفل الصفحة وافتحها من جديد.',
+          'The game failed to load — try again. If it keeps failing, close the page and reopen it.'));
       } finally { clearTimeout(watchdog); }
     }
     download(0);

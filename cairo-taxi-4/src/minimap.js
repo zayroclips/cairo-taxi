@@ -200,10 +200,15 @@ export function createMinimap(opts) {
       closeX.style.left = Math.min(window.innerWidth - 56, left + s - 54) + 'px';
       legendFoot.appendChild(recenter); legendFoot.appendChild(menuBtn);
       recenter.style.display = ''; menuBtn.style.display = '';
-      legendFoot.style.left = '';
-      legendFoot.style.width = '100%';
-      /* b522: أزرار الدليل كانت نازلة على الشرايط (حدها السفلي ٤٠ بكسل من الحرف). بقت فوقها. */
-      legendFoot.style.top = '';
+      /* b1127 (مينا): «رجّعني لمكاني» و«القائمة الرئيسية» كانوا جوّه الدليل اللى عليه
+         overflow:hidden — فلو الدليل قصير بيتقصّوا، والضغط بيروح على #ct4mapback
+         (z-index 21) اللى تحتهم: «element was still obscured». بقوا ثابتين فوق
+         الـoverlay بـz-index 25 ومش جوّه صندوق بيتقص. footTop كان محسوب ومش مستخدم. */
+      legendFoot.style.position = 'fixed';
+      legendFoot.style.zIndex = '25';
+      legendFoot.style.top = footTop + 'px';
+      legendFoot.style.left = left + 'px';
+      legendFoot.style.width = s + 'px';
       buildLegend();
       legend.style.display = 'flex';   // b647: كان block فكان بيبطّل الفليكس ويزقّ الأزرار بره الدليل
       legend.style.left = left + 'px';
@@ -220,6 +225,7 @@ export function createMinimap(opts) {
       closeX.style.display = 'none';
       legend.style.display = 'none';
       menuBtn.style.display = 'none'; recenter.style.display = 'none';
+      legendFoot.style.position = ''; legendFoot.style.zIndex = ''; legendFoot.style.top = '';
       cv.style.top = MAP_TOP + 'px';
       cv.style.left = 'calc(12px + env(safe-area-inset-left,0px))';   // b696 (مينا): ١٠ → ١٢ صريحة
       btn.textContent = tr('خريطة');
