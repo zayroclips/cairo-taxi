@@ -117,7 +117,8 @@ export function createRescue(opts) {
     hintEl = document.createElement('button');
     hintEl.id = 'ct4RescueHint';
     hintEl.type = 'button';
-    hintEl.textContent = 'محشور؟ اضغط إنقاذ';
+    /* b1147: كان عربى فى الوضع الإنجليزى. */
+    hintEl.textContent = (() => { try { return globalThis.CT4_LANG === 'en' ? 'Stuck? Tap rescue' : 'محشور؟ اضغط إنقاذ'; } catch (e) { return 'محشور؟ اضغط إنقاذ'; } })();
     /* b694 (مينا/المالك): كان ٣٥ بكسل وقاعد بين مجموعتَي التحكم (y=447 والأزرار ٤٥٠).
        بقى ٤٤+ واترفع فوق الأزرار. */
     hintEl.style.cssText = 'position:fixed;z-index:70;' +
