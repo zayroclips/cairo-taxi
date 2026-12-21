@@ -640,6 +640,9 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     for (const c of cars) {
       _carIdx++;
       const pos = worldPos(c);
+      /* b1150: الإزاحة بتتحفظ — pos بيتحسب من مسار العربية كل فريم، فأي دفع على pos
+         كان بيرجع مكانه الفريم اللي بعده والعربية تفضل سدادة. */
+      if (c.esc) { pos.x += c.esc.x; pos.z += c.esc.z; }
       // b314: نصف قطر الإظهار اتقصّ من ١٥٠ لـ١١٠ م — التوزيع الجديد بيحط ٨–١٢ عربية
       // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
       /* b935: درجة الجودة ٢ بتقصّ كثافة المرور للنص (عربيات بالتناوب) */
@@ -676,7 +679,29 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
           const tp = taxi.root.position;
           const dx = pos.x - tp.x, dz = pos.z - tp.z;
           const dl = Math.hypot(dx, dz);
-          if (dl < 3.2) { const k = dl > 0.01 ? 0.09 / dl : 0; pos.x += dx * k; pos.z += dz * k; }
+          /* b1149 (مينا): الباص نصف طوله ٤٫٧٥م — نطاق ٣٫٢م كان جوّه بودى الباص نفسه،
+             ودفع ٠٫٠٩ م/فريم عليه أبطأ من إنه يفكّ التعشيق. النطاق والدفع بقوا من الكوليدر. */
+          const cc = c.spec && c.spec.collider;
+          const chz = cc ? cc.hz : 2.0, chx = cc ? cc.hx : 0.85;
+          const reach = 1.4 + Math.max(chx, chz);
+          const step = Math.max(0.09, 0.05 * chz);
+          if (dl < reach) {
+            const k = dl > 0.01 ? step / dl : 0;
+            if (!c.esc) c.esc = { x: 0, z: 0, hit: 0 };
+            /* سقف ٦م: مفيش عربية تتطير بره شارعها */
+            const nx = c.esc.x + dx * k, nz = c.esc.z + dz * k;
+            if (Math.hypot(nx, nz) < 6) { c.esc.x = nx; c.esc.z = nz; }
+            c.esc.hit = 1;
+            pos.x += dx * k; pos.z += dz * k;
+          }
+        }
+        /* رجوع تدريجي لحارتها بعد ما الخطر بعد (٠٫٩٦/فريم ⇒ ~٢ث) */
+        if (c.esc) {
+          if (c.esc.hit) c.esc.hit = 0;
+          else {
+            c.esc.x *= 0.96; c.esc.z *= 0.96;
+            if (Math.abs(c.esc.x) < 0.02 && Math.abs(c.esc.z) < 0.02) c.esc = null;
+          }
         }
       } catch (e) {}
       if (c.rb) c.rb.setNextKinematicTranslation({ x: pos.x, y: c.hy, z: pos.z });
