@@ -239,7 +239,11 @@ export function installCityAssets(scene, root, opts) {
           if (thinInstances(scene, root, m.parts[k], shifted, name + '_' + k)) counts.palms += shifted.length;
         }
         /* b1085: نخيل الـGLB الحقيقى اتركّب → نخبّى النخل الإجرائى القديم (جريد مسطح). */
-        /* b1090: مفيش إخفاء للنخل الإجرائى لحد ما نخيل الـGLB يثبت إنه بيرندر. */
+        /* b1092: نخيل الـGLB بقى بيرندر فعلاً (اتأكد بلقطة شارع على b1091 بعد
+           إصلاح addAllToScene) — فبنخبّى النخل الإجرائى (الجريد المسطح) تانى. */
+        if (counts.palms > 0) {
+          for (const pm of palmMeshes) { try { if (pm) pm.setEnabled(false); } catch (e) {} }
+        }
       } catch (e) { counts.failed.push(name); }
     }
   })());
