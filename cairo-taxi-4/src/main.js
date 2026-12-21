@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1162';
+const BUILD = 'b1163';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4059,7 +4059,7 @@ function applyPerfLevel(n) {
           else if (nm === 'city block') blocks.push({ x: t.x, z: t.z, hx: he.x, hz: he.z });
         });
       } catch (e) {}
-      let narrow = 0, worst = null;
+      let narrow = 0, worst = null; const samples = [];
       for (const k of kerbs) {
         const longZ = k.hz > k.hx;
         let best = 1e9;
@@ -4072,9 +4072,13 @@ function applyPerfLevel(n) {
             best = Math.min(best, Math.abs(Math.abs(k.z - b.z) - b.hz));
           }
         }
-        if (best < L) { narrow++; if (!worst || best < worst.d) worst = { d: +best.toFixed(2), x: +k.x.toFixed(1), z: +k.z.toFixed(1) }; }
+        if (best < L) {
+          narrow++;
+          if (!worst || best < worst.d) worst = { d: +best.toFixed(2), x: +k.x.toFixed(1), z: +k.z.toFixed(1) };
+          if (samples.length < 12 && (narrow % 37) === 1) samples.push({ d: +best.toFixed(2), x: +k.x.toFixed(1), z: +k.z.toFixed(1), longZ });
+        }
       }
-      return { kerbs: kerbs.length, blocks: blocks.length, narrow, worst };
+      return { kerbs: kerbs.length, blocks: blocks.length, narrow, worst, samples };
     };
   } catch (e) {}
   try {

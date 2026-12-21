@@ -265,7 +265,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       }
     }
   }
-  swapTrafficToGLB();
+  let glbGate = false;   // b1163: مفيش مرور قبل تحميل الموديلات
+  swapTrafficToGLB().then(() => { glbGate = true; }).catch(() => { glbGate = true; });
 
   // ٣) مسار كل عربية: شارع + اتجاه + حارة (المرور في مصر يمين)
   const crossStreets = STREETS.filter((s) => s.axis === 'x');
@@ -647,7 +648,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
       // قريبة، فالإظهار البعيد بقى يدفع draws من غير ما حد يشوفه على شاشة موبايل.
       /* b935: درجة الجودة ٢ بتقصّ كثافة المرور للنص (عربيات بالتناوب) */
       const _half = !!window.__ct4TrafficHalf;
-      const visible = (!_half || (_carIdx & 1) === 0) && (!compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2);
+      /* b1163 (الإدارة): أول ١٥ ثانية من كل جلسة كانت عربيات بوكس (الموديل الإجرائى
+         المؤقت وقت تحميل الـGLB). عربية بوكس أسوأ من مفيش عربية — بتقول للاعب إن
+         اللعبة مرسومة. المرور مبيظهرش خالص لحد ما موديلاته تتحمّل. */
+      const visible = glbGate && (!_half || (_carIdx & 1) === 0) && (!compact || (pos.x-viewpoint.x)**2+(pos.z-viewpoint.z)**2 < 110**2);
       /* b920 (مينا): كانت الميش بتتشال بالـculling والكوليدر بيفضل في الفيزيا —
          عربية مش باينة على الشاشة وبتخبط فيها. الكوليدر بقى بيتشال مع الميش،
          وبيرجع معاها (وبنعيد تحريكه لنفس مكان الميش قبل ما يتفعّل). */
