@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1098';
+const BUILD = 'b1099';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -1545,15 +1545,23 @@ async function boot() {
            الهدف: من ١٫١٤ مليون لـ~٣٠٠ ألف. */
         const px = taxi && taxi.root ? taxi.root.position.x : 0;
         const pz = taxi && taxi.root ? taxi.root.position.z : 0;
+        /* b1099 (الإدارة): هيستيريسيس — النوع بيدخل عند ٦٥م وبيخرج عند ٧٥م،
+           فمفيش ظل بيظهر ويختفى عند حد واحد وإنت سايق. */
         const near = window.__ct4FacadeAt || {};
-        const R2 = 70 * 70;
-        const nearTypes = new Set();
+        const IN2 = 65 * 65, OUT2 = 75 * 75;
+        window.__ct4ShadowTypes = window.__ct4ShadowTypes || new Set();
+        const nearTypes = window.__ct4ShadowTypes;
         for (const t in near) {
           const arr = near[t] || [];
+          let dmin = Infinity;
           for (let i = 0; i < arr.length; i++) {
             const dx = arr[i][0] - px, dz = arr[i][1] - pz;
-            if (dx * dx + dz * dz <= R2) { nearTypes.add(t); break; }
+            const d2 = dx * dx + dz * dz;
+            if (d2 < dmin) dmin = d2;
           }
+          const inSet = nearTypes.has(t);
+          if (!inSet && dmin <= IN2) nearTypes.add(t);
+          else if (inSet && dmin > OUT2) nearTypes.delete(t);
         }
         for (const m of scene.meshes) {
           const nm = m && m.name || '';

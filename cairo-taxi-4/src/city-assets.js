@@ -11,6 +11,10 @@
 
    كل حاجة بتتحمّل بعد اللعب (مش بتوقف الإقلاع)، ولو ملف مانزلش بنكمل من غيره. */
 import { Vector3, Quaternion, Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { loadGLB } from './glb-cache.js';
 import { modelUrl } from './character-asset.js';
 
@@ -71,6 +75,53 @@ function thinInstances(scene, root, mesh, matrices, name) {
     mesh.setEnabled(true);
     return true;
   } catch (e) { return false; }
+}
+
+/* b1099: نخلة LOD — ساق ٦ أضلاع + ٨ جريدات مسطحة، ~٩٦ مثلث، بألوان رؤوس
+   (بني للساق وأخضر للجريد) عشان مادة واحدة. بتستخدم بعد ٤٠م بس. */
+function makeLowPalm(scene, root) {
+  try {
+    const pos = [], idx = [], col = [];
+    const push = (x, y, z, r, g, b) => { pos.push(x, y, z); col.push(r, g, b, 1); };
+    // الساق: أسطوانة ٦ أضلاع من ٠ لـ٧م
+    const SIDES = 6, H = 7, R0 = 0.5, R1 = 0.28;
+    for (let s = 0; s < SIDES; s++) {
+      const a0 = (s / SIDES) * Math.PI * 2, a1 = ((s + 1) / SIDES) * Math.PI * 2;
+      const x0b = Math.cos(a0) * R0, z0b = Math.sin(a0) * R0, x1b = Math.cos(a1) * R0, z1b = Math.sin(a1) * R0;
+      const x0t = Math.cos(a0) * R1, z0t = Math.sin(a0) * R1, x1t = Math.cos(a1) * R1, z1t = Math.sin(a1) * R1;
+      const b = pos.length / 3;
+      push(x0b, 0, z0b, 0.45, 0.35, 0.24); push(x1b, 0, z1b, 0.45, 0.35, 0.24);
+      push(x1t, H, z1t, 0.52, 0.42, 0.30); push(x0t, H, z0t, 0.52, 0.42, 0.30);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    // ٨ جريدات مسطحة مايلة لتحت
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const dx = Math.cos(a), dz = Math.sin(a);
+      const b = pos.length / 3;
+      push(0, H, 0, 0.24, 0.42, 0.18);
+      push(dx * 2.6 - dz * 0.9, H - 0.9, dz * 2.6 + dx * 0.9, 0.24, 0.42, 0.18);
+      push(dx * 2.6 + dz * 0.9, H - 0.9, dz * 2.6 - dx * 0.9, 0.24, 0.42, 0.18);
+      idx.push(b, b + 1, b + 2);
+    }
+    const m = new Mesh('palmLOD', scene);
+    const vd = new VertexData();
+    vd.positions = pos; vd.indices = idx; vd.colors = col;
+    const nrm = [];
+    VertexData.ComputeNormals(pos, idx, nrm);
+    vd.normals = nrm;
+    vd.applyToMesh(m, false);
+    const mat = new StandardMaterial('palmLODMat', scene);
+    mat.diffuseColor = new Color3(1, 1, 1);
+    mat.specularColor = new Color3(0.02, 0.02, 0.02);
+    mat.backFaceCulling = false;
+    m.material = mat;
+    m.useVertexColors = true;
+    m.isPickable = false;
+    m.parent = root;
+    m.setEnabled(false);
+    return m;
+  } catch (e) { return null; }
 }
 
 export function installCityAssets(scene, root, opts) {
@@ -194,11 +245,13 @@ export function installCityAssets(scene, root, opts) {
        وسط البلد فضى من النخل. بقى بيتوزّع على الشوارع الرئيسية كلها بنفس منطق
        النخل القديم: كل ٢٦م على رصيف الشارع، + حوالين الميدان، + الكورنيش. */
     const names = PALMS;
+    const placed = {};   // b1099: نوع → [{x,z,yaw,h}] لدعم LOD بالمسافة
+    for (const n of PALMS) placed[n] = [];
     const put = (x, z, seed) => {
-      const mtx = Matrix.Compose(new Vector3(1, 1, 1),
-        Quaternion.RotationYawPitchRoll(hash32(seed * 31) * 6.28, 0, 0),
-        new Vector3(x, 0, z));
-      mats[names[Math.floor(hash32(seed * 17) * names.length) % names.length]].push(mtx);
+      const yaw = hash32(seed * 31) * 6.28;
+      const nm = names[Math.floor(hash32(seed * 17) * names.length) % names.length];
+      mats[nm].push(Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0), new Vector3(x, 0, z)));
+      placed[nm].push({ x, z, yaw });
     };
     /* الشوارع الرئيسية: ١١ شارع طول + ١١ عرض، كل ٢٦م على الرصيف */
     const G0 = -450, SP = 90, EDGE = 470;
@@ -243,14 +296,65 @@ export function installCityAssets(scene, root, opts) {
         for (let k = 0; k < m.parts.length; k++) {
           if (thinInstances(scene, root, m.parts[k], shifted, name + '_' + k)) counts.palms += shifted.length;
         }
-        /* b1085: نخيل الـGLB الحقيقى اتركّب → نخبّى النخل الإجرائى القديم (جريد مسطح). */
-        /* b1092: نخيل الـGLB بقى بيرندر فعلاً (اتأكد بلقطة شارع على b1091 بعد
-           إصلاح addAllToScene) — فبنخبّى النخل الإجرائى (الجريد المسطح) تانى. */
+        /* b1092: نخيل الـGLB بقى بيرندر فعلاً (اتأكد بلقطة شارع على b1091) —
+           فبنخبّى النخل الإجرائى القديم (الجريد المسطح). */
         if (counts.palms > 0) {
           for (const pm of palmMeshes) { try { if (pm) pm.setEnabled(false); } catch (e) {} }
         }
       } catch (e) { counts.failed.push(name); }
     }
+    /* b1099 (الإدارة): LOD للنخل بالمسافة — قريب (<٤٠م) الموديل الكامل، بعيد
+       (≥٤٠م) نموذج ٩٦ مثلث (ساق ٦ أضلاع + ٨ جريدات مسطحة). التحويل بالمسافة
+       مش بالتوقيت عشان مفيش وميض. */
+    try {
+      if (counts.palms > 0) {
+        const lo = makeLowPalm(scene, root);
+        const hiMeshes = {};
+        for (const m of scene.meshes) {
+          const mm = /^(palm_[a-z]+)_(\d+)$/.exec(m.name || '');
+          if (mm && (m.thinInstanceCount || 0) > 0) { (hiMeshes[mm[1]] = hiMeshes[mm[1]] || []).push(m); }
+        }
+        const NEAR = 40;
+        const tmp = [];
+        const updateLOD = () => {
+          try {
+            const cam = scene.activeCamera;
+            if (!cam) return;
+            const cx = cam.globalPosition ? cam.globalPosition.x : cam.position.x;
+            const cz = cam.globalPosition ? cam.globalPosition.z : cam.position.z;
+            const far = [];
+            for (const t in placed) {
+              const arr = placed[t];
+              const nearM = [], farM = [];
+              for (let i = 0; i < arr.length; i++) {
+                const dx = arr[i].x - cx, dz = arr[i].z - cz;
+                const mtx = Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(arr[i].yaw, 0, 0), new Vector3(arr[i].x, 0, arr[i].z));
+                if (dx * dx + dz * dz < NEAR * NEAR) nearM.push(mtx); else farM.push(mtx);
+              }
+              const hs = hiMeshes[t];
+              if (hs) {
+                const buf = new Float32Array(Math.max(1, nearM.length) * 16);
+                for (let i = 0; i < nearM.length; i++) nearM[i].copyToArray(buf, i * 16);
+                for (const m of hs) {
+                  try { m.thinInstanceSetBuffer('matrix', buf.subarray(0, nearM.length * 16), 16, false); m.thinInstanceRefreshBoundingInfo(); m.setEnabled(nearM.length > 0); } catch (e) {}
+                }
+              }
+              for (let i = 0; i < farM.length; i++) far.push(farM[i]);
+            }
+            if (lo) {
+              const buf = new Float32Array(Math.max(1, far.length) * 16);
+              for (let i = 0; i < far.length; i++) far[i].copyToArray(buf, i * 16);
+              lo.thinInstanceSetBuffer('matrix', buf.subarray(0, far.length * 16), 16, false);
+              lo.thinInstanceRefreshBoundingInfo();
+              lo.setEnabled(far.length > 0);
+              window.__ct4PalmLOD = { near: counts.palms - far.length, far: far.length };
+            }
+          } catch (e) {}
+        };
+        updateLOD();
+        setInterval(updateLOD, 700);
+      }
+    } catch (e) { try { console.warn('palm LOD', e && e.message); } catch (x) {} }
   })());
 
   /* ---------- ٤) البروبس على الأرصفة ---------- */
