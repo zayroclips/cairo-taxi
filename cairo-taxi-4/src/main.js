@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1080';
+const BUILD = 'b1081';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -521,9 +521,11 @@ async function boot() {
          بمربّع كبير (٢٠٤٨ على ±٤٢م = ٤٫١ سم/تكسيل) بيمشى مع العربية، وبفلتر
          PCF (رقمه ٦ فى بابل — ده اللى كان بيقراه الفريق). مفيش كاسكيدات: تمريرة
          واحدة، أقل مخاطرة، ونفس الظل الظاهرى. */
-      sun.autoUpdateExtends = false;
-      sun.autoCalcShadowZBounds = false;
-      sun.orthoLeft = -42; sun.orthoRight = 42; sun.orthoTop = 42; sun.orthoBottom = -42;
+      /* b1081 (الإدارة — اختبار): بنسيب بابل يحسب حدود خريطة الظل من الـcasters
+         نفسها بدل ما نحطها بالإيد مع هوك بيحرّك النور كل فريم. لو الخريطة بقت
+         فيها محتوى، يبقى السبب كان الـfrustum اليدوى. */
+      sun.autoUpdateExtends = true;
+      sun.autoCalcShadowZBounds = true;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 140;
       /* b1075 (الإدارة — الأداء): الظل مش ظاهر لحد دلوقتى، وتمريرة الظل بتتدفع
          كاملة (٢٠٤٨×٢٠٤٨ = ٤ مليون بكسل عمق كل فريم). نزّلناها لـ١٠٢٤ (٤× أرخص)
@@ -1552,8 +1554,9 @@ async function boot() {
       scene.onBeforeRenderObservable.add(() => {
         try {
           if (!shadowGen || !taxi || !taxi.root) return;
-          const p = taxi.root.position;
-          sun.position.set(p.x, p.y + 45, p.z);
+          /* b1081: الهوك اللى كان بيحرّك النور كل فريم اتشال — بابل بيحسب مكان
+             الكاميرا من الـcasters. (كان مشتبه رئيسى فى فشل الظل.) */
+          void taxi;
         } catch (e) {}
       });
     } catch (e) {}
