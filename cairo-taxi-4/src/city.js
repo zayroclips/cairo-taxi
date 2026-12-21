@@ -449,17 +449,17 @@ export function buildCity(scene, q, opts = {}) {
   try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
   const asphaltFallback = asphaltTex(scene, 1024);
   try { asphalt.anisotropicFilteringLevel = 8; } catch (e) {}
-  const roadMat = mat('roadMat', scene, asphalt, { roughness: 0.92, metallic: 0 });
-  /* b1125: الـonError كان بيشاور على roadMat قبل تعريفها (TDZ) → fallback ميت. */
-  asphalt.onError = () => {
-    try { console.warn('[ct4] asphalt_albedo.jpg failed - procedural fallback'); } catch (e) {}
-    try { asphalt.dispose(); } catch (e) {}
-    try { roadMat.albedoTexture = asphaltFallback; } catch (e) {}
-    try { roadMat.albedoColor = Color3.FromHexString('#4a4a4d'); } catch (e) {}
-  };
-  // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. تلوين بس،
-  // مفيش تكستشر جديد (نفس الـatlas) فالـdraw calls زي ما هي.
-  roadMat.albedoColor = Color3.FromHexString('#f6f4f0');
+  /* b1126 (الإدارة): **إصلاح بالعكس** — بدل ما نستنى الفشل ونصلّح بعده (والكولباك
+     مش بيوصل أصلًا)، بنبدأ باللون الآمن **من الأول**، والتكستشر بيتحط **لما ينجح**.
+     النتيجة: مفيش حالة ممكن تطلع فيها المربعات الحمرا×السودا، ومفيش اعتماد على onError. */
+  const roadMat = mat('roadMat', scene, null, { roughness: 0.92, metallic: 0 });
+  roadMat.albedoColor = Color3.FromHexString('#4a4a4d');   // رمادى أسفلت = الحالة الافتراضية
+  try {
+    asphalt.onLoadObservable.add(() => {
+      try { roadMat.albedoTexture = asphalt; roadMat.albedoColor = Color3.FromHexString('#f6f4f0'); } catch (e) {}
+    });
+  } catch (e) {}
+  // b-real1: الأسفلت في القاهرة مش رمادي أزرق — بيتشبّع شمس وتراب. التلوين بيتحط فوق التكستشر.
   roadMat.backFaceCulling = false;
   const paving = concreteTex(scene, q.texSize >= 512 ? 512 : 256);
   const paveMat = mat('paveMat', scene, paving, { roughness: 1.0, metallic: 0.0, env: 0.22 });
@@ -680,13 +680,14 @@ export function buildCity(scene, q, opts = {}) {
   /* b1059: رصيف ببلاط حقيقى بدل التكسترة الإجرائية — بيتكرر كل 8.0 م زى ما الحزمة بتقول. */
   const swTex = new Texture(NOTEX ? 'assets/ground/__missing__.jpg' : 'assets/ground/sidewalk_tiles.jpg', scene, false, false);
   swTex.uScale = 1; swTex.vScale = 1;
-  const swMat=mat('sidewalkTiles',scene,swTex,{roughness:0.95});
-  /* b1125: نفس عطل الـTDZ — swMat كانت بتتعرف بعد الـonError. */
-  swTex.onError = () => {
-    try { console.warn('[ct4] sidewalk_tiles.jpg failed - procedural fallback'); } catch (e) {}
-    try { swMat.albedoTexture = streetPavementTex(scene); } catch (e) {}
-    try { swMat.albedoColor = Color3.FromHexString('#8d8d8a'); } catch (e) {}
-  };
+  /* b1126: نفس المبدأ للرصيف — رمادى فاتح افتراضى، والتكستشر لما ينجح. */
+  const swMat=mat('sidewalkTiles',scene,null,{roughness:0.95});
+  swMat.albedoColor = Color3.FromHexString('#8d8d8a');
+  try {
+    swTex.onLoadObservable.add(() => {
+      try { swMat.albedoTexture = swTex; swMat.albedoColor = new Color3(1, 1, 1); } catch (e) {}
+    });
+  } catch (e) {}
   const curbPaint = mat('curbPaint',scene,streetPavementTex(scene,true),{roughness:0.9});
   const SW=4;
   function pavement(x0,z0,x1,z1) {
