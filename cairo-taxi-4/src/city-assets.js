@@ -179,15 +179,43 @@ export function installCityAssets(scene, root, opts) {
        بقى `mats['palm_large']` undefined وقراءة `.length` بترمى وبتوقّف الحزمة. */
     const mats = {};
     for (const n of PALMS) mats[n] = [];
-    const cx = -450;           // أول شارع طول (كورنيش النيل) من شبكة المدينة
-    for (let z = -400; z <= 400; z += 20) {
-      for (const side of [-14.5, 14.5]) {
-        const mtx = Matrix.Compose(new Vector3(1, 1, 1),
-          Quaternion.RotationYawPitchRoll(hash32(z * 31 + side) * 6.28, 0, 0),
-          new Vector3(cx + side, 0, z));
-        const k = hash32(z * 17 + side * 3) < 0.5 ? 'palm_tall' : 'palm_stout';
-        mats[k].push(mtx);
+    /* b1086 (الإدارة): النخل كان على الكورنيش بس — ولما خبّينا النخل الإجرائى
+       وسط البلد فضى من النخل. بقى بيتوزّع على الشوارع الرئيسية كلها بنفس منطق
+       النخل القديم: كل ٢٦م على رصيف الشارع، + حوالين الميدان، + الكورنيش. */
+    const names = PALMS;
+    const put = (x, z, seed) => {
+      const mtx = Matrix.Compose(new Vector3(1, 1, 1),
+        Quaternion.RotationYawPitchRoll(hash32(seed * 31) * 6.28, 0, 0),
+        new Vector3(x, 0, z));
+      mats[names[Math.floor(hash32(seed * 17) * names.length) % names.length]].push(mtx);
+    };
+    /* الشوارع الرئيسية: ١١ شارع طول + ١١ عرض، كل ٢٦م على الرصيف */
+    const G0 = -450, SP = 90, EDGE = 470;
+    const W = [24, 20, 16, 16, 16, 24, 20, 16, 16, 20, 24];
+    for (let i = 0; i < 11; i++) {
+      const c = G0 + i * SP, off = W[i] / 2 + 2.6;
+      for (let t = -EDGE + 20; t < EDGE - 20; t += 26) {
+        for (const sgn of [-1, 1]) {
+          const x = c + sgn * off, z = t;
+          if (Math.abs(x) > 520 || Math.abs(z) > 520) continue;
+          put(x, z, i * 1000 + t + sgn * 7);
+        }
       }
+    }
+    for (let j = 0; j < 11; j++) {
+      const c = G0 + j * SP, off = W[j] / 2 + 2.6;
+      for (let t = -EDGE + 20; t < EDGE - 20; t += 26) {
+        for (const sgn of [-1, 1]) {
+          const z = c + sgn * off, x = t;
+          if (Math.abs(x) > 520 || Math.abs(z) > 520) continue;
+          put(x, z, j * 2000 + t + sgn * 13);
+        }
+      }
+    }
+    /* حوالين الميدان */
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      put(60 + Math.cos(a) * 34, 90 + Math.sin(a) * 22, 9000 + i);
     }
     for (const name of PALMS) {
       if (!mats[name].length) continue;
