@@ -33,7 +33,11 @@ export function createTrafficAssets(scene,compact){
       const srcs=raw.map(m=>m.clone(slug+':src',null,true));
       const mesh=srcs.length>1?(Mesh.MergeMeshes(srcs,true,true,undefined,false,true)||srcs[0]):srcs[0];
       // Clone into the scene: the template stays hidden but its instances render.
-      const base=mesh.clone('trafficGLB:'+slug,null,true);base.parent=null;base.rotationQuaternion=null;base.rotation.set(0,0,0);base.position.set(0,0,0);base.scaling.set(1,1,1);
+      const base=mesh.clone('trafficGLB:'+slug,null,true);
+      /* b1084: نخبز التحويل فى الرؤوس قبل تصفير العقدة — التصفير الأعمى بيفصل
+         الأجزاء (عجل الموتوسيكل / صندوق التوصيل). */
+      try { if (base.bakeCurrentTransformIntoVertices) base.bakeCurrentTransformIntoVertices(); } catch(e) {}
+      base.parent=null;base.rotationQuaternion=null;base.rotation.set(0,0,0);base.position.set(0,0,0);base.scaling.set(1,1,1);
       base.computeWorldMatrix(true);const bounds=base.getBoundingInfo().boundingBox;
       const min=bounds.minimum.clone(), max=bounds.maximum.clone();
       base.isVisible=false;base.isPickable=false;
@@ -70,6 +74,7 @@ export function createTrafficAssets(scene,compact){
         if (subs.length < 2) throw 0;   // b1007: ميش واحد/مادة واحدة = متلوّنش العربية كلها بلون واحد
         for (let i = 0; i < PAINTS.length; i++) {
           const v = base.clone('trafficGLB:' + slug + ':' + i, null, true);
+          try { if (v.bakeCurrentTransformIntoVertices) v.bakeCurrentTransformIntoVertices(); } catch (e) {}
           v.parent = null; v.rotationQuaternion = null; v.rotation.set(0, 0, 0); v.position.set(0, 0, 0); v.scaling.set(1, 1, 1);
           v.isVisible = false; v.isPickable = false;
           try {

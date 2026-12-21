@@ -53,6 +53,9 @@ function measure(container) {
    تحت جذر الحاوية وبيتصفّر تحويله، فالمصفوفة اللى بنبعتها هى المكان النهائى. */
 function thinInstances(scene, root, mesh, matrices, name) {
   try {
+    /* b1084 (الإدارة): مسار تركيب واحد لكل حاجة — بنخبز تحويل العقدة فى الرؤوس
+       الأول (bake) بدل ما نصفّره. أى موديل متعدد العقد بيتلحم صح بكده. */
+    try { if (mesh.bakeCurrentTransformIntoVertices) mesh.bakeCurrentTransformIntoVertices(); } catch (e) {}
     mesh.parent = null;
     mesh.position.setAll(0);
     if (mesh.rotationQuaternion) mesh.rotationQuaternion = Quaternion.Identity();
