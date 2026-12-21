@@ -210,36 +210,60 @@ export function installCityAssets(scene, root, opts) {
         slotPlaced[s]++;
       }
     }
-    /* b1170: الخانات اللى ماخدتش ولا واجهة — بنملاها بواجهة من الأنواع المحمّلة
-       (بدون سقف)، عشان ميبقاش فيه فجوة فى وش البلوك. */
+    /* b1172 (الإدارة): الـ١١١ خانة الفاضية كانت بتتملى بمبانى كاملة (١٣٬٧٠٠ مثلث للواحدة
+       = +١٫٥ مليون للفريم). بدلها: **حيطة مسطحة** بنفس مقاس الخانة وارتفاع ١٢م —
+       ١٢ مثلث للحانة. الخرم بيتقفل، والتمن ~١٫٣ ألف مثلث للمدينة كلها.
+       (الـLOD لكل instance مش ممكن على thin instances — التفاصيل القريبة تحتاج
+       تقسيم بالمسافة، وده الشغل اللى بعده.) */
     let missing = 0, stillEmpty = 0;
-    for (let s = 0; s < slots.length; s++) {
+    let FILL_ON = true;
+    try { FILL_ON = new URLSearchParams(location.search).get('facadefill') !== '0'; } catch (e) {}
+    const wallMats = [];
+    for (let s = 0; FILL_ON && s < slots.length; s++) {
       if (slotPlaced[s] > 0) continue;
       const sl = slots[s];
       const dx = sl.bx - sl.ax, dz = sl.bz - sl.az;
       const len = Math.hypot(dx, dz);
       if (!(len > 4)) continue;
       missing++;
-      const ux = dx / len, uz = dz / len;
       const yaw = Math.atan2(sl.nx, sl.nz);
-      let cursor = 0, guard = 0;
-      while (cursor < len - 3.5 && guard++ < 40) {
-        const f = loaded[(s * 7 + guard * 13) % loaded.length];
-        if (!f) break;
-        const w = Math.min(f.width, len - cursor);
-        const t = cursor + w / 2;
-        const pos = new Vector3(sl.ax + ux * t, -f.minY, sl.az + uz * t);
-        const mtx = Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0), pos);
-        if (!perType.has(f.name)) perType.set(f.name, []);
-        perType.get(f.name).push(mtx);
-        try {
-          (window.__ct4FacadeAt = window.__ct4FacadeAt || {});
-          (window.__ct4FacadeAt[f.name] = window.__ct4FacadeAt[f.name] || []).push([pos.x, pos.z]);
-        } catch (e) {}
-        cursor += w + 0.15;
-      }
-      if (cursor <= 0.001) stillEmpty++;
+      const cx = (sl.ax + sl.bx) / 2, cz = (sl.az + sl.bz) / 2;
+      const mtx = Matrix.Compose(
+        new Vector3(len, 12, 1.0),
+        Quaternion.RotationYawPitchRoll(yaw, 0, 0),
+        new Vector3(cx - sl.nx * 0.5, 6, cz - sl.nz * 0.5)
+      );
+      wallMats.push(mtx);
+      if (wallMats.length === 1) stillEmpty = 0;
     }
+    try {
+      if (wallMats.length) {
+        const wm = new Mesh('facadeFillWall', scene);
+        /* b1172: ٢٤ رأس (٤ لكل وش) بنورمال صح لكل وش — النورمال الواحد كان بيخلّى
+           الحيطة تطلع سودا لما الشمس وراها. */
+        const P = [], N = [], I = [];
+        const quad = (a, b, c2, d, n) => {
+          const base = P.length / 3;
+          for (const v of [a, b, c2, d]) { P.push(v[0], v[1], v[2]); N.push(n[0], n[1], n[2]); }
+          I.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        };
+        const v = (x, y, z) => [x * 0.5, y * 0.5, z * 0.5];
+        quad(v(-1,-1, 1), v( 1,-1, 1), v( 1, 1, 1), v(-1, 1, 1), [0, 0, 1]);
+        quad(v( 1,-1,-1), v(-1,-1,-1), v(-1, 1,-1), v( 1, 1,-1), [0, 0,-1]);
+        quad(v(-1,-1,-1), v(-1,-1, 1), v(-1, 1, 1), v(-1, 1,-1), [-1, 0, 0]);
+        quad(v( 1,-1, 1), v( 1,-1,-1), v( 1, 1,-1), v( 1, 1, 1), [1, 0, 0]);
+        quad(v(-1, 1, 1), v( 1, 1, 1), v( 1, 1,-1), v(-1, 1,-1), [0, 1, 0]);
+        quad(v(-1,-1,-1), v( 1,-1,-1), v( 1,-1, 1), v(-1,-1, 1), [0,-1, 0]);
+        const vd = new VertexData(); vd.positions = P; vd.normals = N; vd.indices = I;
+        vd.applyToMesh(wm, false);
+        const mat = new StandardMaterial('facadeFillMat', scene);
+        mat.diffuseColor = new Color3(0.72, 0.66, 0.58);
+        mat.specularColor = new Color3(0.04, 0.04, 0.04);
+        mat.emissiveColor = new Color3(0.16, 0.14, 0.12);
+        wm.material = mat;
+        thinInstances(scene, root, wm, wallMats, 'facadeFillWall');
+      }
+    } catch (e) {}
     try { window.__ct4FacadeMissing = stillEmpty; } catch (e) {}
     try { window.__ct4FacadeFilled = missing; } catch (e) {}
     for (const f of loaded) {
