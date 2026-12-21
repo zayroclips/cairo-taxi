@@ -24,6 +24,10 @@ SINCE=${1:-$BASE}
 # «أخضر لأني مش عارف» أسوأ من أحمر: بيخلي اللي بيقرا يعدّي.
 git rev-parse --verify --quiet "$SINCE^{commit}" >/dev/null 2>&1 || {
   echo "STOP: الـbaseline $SINCE مش موجود في الريبو — الفحص مش قادر يقارن، فمش هقول OK"; exit 2; }
+# توسيع مقصود (٢١/١٢) — أربعة أنماط وبس: *.md, .gitignore, og-image.jpg, index.dev-placeholder.html
+# دخلوا مع صلح الـbaseline في e1cd548، والكوميت ده بيثبتهم كتوسيع متعمّد مش سهو.
+# ليه: أي حد يعدّل README كان بيوقف الحراسة، والإنذار الكذّاب بيتقفل ويتجاهل — وده أسوأ من مفيش حراسة.
+# أي نمط خامس = موافقة صريحة الأول.
 ALLOW='^(cairo-taxi-4/|cairo-taxi-4-lab/|tools/pathguard|v3/|assets/)'
 ALLOW_ROOT='^(version\.json|index\.html|sw\.js|favicon\.ico|apple-touch-icon\.png|bundle\.[A-Za-z0-9._-]*\.js|[A-Za-z0-9._-]*\.woff2|environmentSpecular\.env|[A-Za-z0-9._-]*\.wasm|[A-Za-z0-9._-]*\.md|\.gitignore|og-image\.jpg|index\.dev-placeholder\.html)$'
 CHANGED=$(git diff --name-only "$SINCE"..HEAD) || { echo "STOP: git diff فشل بين $SINCE و HEAD — مش هقول OK"; exit 2; }
