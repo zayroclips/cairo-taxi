@@ -689,6 +689,10 @@ export function buildCity(scene, q, opts = {}) {
     });
   } catch (e) {}
   const curbPaint = mat('curbPaint',scene,streetPavementTex(scene,true),{roughness:0.9});
+  /* b1164 (فريق الأصول/الإدارة): شريط دهان الكيرب على y=0.067 والبلاط على y=0.06 —
+     ٧ مللى بس. المسافة دى أصغر من دقة الـdepth buffer عند مسافة الكاميرا، فبيطلع
+     «تشليخ» (z-fighting). مش هندسة ناقصة. الحل: polygon offset على المادة. */
+  try { curbPaint.zOffset = -2; curbPaint.zOffsetUnits = -2; } catch (e) {}
   const SW=4;
   function pavement(x0,z0,x1,z1) {
     const w=x1-x0,d=z1-z0;
