@@ -1140,6 +1140,9 @@ export function buildCity(scene, q, opts = {}) {
   flushInst(palmInst, new Map([['palm', trunkUnit]]));
   flushInst(crownInst, new Map([['crown', leafUnit]]));
   trunkUnit.freezeWorldMatrix(); leafUnit.freezeWorldMatrix();
+  /* b1085 (الإدارة): النخل الإجرائى القديم (جذع + جريد مسطح) — لما نخيل الـGLB
+     الحقيقى يتركّب بنخبّيهم. الجريد الإجرائى هو الشكل الأخضر المسطح اللى كان باين. */
+  const palmMeshes = [trunkUnit, leafUnit];
 
   // ---------- لوحات أسماء الشوارع ----------
   const plateAtlas = streetPlateAtlasTex(scene, STREETS);
@@ -1356,7 +1359,7 @@ export function buildCity(scene, q, opts = {}) {
      بيشتغل بعد الإقلاع (promises) فمش بيأخّر اللعب، ولو ملف مانزلش بنكمل من غيره. */
   let cityAssets = null;
   try {
-    cityAssets = installCityAssets(scene, root, { slots: facadeSlots, mobile, shadowCasters });
+    cityAssets = installCityAssets(scene, root, { slots: facadeSlots, mobile, shadowCasters, palmMeshes });
   } catch (e) { try { console.warn('city assets', e && e.message); } catch (x) {} }
 
   return {

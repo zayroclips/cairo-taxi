@@ -78,6 +78,7 @@ export function installCityAssets(scene, root, opts) {
   const slots = (opts && opts.slots) || [];
   const mobile = !!(opts && opts.mobile);
   const shadowCasters = (opts && opts.shadowCasters) || [];
+  const palmMeshes = (opts && opts.palmMeshes) || [];
   const counts = { facades: 0, facadeTypes: 0, palms: 0, props: 0, horizon: 0, failed: [], started: Date.now(), done: false };
   try { window.__ct4CityAssets = counts; } catch (e) {}   // ظاهر من أول لحظة للـQA
   const jobs = [];
@@ -201,6 +202,10 @@ export function installCityAssets(scene, root, opts) {
         });
         for (let k = 0; k < m.parts.length; k++) {
           if (thinInstances(scene, root, m.parts[k], shifted, name + '_' + k)) counts.palms += shifted.length;
+        }
+        /* b1085: نخيل الـGLB الحقيقى اتركّب → نخبّى النخل الإجرائى القديم (جريد مسطح). */
+        if (counts.palms > 0) {
+          for (const pm of palmMeshes) { try { if (pm) pm.setEnabled(false); } catch (e) {} }
         }
       } catch (e) { counts.failed.push(name); }
     }
