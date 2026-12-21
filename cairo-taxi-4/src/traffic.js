@@ -126,7 +126,11 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
      ملفاتهم القديمة لسه ٨٤-٩٣٪ ماجنتا، فبيفضلوا إجرائى لحد ما فريق المركبات يبعت v2. */
   const GLB_TRAFFIC = {
     fiat: 'fiat', taxi: 'taxi', lada: 'lada', micro: 'microbus',
-    hatch: 'teal-compact-hatchback'
+    hatch: 'teal-compact-hatchback',
+    /* b1087 (الإدارة): الموتوسيكل الإجرائى (صناديق) كان بيبان فى كل لقطة شارع.
+       بقى موديل GLB حقيقى، ومعاه الشاحنة والباص والتوك توك — كلهم ملفات
+       الحزمة المنشورة (motorbike/truck/bus/tuktuk -lod.glb). */
+    deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk'
   };
   /* b1045 (الإدارة): من ٣٥–٤٠ متر كل العربيات كانت بتتقري بلوك أبيض واحد. المادة
      بتتشارك بين كل نسخ الموديل، فالتلوين هنا **لكل موديل** — ٥ ألوان مختلفة تبان

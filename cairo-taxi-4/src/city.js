@@ -1082,36 +1082,19 @@ export function buildCity(scene, q, opts = {}) {
   glowMeshes.push(headUnit);
 
   // ---------- نخيل ----------
-  const trunkMat = mat('trunkMat', scene, null, { color: '#7a5c3e', roughness: 0.95 });
-  const leafMat = mat('leafMat', scene, null, { color: '#3f6b2f', roughness: 0.9 });
-  const trunkUnit = MeshBuilder.CreateCylinder('trunkUnit', { height: 7, diameterTop: 0.28, diameterBottom: 0.5, tessellation: 6 }, scene);
-  trunkUnit.material = trunkMat; trunkUnit.isPickable = false; trunkUnit.parent = root;
-  // Narrow curved silhouettes are opaque mesh, not rectangular alpha cards.
-  const lp=[], li=[];
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4, dx=Math.cos(a),dz=Math.sin(a);
-    const id=lp.length/3;
-    for(const [r,h,w] of [[0,7.05,0.04],[0.9,7.67,0.30],[1.8,7.42,0.23],[2.7,6.77,0.015]]) {
-      lp.push(r*dx-dz*w,h,r*dz+dx*w,r*dx,h+0.10,r*dz,r*dx+dz*w,h,r*dz-dx*w);
-    }
-    for(let j=0;j<3;j++) for(let k=0;k<2;k++){const v=id+j*3+k;li.push(v,v+1,v+3,v+1,v+4,v+3);}
-  }
-  const leafUnit=new Mesh('palmFronds',scene), leafData=new VertexData(), ln=[];
-  VertexData.ComputeNormals(lp,li,ln);leafData.positions=lp;leafData.indices=li;leafData.normals=ln;
-  leafData.applyToMesh(leafUnit,false);leafMat.backFaceCulling=false;
-  leafUnit.material = leafMat; leafUnit.isPickable = false; leafUnit.parent = root;
-  const palmInst = new Map(), palms=[];
-  const crownInst = new Map();
+  /* b1087 (الإدارة): النخل الإجرائى (جذع أسطوانة ٦ أضلاع + ٨ جريدات مسطحة) اتشال
+     من الكود خالص — مش مخبّى. الشكل اللى كان بيطلع: ورقة مسطحة عايمة على ٧م
+     وقوسها ٠٫٩م على انتشار ٥٫٤م، وجذع رفيع فاتح بيتقري كعمود نور.
+     النخل بقى من حزمة المدينة (palm_large/medium/small/tall/stout) عن طريق
+     city-assets.js — عقدة واحدة، ٥٦٢–٥٨٨ مثلث، minY=0.
+     بنسيب مصفوفة `palms` (بيانات المكان والارتفاع) لأن كاميرا الـQA و
+     `__ct4.palms()` بيعتمدوا عليها، بس مفيش أى ميش بيتعمل هنا. */
+  const palms = [];
   const addPalm = (x, z, h) => {
-    const scale=(h-.15)/7.05, id=palms.length;
-    // Keep the view origin below/away from the spread of the close foreground fronds.
-    palms.push({id,x,z,h,
-      trunk:{id,part:'trunk',x,z,radius:.25,bottom:0,top:h},
-      crown:{id,part:'crown',x,z,radius:2.71,leafBottom:6.77*scale-.15,bottom:Math.min(6.77*scale-.15,4.72),top:7.77*scale-.15}});
-    addInst(palmInst, 'palm', Matrix.Compose(new Vector3(1, h / 7, 1), Quaternion.Identity(), new Vector3(x, (h / 7) * 3.5, z)));
-    // القمة بتترسم فوق جذعها بالظبط: أوراق الميش الأصلي على ارتفاع ٧٫٠٥ فبنظبط المقياس على ارتفاع النخلة
-    // القمة ملزوقة في أعلى الجذع بالظبط (من غير فجوة)
-    addInst(crownInst, 'crown', Matrix.Compose(new Vector3(1, (h - 0.15) / 7.05, 1), Quaternion.Identity(), new Vector3(x, -0.15, z)));
+    const scale = (h - .15) / 7.05;
+    palms.push({ id: palms.length, x, z, h,
+      trunk: { id: palms.length, part: 'trunk', x, z, radius: .25, bottom: 0, top: h },
+      crown: { id: palms.length, part: 'crown', x, z, radius: 2.71, leafBottom: 6.77 * scale - .15, bottom: Math.min(6.77 * scale - .15, 4.72), top: 7.77 * scale - .15 } });
   };
   for (const s of STREETS) {
     if (!s.major) continue;
@@ -1126,23 +1109,16 @@ export function buildCity(scene, q, opts = {}) {
   }
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    // نخيل حوالين الميدان: اتنين منهم كانوا طالعين في نص أسفلت شارع ٦ (124,90) و(56,90)
     const px = SQUARE.cx + Math.cos(a) * 34, pz = SQUARE.cz + Math.sin(a) * 22;
     if (onRoad(px, pz)) continue;
     addPalm(px, pz, 6.5 + (i % 3));
   }
-  // نخيل كورنيش النيل: على الرصيف الشرقي للكورنيش (كانت على النيل + ٤ = جوه الأسفلت)
   {
     const cor = STREETS.find((x) => x.id === 'ns0');
     const px = cor ? cor.c + cor.w / 2 + 2.6 : NILE_X + 18;
     for (let z = -420; z < 420; z += 22) { if (!onRoad(px, z, cor)) addPalm(px, z, 7); }
   }
-  flushInst(palmInst, new Map([['palm', trunkUnit]]));
-  flushInst(crownInst, new Map([['crown', leafUnit]]));
-  trunkUnit.freezeWorldMatrix(); leafUnit.freezeWorldMatrix();
-  /* b1085 (الإدارة): النخل الإجرائى القديم (جذع + جريد مسطح) — لما نخيل الـGLB
-     الحقيقى يتركّب بنخبّيهم. الجريد الإجرائى هو الشكل الأخضر المسطح اللى كان باين. */
-  const palmMeshes = [trunkUnit, leafUnit];
+  const palmMeshes = [];   // مفيش ميش إجرائى — النخل بيجي من الحزمة
 
   // ---------- لوحات أسماء الشوارع ----------
   const plateAtlas = streetPlateAtlasTex(scene, STREETS);
