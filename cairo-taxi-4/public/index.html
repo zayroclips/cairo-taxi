@@ -1147,7 +1147,12 @@ function ct4Load() {
     }
     async function inject(blob) {
       await versionChecked;
-      if (stale) return;
+      /* b1190 (الإدارة): لو الصفحة قديمة عن version.json، الكود كان بيعمل `return` —
+         فمفيش طلب للباندل خالص، والشاشة تقعد ٢٠ ثانية وتطلع «اللعبة واخدة وقت أطول».
+         (مقيس على اللايف: ٣ تحميلات من ٤، و`performance` مفيهاش أى طلب للباندل.)
+         دلوقتى: بنستنى ٢٫٥ ثانية (لو التنقل حصل، الصفحة بتبقى رايحة خلاص)، وبعدها
+         بنحمّل بيلد الصفحة نفسها — تشغيل بيلد أقدم أهون بكتير من شاشة ميتة. */
+      if (stale) await new Promise(function (r) { setTimeout(r, 2500); });
       var s = document.createElement('script');
       var blobSrc = blob && URL.createObjectURL(blob);
       s.src = blobSrc || src;
