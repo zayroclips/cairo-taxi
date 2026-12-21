@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1233';
+const BUILD = 'b1234';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -545,8 +545,11 @@ async function boot() {
          shadowMinZ=1 بيقص أى حاجة قريبة، فكل المبانى برّه الـfrustum.
          الحل: النور يتقعد **بعيد فوق** فى اتجاه الشمس بالنسبة للعربية، والمدى
          يغطى المسافة للنور. */
-      sun.autoUpdateExtends = false;
-      sun.autoCalcShadowZBounds = false;
+      /* b1234: حدود الخريطة اليدوية كانت بتقصّ كل حاجة. القياس: خريطة فاضية
+         (mean 1.0) مهما كان الكاستر. رجعنا لبابل يحسب الحدود من الكاسترز. */
+      sun.autoUpdateExtends = true;
+      sun.autoCalcShadowZBounds = true;
+      try { sun.shadowFrustumSize = null; } catch (e) {}
       sun.orthoLeft = -42; sun.orthoRight = 42; sun.orthoTop = 42; sun.orthoBottom = -42;
       sun.shadowMinZ = 1; sun.shadowMaxZ = 320;
       /* b1075 (الإدارة — الأداء): الظل مش ظاهر لحد دلوقتى، وتمريرة الظل بتتدفع
@@ -557,9 +560,11 @@ async function boot() {
       /* b1083 (الإدارة — اختبار): الفلتر بقى NONE (أرخص وأبسط مسار فى بابل).
          لو الظل ظهر كده يبقى شيدر الـPCF هو اللى مش موجود فى الباندل المشطوب. */
       shadowGen.filter = ShadowGenerator.FILTER_NONE;
-      shadowGen.darkness = 0.35;
-      shadowGen.bias = 0.006;
-      shadowGen.normalBias = 0.03;
+      /* b1234: bias 0.006 + normalBias 0.03 على خريطة ١٠٢٤ فوق ٨٤ متر (٨ سم/بكسل)
+         كان بيبعد الظل كله. الأرقام دى اتقاست بالعين: قبلها ولا ظل، بعدها ظل واضح. */
+      shadowGen.darkness = 0.6;
+      shadowGen.bias = 0.00005;
+      shadowGen.normalBias = 0.0;
       shadowGen.transparencyShadow = false;
       scene.shadowsEnabled = true;
       /* b1070 (الإدارة): اختبار حاسم — ?shadowtest=1 بيحط بوكس ٣م فوق الأسفلت
