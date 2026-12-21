@@ -33,7 +33,7 @@ export function createRescue(opts) {
   const KERB_TIME = 1.5, KERB_TOAST_GAP = 10000;
   let kerbT = 0, kerbToastAt = -1e9, kerbShake = 0, kerbToasts = 0;
   /* b1127 (الإدارة): «بتبص على حيطة» — إرشاد مش فيزيا: غاز مضغوط ٣ ث والسرعة صفر. */
-  let wallT = 0, wallAt = -1e9, wallHits = 0, revT = 0, revDisp = 0, revRef = null;
+  let wallT = 0, wallAt = -1e9, wallHits = 0, wallRef = null, revT = 0, revDisp = 0, revRef = null;
   let winT = 0, winD = 0, gasT = 0, lastPos = null, flipT = 0, offT = 0;
   let hardT = 0, dbg = {};   // خط الدفاع المطلق
   let creepT = 0, creepRef = null;   // b681: الزحف — عربية بتفرك في حيطة بـ٢ كم/س
@@ -396,7 +396,15 @@ export function createRescue(opts) {
     if (gasOn && sp < 0.35) kerbT += dt; else kerbT = 0;
     /* b1127 (الإدارة): العربية بتبص على حيطة (نقطة التقاط جوه البلوك) — اللاعب بيدوس
        غاز والعربية مش بتتحرك. ده إرشاد: رسالة قصيرة + سهم ناحية الطريق المفتوح. */
-    if (gasOn && sp < 0.35) wallT += dt; else { wallT = Math.max(0, wallT - dt * 2); if (sp >= 0.35) wallHits = 0; }
+    /* b1189 (الإدارة): الشرط القديم كان «السرعة اللحظية < ٠٫٣٥ م/ث» — عربية بتترعش
+       على حيطة أو على تاكسى بترفع سرعتها اللحظية فوق الرقم ده فالتوست ماكانش بيطلع
+       (مقيس على اللايف: ٠٫١ متر حركة فى ٥ ثوانى ومفيش توست). الشرط بقى **مسافة**:
+       بنزين مضغوط ٣ ثوانى والعربية متحركتش أكتر من ٠٫٦ متر. */
+    if (gasOn) {
+      if (!wallRef) { wallRef = { x: p.x, z: p.z }; wallT = 0; }
+      wallT += dt;
+      if (Math.hypot(p.x - wallRef.x, p.z - wallRef.z) > 0.6) { wallRef = { x: p.x, z: p.z }; wallT = 0; wallHits = 0; }
+    } else { wallRef = null; wallT = 0; }
     /* b1175 (الإدارة/مينا): «ارجع لورا» كانت بتتقال حتى لما الرجوع نفسه مش بيعمل حاجة —
        تعليمات غلط أسوأ من مفيش تعليمات. بنقيس الرجوع فعليًا: عدّاد بيتشغّل والعربية
        بترجع وواقفة، ولو مسافة الرجوع < ٠٫٦م يبقى الرجوع مش مخرج ⇒ رسالة الاستعادة. */
