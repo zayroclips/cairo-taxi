@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1216';
+const BUILD = 'b1217';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -5332,7 +5332,44 @@ function clearCameraPosition(p, desired) {
     }
   }
   const v=desired.subtract(origin), fixed=cameraWorldHit(origin,v);
-  const t=Math.min(fixed,palm?.t??1);
+  /* b1217 (الإدارة/مينا): الكاميرا كانت بتدخل جوّه عربية مرور. الـraycast بيختبر
+     المبانى والنخل بس — عربيات المرور kinematic ومش فى عالم الـraycast. بقى بنقصّ
+     مسافة الكاميرا عند أول عربية تقطع الخط، زى المبانى بالظبط. */
+  let carT = 1;
+  try {
+    const cars = (traffic && traffic.cars) || [];
+    const ox = origin.x, oz = origin.z, ddx = desired.x - origin.x, ddz = desired.z - origin.z;
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i], n = c && c.node;
+      if (!n || !n.isEnabled || !n.isEnabled()) continue;
+      /* عربية بتعدّى ورا اللاعب مينفعش تشد الكاميرا كل ما تعدّى — بناخد الواقف بس
+         (دى الحالة اللى اللاعب بيتزنق فيها والكاميرا بتدخل جوّه عربية). */
+      const cs2 = (typeof c.speed === 'number') ? Math.abs(c.speed) : (typeof c.kmh === 'number' ? Math.abs(c.kmh) / 3.6 : 0);
+      if (cs2 > 2.5) continue;
+      const sp = c.spec || {};
+      const hw = (sp.width || 2.0) / 2 + 0.5, hl = (sp.length || 4.6) / 2 + 0.5, hh = (sp.height || 2.1);
+      const y0 = n.position.y, y1 = y0 + hh;
+      if (origin.y > y1 && desired.y > y1) continue;
+      if (origin.y < y0 && desired.y < y0) continue;
+      const yaw = n.rotation ? n.rotation.y : 0;
+      const cs = Math.cos(-yaw), sn = Math.sin(-yaw);
+      const rx = ox - n.position.x, rz = oz - n.position.z;
+      const lox = rx * cs - rz * sn, loz = rx * sn + rz * cs;
+      const ldx = ddx * cs - ddz * sn, ldz = ddx * sn + ddz * cs;
+      let t0 = 0, t1 = 1, ok = true;
+      const slabs = [[lox, ldx, -hw, hw], [loz, ldz, -hl, hl]];
+      for (let k = 0; k < 2; k++) {
+        const o = slabs[k][0], d = slabs[k][1], lo = slabs[k][2], hi = slabs[k][3];
+        if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) { ok = false; break; } continue; }
+        let ta = (lo - o) / d, tb = (hi - o) / d;
+        if (ta > tb) { const tmp = ta; ta = tb; tb = tmp; }
+        if (ta > t0) t0 = ta;
+        if (tb < t1) t1 = tb;
+      }
+      if (ok && t0 <= t1 && t0 > 0.04 && t0 < carT) carT = t0;
+    }
+  } catch (e) {}
+  const t=Math.min(fixed,palm?.t??1,carT);
   cameraPalmId=palm&&palm.t<=fixed?palm.o.id:null;
   if(t>=1&&!palmCamera?.at(desired).length)return desired;
   const f=Math.max(0,t-.23/Math.max(.23,v.length()));
