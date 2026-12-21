@@ -211,7 +211,11 @@ body.turboboost #speedo .num{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,
 .pad.left{grid-template-columns:repeat(2,58px);}
 .pad.right{grid-template-columns:repeat(2,58px);}
 button.k{width:58px;height:58px;border-radius:16px;border:1px solid rgba(140,200,255,.3);background:rgba(12,20,30,.55);color:#dbeaff;font-size:22px;font-family:'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;transition:background .08s,transform .08s;}
-button.k.on{background:rgba(60,140,220,.55);transform:scale(.96);border-color:#8fd3ff;}
+/* b1135 (الإدارة): حالة ON كانت بتغيّر الحدود بس — الخلفية gradient من .k فبتغطّى لون الحالة. */
+/* b1137 (الإدارة): السبب specificity — `button.k.wide` (0,2,1) بتغلب `button.k.on` (0,2,1 مقصوصة).
+   زوّدنا `.wide.on` و`.wide.gateon` عشان القاعدة تكسب من غير !important زيادة. */
+button.k.wide.on,button.k.wide.gateon,button.k.on,button.k.gateon{background-image:none!important;background:rgba(60,140,220,.88)!important;color:#fff!important;border-color:#8fd3ff!important;box-shadow:0 0 0 2px rgba(143,211,255,.55) inset!important;}
+button.k.on{transform:scale(.96);}
 button.k.gateon{background:rgba(60,140,220,.55);border-color:#8fd3ff;box-shadow:0 0 0 2px rgba(143,211,255,.45) inset;}
 button.k.wide{grid-column:span 2;width:auto;font-size:14px;font-weight:700;}
 #top{pointer-events:auto;display:flex;flex-direction:column;gap:6px;align-items:flex-start;}

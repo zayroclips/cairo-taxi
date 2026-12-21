@@ -420,6 +420,11 @@ export function readInput() {
       if (bhEl.classList.contains('on') !== on) bhEl.classList.toggle('on', on);
       const ap = on ? 'true' : 'false';
       if (bhEl.getAttribute('aria-pressed') !== ap) bhEl.setAttribute('aria-pressed', ap);
+      /* b1135: CSS مش بيوصل للخلفية (قاعدة .k بتغلب)، فبنكتب اللون inline — أوضح إشارة ON. */
+      const wantBg = on ? 'rgba(60,140,220,.88)' : '';
+      if (bhEl.style.backgroundColor !== wantBg) bhEl.style.backgroundColor = wantBg;
+      const wantFg = on ? '#ffffff' : '';
+      if (bhEl.style.color !== wantFg) bhEl.style.color = wantFg;
     }
   } catch (e) {}
   // فرامل قدم أو فرامل يد = البنزين صفر مهما كان مصدره (تلقائي أو يدوي)

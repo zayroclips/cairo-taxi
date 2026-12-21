@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1134';
+const BUILD = 'b1138';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -4539,7 +4539,10 @@ function loop() {
      والـaccumulator بيتقصّ عند FIXED×4، فاللعبة تبقى slow-motion خفيف تحت ٢٤ fps
      بدل ما تتجمّد. */
   let teleportClamps = 0;   // b887: عدّاد سقف قفزات السرعة (kinematic push)
-  while (physAcc >= FIXED && steps < 4) {
+  /* b1138 (الإدارة): سقف ٤ خطوات كان بيخلّى أى جهاز تحت ١٥ فريم/ث يشتغل slow-motion
+     (قِسنا ٠٫٣ متر فى ٣ ثوانى حقيقية عند fps ١٫٥). السقف بقى ٨، والـaccumulator بيتقصّ
+     عند ٠٫٢ ثانية — فالزمن يتقطع بدل ما يتباطأ، ومفيش حلقة موت. */
+  while (physAcc >= FIXED && steps < 8) {
     if (__CT4_QA_BUILD__ && qaActive() && window.__qa && window.__qa.__drive) { try { window.__qa.__drive(inp); } catch (e) {} }
     if (autoOn && qaActive()) autoPilot(inp);
     let driving = raceLocked ? { ...inp, throttle: 0, steer: 0, brake: 0, handbrake: true, turbo: false } : inp;
@@ -4679,7 +4682,7 @@ function loop() {
     physAcc -= FIXED; steps++;
   }
   // لو لسه متأخر بعد ١٥ خطوة (جهاز بطيء جدًا) بنسيب الباقي بدل ما نكدّس للأبد
-  if (physAcc > FIXED * 4) physAcc = FIXED * 4;
+  if (physAcc > 0.2) physAcc = 0.2;
   /* b840 (المالك): ساعة السباق كانت بتتحسب بالـdt الحقيقي والعربية بتتحرك بـsteps ثابتة —
      فتحت ١٥ فريم/ث العدّاد بيجري أسرع من المحاكاة والسباق بيبقى أصعب على الجهاز الضعيف.
      بقى السباق بياخد وقت المحاكاة الفعلي (steps × 1/60) — نفس اللي العربية اتحركت بيه. */
