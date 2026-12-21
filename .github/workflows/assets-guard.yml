@@ -1,0 +1,26 @@
+# شبكة خلفية للحراسة: البيلدر بينادي tools/pathguard-assets.mjs قبل الـpush (ده المنع الحقيقي).
+# الـworkflow ده بيمسك الحالة اللي حد يرفع من غير ما ينادي الحراسة، وبيخلّي الخرق باين
+# في نفس الدقيقة بدل ما يتكتشف بعد يومين. مش بيوقف حد — بيعلّم أحمر ويكتب السبب.
+#
+# --no-live: الفحص التالت (البيلد أعلى من اللايف) مالوش معنى بعد النشر، لأن اللايف بيبقى
+# نفس البيلد بعد دقايق. هنا بنفحص الأصول والإصدار بس.
+name: assets-guard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: assets-guard-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: فحص الأصول والإصدار
+        run: node tools/pathguard-assets.mjs --no-live
