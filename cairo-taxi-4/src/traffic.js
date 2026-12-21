@@ -130,7 +130,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     /* b1087 (الإدارة): الموتوسيكل الإجرائى (صناديق) كان بيبان فى كل لقطة شارع.
        بقى موديل GLB حقيقى، ومعاه الشاحنة والباص والتوك توك — كلهم ملفات
        الحزمة المنشورة (motorbike/truck/bus/tuktuk -lod.glb). */
-    deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk'
+    deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk',
+    /* b1123: `taxired` كان بياخد الإجرائى الأحمر من بعيد والتاكسى الأبيض من قريب (pop).
+       بقى نفس موديل التاكسى + لون أحمر ثابت فى GLB_TINT تحت. */
+    taxired: 'taxi'
     /* b1116 (الإدارة): `taxired → cc0-taxi` اتشال. `cc0-taxi-lod.glb` موديل
        **من غير أى تكستشر** (١ نود `corpo`، ٨ مواد لون مسطّح، ٠ صور) — فبيطلع
        سيلويت أصفر مسطّح من غير إزاز ولا عجل. ده كان عيب أدخلناه إحنا فى b1110.
@@ -140,7 +143,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
      بتتشارك بين كل نسخ الموديل، فالتلوين هنا **لكل موديل** — ٥ ألوان مختلفة تبان
      من بعيد: أحمر · أبيض · بيج · سماوى · أخضر غامق. */
   const GLB_TINT = {
-    fiat: '#b8382e', taxi: '#f2f2ee', lada: '#cbb894', micro: '#9fb4c6', hatch: '#2f5d43'
+    fiat: '#b8382e', taxi: '#f2f2ee', lada: '#cbb894', micro: '#9fb4c6', hatch: '#2f5d43',
+    taxired: '#b8382e'
   };
   const glbDone = [];
   async function swapTrafficToGLB() {
