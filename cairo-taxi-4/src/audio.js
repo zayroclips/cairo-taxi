@@ -49,6 +49,15 @@ export function createAudio() {
     analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
     master.connect(limiter); limiter.connect(analyser); analyser.connect(ctx.destination);
     if (ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {});
+    /* b1222 (شروط CrazyGames): آيفون بيوقف الـAudioContext لما التطبيق يتقفل أو مكالمة
+       تيجى، ومش بيرجع لوحده. الدوكيومنت بيقول الحل: resume جوه لمسة/دوسة حقيقية. */
+    try {
+      const wake = () => { try { if (ctx && ctx.state === 'suspended' && ctx.resume) ctx.resume().catch(() => {}); } catch (e) {} };
+      document.addEventListener('touchend', wake, { passive: true });
+      document.addEventListener('click', wake, { passive: true });
+      document.addEventListener('pointerup', wake, { passive: true });
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    } catch (e) {}
     radioGain = ctx.createGain(); radioGain.gain.value = S.radio * 0.5; radioGain.connect(master);
 
     // ---- الموتور ----

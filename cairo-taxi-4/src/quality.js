@@ -26,6 +26,15 @@ export const PRESETS = {
   }
 };
 export function isPhone() {
+  /* b1222 (شروط CrazyGames): الدوكيومنت بيقول صريح متستخدمش لمس/maxTouchPoints لتحديد
+     موبايل، لأن لابتوبات كتير بشاشة لمس. لو SDK المنصة موجود بناخد تصنيفه الأول. */
+  try {
+    const cg = (typeof window !== 'undefined' && window.CG) ? window.CG : null;
+    const info = cg && cg.systemInfo ? cg.systemInfo() : null;
+    const t = info && info.device && info.device.type;
+    if (t === 'mobile') return true;
+    if (t === 'desktop' || t === 'tablet') return false;
+  } catch (e) {}
   const ua = navigator.userAgent || '';
   const vw = Math.min(window.innerWidth || 9999, window.innerHeight || 9999);
   const touch = (navigator.maxTouchPoints || 0) > 1;
