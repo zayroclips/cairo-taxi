@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1127" lang="ar" dir="rtl">
+<html data-build="b1128" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -135,8 +135,8 @@ html,body{overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;
 #intro .icard{position:relative;width:100%;max-width:340px;background:linear-gradient(180deg,rgba(18,26,38,.97),rgba(10,16,24,.97));
   border:1px solid rgba(140,200,255,.28);border-radius:20px;padding:46px 18px 16px;box-shadow:0 18px 50px rgba(0,0,0,.55);}
 #intro .ititle{font-size:20px;font-weight:800;color:#eaf3ff;margin-bottom:4px;}
-#intro .isub{font-size:12px;color:#8fb3d6;margin-bottom:14px;}
-#intro .iline{display:flex;gap:9px;align-items:flex-start;color:#d7e6f7;font-size:14px;line-height:1.55;margin-bottom:10px;}
+#intro .isub{font-size:14px;color:#8fb3d6;margin-bottom:14px;}
+#intro .iline{display:flex;gap:9px;align-items:flex-start;color:#d7e6f7;font-size:16px;line-height:1.6;margin-bottom:12px;}
 #intro .inum{flex:0 0 20px;height:20px;border-radius:50%;background:rgba(90,170,255,.22);color:#bcdcff;
   font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px;}
 #intro .ikeys{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 14px;}
@@ -928,7 +928,7 @@ body.mapbig #ct4toast{display:none !important;}
   <div class="lwrap">
     <div class="ltop">
       <div class="lgrp">
-        <button class="lbtn" data-mode="garage">الجراج</button>
+        <button class="lbtn" data-mode="garage">المعرض</button>
         <button class="lbtn" data-l="settings">الإعدادات</button>
       </div>
       <div class="lgrp">
@@ -1102,7 +1102,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1127';
+  var B = 'b1128';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1465,9 +1465,9 @@ function ct4Load() {
   <div class="icard">
     <div class="ititle">تاكسي القاهرة</div>
     <div class="isub">3 حاجات وتبقى عارف تلعب</div>
-    <div class="iline"><span class="inum">1</span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
-    <div class="iline"><span class="inum">2</span><span>وصّله لنقطة النزول.</span></div>
-    <div class="iline"><span class="inum">3</span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
+    <div class="iline"><span class="inum">1 </span><span>وقّف جنب أي راكب على الأسفلت — هيركب لوحده.</span></div>
+    <div class="iline"><span class="inum">2 </span><span>وصّله لنقطة النزول.</span></div>
+    <div class="iline"><span class="inum">3 </span><span>التحكم: بنزين يحرّك، فرامل يوقف، والسهمين يمين وشمال للدركسيون.</span></div>
     <div class="ikeys" data-no-i18n><b data-control="bg" data-ar="بنزين" data-en="Fuel">بنزين</b><b data-control="bb" data-ar="فرامل" data-en="Brake">فرامل</b><b data-control="br" data-ar="يمين" data-en="Right">يمين</b><b data-control="bl" data-ar="شمال" data-en="Left">شمال</b></div>
     <button id="langBtn" type="button" aria-label="بدّل للإنجليزية"><span aria-hidden="true">⇄</span> English</button>
     <button id="istart" type="button">ابدأ</button>
