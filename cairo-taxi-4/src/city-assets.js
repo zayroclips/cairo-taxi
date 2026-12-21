@@ -180,6 +180,9 @@ export function installCityAssets(scene, root, opts) {
     const perType = new Map();
     let placed = 0;
     const cap = mobile ? 130 : 260;
+    /* b1170 (الإدارة): ١٥٩ خانة و١٣٠ واجهة ⇒ ٢٩ خانة من غير أى واجهة = حيطة هوا
+       (اللاعب بيقف على مبنى مش مرسوم). بنعدّ كل خانة، واللى تفضل فاضية بتتملى واجهة. */
+    const slotPlaced = new Array(slots.length).fill(0);
     for (let s = 0; s < slots.length && placed < cap; s++) {
       const sl = slots[s];
       const dx = sl.bx - sl.ax, dz = sl.bz - sl.az;
@@ -204,8 +207,41 @@ export function installCityAssets(scene, root, opts) {
         } catch (e) {}
         cursor += f.width + 0.15;
         placed++;
+        slotPlaced[s]++;
       }
     }
+    /* b1170: الخانات اللى ماخدتش ولا واجهة — بنملاها بواجهة من الأنواع المحمّلة
+       (بدون سقف)، عشان ميبقاش فيه فجوة فى وش البلوك. */
+    let missing = 0, stillEmpty = 0;
+    for (let s = 0; s < slots.length; s++) {
+      if (slotPlaced[s] > 0) continue;
+      const sl = slots[s];
+      const dx = sl.bx - sl.ax, dz = sl.bz - sl.az;
+      const len = Math.hypot(dx, dz);
+      if (!(len > 4)) continue;
+      missing++;
+      const ux = dx / len, uz = dz / len;
+      const yaw = Math.atan2(sl.nx, sl.nz);
+      let cursor = 0, guard = 0;
+      while (cursor < len - 3.5 && guard++ < 40) {
+        const f = loaded[(s * 7 + guard * 13) % loaded.length];
+        if (!f) break;
+        const w = Math.min(f.width, len - cursor);
+        const t = cursor + w / 2;
+        const pos = new Vector3(sl.ax + ux * t, -f.minY, sl.az + uz * t);
+        const mtx = Matrix.Compose(new Vector3(1, 1, 1), Quaternion.RotationYawPitchRoll(yaw, 0, 0), pos);
+        if (!perType.has(f.name)) perType.set(f.name, []);
+        perType.get(f.name).push(mtx);
+        try {
+          (window.__ct4FacadeAt = window.__ct4FacadeAt || {});
+          (window.__ct4FacadeAt[f.name] = window.__ct4FacadeAt[f.name] || []).push([pos.x, pos.z]);
+        } catch (e) {}
+        cursor += w + 0.15;
+      }
+      if (cursor <= 0.001) stillEmpty++;
+    }
+    try { window.__ct4FacadeMissing = stillEmpty; } catch (e) {}
+    try { window.__ct4FacadeFilled = missing; } catch (e) {}
     for (const f of loaded) {
       const mats = perType.get(f.name);
       if (!mats || !mats.length) { for (const p of f.parts) { try { p.setEnabled(false); } catch (e) {} } continue; }
