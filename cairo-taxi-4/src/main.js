@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1092';
+const BUILD = 'b1093';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -3905,7 +3905,8 @@ function applyPerfLevel(n) {
     }
   } catch (e) {}
   /* ٣ — موديل مرور مفصّل واحد بس */
-  try { window.__ct4DetailK = perfLevel >= 3 ? 1 : 2; } catch (e) {}
+  /* b1093: تفاصيل المرور — ٦ على الديسكتوب و٤ على الموبايل، و٢ عند أقصى تخفيض. */
+  try { window.__ct4DetailK = perfLevel >= 3 ? 2 : (q && q.key === 'mobile' ? 4 : 6); } catch (e) {}
   try { console.log('[ct4perf] level=' + perfLevel + ' fps=' + (fpsLast || 0).toFixed(1)); } catch (e) {}
   return perfLevel;
 }

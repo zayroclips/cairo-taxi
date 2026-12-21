@@ -149,7 +149,7 @@ export function createTrafficAssets(scene,compact){
       const _readyAt = window.__ct4ReadyAt || (window.__ct4Ready ? (window.__ct4ReadyAt = performance.now()) : 0);
       if (!_readyAt || performance.now() - _readyAt < 4000) return;
       const _now = performance.now();
-      if (_now - (window.__ct4ModelGateAt || 0) < 1500) return;
+      if (_now - (window.__ct4ModelGateAt || 0) < 450) return;
       const R = compact ? 55 : 130, R2 = R * R;
       for (const c of cars) {
         if (!c.visible || states.has(c)) continue;
@@ -159,7 +159,11 @@ export function createTrafficAssets(scene,compact){
     }
     /* b918: الموديل الواقعي بيتشغّل لأقرب عدد محدود بس (الموبايل ٥ · الديسكتوب ٩)
        عشان المثلثات متولّعش. العربية بتحتفظ بموديلها للأبد، فاللي بيرجع بيبقى بنفس شكله. */
-    const K = Math.max(0, Math.min(2, (window.__ct4DetailK === undefined ? 2 : (window.__ct4DetailK | 0))));   // b935: الدرجة ٣ بتنزّلها لواحد   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
+    /* b1093 (الإدارة): السقف كان ٢ — عربيتين GLB فى شارع كله صناديق، وده اللى
+       خلّى الشارع يبان كرتون مهما حسّنا الموديلات. السقف بقى ٦ (موبايل ٤) والحد
+       الأقصى ٨. الفاصل بين كل تبديل اتنزّل من ١٥٠٠ لـ٤٥٠ مللى عشان الشارع يتظبط
+       فى ثانيتين مش ١٢. */
+    const K = Math.max(0, Math.min(8, (window.__ct4DetailK === undefined ? 6 : (window.__ct4DetailK | 0))));   // b935: الدرجة ٣ بتنزّلها لواحد   // b922: موديلات خفيفة — ٤ على الموبايل و٦ على الديسكتوب
     const ranked = cars.filter(c => c.visible)
       .map(c => ({ c, d: (c.node.position.x - p.x) ** 2 + (c.node.position.z - p.z) ** 2 }))
       .sort((a, b) => a.d - b.d);
