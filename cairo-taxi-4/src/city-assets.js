@@ -278,45 +278,51 @@ export function installCityAssets(scene, root, opts) {
           wm.thinInstanceSetBuffer('color', cols, 4, true);
         } catch (e) {}
         try {
-          const band = new Mesh('facadeFillBands', scene);
+          const win = new Mesh('facadeFillWindows', scene);
           const P2 = [], N2 = [], I2 = [];
-          /* هندسة محلية فى مكعب الوحدة: x و z من -0.5 لـ0.5، و y من -0.5 لـ0.5.
-             الـinstance بيضرب x فى طول الحانة و y فى ١٢م و z فى سمك الشريط. */
-          const box = (y0, y1) => {
-            const faces = [
-              [[-0.5,y0, 0.5],[ 0.5,y0, 0.5],[ 0.5,y1, 0.5],[-0.5,y1, 0.5],[0,0,1]],
-              [[ 0.5,y0,-0.5],[-0.5,y0,-0.5],[-0.5,y1,-0.5],[ 0.5,y1,-0.5],[0,0,-1]],
-              [[-0.5,y0,-0.5],[-0.5,y0, 0.5],[-0.5,y1, 0.5],[-0.5,y1,-0.5],[-1,0,0]],
-              [[ 0.5,y0, 0.5],[ 0.5,y0,-0.5],[ 0.5,y1,-0.5],[ 0.5,y1, 0.5],[1,0,0]],
-            ];
-            for (const f of faces) {
-              const n = f[4], base = P2.length / 3;
-              for (let k = 0; k < 4; k++) { P2.push(f[k][0], f[k][1], f[k][2]); N2.push(n[0], n[1], n[2]); }
-              I2.push(base, base+1, base+2, base, base+2, base+3);
+          /* b1181 (الإدارة): شرايط أفقية = كرتون. كل شباك مستطيل لوحده، ١٨٪ من عرض
+             الحانة، ٤ شبابيك فى الصف و٤ أدوار، بينهم حيطة. ٣٢ مثلث للحانة (٤×٤×٢). */
+          const COLS = [-0.33, -0.11, 0.11, 0.33], CW = 0.18, WH = 0.9;
+          const ROWS = [2.4, 4.8, 7.2, 9.6];
+          for (const ry of ROWS) {
+            const y0 = ry / 12 - 0.5, y1 = (ry + WH) / 12 - 0.5;
+            for (const cx3 of COLS) {
+              const x0 = cx3 - CW / 2, x1 = cx3 + CW / 2;
+              /* b1181: شباك بصندوق رفيع (وش + ٤ جوانب) مش مستطيل مسطح — المستطيل
+                 المسطح كان بيختفى جوه وش الحيطة. */
+              const z0 = 0.45, z1 = 0.65;
+              const fq = (a, b, c4, d, n) => {
+                const bs = P2.length / 3;
+                for (const v3 of [a, b, c4, d]) { P2.push(v3[0], v3[1], v3[2]); N2.push(n[0], n[1], n[2]); }
+                I2.push(bs, bs + 1, bs + 2, bs, bs + 2, bs + 3);
+              };
+              fq([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]);
+              fq([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
+              fq([x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0],[1,0,0]);
+              fq([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0]);
+              fq([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],[0,1,0]);
             }
-          };
-          /* b1180: أربع أدوار شبابيك ٠٫٨م كل واحد (٢٫٢ · ٤٫٦ · ٧٫٠ · ٩٫٤م) —
-             الشريطين السميكين كانوا بيقروا كراية مش مبنى. ٣٢ مثلث للحانة. */
-          for (const y0 of [2.2, 4.6, 7.0, 9.4]) box(y0 / 12 - 0.5, (y0 + 0.8) / 12 - 0.5);
+          }
           const vd2 = new VertexData(); vd2.positions = P2; vd2.normals = N2; vd2.indices = I2;
-          vd2.applyToMesh(band, false);
-          const bm2 = new StandardMaterial('facadeFillBandMat', scene);
-          bm2.diffuseColor = new Color3(0.16, 0.20, 0.25);
-          bm2.emissiveColor = new Color3(0.09, 0.11, 0.14);
-          bm2.specularColor = new Color3(0.25, 0.25, 0.25);
-          band.material = bm2;
+          vd2.applyToMesh(win, false);
+          const bm2 = new StandardMaterial('facadeFillWindowMat', scene);
+          bm2.diffuseColor = new Color3(0.17, 0.21, 0.26);
+          bm2.emissiveColor = new Color3(0.10, 0.12, 0.15);
+          bm2.specularColor = new Color3(0.35, 0.35, 0.35);
+          /* b1183 (الإدارة): اللفّة نفسها هى المشكلة، مش الـwinding — بنقفل الـculling
+             على مادة الشبابيك (مخصصة ليها) بدل ما نلفّ كل instance. */
+          bm2.backFaceCulling = false;
+          win.material = bm2;
           const bandMats = wallMats.map((M, i) => {
             const L = wallLen[i], yw = wallYaw[i];
-            const nx = Math.sin(yw), nz = Math.cos(yw);
-            const cx2 = M.m[12], cz2 = M.m[14];
             return Matrix.Compose(
-              new Vector3(L * 0.995, 12, 1.12),
+              new Vector3(L * 0.995, 12, 1.5),
               Quaternion.RotationYawPitchRoll(yw, 0, 0),
-              new Vector3(cx2 + nx * 0.35, 6, cz2 + nz * 0.35)
+              new Vector3(M.m[12], 6, M.m[14])
             );
           });
-          thinInstances(scene, root, band, bandMats, 'facadeFillBands');
-          try { window.__ct4FacadeWall = wm; window.__ct4FacadeBands = band; } catch (e) {}
+          thinInstances(scene, root, win, bandMats, 'facadeFillWindows');
+          try { window.__ct4FacadeWall = wm; window.__ct4FacadeBands = win; } catch (e) {}
         } catch (e) {}
       }
     } catch (e) {}
