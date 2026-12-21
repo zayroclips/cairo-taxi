@@ -28,6 +28,19 @@ const HORIZON = ['horizon_ring', 'horizon_buildings'];
 const PALMS = ['palm_tall', 'palm_stout', 'palm_large', 'palm_medium', 'palm_small'];   // b1076: التلاتة المنشورين بقوا مستخدمين
 const PROPS = ['prop_lamppost', 'prop_bench', 'prop_planter', 'prop_kiosk', 'prop_bollard', 'prop_busstop'];   // b1076
 
+/* بلب واحد مش لازم يسقّط واجهة للجلسة كلها: ٣ محاولات (0 / 300 / 1200 مللى) قبل
+   ما نتسجل الفشل. التحميل متوازى (٢٢ ملف) وأول تحميل بعد النشر بيسقط منه ٥
+   طلبات ورا بعض على GitHub Pages، ومن غير retry الواجهة بتغيب لحد إعادة التحميل. */
+const RETRY_DELAYS = [0, 300, 1200];
+async function loadGLBWithRetry(scene, url) {
+  let last = null;
+  for (let i = 0; i < RETRY_DELAYS.length; i++) {
+    if (RETRY_DELAYS[i]) await new Promise((r) => setTimeout(r, RETRY_DELAYS[i]));
+    try { return await loadGLB(scene, url); } catch (e) { last = e; }
+  }
+  throw last || new Error('load failed');
+}
+
 function hash32(n) {
   let x = n | 0;
   x = (x ^ 61) ^ (x >>> 16); x = (x + (x << 3)) | 0;
@@ -140,17 +153,24 @@ export function installCityAssets(scene, root, opts) {
     /* b1068: التحميل بقى متوازى — كان واحد ورا التانى و٢٢ ملف ورا بعض كانوا
        بياخدوا نص دقيقة، فالـinstaller ما كانش بيخلص قبل ما اللاعب يمشى. */
     const results = await Promise.all(FACADES.map(async (name) => {
+      const file = name + '.glb';
       try {
-        const c = await loadGLB(scene, modelUrl(name + '.glb'));
+        const c = await loadGLBWithRetry(scene, modelUrl(file));
         /* b1091 (السبب الجذرى): `LoadAssetContainerAsync` بترجّع الحاوية **من غير ما
            تضيف ميشاتها للمشهد** — لازم `addAllToScene()`. من غير السطر ده كل حاجة
            «اتعملت» (العدّاد بيعد) ومفيش ولا ميش بيترسم: ١٥٥٠ نخلة و١٣٠ واجهة
            مكانوش موجودين فى `scene.meshes` أصلًا. */
         try { if (c.addAllToScene) c.addAllToScene(); } catch (e) {}
         const m = measure(c);
-        if (!m || !(m.width > 1)) { counts.failed.push(name); return null; }
+        if (!m || !(m.width > 1)) {
+          try { console.warn('[ct4] facade rejected (bbox): ' + file + ' width=' + (m && m.width)); } catch (x) {}
+          counts.failed.push(name); return null;
+        }
         return { name, ...m };
-      } catch (e) { counts.failed.push(name); return null; }
+      } catch (e) {
+        try { console.warn('[ct4] facade failed after 3 tries: ' + file + ' — ' + (e && e.message)); } catch (x) {}
+        counts.failed.push(name); return null;
+      }
     }));
     const loaded = results.filter(Boolean);
     counts.facadeTypes = loaded.length;
