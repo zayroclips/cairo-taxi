@@ -61,7 +61,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1183';
+const BUILD = 'b1185';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -371,6 +371,10 @@ async function boot() {
   /* b1166 (الإدارة): موديلات المرور كانت بتبدأ تتحمّل عند ٧٠٪ من البوت (بعد بناء المدينة)
      فالشارع يفضل فاضى. بقت تبدأ هنا — مع بناء المدينة، والـloadGLB كاش مشترك فمفيش تحميل مكرر. */
   try {
+    /* b1184 (الإدارة/مينا): موديل تاكسى اللاعب (yellow-taxi-cab-lod) ماكانش فى القائمة،
+       فكان بيبدأ يتحمّل عند ٧٠٪ — واللاعب بيقعد ١٥ ثانية بيبص على ظل عربية فاضى.
+       بقى **أول** طلب فى البوت، قبل مبانى المدينة. */
+    try { loadGLB(scene, modelUrl('yellow-taxi-cab-lod.glb')).catch(() => {}); } catch (e) {}
     for (const f of ['fiat', 'taxi', 'lada', 'microbus', 'teal-compact-hatchback', 'motorbike', 'truck', 'bus', 'tuktuk']) {
       try { loadGLB(scene, modelUrl(f + '-lod.glb')).catch(() => {}); } catch (e) {}
     }

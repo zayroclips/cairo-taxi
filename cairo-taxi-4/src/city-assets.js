@@ -144,6 +144,9 @@ export function installCityAssets(scene, root, opts) {
   const mobile = !!(opts && opts.mobile);
   const shadowCasters = (opts && opts.shadowCasters) || [];
   const palmMeshes = (opts && opts.palmMeshes) || [];
+  /* b1185 (الإدارة/مينا): موديل تاكسى اللاعب لازم يسبق مبانى المدينة فى الطابور —
+     على ٣G كان بيقعد ١٥ ثانية بيبص على ظل عربية فاضى. أول طلب هنا = أول طلب فى الصفحة. */
+  try { loadGLB(scene, modelUrl('yellow-taxi-cab-lod.glb')).catch(() => {}); } catch (e) {}
   const counts = { facades: 0, facadeTypes: 0, palms: 0, props: 0, horizon: 0, failed: [], started: Date.now(), done: false };
   try { window.__ct4CityAssets = counts; } catch (e) {}   // ظاهر من أول لحظة للـQA
   const jobs = [];
