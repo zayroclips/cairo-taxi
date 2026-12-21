@@ -59,7 +59,7 @@ import { initQA } from './qa.js';
 import { QA_MODE as QA_REQUESTED } from './qa-mode.js';
 
 // رقم البيلد: مكان واحد بيتغيّر كل بيلد (وبيتحط في عنوان التاب)
-const BUILD = 'b1077';
+const BUILD = 'b1078';
 /* b1002: سجل الأخطاء اللي الشريط الودّي بيبلعها — __ct4.errors() بيرجّعه. */
 const ERRLOG = [];
 /* b834 (المالك): رقم النسخة يبان في الكونسول مع كل تحميل — اللي بيختبر يعرف هو على أنهي build
@@ -600,6 +600,24 @@ async function boot() {
         /* b1077 (الإدارة): بديل آلى لفحص الـInspector — بنقرا بكسلات خريطة الظل
            نفسها. لو الخريطة مسطّحة (min == max) يبقى التمريرة مش بترسم حاجة؛
            لو فيها تباين يبقى التمريرة شغالة والمشكلة فى القراءة (sampling). */
+        /* b1078: عدّاد تمريرة الظل — هل بترسم فعلًا؟ بنقيس عدد الـdraw calls
+           اللى بتتصرف جوه تمريرة الخريطة نفسها (before/after observables). */
+        try {
+          let passCount = 0, passDrawn = 0, passLastAt = 0, _d0 = 0;
+          shadowGen.onBeforeShadowMapRenderObservable.add(() => {
+            passCount++; passLastAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+            try { _d0 = scene.getEngine()._drawCalls || 0; } catch (e) {}
+          });
+          shadowGen.onAfterShadowMapRenderObservable.add(() => {
+            try { passDrawn = (scene.getEngine()._drawCalls || 0) - _d0; } catch (e) {}
+          });
+          window.__ct4ShadowPass = () => ({
+            passCount, lastDrawn: passDrawn,
+            lastAt: passLastAt ? Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - passLastAt) : null,
+            renderList: shadowGen.getShadowMap().renderList.length,
+            refreshRate: shadowGen.getShadowMap().refreshRate
+          });
+        } catch (e) {}
         window.__ct4ShadowMapStats = async () => {
           try {
             const sm = smap();

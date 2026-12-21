@@ -202,7 +202,9 @@ export function installCityAssets(scene, root, opts) {
 
   /* ---------- ٤) البروبس على الأرصفة ---------- */
   jobs.push((async () => {
-    const spots = { prop_lamppost: [], prop_bench: [], prop_planter: [], prop_kiosk: [] };
+    /* b1078: بولارد وموقف الأتوبيس كانوا بيترموا فى مفاتيح مش موجودة، فـpush
+       كانت بترمى وبتوقّف كل الـinstaller (facades ونخل ما كانوش بيوصلوا). */
+    const spots = { prop_lamppost: [], prop_bench: [], prop_planter: [], prop_kiosk: [], prop_bollard: [], prop_busstop: [] };
     /* أعمدة النور على الشوارع الرئيسية (نفس محاور mainWalks فى city.js) */
     for (let s = -240; s <= 240; s += 36) {
       for (const off of [13.6, -13.6]) {
