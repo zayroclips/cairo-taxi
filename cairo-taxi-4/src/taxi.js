@@ -933,7 +933,10 @@ export class Taxi {
 
   syncVisual() {
     const p = this.body.translation(), q = this.body.rotation();
-    const rootY = p.y - 0.58;
+    /* b1244: الموديل كان بيطفو ٢١ سم فوق الأسفلت — قِسته: أدنى نقطة فى ميش
+       `taxi-lower_merged` عند y=0.21 والأرض عند 0، وجسم العربية عند 0.788.
+       ده كان كمان بيلزق الظل بعيد عن العجل. الإزاحة اتظبطت على القياس. */
+    const rootY = p.y - 0.775;
     this.root.position.set(p.x, rootY, p.z);
     const quat = new Quaternion(q.x, q.y, q.z, q.w);
     // ميل بسيط لقدام وقت الفرملة (غطسة) — بصري بس، مش بيأثر على الفيزيا
