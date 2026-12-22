@@ -22,7 +22,9 @@ const RIDER_Y = 0.52;   // الراكب قاعد على الموتوسيكل، �
 /* b1004 (مينا): التوك توك كان بيطلع ٥ من ٢٧ عيّنة (١ من كل ٢٢ في الباترن) — والقاهرة
    شوارعها مليانة توك توك وميكروباص. الباترن بقى ٣٠ مدخل: ميكروباص ٤ · توك ٣ ·
    موتوسيكل ٣ · أتوبيس ٢ · شاحنة ٢ · والباقي ملاكي/تاكسي بنسب متكافئة. */
-const PATTERN = ['fiat','taxi','hatch','micro','lada','taxired','tuk','deliverybike','truck','fiat','taxi','micro','hatch','lada','tuk','deliverybike','bus','micro','taxi','tuk','hatch','fiat','lada','taxired','deliverybike','truck','micro','bus','taxi','hatch'];
+/* b1250: الستة الجداد **مكان** ست خانات موجودة، مش زيادة — الطول فضل ٣٠.
+   (b1248 كان بيطوّل المصفوفة لـ٤٠ وكسر تهيئة المرور: __ct4 كان بيختفى خالص.) */
+const PATTERN = ['camry','taxi','verna','micro','bmw','taxired','tuk','deliverybike','truck','fiat','taxi','micro','shahin','lada','tuk','deliverybike','bus','micro','taxi','tuk','hatch','mercedes1985','lada','taxired','deliverybike','truck','kei','bus','taxi','hatch'];
 
 export function createTraffic(scene, world, RAPIER, taxi, count) {
   const compact = count <= 48;
@@ -94,7 +96,10 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
   const palN = {};
   for (let i = 0; i < count; i++) {
     const id = PATTERN[i % PATTERN.length];
-    const m = models[id];
+    /* b1251: الأنواع الجديدة (camry/verna/bmw/...) مالهاش builder إجرائى، فـmodels[id]
+       كان undefined و(m.paint||m.trim) بيرمى ⇒ تهيئة المرور تفشل و__ct4 مايتعرّفش خالص.
+       بناخد شكل إجرائى مؤقت من fiat، والـGLB بيدخل مكانه بعد التحميل. */
+    const m = models[id] || models['fiat'];
     const root = (m.paint || m.trim).createInstance('trafficCar' + i);
     root.isPickable = false;
     root.rotationQuaternion = null;
@@ -133,7 +138,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
     deliverybike: 'motorbike', truck: 'truck', bus: 'bus', tuk: 'tuktuk',
     /* b1123: `taxired` كان بياخد الإجرائى الأحمر من بعيد والتاكسى الأبيض من قريب (pop).
        بقى نفس موديل التاكسى + لون أحمر ثابت فى GLB_TINT تحت. */
-    taxired: 'taxi'
+    taxired: 'taxi',
+    camry: 'camry', verna: 'verna', bmw: 'bmw', shahin: 'shahin', mercedes1985: 'mercedes1985', kei: 'japanese-kei-truck'
     /* b1116 (الإدارة): `taxired → cc0-taxi` اتشال. `cc0-taxi-lod.glb` موديل
        **من غير أى تكستشر** (١ نود `corpo`، ٨ مواد لون مسطّح، ٠ صور) — فبيطلع
        سيلويت أصفر مسطّح من غير إزاز ولا عجل. ده كان عيب أدخلناه إحنا فى b1110.
@@ -144,7 +150,8 @@ export function createTraffic(scene, world, RAPIER, taxi, count) {
      من بعيد: أحمر · أبيض · بيج · سماوى · أخضر غامق. */
   const GLB_TINT = {
     fiat: '#b8382e', taxi: '#f2f2ee', lada: '#cbb894', micro: '#9fb4c6', hatch: '#2f5d43',
-    taxired: '#b8382e'
+    taxired: '#b8382e',
+    camry: '#2b3a4a', verna: '#8a8f96', bmw: '#1f2933', shahin: '#7a6a52', mercedes1985: '#3b3f2f', kei: '#4a5568'
   };
   const glbDone = [];
   async function swapTrafficToGLB() {

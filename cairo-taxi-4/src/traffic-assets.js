@@ -17,7 +17,9 @@ const DETAIL_YAW_OFFSET = 0;
    بالكتير (٢ × ~٣٠ ألف + ٧٤ ألف أساس = ~١٣٤ ألف ≤ ١٥٠ ألف). */
 /* b1007 (فريق المركبات): الأسطول كله بقى موديلات المشروع الأصلية — ميش واحد +
    مادة واحدة لكل مركبة (دراو كول واحد). الأطوال من المانيفست بالمتر. */
-const TYPES={fiat:'fiat',lada:'lada',hatch:'teal-compact-hatchback',taxi:'taxi',taxired:'taxi',micro:'microbus',truck:'truck',bus:'bus',tuk:'tuktuk',deliverybike:'motorbike'};
+const TYPES={fiat:'fiat',lada:'lada',hatch:'teal-compact-hatchback',taxi:'taxi',taxired:'taxi',micro:'microbus',truck:'truck',bus:'bus',tuk:'tuktuk',deliverybike:'motorbike',
+  /* b1248: ٦ أنواع جديدة من موديلات موجودة أصلاً (صفر موديلات جديدة) — تنويع الشارع المصرى. */
+  camry:'camry',verna:'verna',bmw:'bmw',shahin:'shahin',mercedes1985:'mercedes1985',kei:'japanese-kei-truck'};
 export function createTrafficAssets(scene,compact){
   const requests=new Map(), states=new Map(), redBases=new WeakMap();
   let until=0;
@@ -111,7 +113,8 @@ export function createTrafficAssets(scene,compact){
       /* b926 (الإدارة): التحجيم على **الطول الحقيقي** بس والنسب تتبع — مش كل محور لوحده.
          قبل كده كانت كل محور بيتحجّم بأبعاد من الكود، والموديلات الجديدة (متريق بوحدات
          تانية) كانت بتطلع شرايح مسطحة. والقعدة من أوطى نقطة في الموديل مش من مركزه. */
-      const REAL_LEN = { fiat: 3.89, lada: 4.18, hatch: 4.2, taxi: 4.56, taxired: 4.56, micro: 4.87, truck: 6.45, bus: 11.16, deliverybike: 1.911, tuk: 2.37 };
+      const REAL_LEN = { fiat: 3.89, lada: 4.18, hatch: 4.2, taxi: 4.56, taxired: 4.56, micro: 4.87, truck: 6.45, bus: 11.16, deliverybike: 1.911, tuk: 2.37,
+        camry: 4.88, verna: 4.30, bmw: 4.62, shahin: 4.00, mercedes1985: 4.75, kei: 3.40 };
       const realLen = REAL_LEN[car.model] || 4.5;
       const modelLen = Math.max(0.0001, max.z - min.z);
       const k = realLen / modelLen;
