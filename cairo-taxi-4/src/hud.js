@@ -715,6 +715,8 @@ export function createHUD(opts) {
       })() +
       '<div style="font-size:14px;color:' + (r.reason ? '#FF9B9B' : '#9DB2BA') + ';margin:6px 0 12px">' + (r.reason || PRAISE[r.grade] || '') + '</div>' +
       /* b527: كان بيعرض ٣٠٫٣١ في الصف و«٣٠» في سطر المعادلة — رقم واحد لسطر واحد. */
+      /* b1243: سطر المشوار من فين لفين — قبل الأجرة عشان يقرأ كقصة. */
+      ((r.from || r.to) ? row(tr('المشوار'), '<span style="font-size:13.5px">' + (r.from || '—') + ' ← ' + (r.to || '—') + '</span>') : '') +
       row(tr('الأجرة'), money(Math.round(r.base != null ? r.base : r.fare))) +
       // مضاعف ×1 = مفيش تغيير، فمايتعرضش سطر خالص: كان بيطلع «EGP 0.36-» جنب «×1»
       ((r.mult && r.mult !== 1 && r.bonus) ? row(tr('مضاعف') + ' ×' + r.mult, (r.bonus > 0 ? '+' : '') + money(r.bonus)) : '') +
@@ -727,7 +729,7 @@ export function createHUD(opts) {
         (r.violDetail ? '<div style="font-size:12.5px;color:#8aa0a8;margin-top:3px;text-align:right">' + r.violDetail + '</div>' : '') +
       '</div>' +
       '<button id="ct4cardShare" style="width:100%;margin-top:14px;padding:12px;border:0;border-radius:12px;background:#FFC800;color:#06141A;font-weight:800;font-size:16px;font-family:inherit">شارك النتيجة</button>' +
-      '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">تمام</button>' +
+      '<button id="ct4cardClose" style="width:100%;margin-top:8px;padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:transparent;color:#9DB2BA;font-size:15px;font-family:inherit">مشوار جديد</button>' +
       '</div>';
     document.body.appendChild(cardEl);
     // الكارت بيتبني بعد startI18n — لازم يترجم هنا وإلا يفضل عربي في ?lang=en

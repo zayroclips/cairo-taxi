@@ -672,6 +672,9 @@ export function createJobs(scene, taxi, hud) {
     const viols = hud && hud.takeViols ? hud.takeViols() : 0;
     if (hud && hud.tripResult) {
       hud.tripResult({
+        /* b1243 (الإدارة): كارت النتيجة لازم يقول المشوار من فين لفين. */
+        from: J.place || '',
+        to: (J.destLocked && J.destLocked.place) || (J.legs && J.legs.length ? J.legs[J.legs.length - 1].place : '') || '',
         grade: gr.grade,
         fare, tip, combo, total, meters: Math.round(J.meters), secs: Math.round(secs), viols, violDetail,
         base: vehicleBase, mult, bonus: fare - vehicleBase
