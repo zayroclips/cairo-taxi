@@ -1,5 +1,5 @@
 <!doctype html>
-<html data-build="b1245" lang="ar" dir="rtl">
+<html data-build="b1246" lang="ar" dir="rtl">
 <head>
 <script>
 /* b910: تسجيل أخطاء محلي — آخر ٢٠ خطأ في localStorage، من غير أي خدمة خارجية.
@@ -55,7 +55,7 @@
 (function () {
   try {
     var p = new URLSearchParams(location.search), q = p.get('lang');
-    var k = p.get('qa') === '1' ? 'ct4.qa.lang' : 'ct4.lang';
+    var k = 'ct4.lang';
     var en = (q === 'en') || (q !== 'ar' && localStorage.getItem(k) === 'en');
     document.documentElement.lang = en ? 'en' : 'ar';
     document.documentElement.dir = en ? 'ltr' : 'rtl';
@@ -1022,7 +1022,7 @@ var CT4_ORIG_TEXT = new WeakMap();
 try {
   var _params = new URLSearchParams(location.search);
   var _q = _params.get('lang');
-  var _langKey = _params.get('qa') === '1' ? 'ct4.qa.lang' : 'ct4.lang';
+  var _langKey = 'ct4.lang';
   if (_q === 'en' || _q === 'ar') {
     CT4_LANG = _q;
     try { localStorage.setItem(_langKey, _q); } catch (e) {}
@@ -1115,7 +1115,7 @@ try { document.addEventListener('DOMContentLoaded', function () { if (CT4_LANG =
    الحارس بيشتغل *قبل* ما اللعبة تتحمل: لو الصفحة اللي في الكاش أقدم من آخر
    بيلد منشور، بنعمل replace للينك بـ?v=<build> (لينك جديد = مفيش كاش) قبل التحميل. */
 function ct4Load() {
-  var B = 'b1245';
+  var B = 'b1246';
   var started = false;
   var stale = false, doneChecking;
   var bootLog = window.__ct4Boot = { phase:'waiting', attempts:[], events:[], t0: Math.round(performance.now()) };
@@ -1131,8 +1131,11 @@ function ct4Load() {
 
   var versionChecked = new Promise(function (resolve) { doneChecking = resolve; });
   function bundleSrc() {
+    /* b1246: مفتاح الفحص بقى توكن بيلد مش قراءة خام من الرابط. حزمة كريزى جيم مش فيها
+       باندل الفحص خالص، فأى حد يكتب مفتاح الفحص هناك كان بيطلب ملف مش موجود وياخد 404
+       على اللعبة كلها. التوكن (CT4_QA_ON) = true على لينك الديف (أدوات مينا) و false فى الحزمة. */
     var qa = false, split = false, full = false;
-    try { var p = new URLSearchParams(location.search); qa = p.get('qa') === '1'; split = p.get('split') === '1'; full = p.get('full') === '1'; } catch (e) {}
+    try { var p = new URLSearchParams(location.search); qa = true && p.get('qa') === '1'; split = p.get('split') === '1'; full = p.get('full') === '1'; } catch (e) {}
     /* b593: بمسارات مقسومة، الأول بيجي باندل اللوبي الصغير (من غير Babylon) وبعده المدينة. */
     /* b914 (الأداء): اللاعب العادي بيشوف اللوبي الخفيف أول (من غير Babylon) —
        الباندل الكامل بيتحمّل بعد ما يختار الوضع. ?full=1 يرجّعه للطريق القديم،
